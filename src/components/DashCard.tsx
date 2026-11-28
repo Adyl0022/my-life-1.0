@@ -24,7 +24,7 @@ import { SLEEP_KEY, SleepNow, startSleep, endSleep, fmtDur } from '../lib/sleepN
 const UNWELL = ['Headache', 'Tired', 'Fever'];
 const fm = (m: number) => { const x = ((m % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 import { useCore, scoreParts, lifeScore, tips } from '../lib/insights';
-import { useMonthsFrom, useMonthSeen, showOnDash } from '../lib/useMonth';
+import { useMonthsFrom, useMonthSeen, showOnDash, PREVIEW_MONTH_CARD } from '../lib/useMonth';
 import { HeadIcon, Face } from './HabitIcons';
 import { energyEstimate, restSignal } from '../lib/patterns';
 import { EnergyRow } from './EnergyUi';
@@ -255,7 +255,7 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
     </>);
   } else if (kind === 'month') {
     // Same layout as every other page: small label, title, two lines, a status tag and the page's faded picture. It goes away once the summary has been opened.
-    const ms = mon.last; hotC = YEL; // yellow, like a page that is close to due, so the new summary stands out
+    const ms = PREVIEW_MONTH_CARD && !mon.last.hasData ? mon.cur : mon.last; hotC = YEL; // yellow, like a page that is close to due, so the new summary stands out
     body = <Premium k="month" tone={YEL} label={'YOUR MONTH · ' + ms.name.toUpperCase()} title={'Your ' + ms.name + ' summary'} sub={ms.headline + (ms.score !== null ? ' · ' + ms.score + ' out of 100' : '') + '. Tap to see how it went.'} val="NEW" />;
   } else if (kind === 'memories') {
     body = <Premium k="memories" label="YOUR MEMORIES" title={mdays ? 'Day ' + mdays + ' with My Life 1.0' : 'Your Memories'} sub="Every moment matters" />;

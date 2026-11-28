@@ -28,16 +28,15 @@ export function RecordArt() {
   const { width: W, height: H } = useWindowDimensions();
   const s = Math.max(W / 390, 1);
   const spots: Spot[] = React.useMemo(() => [
-    { cx: W - 44 * s, cy: 70 * s, R: 84 * s, col: L, op: 0.28, n: 40, ntr: 14, L: 120 * s, seed: 1, turn: 260, step: 3.2, dir: 1 },
-    { cx: 22 * s, cy: H - 58 * s, R: 96 * s, col: T, op: 0.2, n: 42, ntr: 12, L: 130 * s, seed: 40, turn: 320, step: 2.6, dir: -1 },
-    { cx: W - 56 * s, cy: H - 46 * s, R: 50 * s, col: Gd, op: 0.24, n: 34, ntr: 8, L: 80 * s, seed: 90, turn: 220, step: 3.8, dir: 1 },
+    { cx: 22 * s, cy: H - 58 * s, R: 96 * s, col: T, op: 0.2, n: 42, ntr: 12, L: 130 * s, seed: 40, turn: 110, step: 2.6, dir: -1 },
+    { cx: W - 56 * s, cy: H - 46 * s, R: 50 * s, col: Gd, op: 0.24, n: 34, ntr: 8, L: 80 * s, seed: 90, turn: 80, step: 3.8, dir: 1 },
   ], [W, H]);
   const trs = React.useMemo(() => spots.map(traces), [spots]);
-  const r0 = useSpin(spots[0].turn, spots[0].dir), r1 = useSpin(spots[1].turn, spots[1].dir), r2 = useSpin(spots[2].turn, spots[2].dir);
-  const rots = [r0, r1, r2];
+  const r0 = useSpin(spots[0].turn, spots[0].dir), r1 = useSpin(spots[1].turn, spots[1].dir);
+  const rots = [r0, r1];
   const tw = useSway(5), tw2 = useSway(7, 2);
-  const b0 = useSway(11), b1 = useSway(13, 3), b2 = useSway(9, 6);
-  const bs = [b0, b1, b2].map((b) => b.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1.035] }));
+  const b0 = useSway(11), b1 = useSway(13, 3);
+  const bs = [b0, b1].map((b) => b.interpolate({ inputRange: [0, 1], outputRange: [0.965, 1.035] }));
   const g0 = useSway(7), g1 = useSway(9, 2.5), g2 = useSway(11, 5);
   const gs = [g0, g1, g2].map((g) => g.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }));
   return (

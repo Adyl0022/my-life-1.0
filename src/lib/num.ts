@@ -5,7 +5,7 @@ export const numberError = (raw: string, o: { min?: number; max?: number; ph?: s
   const t = String(raw == null ? '' : raw).trim(); if (!t) return '';
   if (t.indexOf(':') >= 0) return '';
   if (/^-/.test(t)) return 'Cannot be negative';
-  if (!/^\d+([.,]\d+)?$/.test(t) && !/^[.,]\d+$/.test(t)) return 'Not a valid number';
+  if (!/^\d+([.,]\d*)?$/.test(t) && !/^[.,]\d+$/.test(t)) return 'Not a valid number'; // "12." is fine while typing (it counts as 12)
   const v = parseFloat(t.replace(',', '.')); if (!isFinite(v)) return 'Not a valid number';
   const ph = (o.ph || '').toLowerCase(); const max = o.max != null ? o.max : /odometer|meter|\bkm\b/.test(ph) ? 2000000 : /litre/.test(ph) ? 200 : 99999999;
   if (v > max) return 'Too high. The most allowed is ' + fmtN(max);

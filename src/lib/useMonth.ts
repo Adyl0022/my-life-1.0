@@ -36,4 +36,7 @@ export function useMonthSeen(): [string, (ym: string) => void] {
   const [seen, setSeen] = useStored<string>('ml_month_seen', '');
   return [seen, setSeen];
 }
-export const showOnDash = (m: { last: MSum; day: number }, seen: string) => m.day <= DASH_DAYS && m.last.hasData && seen !== m.last.ym;
+// TEMPORARY preview so the card can be looked at any day of the month. Set to false to go back to days 1 to 7 only.
+export const PREVIEW_MONTH_CARD = true;
+export const showOnDash = (m: { last: MSum; cur?: MSum; day: number }, seen: string) =>
+  PREVIEW_MONTH_CARD ? m.last.hasData || !!(m.cur && m.cur.hasData) : m.day <= DASH_DAYS && m.last.hasData && seen !== m.last.ym;

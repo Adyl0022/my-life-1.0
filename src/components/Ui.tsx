@@ -29,6 +29,8 @@ export const Inp = (p: any) => {
   let err = numeric ? numberError(p.value, { min, max, ph: String(p.placeholder || '') }) : '';
   // "Too low" waits until you leave the box or have typed as many digits as the top limit, so typing 120 is not flagged at 1 and 12.
   if (err.indexOf('Too low') === 0 && !seen && String(p.value).replace(/\D/g, '').length < String(max != null ? max : min).length) err = '';
+  // A lone "." or "," is just the start of a number: stay quiet until you leave the box.
+  if (err === 'Not a valid number' && !seen && /^[.,]$/.test(txt)) err = '';
   if (!err && need0) err = need0;
   // `bad` lets a screen mark a box wrong by itself (a time that is not a real time). The reason is shown by the screen; a changing number makes it shake again.
   const shown = err;
