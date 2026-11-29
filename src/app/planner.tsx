@@ -134,6 +134,7 @@ export default function Planner() {
   const [sel, setSel] = useState(todayStr());
   const [qa, setQa] = useState('');
   const [showDone, setShowDone] = useState(false);
+  const [fold, setFold] = useState(false);
   const [addingCat, setAddingCat] = useState(false); const [catIn, setCatIn] = useState('');
   const [edit, setEdit] = useState<any>(null);
   const [add, setAdd] = useState<any>(null);
@@ -324,8 +325,10 @@ export default function Planner() {
                 </View>
               ) : null}
               {planned > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              <Sec t={sel === today ? 'Today' : 'This day'} hint={dayEv.length + (dayEv.length === 1 ? ' event · ' : ' events · ') + planned + (planned === 1 ? ' task' : ' tasks')} c="#8ea8ff" />
-              {dayEv.length + planned === 0 ? <Empty t="Nothing planned. Use the quick add bar above, or tap +." /> : (
+              <Pressable onPress={() => setFold(!fold)} accessibilityLabel={fold ? 'Show the list' : 'Hide the list'}>
+                <Sec t={sel === today ? 'Today' : 'This day'} hint={dayEv.length + (dayEv.length === 1 ? ' event · ' : ' events · ') + planned + (planned === 1 ? ' task' : ' tasks')} c="#8ea8ff" right={<Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 18, marginLeft: 6 }}>{fold ? '⌄' : '⌃'}</Text>} />
+              </Pressable>
+              {fold ? null : dayEv.length + planned === 0 ? <Empty t="Nothing planned. Use the quick add bar above, or tap +." /> : (
                 <Glass radius={22} style={{ padding: 4 }}>
                   {dayEv.map((x, k) => (
                     <View key={'e' + x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
