@@ -184,5 +184,5 @@ export const BigBtn = ({ t, onPress, dim, onTrash }: { t: string; onPress: () =>
 
 // The middle of a pop-up form scrolls by itself, so the title above and the big button below always stay on the screen.
 export const FormScroll = ({ children }: { children: React.ReactNode }) => (
-  <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(240, Dimensions.get('window').height * 0.82 - 190), marginTop: 2 }}>{children}</ScrollView>
+  <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(240, Dimensions.get('window').height * 0.82 - 190), marginTop: 2, marginHorizontal: -10 }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 6 }}>{children}</ScrollView>
 );
