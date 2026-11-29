@@ -13,9 +13,10 @@ import { useStored } from '../lib/store';
 import { photoSyncOn } from '../lib/sync';
 import { confirmDelete } from '../lib/dialog';
 import { takePhoto } from '../lib/photo';
-import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, type WLog, type WStore, type WItem, type WStatus } from '../lib/watch';
+import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, seasonDone, type WLog, type WStore, type WItem, type WStatus } from '../lib/watch';
 import { HistoryView, StatsView, WIcon } from '../components/WatchViews';
 import { WatchPicker } from '../components/WatchPicker';
+import { SearchField } from '../components/Shine';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
 const BG = '#07070b', CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d';
@@ -67,19 +68,19 @@ function Poster({ x, w = 58, big }: { x: Pick<WItem, 'title' | 'photo' | 'kind'>
   );
 }
 
-type Form = Omit<WItem, 'season' | 'episode'> & { season: string; episode: string };
-const toForm = (x: WItem): Form => ({ ...x, season: String(x.season), episode: String(x.episode) });
+type Form = Omit<WItem, 'season' | 'episode' | 'eps'> & { season: string; episode: string; eps: string };
+const toForm = (x: WItem): Form => ({ ...x, season: String(x.season), episode: String(x.episode), eps: x.eps ? String(x.eps) : '' });
 
 function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; onSave: (x: WItem) => void; onDelete?: () => void; onClose: () => void }) {
   const [tried, setTried] = useState(false); const [msg, setMsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const tv = f.kind === 'tv';
-  const se = wholeNum(f.season), ep = wholeNum(f.episode);
+  const se = wholeNum(f.season), ep = wholeNum(f.episode); const et = f.eps.trim() ? wholeNum(f.eps) : 0;
   const yErr = yearError(f.year);
   const save = () => {
     setTried(true);
-    if (!f.title.trim() || yErr || (tv && (se == null || se < 1 || ep == null))) return;
-    onSave({ ...f, title: f.title.trim(), note: f.note.trim(), season: tv ? (se as number) : 1, episode: tv ? (ep as number) : 0, rating: f.rating, updated: ymd(), added: f.added || ymd(), status: f.status });
+    if (!f.title.trim() || yErr || (tv && (se == null || se < 1 || ep == null || et == null || (et > 0 && (ep as number) > et)))) return;
+    onSave({ ...f, title: f.title.trim(), note: f.note.trim(), season: tv ? (se as number) : 1, episode: tv ? (ep as number) : 0, eps: tv ? (et || 0) : 0, rating: f.rating, updated: ymd(), added: f.added || ymd(), status: f.status });
   };
   const sync = photoSyncOn();
   return (
@@ -103,6 +104,9 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
           <View style={{ flex: 1 }}><Text style={{ color: dim, fontSize: 12, marginBottom: 5 }}>Season</Text><Inp value={f.season} onChangeText={(x: string) => set({ season: x })} keyboardType="number-pad" placeholder="1" maxLength={4} /></View>
           <View style={{ flex: 1 }}><Text style={{ color: dim, fontSize: 12, marginBottom: 5 }}>Last episode watched</Text><Inp value={f.episode} onChangeText={(x: string) => set({ episode: x })} keyboardType="number-pad" placeholder="0" maxLength={4} /></View>
         </View>
+        <View style={{ marginTop: 10 }}><Text style={{ color: dim, fontSize: 12, marginBottom: 5 }}>Episodes in this season (optional)</Text><Inp value={f.eps} onChangeText={(x: string) => set({ eps: x })} keyboardType="number-pad" placeholder="e.g. 10" maxLength={4} /></View>
+        {tried && et == null ? <Err t="Please enter a whole number of episodes, or leave it empty." /> : null}
+        {tried && et != null && et > 0 && ep != null && ep > et ? <Err t="The last episode watched is more than the episodes in this season." /> : null}
         {tried && (se == null || se < 1) ? <Err t="Please enter a season number, 1 or more." /> : null}
         {tried && ep == null ? <Err t="Please enter a whole number for the episode. Use 0 if you have not started." /> : null}
       </Sec> : null}
@@ -139,7 +143,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
 
 
 // A poster in the grid: rating on the corner, status colour at the bottom, title underneath.
-function GridItem({ x, w, onPress }: { x: WItem; w: number; onPress: () => void }) {
+function GridItem({ x, w, onPress, onDone }: { x: WItem; w: number; onPress: () => void; onDone?: () => void }) {
   const s = statusOf(x.status); const h = Math.round(w * 1.5);
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + x.title} style={({ pressed }) => ({ width: w, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
@@ -147,6 +151,7 @@ function GridItem({ x, w, onPress }: { x: WItem; w: number; onPress: () => void 
         <Poster x={x} w={w} />
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.82)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.4, borderBottomLeftRadius: 10, borderBottomRightRadius: 10 }} />
         <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: s.c }} /><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>{x.kind === 'tv' ? (x.episode > 0 ? 'S' + x.season + ' · E' + x.episode : s.n) : s.n}</Text></View>
+        {onDone && x.kind === 'movie' && x.status !== 'done' ? <Pressable onPress={onDone} accessibilityLabel={'Mark ' + x.title + ' as watched'} hitSlop={6} style={{ position: 'absolute', left: 6, top: 6 }}><View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>✓</Text></View></Pressable> : null}
         {x.rating ? <View style={{ position: 'absolute', right: 6, top: 6, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 7, backgroundColor: 'rgba(0,0,0,.72)' }}><Text style={{ color: GOLD, fontSize: 11, fontWeight: '800' }}>{'★ ' + x.rating}</Text></View> : null}
       </View>
       <Text numberOfLines={2} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', marginTop: 7 }}>{x.title}</Text>
@@ -156,7 +161,8 @@ function GridItem({ x, w, onPress }: { x: WItem; w: number; onPress: () => void 
 }
 
 // The big top card: the series you watched most recently, with one tap for the next episode.
-function Hero({ x, top, onOpen, onPlus }: { x: WItem; top: number; onOpen: () => void; onPlus: () => void }) {
+function Hero({ x, top, onOpen, onPlus, onNext, onFinish }: { x: WItem; top: number; onOpen: () => void; onPlus: () => void; onNext: () => void; onFinish: () => void }) {
+  const sd = seasonDone(x);
   const pal = palOf(x.title);
   return (
     <View style={{ height: 400 + top, marginHorizontal: -20, marginTop: -top - 4 }}>
@@ -167,10 +173,16 @@ function Hero({ x, top, onOpen, onPlus }: { x: WItem; top: number; onOpen: () =>
       <Pressable onPress={onOpen} accessibilityLabel={'Open ' + x.title} style={{ position: 'absolute', left: 20, right: 20, bottom: 14 }}>
         <Text style={{ color: RED, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>CONTINUE WATCHING</Text>
         <Text numberOfLines={2} style={{ color: '#fff', fontSize: 32, fontWeight: '900', marginTop: 4, lineHeight: 36 }}>{x.title}</Text>
-        <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, marginTop: 5 }}>{'Season ' + x.season + ' · Episode ' + x.episode + (x.platform ? ' · ' + x.platform : '') + (x.rating ? ' · ★ ' + x.rating : '')}</Text>
+        <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, marginTop: 5 }}>{'Season ' + x.season + ' · Episode ' + x.episode + (x.eps ? ' of ' + x.eps : '') + (x.platform ? ' · ' + x.platform : '') + (x.rating ? ' · ★ ' + x.rating : '')}</Text>
+        {x.eps ? <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', marginTop: 12, overflow: 'hidden' }}><View style={{ width: Math.min(100, Math.round((x.episode / x.eps) * 100)) + '%', height: 4, borderRadius: 2, backgroundColor: RED }} /></View> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-          <Pressable onPress={onPlus} accessibilityLabel={'Watched episode ' + (x.episode + 1) + ' of ' + x.title} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'▶  Watched episode ' + (x.episode + 1)}</Text></View></Pressable>
-          <Pressable onPress={onOpen} accessibilityLabel="Details"><View style={{ height: 48, paddingHorizontal: 20, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Details</Text></View></Pressable>
+          {sd ? <>
+            <Pressable onPress={onNext} accessibilityLabel={'Start season ' + (x.season + 1)} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'▶  Start season ' + (x.season + 1)}</Text></View></Pressable>
+            <Pressable onPress={onFinish} accessibilityLabel="Mark as completed"><View style={{ height: 48, paddingHorizontal: 18, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Finished</Text></View></Pressable>
+          </> : <>
+            <Pressable onPress={onPlus} accessibilityLabel={'Watched episode ' + (x.episode + 1) + ' of ' + x.title} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'▶  Watched episode ' + (x.episode + 1)}</Text></View></Pressable>
+            <Pressable onPress={onOpen} accessibilityLabel="Details"><View style={{ height: 48, paddingHorizontal: 20, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Details</Text></View></Pressable>
+          </>}
         </View>
       </Pressable>
     </View>
@@ -181,13 +193,14 @@ export default function Screen() {
   const router = useRouter(); const ins = useSafeAreaInsets();
   const [st, setSt] = useStored<WStore>('ml_watch', W_EMPTY);
   const items = (st && st.items) || []; const hist = (st && st.history) || [];
-  const [pickOpen, setPickOpen] = useState(false); const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null);
+  const [q, setQ] = useState(''); const [pickOpen, setPickOpen] = useState(false); const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null);
   const mine = photoSyncOn(); const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 40 - 24) / 3);
   const count = (k: WStatus) => items.filter((x) => x.status === k).length;
   const list = useMemo(() => {
     const pick = tab === 0 ? ['watching', 'want', 'done', 'hold', 'drop'] : tab === 1 ? ['want'] : tab === 2 ? ['done'] : ['hold', 'drop'];
-    return items.filter((x) => pick.includes(x.status)).sort((a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : b.id - a.id));
-  }, [st, tab]);
+    const qq = q.trim().toLowerCase();
+    return items.filter((x) => (qq ? x.title.toLowerCase().includes(qq) : pick.includes(x.status))).sort((a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : b.id - a.id));
+  }, [st, tab, q]);
   const cw = items.filter((x) => x.kind === 'tv' && x.status === 'watching').sort((a, b) => (a.updated < b.updated ? 1 : -1));
   const save = (x: WItem) => {
     const id = x.id || st.next; const logs = logsFor(items.find((y) => y.id === x.id), { ...x, id }, id, ymd());
@@ -200,7 +213,10 @@ export default function Screen() {
     const it = items.find((y) => y.id === l.itemId); const back = l.kind === 'tv' && l.n > 0 && !!it && it.episode >= l.n && /^S(\d+)/.test(l.label) && it.season === Number((/^S(\d+)/.exec(l.label) || [])[1]);
     confirmDelete(l.title + ' · ' + l.label, () => setSt({ ...st, history: hist.filter((h) => h.id !== l.id), items: back && it ? items.map((y) => (y.id === it.id ? { ...y, episode: y.episode - l.n } : y)) : items }), { title: 'Remove from history?', message: back ? 'This line is removed and ' + it!.title + ' goes back ' + l.n + (l.n === 1 ? ' episode' : ' episodes') + '. This cannot be undone.' : 'This line is removed from your history. This cannot be undone.', yes: 'Remove' });
   };
-  const plus = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
+  const nextSeason = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, season: y.season + 1, episode: 0, eps: 0, updated: ymd() } : y)) }); };
+  const finish = (x: WItem) => { buzz(); const u = { ...x, status: 'done' as WStatus, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
+  const watchedMovie = (x: WItem) => { buzz(); const u = { ...x, status: 'done' as WStatus, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
+  const plus = (x: WItem) => { if (seasonDone(x)) return; buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
   if (!mine) return <View style={{ flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>Not available</Text><Pressable onPress={() => router.back()} accessibilityLabel="Go back"><Text style={{ color: RED, marginTop: 12, fontSize: 14 }}>Go back</Text></Pressable></View>;
   const empty = ['Nothing here yet.', 'Nothing waiting. Add something you want to watch.', 'Nothing finished yet.', 'Nothing on hold or dropped.'][tab];
   const hero = cw[0]; const rest = cw.slice(1);
@@ -208,7 +224,7 @@ export default function Screen() {
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}>
-        {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} /> : <View style={{ height: top + 62 }} />}
+        {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} onNext={() => nextSeason(hero)} onFinish={() => finish(hero)} /> : <View style={{ height: top + 62 }} />}
         {!hero ? <View style={{ marginTop: -8 }}><Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>Watchlist</Text><Text style={{ color: INK2, fontSize: 13.5, marginTop: 3 }}>Movies and series, in one place</Text></View> : null}
         <View style={{ marginTop: 18 }}><EqPills track="#1a1a24" tabs={['Library', 'History', 'Stats']} index={page} onChange={setPage} colors={GP} fontSize={13.5} /></View>
         {page === 1 ? <HistoryView logs={hist} today={ymd()} onRemove={removeLog} /> : page === 2 ? <StatsView s={statsOf(items, hist, ymd())} /> : <View>
@@ -217,15 +233,17 @@ export default function Screen() {
         </View>
         {rest.length ? <><Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 12 }}>Also watching</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-            {rest.map((x) => <View key={x.id} style={{ width: 118 }}><GridItem x={x} w={118} onPress={() => setF(toForm(x))} /><Pressable onPress={() => plus(x)} accessibilityLabel={'Watched one more episode of ' + x.title} style={{ marginTop: 8 }}><View style={{ height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{'+1 episode'}</Text></View></Pressable></View>)}
+            {rest.map((x) => <View key={x.id} style={{ width: 118 }}><GridItem x={x} w={118} onPress={() => setF(toForm(x))} /><Pressable onPress={() => (seasonDone(x) ? nextSeason(x) : plus(x))} accessibilityLabel={seasonDone(x) ? 'Start season ' + (x.season + 1) + ' of ' + x.title : 'Watched one more episode of ' + x.title} style={{ marginTop: 8 }}><View style={{ height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{seasonDone(x) ? 'Season ' + (x.season + 1) : '+1 episode'}</Text></View></Pressable></View>)}
           </ScrollView></> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
           <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>My library</Text>
           <Pressable onPress={() => setPickOpen(true)} accessibilityLabel="Pick something to watch"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,61,87,.16)', borderWidth: 1, borderColor: 'rgba(255,61,87,.55)' }}><Text style={{ color: RED, fontSize: 14, fontWeight: '900' }}>?</Text><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>What to watch?</Text></View></Pressable>
         </View>
-        <EqPills track="#1a1a24" tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} />
-        {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} />)}</View> : null}
-        {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
+        <SearchField value={q} onChangeText={setQ} placeholder="Search your titles" />
+        <View style={{ marginTop: 12 }}><EqPills track="#1a1a24" tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} /></View>
+        {q.trim() ? <Text style={{ color: INK2, fontSize: 12, marginTop: 8, marginLeft: 4 }}>{'Searching all your titles. ' + list.length + (list.length === 1 ? ' match.' : ' matches.')}</Text> : null}
+        {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} onDone={() => watchedMovie(x)} />)}</View> : null}
+        {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{q.trim() ? 'No title matches "' + q.trim() + '".' : items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
         </View>}
       </ScrollView>
       <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 24, marginTop: -2 }}>‹</Text></View></Pressable>
