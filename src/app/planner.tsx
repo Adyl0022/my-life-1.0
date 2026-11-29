@@ -891,33 +891,42 @@ export default function Planner() {
   const view: TI[] = [...headShow, ...bodyShow];
   const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
-  const story = isToday && bed - 180 < 1440 && nowM >= bed - 180 ? [dayDone + (dayDone === 1 ? ' task' : ' tasks') + ' done', spentToday.length ? rg.cur + ' ' + spentAmt.toFixed(2) + ' spent' : '', hx.steps ? hx.steps.toLocaleString() + ' steps' : '', hx.sleep ? 'slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', hx.cups ? hx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
-  const prTk = dayTk.filter((x) => isP(x.prio)); const prDone = prTk.filter((x) => x.status === 'done').length;
-  const lateN = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today).length;
-  const carryN = dayLeft.length; const carryPr = dayLeft.filter((x) => isP(x.prio)).length;
-  const lateTk = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today);
+  // Story day: after midnight on a late waking day it summarises the day that is still going on (yesterday's date), otherwise today.
+  const sOff = nowA >= 1440 ? -1 : 0; const sDate = sOff ? addDays(today, -1) : today; const sTmr = sOff ? today : tmr;
+  const sx = getDay(hd, sOff);
+  const sTk = sOff ? d.tasks.filter((x) => x.due === sDate) : dayTk; const sLeft = sTk.filter((x) => x.status !== 'done');
+  const sPlanned = sTk.length; const sDone = sPlanned - sLeft.length;
+  const sSpent = (fin.spends || []).filter((x) => x.date === sDate && x.cat !== 'Savings'); const sSpentAmt = sSpent.reduce((t, x) => t + (x.amt || 0), 0);
+  const sBody = sx.cups || sx.steps || sx.sleep ? Math.round(((Math.min(sx.cups / cg, 1) + Math.min(sx.steps / sg, 1) + Math.min(sx.sleep / 7, 1)) / 3) * 100) : null;
+  const sParts = [sBody, sPlanned ? Math.round((sDone / sPlanned) * 100) : null].filter((v) => v != null) as number[];
+  const sScore = sParts.length ? Math.round(sParts.reduce((a, b) => a + b, 0) / sParts.length) : null;
+  const story = isToday && (nowA >= 1440 ? nowA >= bed - 180 && nowA < bed : bed - 180 < 1440 && nowM >= bed - 180) ? [sDone + (sDone === 1 ? ' task' : ' tasks') + ' done', sSpent.length ? rg.cur + ' ' + sSpentAmt.toFixed(2) + ' spent' : '', sx.steps ? sx.steps.toLocaleString() + ' steps' : '', sx.sleep ? 'slept ' + Math.floor(sx.sleep) + 'h ' + String(Math.round((sx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', sx.cups ? sx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
+  const prTk = sTk.filter((x) => isP(x.prio)); const prDone = prTk.filter((x) => x.status === 'done').length;
+  const lateN = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < sDate).length;
+  const carryN = sLeft.length; const carryPr = sLeft.filter((x) => isP(x.prio)).length;
+  const lateTk = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < sDate);
   const itm = (x: Tk): SItem => ({ id: x.id, name: x.name, done: x.status === 'done', sub: x.status === 'done' ? 'Done' : x.due && x.due < today ? 'Due ' + dueText(x.due) : x.time ? time12(x.time) : '', task: x });
   const storyPlan: STile[] = [
-    { t: 'Tasks', v: planned ? dayDone + ' of ' + planned : 'Nothing', sub: planned ? (dayDone === planned ? 'All done' : planned - dayDone + ' left') : 'A free day', r: planned ? dayDone / planned : null, c: '#8ea8ff', items: dayTk.map(itm) },
+    { t: 'Tasks', v: sPlanned ? sDone + ' of ' + sPlanned : 'Nothing', sub: sPlanned ? (sDone === sPlanned ? 'All done' : sPlanned - sDone + ' left') : 'A free day', r: sPlanned ? sDone / sPlanned : null, c: '#8ea8ff', items: sTk.map(itm) },
     { t: 'Priority', v: prTk.length ? prDone + ' of ' + prTk.length : 'None', sub: prTk.length ? (prDone === prTk.length ? 'All done' : prTk.length - prDone + ' left') : 'No priority tasks', r: prTk.length ? prDone / prTk.length : null, c: '#ff8a6b', items: prTk.map(itm) },
-    { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d', items: dayLeft.map(itm) },
+    { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d', items: sLeft.map(itm) },
     { t: 'Late', v: lateN ? String(lateN) : 'Nothing', sub: lateN ? (lateN === 1 ? 'task past its date' : 'tasks past their date') : 'Nothing is late', r: null, c: '#ff6b81', items: lateTk.map(itm) },
   ];
-  const sleepTxt = hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'Not logged';
+  const sleepTxt = sx.sleep ? Math.floor(sx.sleep) + 'h ' + String(Math.round((sx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'Not logged';
   const storyBody: STile[] = [
-    { t: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0', sub: 'Goal ' + sg.toLocaleString(), r: hx.steps / sg, c: '#2dd4bf' },
-    { t: 'Sleep', v: sleepTxt, sub: 'Goal 7h', r: hx.sleep ? hx.sleep / 7 : null, c: '#b794ff' },
-    { t: 'Water', v: hx.cups + ' of ' + cg, sub: hx.cups === 1 ? 'glass' : 'glasses', r: hx.cups / cg, c: '#5eb8ff' },
-    ...(fin.spends && spentToday.length ? [{ t: 'Spent', v: rg.cur + ' ' + spentAmt.toFixed(2), sub: spentToday.length + (spentToday.length === 1 ? ' payment' : ' payments'), r: null, c: '#ffd27d' } as STile] : []),
+    { t: 'Steps', v: sx.steps ? sx.steps.toLocaleString() : '0', sub: 'Goal ' + sg.toLocaleString(), r: sx.steps / sg, c: '#2dd4bf' },
+    { t: 'Sleep', v: sleepTxt, sub: 'Goal 7h', r: sx.sleep ? sx.sleep / 7 : null, c: '#b794ff' },
+    { t: 'Water', v: sx.cups + ' of ' + cg, sub: sx.cups === 1 ? 'glass' : 'glasses', r: sx.cups / cg, c: '#5eb8ff' },
+    ...(fin.spends && sSpent.length ? [{ t: 'Spent', v: rg.cur + ' ' + sSpentAmt.toFixed(2), sub: sSpent.length + (sSpent.length === 1 ? ' payment' : ' payments'), r: null, c: '#ffd27d' } as STile] : []),
   ];
-  const tmTk = d.tasks.filter((x) => x.due === tmr && x.status !== 'done').length; const tmEv = d.events.filter((e) => e.date === tmr && !e.done).length;
-  const tmFirst = [...d.tasks.filter((x) => x.due === tmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === tmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
+  const tmTk = d.tasks.filter((x) => x.due === sTmr && x.status !== 'done').length; const tmEv = d.events.filter((e) => e.date === sTmr && !e.done).length;
+  const tmFirst = [...d.tasks.filter((x) => x.due === sTmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === sTmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
   const subuhT = solat.find((t) => t.key === 'subuh');
   const tmCount = [tmTk ? tmTk + (tmTk === 1 ? ' task' : ' tasks') : '', tmEv ? tmEv + (tmEv === 1 ? ' event' : ' events') : ''].filter(Boolean).join(' and ');
   const storyTomorrow = (subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : '') + (tmFirst ? ' First: ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '.' : '') + (!subuhT && !tmCount ? 'Nothing planned yet. Add a few things so you can switch off.' : subuhT && !tmCount ? ' Nothing planned yet. Add a few things so you can switch off.' : '');
   // Tips for tomorrow come only from the planner: what is carried over, what is late, how heavy tomorrow looks and whether it has a plan.
-  const tmList = d.tasks.filter((x) => x.due === tmr && x.status !== 'done');
-  const carriedPr = dayLeft.filter((x) => isP(x.prio))[0];
+  const tmList = d.tasks.filter((x) => x.due === sTmr && x.status !== 'done');
+  const carriedPr = sLeft.filter((x) => isP(x.prio))[0];
   const storyTips: string[] = [];
   if (!tmTk && !tmEv) storyTips.push('Plan two or three things tonight, so tomorrow starts with a clear first step.');
   if (carriedPr) storyTips.push('Start with "' + carriedPr.name + '". It is a priority you did not finish today.');
@@ -1114,8 +1123,8 @@ export default function Planner() {
                 ) : null}
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              {story ? <StoryCard score={score} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }]} /> : null}
-              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
+              {story ? <StoryCard score={sScore} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: sPlanned ? sDone + ' of ' + sPlanned : '0' }, { l: 'Steps', v: sx.steps ? sx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: sx.sleep ? Math.floor(sx.sleep) + 'h ' + String(Math.round((sx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: sx.cups + ' of ' + cg }]} /> : null}
+              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={sScore} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
               {isToday && photoSyncOn() ? (() => { const wl = (wst && wst.items) || []; const w1 = wl.filter((x) => x.status === 'watching').sort((x, y) => (x.updated < y.updated ? 1 : -1))[0]; const ws = statsOf(wl, (wst && wst.history) || [], ymd()); return (
                 <WatchCard it={w1} onPress={() => router.push('/watchlist' as any)} chips={[{ l: 'Watching', v: String(wl.filter((x) => x.status === 'watching').length) }, { l: 'Want', v: String(wl.filter((x) => x.status === 'want').length) }, { l: 'Done', v: String(ws.done) }, { l: 'This month', v: String(ws.thisMonth) }]} />
               ); })() : null}
