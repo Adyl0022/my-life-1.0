@@ -586,7 +586,7 @@ export default function Planner() {
   const dayEv = d.events.filter((x) => x.date === sel);
   const dayTk = d.tasks.filter((x) => x.due === sel).sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || rk(a) - rk(b));
   const late = sel === today ? d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today) : [];
-  const undated = d.tasks.filter((x) => x.status !== 'done' && !x.due).length;
+  const undatedTk = d.tasks.filter((x) => x.status !== 'done' && !x.due); const undated = undatedTk.length;
   const doneBy: Record<string, number> = {}; d.tasks.forEach((x) => { if (x.status === 'done' && x.doneAt) doneBy[x.doneAt] = (doneBy[x.doneAt] || 0) + 1; });
   const hist = Object.keys(doneBy).filter((k) => k < today && k >= addDays(today, -30));
   const usual = hist.length >= 3 ? Math.max(2, Math.round(hist.reduce((t, k) => t + doneBy[k], 0) / hist.length)) : 4;
@@ -958,7 +958,10 @@ export default function Planner() {
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
               {story ? <Pressable onPress={() => setStoryOpen(true)} accessibilityLabel="Open Today Story" style={{ marginTop: 10 }}><Glass radius={18} style={{ padding: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Chevron dir="right" /></Glass></Pressable> : null}
               {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
-              {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><Glass radius={18} style={{ padding: 13, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them</Text><Chevron dir="right" size={24} color="#8fe9e2" /></View></Glass></Pressable> : null}
+              {undated > 0 ? <Pressable onPress={() => setTab('tasks')} accessibilityLabel="See tasks with no date" style={{ marginTop: 10 }}><Glass radius={18} style={{ padding: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 22, alignItems: 'center' }}><Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#ffd27d" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18V7A1.5 1.5 0 0 1 5 5.5z" /><Path d="M3.5 10h17M8 3.5v3M16 3.5v3" /><Path d="M9.5 14.5h5" strokeDasharray="1.5 2.5" /></Svg></View>
+                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{undatedTk.map((x) => x.name).join(' · ')}</Text></View>
+                <Chevron dir="right" /></Glass></Pressable> : null}
             </View>
           ) : tab === 'tasks' ? (
             <View>
