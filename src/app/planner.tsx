@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Animated, Easing } from 'react-native';
 import { PopCard } from '../components/PopCard';
+import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, EqPills } from '../components/TabSlide';
@@ -87,7 +88,7 @@ const DayRing = ({ body, work, score, onPress }: { body: number | null; work: nu
         </Svg>
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : score}</Text></View>
       </View>
-      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, marginTop: 12 }}>Tap for why ›</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5 }}>Tap for why</Text><Chevron dir="right" size={16} /></View>
     </Pressable>
   );
 };
@@ -459,7 +460,7 @@ export default function Planner() {
                     <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{line.length ? (lineN ? doneN + ' of ' + line.length + ' done' : line.length + ' coming up') : 'Nothing planned'}</Text>
                   </View>
                   {line.length ? <View style={{ width: 80, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginRight: 12 }}><View style={{ width: Math.round((doneN / line.length) * 100) + '%', height: 6, borderRadius: 3, backgroundColor: '#2dd4bf' }} /></View> : null}
-                  <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 18 }}>{fold ? '⌄' : '⌃'}</Text>
+                  <Chevron open={!fold} />
                 </Pressable>
                 {fold ? null : line.length === 0 ? <View style={{ marginTop: 10, marginBottom: 6 }}><Empty t="Nothing planned. Use the quick add bar above, or tap +." /></View> : (
                   <View style={{ marginTop: 10 }}>
@@ -494,8 +495,8 @@ export default function Planner() {
                 )}
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              {story ? <Pressable onPress={() => showAlert('Today in one line', story, [{ text: 'Close', style: 'cancel' }])} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 16 }}>›</Text></View></Pressable> : null}
-              {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them ›</Text></View></Pressable> : null}
+              {story ? <Pressable onPress={() => showAlert('Today in one line', story, [{ text: 'Close', style: 'cancel' }])} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Chevron dir="right" /></View></Pressable> : null}
+              {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them</Text><Chevron dir="right" size={24} color="#8fe9e2" /></View></View></Pressable> : null}
               {coming.length ? (<>
                 <Sec t="Coming up" hint="payments and documents" c="#ffd27d" />
                 <Glass radius={22} style={{ padding: 6 }}>
@@ -550,7 +551,7 @@ export default function Planner() {
               {doing.map((x) => <TaskRow key={x.id} x={x} />)}
               {todo.map((x) => <TaskRow key={x.id} x={x} />)}
               {ok && doing.length + todo.length === 0 && <Empty t="All caught up. Nothing waiting." c="#b794ff" />}
-              <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks"><Glass radius={20} style={{ marginTop: 14, paddingVertical: 13, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{'Done · ' + done.length}</Text>{showDone && done.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !((x.cat || 'Tasks') === curCat && x.status === 'done')) }), { title: 'Clear done tasks?', message: 'All done tasks in this list are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 14 }}>Clear</Text></Pressable> : null}<Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 16 }}>{showDone ? '⌃' : '⌄'}</Text></Glass></Pressable>
+              <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks"><Glass radius={20} style={{ marginTop: 14, paddingVertical: 13, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{'Done · ' + done.length}</Text>{showDone && done.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !((x.cat || 'Tasks') === curCat && x.status === 'done')) }), { title: 'Clear done tasks?', message: 'All done tasks in this list are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 14 }}>Clear</Text></Pressable> : null}<Chevron open={showDone} /></Glass></Pressable>
               {showDone ? done.map((x) => <TaskRow key={x.id} x={x} />) : null}
               {cat > 0 && <Pressable onPress={() => confirmDelete('this list', () => { const n = curCat; setD({ ...d, cats: d.cats.filter((c) => c !== n), tasks: d.tasks.filter((x) => (x.cat || 'Tasks') !== n) }); setCat(0); say('Category deleted'); }, { title: 'Delete this list?', message: 'All tasks in it are deleted too. This cannot be undone.' })} style={{ alignSelf: 'center', marginTop: 8 }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '700' }}>Delete this category</Text></Pressable>}
             </View>
