@@ -187,7 +187,7 @@ export default function Settings() {
     const [bkRem, setBkRem] = useStored<boolean>('ml_backup_rem', false);
   const [bkLast] = useStored<number>('ml_backup_last', 0);
   const mail = (subj: string, body: string) => Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body)).catch(() => say('No email app found. Write to ' + SUPPORT_EMAIL + ' or ' + SUPPORT_EMAIL2));
-  const info = 'App: My Life 1.0 (1.0.2, build 2)\nPhone: ' + Platform.OS + ' ' + String(Platform.Version) + '\n\n';
+  const info = 'App: My Life 1.0 (1.0.2, build 1)\nPhone: ' + Platform.OS + ' ' + String(Platform.Version) + '\n\n';
   // Android 12+: without "Alarms & reminders" allowed, reminders and prayer alerts can arrive a few minutes late.
   const [exact, setExact] = useState<boolean | null>(null);
   React.useEffect(() => { if (Platform.OS !== 'android') return; Notifications.getExactAlarmPermissionsAsync().then((r: any) => setExact(!!r.granted)).catch(() => setExact(null)); }, []);
@@ -378,7 +378,7 @@ export default function Settings() {
                 {upd === 'new' ? <Pressable onPress={() => Linking.openURL('https://github.com/Adyl0022/my-life-1.0/releases/tag/apk-latest')} style={{ marginTop: 8 }}><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>Download the new version</Text></LinearGradient></Pressable> : null}
               </View>
               <Glass style={{ paddingHorizontal: 16 }}>
-                {[['Version', '1.0.2'], ['Build', '2'], ['Developed', 'November 2026'], ['Platform', Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Web']].map(([a, b], i) => <Row key={a} t={a} last={i === 3} right={<Text style={{ color: DIM, fontSize: 13 }}>{b}</Text>} />)}
+                {[['Version', '1.0.2'], ['Build', '1'], ['Developed', 'November 2026'], ['Platform', Platform.OS === 'ios' ? 'iPhone' : Platform.OS === 'android' ? 'Android' : 'Web']].map(([a, b], i) => <Row key={a} t={a} last={i === 3} right={<Text style={{ color: DIM, fontSize: 13 }}>{b}</Text>} />)}
               </Glass>
               <Glass style={{ paddingHorizontal: 16 }}>
                 <Row t="What's new in 1.0.2" onPress={() => setDlg('new')} right={<Chev />} />

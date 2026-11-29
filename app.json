@@ -19,7 +19,6 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.adyl0022.mylife",
-      "versionCode": 2,
       "backgroundColor": "#0a0f2c",
       "permissions": [
         "android.permission.health.READ_STEPS",
