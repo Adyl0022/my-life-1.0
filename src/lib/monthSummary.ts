@@ -11,6 +11,8 @@ export type MIn = {
   hd: HData; fin: Fin; pl: Pl; rec: { data: Record<string, Veh> }; debts: DebtData; puasa: PuasaData; sav: SavData;
   cg: number; goal: number; rm: (n: number) => string; today: Date;
   on: { habit: boolean; finance: boolean; planner: boolean; islamic: boolean; record: boolean };
+  // false = the person has no Pro subscription (Play edition): parts that are Pro features elsewhere in the app (the patterns we noticed) are left out of the summary and the PDF. Left out or true = everything is shown.
+  pro?: boolean;
 };
 export type MRow = { l: string; v: string; d?: number | null; good?: boolean };
 export type MSec = { k: 'health' | 'money' | 'tasks' | 'faith' | 'vehicle'; title: string; c: string; pct?: number; rows: MRow[] };
@@ -376,7 +378,7 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     const gl = goalsOf(i, p, calc(i, y2, m2), true);
     if (gl.length && (c.logged > 0 || c.spent > 0 || c.tasks + c.events > 0)) goalCheck = { final: !c.partial, items: gl.map((g) => checkGoal(g, c, rm)) };
   }
-  const patterns = sections.length > 0 ? patternsOf(i, c, y, m0) : [];
+  const patterns = sections.length > 0 && i.pro !== false ? patternsOf(i, c, y, m0) : [];
   // Spending limits, debts and savings goals, as they stood at the end of the month.
   const budgets: MBudget[] = []; const lim = (i.fin && i.fin.limits) || {};
   if (F) Object.keys(lim).forEach((k) => { if (lim[k] > 0) { const t = c.cats.filter((z) => z[0] === k).reduce((a, z) => a + z[1], 0); if (t > 0 || c.cats.length) budgets.push({ l: k, spent: t, limit: lim[k], p: Math.round((t / lim[k]) * 100) }); } });
