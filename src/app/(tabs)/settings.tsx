@@ -4,6 +4,7 @@ import { PageIn } from '../../components/PageIn';
 import { navScroll } from '../../lib/navbar';
 import { View, ScrollView, TextInput, Modal, Animated, Easing, Linking, Platform, Keyboard } from 'react-native';
 import { Pressable } from '../../components/Press';
+import { PwField } from '../../components/Ui';
 import * as Notifications from 'expo-notifications';
 import { setup } from '../../lib/adhan';
 import { Text } from '../../components/Txt';
@@ -11,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { PopCard, BackupIcon } from '../../components/PopCard';
+import { PopCard, BackupIcon, LogoutIcon } from '../../components/PopCard';
 import { Glass } from '../../components/Glass';
 import { MemoriesCard } from '../../components/MemoriesCard';
 import { DashCardPicks } from '../../components/DashCardPicks';
@@ -109,7 +110,8 @@ const Btn = ({ t, onPress, kind = 'glass', style }: { t: string; onPress: () => 
     </Pressable>
   );
 };
-const Inp = (p: any) => <TextInput placeholderTextColor="rgba(255,255,255,.4)" {...p} style={[{ color: W, fontSize: 14, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', outlineStyle: 'none' } as any, p.style]} />;
+const InpRaw = (p: any) => <TextInput placeholderTextColor="rgba(255,255,255,.4)" {...p} style={[{ color: W, fontSize: 14, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', outlineStyle: 'none' } as any, p.style]} />;
+const Inp = (p: any) => (p.secureTextEntry && !p.__eye ? <PwField Base={InpRaw} {...p} /> : <InpRaw {...p} />);
 
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const kb = useKb();
@@ -486,7 +488,7 @@ export default function Settings() {
         {dlg === 'log' && <Doc title="Security activity log" secs={[{ h: 'Last 30 days', p: 'Sign-ins, password changes and device removals will be listed here once your account is connected.' }]} onClose={close} />}
 
         {dlg === 'out' && (
-          <Overlay onClose={close}><PopCard tone="info" sym="↪">
+          <Overlay onClose={close}><PopCard tone="info" icon={<LogoutIcon />}>
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Log out of My Life 1.0?</Text>
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6 }}>Your data is backed up first. You will need your email and password to sign back in on this device.</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}><Btn t="Cancel" onPress={close} /><Btn t="Log out" kind="danger" onPress={async () => { await syncNow(); close(); await signOut(); }} /></View>

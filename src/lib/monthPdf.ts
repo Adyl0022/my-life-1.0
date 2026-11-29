@@ -60,7 +60,7 @@ function coverFormal(): string {
 }
 const bar = (l: string, right: string, p: number, c: string) => '<div class="rw"><div class="rt"><span>' + esc(l) + '</span><b>' + esc(right) + '</b></div><div class="bar"><div style="width:' + Math.max(2, Math.min(100, p)) + '%;background:' + c + '"></div></div></div>';
 const items = (a: string[], c: string, ic: string) => a.map((x) => '<div class="li"><span class="k" style="background:' + c + '26;color:' + c + '">' + ic + '</span><span>' + esc(x) + '</span></div>').join('');
-const table = (x: MSec) => '<table><tbody>' + x.rows.map((r) => '<tr><td>' + esc(r.l) + '</td><td style="text-align:right"><b>' + esc(r.v) + '</b></td><td style="text-align:right;width:54px;color:' + (r.good ? G : R) + '">' + (r.d ? (r.d > 0 ? '+' : '') + r.d + '%' : '') + '</td></tr>').join('') + '</tbody></table>';
+const table = (x: MSec) => { const anyD = x.rows.some((r) => !!r.d); return '<table><tbody>' + x.rows.map((r) => '<tr><td>' + esc(r.l) + '</td><td style="text-align:right"><b>' + esc(r.v) + '</b></td>' + (anyD ? '<td style="text-align:right;width:54px;color:' + (r.good ? G : R) + '">' + (r.d ? (r.d > 0 ? '+' : '') + r.d + '%' : '') + '</td>' : '') + '</tr>').join('') + '</tbody></table>'; };
 const sec = (x: MSec) => '<div class="card"><h3 style="color:' + x.c + '">' + esc(x.title) + (x.pct !== undefined ? ' · ' + x.pct + ' / 100' : '') + '</h3>' + (x.pct !== undefined && x.k !== 'money' ? '<div class="bar" style="margin-bottom:6px"><div style="width:' + x.pct + '%;background:' + x.c + '"></div></div>' : '') + table(x) + '</div>';
 const list = (a: string[]) => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 

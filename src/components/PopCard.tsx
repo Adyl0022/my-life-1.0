@@ -40,3 +40,11 @@ export const BackupIcon = () => (
     <Path d="M15.5 4.5v9M12.8 10.8l2.7 2.7 2.7-2.7" />
   </Svg>
 );
+
+// A drawn icon for log out: an open door frame with an arrow leaving it.
+export const LogoutIcon = () => (
+  <Svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="#1a1040" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <Path d="M10 4H7.2A2.2 2.2 0 0 0 5 6.2v11.6A2.2 2.2 0 0 0 7.2 20H10" />
+    <Path d="M9.5 12h10M16 8.3l3.7 3.7-3.7 3.7" />
+  </Svg>
+);

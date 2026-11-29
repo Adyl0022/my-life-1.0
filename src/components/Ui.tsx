@@ -5,7 +5,7 @@ import { Pressable } from './Press';
 import * as Haptics from '../lib/haptics';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Circle } from 'react-native-svg';
 import { useNextInput } from '../lib/nextInput';
 
 export const W = '#fff';
@@ -14,7 +14,26 @@ const LAYOUT = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'width', 'minWidt
 const NUMKB = ['decimal-pad', 'number-pad', 'numeric'];
 export { numberError } from '../lib/num';
 import { numberError, onTryForm } from '../lib/num';
-export const Inp = (p: any) => {
+// A password box with an eye button at the right end to show or hide what you typed. Any box that has secureTextEntry gets it.
+export const PwField = ({ Base, ...p }: any) => {
+  const [show, setShow] = React.useState(false);
+  const flat: any = StyleSheet.flatten(p.style) || {}; const outer: any = {}; const inner: any = {};
+  Object.keys(flat).forEach((k) => { if (LAYOUT.indexOf(k) >= 0) outer[k] = flat[k]; else inner[k] = flat[k]; });
+  return (
+    <View style={outer}>
+      <Base {...p} __eye secureTextEntry={!show} style={[inner, { paddingRight: 46 }]} />
+      <Pressable onPress={() => setShow(!show)} hitSlop={8} accessibilityLabel={show ? 'Hide password' : 'Show password'} style={{ position: 'absolute', right: 6, top: 0, bottom: 0, width: 38, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.75)" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+          <Circle cx={12} cy={12} r={3} />
+          {show ? null : <Path d="M4 4l16 16" />}
+        </Svg>
+      </Pressable>
+    </View>
+  );
+};
+export const Inp = (p: any) => (p.secureTextEntry && !p.__eye ? <PwField Base={InpBase} {...p} /> : <InpBase {...p} />);
+const InpBase = (p: any) => {
   const n = useNextInput(p);
   const setRef = (el: any) => { n.ref.current = el; if (typeof p.ref === 'function') p.ref(el); else if (p.ref) p.ref.current = el; };
   const { min, max, noCheck, form, need, zeroOk, bad, ...rest0 } = p;
