@@ -206,7 +206,18 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
         <Pressable onPress={onClose} accessibilityLabel="Close Today Story" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
         <Animated.View pointerEvents={closing ? 'none' : 'auto'} style={{ width: '100%', maxWidth: 400, opacity: closing ? c : 1, transform: [{ translateY: closing ? 0 : a.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get('window').height * 0.45, 0] }) }, { scale: closing ? c.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) : a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
           <View>
-            <PopCard tone="info" flat={closing} icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
+            <PopCard tone="info" flat={closing} badge={false}>
+              {/* The day score as a glowing ring, in place of a round icon. */}
+              <View style={{ alignItems: 'center', marginBottom: 10 }}>
+                <View style={{ width: 84, height: 84, alignItems: 'center', justifyContent: 'center' }}>
+                  <Svg width={84} height={84} viewBox="0 0 84 84" style={{ position: 'absolute' }}>
+                    <Defs><SvgGrad id="tsp" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#5eead4" /><Stop offset="1" stopColor="#9db4ff" /></SvgGrad></Defs>
+                    <Circle cx={42} cy={42} r={36} stroke="rgba(255,255,255,.12)" strokeWidth={7} fill="none" />
+                    {score != null && score > 0 ? <Circle cx={42} cy={42} r={36} stroke="url(#tsp)" strokeWidth={7} fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 36 + ' ' + 2 * Math.PI * 36} strokeDashoffset={2 * Math.PI * 36 * (1 - Math.min(score, 100) / 100)} rotation={-90} origin="42,42" /> : null}
+                  </Svg>
+                  <Text style={{ color: W, fontSize: 26, fontWeight: '800' }}>{score != null ? score : '–'}</Text>
+                </View>
+              </View>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
               <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 6 }}>{head + (score != null ? ' · ' + score + ' of 100' : '')}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 }}>{note}</Text>
