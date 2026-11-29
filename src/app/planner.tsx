@@ -762,7 +762,7 @@ export default function Planner() {
                 </View>
               </Glass>
 
-              <Sec t={'Public holidays · ' + regionCountry().name} hint="auto · official calendar" c="#ffd27d" n={my.length} />
+              <Sec t={regionCountry().flag + ' ' + regionCountry().name + ' events'} hint="auto · official calendar" c="#ffd27d" n={my.length} />
               <Glass radius={22} style={{ padding: 12, paddingBottom: 4 }}>
                 {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays found for {regionCountry().name} yet. Connect to the internet once and they will appear here.</Text> : null}
                 {shown.map((sx) => {
