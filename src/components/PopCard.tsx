@@ -12,17 +12,15 @@ const TONE: Record<PopTone, { c: string; g: [string, string]; sym: string; edge:
   info: { c: '#8fe9e2', g: ['#8fe9e2', '#7c9cff'], sym: '?', edge: 'rgba(143,233,226,.38)' },
   ok: { c: '#7df0c6', g: ['#7df0c6', '#5ee7df'], sym: '✓', edge: 'rgba(125,240,198,.42)' },
 };
-export function PopCard({ tone = 'info', sym, badge = true, icon, pad = 22, glow, children, style, inner }: { tone?: PopTone; sym?: string; badge?: boolean; icon?: React.ReactNode; pad?: number; glow?: boolean; children: React.ReactNode; style?: any; inner?: any }) {
+export function PopCard({ tone = 'info', sym, badge = true, icon, pad = 22, children, style, inner }: { tone?: PopTone; sym?: string; badge?: boolean; icon?: React.ReactNode; pad?: number; children: React.ReactNode; style?: any; inner?: any }) {
   const t = TONE[tone];
-  // The glow is made of soft rings drawn behind the card, not an Android shadow: that shadow is always black and showed as a dark smudge under the box.
+  // The glow is the same wide soft halo the popups always had (about 22px, like a coloured shadow). It is drawn as stacked see-through rings behind the card, not an Android shadow: that shadow is always black and showed as a dark smudge under the box.
   return (
     <View style={[{ flexShrink: 1 }, style]}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: -12, right: -12, top: -12, bottom: -12, borderRadius: 40, backgroundColor: t.c, opacity: glow ? 0.07 : 0.05 }} />
-      {glow ? <View pointerEvents="none" style={{ position: 'absolute', left: -19, right: -19, top: -19, bottom: -19, borderRadius: 46, backgroundColor: t.c, opacity: 0.035 }} /> : null}
-      <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: -6, bottom: -6, borderRadius: 34, backgroundColor: t.c, opacity: glow ? 0.14 : 0.09 }} />
-    <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: glow ? t.c + '80' : t.edge, flexShrink: 1 }}>
+      {[24, 20, 16, 12, 8, 4].map((d, i) => <View key={d} pointerEvents="none" style={{ position: 'absolute', left: -d, right: -d, top: -d, bottom: -d, borderRadius: 28 + d, backgroundColor: t.c, opacity: 0.03 + i * 0.012 }} />)}
+    <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, flexShrink: 1 }}>
       <LinearGradient colors={['#2b3180', '#1a2058', '#141a4a']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <LinearGradient colors={[t.c + '47', t.c + '00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: glow ? 240 : 130 }} />
+      <LinearGradient colors={[t.c + '47', t.c + '00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 130 }} />
       <View style={[{ padding: pad, paddingTop: badge ? 20 : pad, flexShrink: 1 }, inner]}>
         {badge ? (
           <View style={{ alignItems: 'center', marginBottom: 12 }}>

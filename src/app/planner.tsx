@@ -152,7 +152,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,8,24,.72)', opacity: a }} />
         <Animated.View style={{ width: '100%', maxWidth: 400, opacity: a.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 0.85, 1] }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
           <View onStartShouldSetResponder={() => true}>
-            <PopCard tone="info" glow icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
+            <PopCard tone="info" icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
               <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 6 }}>{head + (score != null ? ' · ' + score + ' of 100' : '')}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 }}>{note}</Text>
