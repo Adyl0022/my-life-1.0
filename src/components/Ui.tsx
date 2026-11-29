@@ -100,6 +100,52 @@ export function DateField({ value, onChange, style, past }: { value: string; onC
     </Pressable>
   );
 }
+
+// "17:30" -> "5:30 PM"
+export const time12 = (v: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); if (!m) return ''; const h = +m[1]; return ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM'); };
+// An optional time of day, as "HH:MM". Empty means no time was set.
+export function TimeField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style?: any }) {
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const fmt = (x: Date) => pad2(x.getHours()) + ':' + pad2(x.getMinutes());
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value || '');
+  const d = new Date(); d.setHours(m ? +m[1] : 12, m ? +m[2] : 0, 0, 0);
+  const box = { paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', justifyContent: 'center' as const };
+  const clr = value ? (
+    <Pressable onPress={() => onChange('')} hitSlop={8} accessibilityLabel="Clear the time">
+      <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>No time</Text></View>
+    </Pressable>
+  ) : null;
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>
+        {React.createElement('input', { type: 'time', value: value || '', onChange: (e: any) => onChange(e.target.value), style: { flex: 1, color: '#fff', colorScheme: 'dark', fontSize: 14, padding: '10px 12px', borderRadius: 14, background: 'rgba(0,0,0,.28)', border: '1px solid rgba(255,255,255,.14)', outline: 'none', fontFamily: 'inherit', minWidth: 0 } })}
+        {clr}
+      </View>
+    );
+  }
+  if (Platform.OS === 'ios') {
+    return (
+      <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>
+        <View style={[box, { flex: 1, paddingVertical: 4, alignItems: 'flex-start' }]}><DateTimePicker value={d} mode="time" display="compact" themeVariant="dark" onChange={(_: any, x?: Date) => x && onChange(fmt(x))} /></View>
+        {clr}
+      </View>
+    );
+  }
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>
+      <Pressable style={[box, { flex: 1 }]} onPress={() => DateTimePickerAndroid.open({ value: d, mode: 'time', is24Hour: false, onChange: (e: any, x?: Date) => { if (e.type === 'set' && x) onChange(fmt(x)); } })}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#8fe9e2" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: value ? '#fff' : 'rgba(255,255,255,.55)', fontSize: 15, fontWeight: '700' }}>{value ? time12(value) : 'No time set'}</Text>
+            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>Tap to choose a time</Text>
+          </View>
+        </View>
+      </Pressable>
+      {clr}
+    </View>
+  );
+}
 // Opens the date picker straight away (used when Enter is pressed on the name field: the next thing to fill in is the date).
 export const pickDate = (value: string, onChange: (v: string) => void) => {
   if (Platform.OS !== 'android') { Keyboard.dismiss(); return; }
