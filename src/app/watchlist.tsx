@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Platform, ScrollView, Image, Modal, useWindowDimensions } from 'react-native';
+import { View, Platform, ScrollView, Image, Modal, Animated, Easing, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KbScroll } from '../components/KbScroll';
 import { useRouter } from 'expo-router';
@@ -190,6 +190,10 @@ function GridItem({ x, w, onPress, onDone }: { x: WItem; w: number; onPress: () 
 // The quick panel when you tap a poster: the things you do most (start, one more episode, mark watched) without opening the long form.
 function QuickSheet({ x, onClose, onStatus, onPlus, onNext, onFinish, onDone, onEdit }: { x: WItem; onClose: () => void; onStatus: (k: WStatus) => void; onPlus: () => void; onNext: () => void; onFinish: () => void; onDone: () => void; onEdit: () => void }) {
   const ins = useSafeAreaInsets(); const s = statusOf(x.status); const sd = seasonDone(x);
+  // Opens and closes slowly: the dark backdrop fades in while the panel rises, and both reverse on the way out.
+  const [ph, setPh] = useState(520); const ay = useRef(new Animated.Value(0)).current; const bd = useRef(new Animated.Value(0)).current; const gone = useRef(false);
+  useEffect(() => { Animated.parallel([Animated.timing(bd, { toValue: 1, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(ay, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }, []);
+  const leave = (fn: () => void) => { if (gone.current) return; gone.current = true; Animated.parallel([Animated.timing(bd, { toValue: 0, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(ay, { toValue: 0, duration: 460, easing: Easing.inOut(Easing.cubic), useNativeDriver: true })]).start(() => fn()); };
   const Act = ({ t, onPress, primary, icon }: { t: string; onPress: () => void; primary?: boolean; icon?: React.ReactNode }) => (
     <Pressable buzz onPress={onPress} accessibilityLabel={t} style={{ marginTop: 10 }}>
       <View style={{ height: 50, borderRadius: 14, backgroundColor: primary ? '#fff' : 'rgba(255,255,255,.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
@@ -203,17 +207,17 @@ function QuickSheet({ x, onClose, onStatus, onPlus, onNext, onFinish, onDone, on
   if (x.kind === 'tv') {
     if (x.status === 'watching') {
       acts.push(sd ? <Act key="n" primary t={'Start season ' + (x.season + 1)} onPress={onNext} icon={<WPlay size={26} />} /> : <Act key="p" primary t={'Watched episode ' + (x.episode + 1)} onPress={onPlus} icon={<WPlay size={26} />} />);
-      acts.push(<Act key="f" t="Finished" onPress={onFinish} />);
-    } else if (idle) acts.push(<Act key="s" primary t="Start watching" onPress={() => onStatus('watching')} icon={<WPlay size={26} />} />);
+      acts.push(<Act key="f" t="Finished" onPress={() => leave(onFinish)} />);
+    } else if (idle) acts.push(<Act key="s" primary t="Start watching" onPress={() => leave(() => onStatus('watching'))} icon={<WPlay size={26} />} />);
   } else if (x.status !== 'done') {
-    if (idle) acts.push(<Act key="s" primary t="Start watching" onPress={() => onStatus('watching')} icon={<WPlay size={26} />} />);
-    acts.push(<Act key="d" primary={!idle} t="Mark as watched" onPress={onDone} icon={!idle ? check : undefined} />);
+    if (idle) acts.push(<Act key="s" primary t="Start watching" onPress={() => leave(() => onStatus('watching'))} icon={<WPlay size={26} />} />);
+    acts.push(<Act key="d" primary={!idle} t="Mark as watched" onPress={() => leave(onDone)} icon={!idle ? check : undefined} />);
   }
   return (
-    <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal transparent animationType="none" onRequestClose={() => leave(onClose)} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable onPress={onClose} accessibilityLabel="Close" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.62)' }} /></Pressable>
-        <View style={{ backgroundColor: '#14141c', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,.12)', paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 18 }}>
+        <Pressable onPress={() => leave(onClose)} accessibilityLabel="Close" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}><Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.62)', opacity: bd }} /></Pressable>
+        <Animated.View onLayout={(e) => setPh(e.nativeEvent.layout.height)} style={{ transform: [{ translateY: ay.interpolate({ inputRange: [0, 1], outputRange: [ph + 40, 0] }) }], backgroundColor: '#14141c', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,.12)', paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 18 }}>
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.22)', marginBottom: 14 }} />
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
             <Poster x={x} w={62} />
@@ -226,10 +230,10 @@ function QuickSheet({ x, onClose, onStatus, onPlus, onNext, onFinish, onDone, on
           {acts}
           <Text style={{ color: RED, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 8 }}>MOVE TO</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {W_STATUS.map((o) => <Pressable buzz key={o.k} onPress={() => onStatus(o.k)} accessibilityLabel={'Move to ' + o.n}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: o.k === x.status ? o.c + '33' : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: o.k === x.status ? o.c : 'rgba(255,255,255,.12)' }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: o.c }} /><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{o.n}</Text></View></Pressable>)}
+            {W_STATUS.map((o) => <Pressable buzz key={o.k} onPress={() => leave(() => onStatus(o.k))} accessibilityLabel={'Move to ' + o.n}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: o.k === x.status ? o.c + '33' : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: o.k === x.status ? o.c : 'rgba(255,255,255,.12)' }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: o.c }} /><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{o.n}</Text></View></Pressable>)}
           </View>
-          <Pressable onPress={onEdit} accessibilityLabel="Edit details" style={{ marginTop: 16 }}><View style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Edit details</Text></View></Pressable>
-        </View>
+          <Pressable onPress={() => leave(onEdit)} accessibilityLabel="Edit details" style={{ marginTop: 16 }}><View style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Edit details</Text></View></Pressable>
+        </Animated.View>
       </View>
     </Modal>
   );
