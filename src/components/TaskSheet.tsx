@@ -61,7 +61,7 @@ export const Field = ({ t, onPress, teal, open, label }: { t: string; onPress: (
 export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }) => {
   const a = useRef(new Animated.Value(on ? 1 : 0)).current;
   const [w, setW] = useState(300);
-  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 520, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: false }).start(); }, [on, a]);
+  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 950, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: false }).start(); }, [on, a]);
   return (
     <Pressable buzz onPress={onPress} accessibilityLabel={on ? 'Priority on' : 'Priority off'}>
       <Animated.View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 46, borderRadius: 15, borderWidth: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.1)', borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,170,140,.95)'] }) }}>
