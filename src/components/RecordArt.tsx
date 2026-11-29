@@ -1,57 +1,71 @@
 import React from 'react';
 import { View, Animated, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { useSpin, useSway } from './artMotion';
+import Svg, { Path, Polygon } from 'react-native-svg';
+import { useSway } from './artMotion';
 
-// My Record background: three vault dials, like the dial of a safe ("keep what matters"). Each one is a ring of fine tick marks that turns slowly one way, with an inner ring of four wedges that turns the other way,
-// and a small bright marker that rides the outer ring. A dotted ring and a still centre frame them. Lines only, in the same colours as Documents, so the text on top stays easy to read.
-const T = '#8fe9e2', L = '#c3b0ff', Gd = '#ffd9a8';
-type Dial = { cx: number; cy: number; R: number; col: string; op: number; turn: number; dir: 1 | -1 };
+// My Record background: an "asanoha" lattice (the Japanese woodwork pattern of tiny stars) in thin champagne gold. It fills the bottom, and a patch of it sits in the top right corner.
+// It moves very slowly: a few cells glow, in two groups that take turns, and the corner patch sways a little. Lines only, so the text on top stays easy to read.
+const GOLD = '#ecd49a';
+const SZ = 30, H3 = (Math.sqrt(3) / 2) * SZ;
+const fadeY = (y: number) => Math.pow(Math.max(0, Math.min(1, (y - 560) / 260)), 0.8);
+let seed = 17;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-function VaultDial({ d, k }: { d: Dial; k: number }) {
-  const outer = useSpin(d.turn, d.dir), inner = useSpin(d.turn * 0.6, d.dir === 1 ? -1 : 1);
-  const breathe = useSway(10 + k * 2, k * 2).interpolate({ inputRange: [0, 1], outputRange: [0.985, 1.015] });
-  const S = d.R * 2.4, c = S / 2, R = d.R, col = d.col, op = d.op;
-  const ticks = React.useMemo(() => Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, big = i % 6 === 0, l = R * (big ? 0.08 : 0.04); return { x1: c + (R * 0.97 - l) * Math.cos(a), y1: c + (R * 0.97 - l) * Math.sin(a), x2: c + R * 0.97 * Math.cos(a), y2: c + R * 0.97 * Math.sin(a), big }; }), [R]);
-  const wedges = React.useMemo(() => Array.from({ length: 4 }, (_, i) => { const a = (i / 4) * Math.PI * 2, p = (r: number, da: number) => (c + r * Math.cos(a + da)).toFixed(1) + ' ' + (c + r * Math.sin(a + da)).toFixed(1); return 'M' + p(R * 0.68, 0) + ' L' + p(R * 0.5, 0.18) + ' L' + p(R * 0.5, -0.18) + 'Z'; }), [R]);
-  const fill = { position: 'absolute' as const, left: 0, top: 0, width: S, height: S };
-  return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: d.cx - c, top: d.cy - c, width: S, height: S, transform: [{ scale: breathe }] }}>
-      <Svg width={S} height={S} style={fill}>
-        <Circle cx={c} cy={c} r={R * 1.16} fill="none" stroke={col} strokeWidth={0.7} strokeOpacity={op * 0.55} strokeDasharray="1.5 7" />
-        <Circle cx={c} cy={c} r={R * 0.12} fill="none" stroke={col} strokeWidth={1} strokeOpacity={op} />
-        <Circle cx={c} cy={c} r={2.5} fill={col} opacity={Math.min(1, op * 1.6)} />
-      </Svg>
-      <Animated.View style={[fill, { transform: [{ rotate: outer }] }]}>
-        <Svg width={S} height={S}>
-          <Circle cx={c} cy={c} r={R} fill="none" stroke={col} strokeWidth={1} strokeOpacity={op} />
-          <Circle cx={c} cy={c} r={R * 0.86} fill="none" stroke={col} strokeWidth={0.6} strokeOpacity={op * 0.7} strokeDasharray="2 6" />
-          {ticks.map((t, i) => <Line key={i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={col} strokeWidth={t.big ? 1.2 : 0.6} strokeOpacity={t.big ? op : op * 0.7} />)}
-          <Circle cx={c + R} cy={c} r={5.5} fill={col} opacity={0.18} />
-          <Circle cx={c + R} cy={c} r={2.4} fill={col} opacity={0.95} />
-        </Svg>
-      </Animated.View>
-      <Animated.View style={[fill, { transform: [{ rotate: inner }] }]}>
-        <Svg width={S} height={S}>
-          <Circle cx={c} cy={c} r={R * 0.68} fill="none" stroke={col} strokeWidth={0.8} strokeOpacity={op} />
-          {wedges.map((w, i) => <Path key={i} d={w} fill={col} fillOpacity={op * 0.4} stroke={col} strokeOpacity={op} strokeWidth={0.6} />)}
-        </Svg>
-      </Animated.View>
-    </Animated.View>
-  );
+type Cell = { d: string; poly: string; f: number; hot: boolean };
+// One cell = a hexagon cut into 6 triangles; each triangle gets its centre joined to its 3 corners, which draws the little star.
+function makeCell(cx: number, cy: number, f: number, hot: boolean): Cell {
+  const v = Array.from({ length: 6 }, (_, i) => [cx + SZ * Math.cos((Math.PI / 3) * i), cy + SZ * Math.sin((Math.PI / 3) * i)]);
+  const n = (x: number) => x.toFixed(1);
+  let d = '';
+  for (let i = 0; i < 6; i++) {
+    const a = v[i], b = v[(i + 1) % 6], m = [(cx + a[0] + b[0]) / 3, (cy + a[1] + b[1]) / 3];
+    d += `M${n(a[0])} ${n(a[1])}L${n(b[0])} ${n(b[1])}M${n(cx)} ${n(cy)}L${n(a[0])} ${n(a[1])}M${n(m[0])} ${n(m[1])}L${n(cx)} ${n(cy)}M${n(m[0])} ${n(m[1])}L${n(a[0])} ${n(a[1])}M${n(m[0])} ${n(m[1])}L${n(b[0])} ${n(b[1])}`;
+  }
+  return { d, poly: v.map((q) => n(q[0]) + ',' + n(q[1])).join(' '), f, hot };
 }
 
+const COLD: Cell[] = [], HOT_A: Cell[] = [], HOT_B: Cell[] = [], CORNER: Cell[] = [];
+for (let r = 0; r < 12; r++) for (let c = -1; c <= 10; c++) {
+  const x = c * SZ * 1.5, y = 560 + r * H3 * 2 + (c % 2 ? H3 : 0), f = fadeY(y);
+  if (f <= 0.03) continue;
+  const hot = rnd() < 0.1 * f + 0.02, cell = makeCell(x, y, f, hot);
+  if (!hot) COLD.push(cell); else if (rnd() < 0.5) HOT_A.push(cell); else HOT_B.push(cell);
+}
+const CX = 372, CY = 40;
+for (let q = -6; q <= 6; q++) for (let p = -6; p <= 6; p++) {
+  const x = CX + q * SZ * 1.5, y = CY + (p * 2 + (q & 1 ? 1 : 0)) * H3, f = Math.max(0, 1 - Math.hypot(x - CX, y - CY) / 230);
+  if (f > 0.02) CORNER.push(makeCell(x, y, Math.min(1, f * 1.5), false));
+}
+
+const lines = (list: Cell[], hot: boolean) => list.map((c, i) => (
+  <React.Fragment key={i}>
+    {hot && <Polygon points={c.poly} fill={GOLD} fillOpacity={0.1 * c.f} />}
+    <Path d={c.d} fill="none" stroke={GOLD} strokeWidth={0.5} strokeOpacity={(hot ? 0.9 : 0.42) * c.f} />
+  </React.Fragment>
+));
+const FILL = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
+const bottomSvg = (list: Cell[], hot: boolean) => (
+  <Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{lines(list, hot)}</Svg>
+);
+
 export function RecordArt() {
-  const { width: W, height: H } = useWindowDimensions();
-  const s = Math.max(W / 390, 1);
-  const dials: Dial[] = React.useMemo(() => [
-    { cx: W - 10 * s, cy: 80 * s, R: 120 * s, col: L, op: 0.45, turn: 70, dir: 1 },
-    { cx: 40 * s, cy: H - 54 * s, R: 140 * s, col: T, op: 0.4, turn: 80, dir: -1 },
-    { cx: W - 30 * s, cy: H - 44 * s, R: 70 * s, col: Gd, op: 0.45, turn: 50, dir: 1 },
-  ], [W, H]);
+  const { width: W } = useWindowDimensions();
+  const drift = useSway(12), a = useSway(8), b = useSway(8, 4), corner = useSway(20), breathe = useSway(12, 3);
+  const dy = drift.interpolate({ inputRange: [0, 1], outputRange: [5, -5] });
+  const oa = a.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }), ob = b.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] });
+  const rot = corner.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '5deg'] });
+  const oc = breathe.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1] });
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
-      {dials.map((d, k) => <VaultDial key={k} d={d} k={k} />)}
+    <View pointerEvents="none" style={{ ...FILL, overflow: 'hidden' }}>
+      <Animated.View style={{ ...FILL, bottom: -12, transform: [{ translateY: dy }] }}>
+        {bottomSvg(COLD, false)}
+        <Animated.View style={{ ...FILL, opacity: oa }}>{bottomSvg(HOT_A, true)}</Animated.View>
+        <Animated.View style={{ ...FILL, opacity: ob }}>{bottomSvg(HOT_B, true)}</Animated.View>
+      </Animated.View>
+      <Animated.View style={{ position: 'absolute', right: 0, top: 0, width: W, height: 280, opacity: oc, transform: [{ translateX: W / 2 }, { translateY: -140 }, { rotate: rot }, { translateX: -W / 2 }, { translateY: 140 }] }}>
+        <Svg width="100%" height={280} viewBox="0 0 390 280" preserveAspectRatio="xMaxYMin slice" style={{ position: 'absolute', right: 0, top: 0 }}>{lines(CORNER, false)}</Svg>
+      </Animated.View>
     </View>
   );
 }
+export default RecordArt;
