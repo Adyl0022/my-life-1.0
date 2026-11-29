@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, TextInput, ScrollView, Dimensions } from 'react-native';
+import { View, Animated, TextInput, ScrollView, Dimensions, Easing } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from './Press';
@@ -60,20 +60,27 @@ export const Field = ({ t, onPress, teal, open, label }: { t: string; onPress: (
 // Priority: on or off, with a switch that slides.
 export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }) => {
   const a = useRef(new Animated.Value(on ? 1 : 0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 220, useNativeDriver: false }).start(); }, [on, a]);
+  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 340, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: false }).start(); }, [on, a]);
+  const fill = { position: 'absolute' as const, left: 0, right: 0, top: 0, bottom: 0 };
   return (
     <Pressable buzz onPress={onPress} accessibilityLabel={on ? 'Priority on' : 'Priority off'}>
-      <Animated.View style={{ height: 46, borderRadius: 15, borderWidth: 1, overflow: 'visible', backgroundColor: 'rgba(255,255,255,.1)', borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,150,130,.9)'] }), shadowColor: '#ff6b81', shadowOpacity: on ? 0.4 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: on ? 5 : 0 }}>
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 14, overflow: 'hidden', opacity: a }}>
-          <LinearGradient colors={['#ff5f7e', '#ff8a6b', '#ffb36b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
-        </Animated.View>
-        <View style={{ flex: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{on ? 'On' : 'Off'}</Text>
-          <View style={{ width: 50, height: 28, borderRadius: 14, backgroundColor: on ? 'rgba(120,20,40,.3)' : 'rgba(255,255,255,.26)', justifyContent: 'center' }}>
-            <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }] }} />
+      <View style={{ height: 46 }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -5, right: -5, top: -5, bottom: -5, borderRadius: 20, backgroundColor: '#ff6b81', opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }} />
+        <Animated.View style={{ height: 46, borderRadius: 15, borderWidth: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.1)', borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,170,140,.95)'] }) }}>
+          <Animated.View pointerEvents="none" style={[fill, { opacity: a }]}>
+            <LinearGradient colors={['#ff5f7e', '#ff8a6b', '#ffb36b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+          </Animated.View>
+          <View style={{ flex: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ height: 22, justifyContent: 'center' }}>
+              <Animated.Text style={{ position: 'absolute', color: W, fontSize: 15, fontWeight: '800', opacity: a.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }) }] }}>Off</Animated.Text>
+              <Animated.Text style={{ color: W, fontSize: 15, fontWeight: '800', opacity: a.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>On</Animated.Text>
+            </View>
+            <Animated.View style={{ width: 50, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.26)', 'rgba(120,20,40,.32)'] }) }}>
+              <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }, { scaleX: a.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.22, 1] }) }] }} />
+            </Animated.View>
           </View>
-        </View>
-      </Animated.View>
+        </Animated.View>
+      </View>
     </Pressable>
   );
 };
