@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing, PanResponder, TextInput } from 'react-native';
+import { View, ScrollView, Animated, Easing, PanResponder, TextInput, Keyboard, findNodeHandle } from 'react-native';
 import { PopCard } from '../components/PopCard';
 import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';
@@ -8,7 +8,7 @@ import { useTabSlide, EqPills } from '../components/TabSlide';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { PlannerArt } from '../components/PlannerArt';
@@ -271,6 +271,11 @@ export default function Planner() {
   const slide = useTabSlide(tab === 'today' ? 0 : tab === 'tasks' ? 2 + cat : 100);
   const [sel, setSel] = useState(todayStr());
   const [qa, setQa] = useState(''); const [qf, setQf] = useState(false);
+  // The glow follows real focus: it goes out when you tap somewhere else, hide the keyboard or leave this screen.
+  const qref = useRef<any>(null);
+  const qoff = () => { try { qref.current?.blur?.(); } catch (e) {} setQf(false); };
+  useEffect(() => { const h = Keyboard.addListener('keyboardDidHide', qoff); return () => h.remove(); }, []);
+  useFocusEffect(React.useCallback(() => qoff, []));
   const [showDone, setShowDone] = useState(false);
   const [fold, setFold] = useState(false);
   const [addingCat, setAddingCat] = useState(false); const [catIn, setCatIn] = useState('');
@@ -652,7 +657,7 @@ export default function Planner() {
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
       <GlowField focused={qf} radius={999} soft>
-        <TextInput value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow"'} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
+        <TextInput ref={qref} value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow"'} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
         {qa.trim() ? (
           <Pressable buzz onPress={quickAdd} accessibilityLabel="Add" hitSlop={6}>
             <LinearGradient colors={['#5eead4', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }}>
@@ -672,7 +677,7 @@ export default function Planner() {
       <Blob size={300} color="rgba(124,156,255,.38)" style={{ right: -100, top: -40 }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0.78 }}><PlannerArt /></View>
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
+        <ScrollView keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Daily Planner</Text>
