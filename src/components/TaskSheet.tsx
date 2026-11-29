@@ -56,10 +56,15 @@ export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }
   useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 220, useNativeDriver: false }).start(); }, [on, a]);
   return (
     <Pressable buzz onPress={onPress} accessibilityLabel={on ? 'Priority on' : 'Priority off'}>
-      <Animated.View style={{ height: 46, borderRadius: 15, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.1)', 'rgba(255,118,112,.92)'] }), borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,175,130,.95)'] }) }}>
-        <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{on ? 'On' : 'Off'}</Text>
-        <View style={{ width: 50, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.26)', justifyContent: 'center' }}>
-          <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }] }} />
+      <Animated.View style={{ height: 46, borderRadius: 15, borderWidth: 1, overflow: 'visible', backgroundColor: 'rgba(255,255,255,.1)', borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,150,130,.9)'] }), shadowColor: '#ff6b81', shadowOpacity: on ? 0.4 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: on ? 5 : 0 }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 14, overflow: 'hidden', opacity: a }}>
+          <LinearGradient colors={['#ff5f7e', '#ff8a6b', '#ffb36b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+        </Animated.View>
+        <View style={{ flex: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{on ? 'On' : 'Off'}</Text>
+          <View style={{ width: 50, height: 28, borderRadius: 14, backgroundColor: on ? 'rgba(120,20,40,.3)' : 'rgba(255,255,255,.26)', justifyContent: 'center' }}>
+            <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }] }} />
+          </View>
         </View>
       </Animated.View>
     </Pressable>
