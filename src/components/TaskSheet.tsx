@@ -41,7 +41,7 @@ export const Lbl = ({ t }: { t: string }) => <Text style={{ color: 'rgba(255,255
 export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number }) => {
   const [f, setF] = useState(false);
   return (
-    <GlowField focused={f} radius={15} soft>
+    <GlowField focused={f} radius={15}>
       <TextInput value={value} onChangeText={onChangeText} onFocus={() => setF(true)} onBlur={() => setF(false)} autoFocus={autoFocus} onSubmitEditing={onSubmitEditing} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} maxLength={maxLength} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel={placeholder} style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 13, outlineStyle: 'none' } as any} />
     </GlowField>
   );
