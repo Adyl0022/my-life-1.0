@@ -33,6 +33,22 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "right now sekarang next seterusnya tips tip harian daily wake bangun sarapan breakfast water air stretch walk jalan sleep tidur timeline today"
  },
  {
+  "t": "Today Story",
+  "s": "From 8 pm to midnight: your day in one card, with a score",
+  "m": "Planner",
+  "c": "#7c9cff",
+  "h": "Planner.dc.html",
+  "k": "today story cerita hari ini malam night summary ringkasan score skor carried over late move all to tomorrow pindah esok tomorrow"
+ },
+ {
+  "t": "Quick add bar",
+  "s": "Type a sentence and the date, time and priority are set for you",
+  "m": "Planner",
+  "c": "#7c9cff",
+  "h": "Planner.dc.html",
+  "k": "quick add tambah pantas type sentence ayat tomorrow esok time masa priority penting task tugas other languages bahasa"
+ },
+ {
   "t": "Task List",
   "s": "In progress, not done yet and done",
   "m": "Planner",
