@@ -45,7 +45,7 @@ const Part = ({ t, sub, children }: { t: string; sub: string; children: React.Re
   useAccent();
   return (
     <Glass radius={28} style={{ marginTop: 16, padding: 16 }}>
-      <View style={{ marginHorizontal: -16, marginTop: -16, paddingHorizontal: 18, paddingVertical: 16, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.16)' }}>
+      <View style={{ marginHorizontal: -16, marginTop: -16, paddingHorizontal: 18, paddingVertical: 16, overflow: 'hidden' }}>
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0.3 }}><AccentFill /></View>
         <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
         <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
