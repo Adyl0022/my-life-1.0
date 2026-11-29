@@ -321,6 +321,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "habit health kesihatan langkah steps water air sleep tidur mood goal sasaran cycle kitaran haid period relax medicine ubat energy tenaga"
  },
  {
+  "t": "Health Insights",
+  "s": "Warnings when sleep, work and habits add up to a heavy week",
+  "m": "Habit",
+  "c": "#ff8fab",
+  "h": "Habit.dc.html",
+  "k": "health insights amaran warning sleep tidur shift syif kerja overwork tired penat debt hutang tidur kesihatan bahaya"
+ },
+ {
   "t": "Patterns",
   "s": "My Life Intelligence: patterns, experiments and Time Machine",
   "m": "Habit",

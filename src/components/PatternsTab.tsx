@@ -12,6 +12,8 @@ import { TimeMachine } from './TimeMachine';
 import { cyclePatterns } from '../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg, dayLevel, hasAny, MIN_DAYS, TPLS, CATS, expState, adviceOf } from '../lib/patterns';
 
+import { useRouter } from 'expo-router';
+import { healthWatch, type Sev } from '../lib/healthWatch';
 import { confirmDelete } from '../lib/dialog';
 import { Inp } from './Ui';
 import { tryForm } from '../lib/num';
@@ -36,6 +38,12 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
   const est = t.en != null && t.en >= 0 ? { lvl: t.en, own: true, why: 'Your own rating' } : (() => { const e = energyEstimate(t, cg, goal, restSignal(h, keyOfDate(dateOf(0)))); return e ? { lvl: e.lvl, own: false, why: e.why } : null; })();
   const [off, setOff] = useStored<Record<string, number>>('ml_pat_off', {});
   const [why, setWhy] = useState('');
+  const router = useRouter();
+  const [pl] = useStored<{ tasks?: { status: string; doneAt?: string }[] }>('ml_planner', {});
+  const hw = healthWatch(h, pl.tasks || []);
+  const [hwOpen, setHwOpen] = useState('');
+  const SC: Record<Sev, string> = { important: '#ff8fab', care: '#ffc46b', info: '#8fe9e2' }; const SN: Record<Sev, string> = { important: 'IMPORTANT', care: 'WATCH', info: 'NOTE' };
+  const LC = ['#7df0c6', '#ffc46b', '#ff8fab'][hw.level];
   const pats = findPatterns(h);
   const cyP = h.cyOn ? cyclePatterns(h) : [];
   const shown = [...pats.list, ...cyP].filter((p) => !(off[p.id] && Date.now() - off[p.id] < 30 * 86400000)).slice(0, 3);
@@ -119,6 +127,34 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
       </View>
       {est ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 3 }}>{est.why}</Text> : <Text style={{ color: DIM, fontSize: 11.5, marginTop: 3 }}>Log two things in Today and an estimate appears here.</Text>}
       <Pressable onPress={onToday} style={{ marginTop: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>Log today  ›</Text></Pressable>
+    </Glass>
+
+    <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <HeadIcon k="rheart" />
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health Insights</Text>
+          <Text style={{ color: DIM, fontSize: 12 }}>Watches your sleep, work and habits together</Text>
+        </View>
+      </View>
+      <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)', borderLeftWidth: 4, borderLeftColor: hw.enough ? LC : 'rgba(255,255,255,.3)' }}>
+        <Text style={{ color: hw.enough ? LC : W, fontSize: 15, fontWeight: '800' }}>{hw.head}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{hw.line}</Text>
+        {hw.enough && hw.modes ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 6 }}>{'This week: ' + hw.modes}</Text> : null}
+      </View>
+      {hw.alerts.map((a) => { const open = hwOpen === a.id; return (
+        <Pressable key={a.id} onPress={() => setHwOpen(open ? '' : a.id)} accessibilityLabel={a.title} style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
+          <Text style={{ color: SC[a.sev], fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>{SN[a.sev]}</Text>
+          <Text style={{ color: W, fontSize: 13.5, fontWeight: '800', lineHeight: 19, marginTop: 2 }}>{a.title}</Text>
+          <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{a.body}</Text>
+          {open ? <View style={{ marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,.2)' }}>
+            <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>WHAT YOU CAN DO</Text>
+            <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{a.tip}</Text>
+            {a.go === 'today' || a.go === 'planner' ? <Pressable onPress={() => (a.go === 'planner' ? router.push('/planner') : onToday())} style={{ marginTop: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{a.go === 'planner' ? 'Open Daily Planner  ›' : 'Open Today  ›'}</Text></Pressable> : null}
+          </View> : <Text style={{ color: T, fontSize: 11.5, fontWeight: '700', marginTop: 6 }}>Tap for what you can do</Text>}
+        </Pressable>
+      ); })}
+      <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>A guide from your own records, not a diagnosis or medical advice. Worked out on your phone. If you feel unwell, see a doctor.</Text>
     </Glass>
 
     <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>

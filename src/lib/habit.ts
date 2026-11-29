@@ -11,6 +11,7 @@ export type Exp = { id: string; tpl: string; start: string; goal?: number; notes
 export type HeartRead = { id: string; d: string; at: string; bpm?: number; sys?: number; dia?: number };
 export type HData = { heart?: HeartRead[]; hrAuto?: boolean; hrDel?: string[]; cyOn?: boolean; cyRem?: boolean; px?: string[]; rlGoal?: number; rlRem?: string; rlBell?: boolean; meds?: Med[]; exps?: Exp[]; goal: number; days: Record<string, HDay>; kg?: { d: string; v: number }[]; cm?: number; goalKg?: number; age?: number; sex?: 'm' | 'f'; auto?: boolean };
 export const HEMPTY: HData = { goal: 8000, days: {}, kg: [] };
+export const hasAnyDay = (x: HDay) => x.steps > 0 || x.cups > 0 || x.sleep > 0 || x.mood >= 0 || (x.en ?? -1) >= 0;
 export const BLANK: HDay = { mood: -1, cups: 0, sleep: 0, steps: 0 };
 export const GLASS = 250;
 export const MOODS: [string, string][] = [['Awful', '#ff8fab'], ['Low', '#ffc46b'], ['Okay', '#8fe9e2'], ['Good', '#7df0c6'], ['Great', '#7c9cff']];
