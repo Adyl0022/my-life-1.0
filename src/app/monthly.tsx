@@ -14,6 +14,7 @@ import { TOP } from '../lib/layout';
 import { useMonths, useMonthSeen } from '../lib/useMonth';
 import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend } from '../lib/monthSummary';
 import { monthPdf } from '../lib/monthPdf';
+import { useName } from '../lib/store';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
@@ -190,10 +191,10 @@ const Trend = ({ t }: { t: MTrend[] }) => (
 );
 
 function Body({ s }: { s: MSum }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false); const owner = useName();
   const share = async () => {
     if (busy) return; setBusy(true);
-    try { const ok = await monthPdf(s); if (!ok) Alert.alert('Could not share', 'This phone cannot share files right now.'); } catch (e) { Alert.alert('Could not make the PDF', 'Please try again.'); }
+    try { const ok = await monthPdf(s, owner || undefined); if (!ok) Alert.alert('Could not share', 'This phone cannot share files right now.'); } catch (e) { Alert.alert('Could not make the PDF', 'Please try again.'); }
     setBusy(false);
   };
   if (!s.hasData) {
