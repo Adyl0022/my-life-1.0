@@ -7,6 +7,7 @@ import * as Haptics from '../lib/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
+import { AmountField } from '../components/AmountField';
 import { EqPills } from '../components/TabSlide';
 import { SheetFrame, Lab, Sections, BigBtn, chip, dim } from '../components/ColUi';
 import { ScrollView } from 'react-native';
@@ -104,12 +105,12 @@ function AccountForm({ ctx, edit, onClose }: { ctx: Ctx; edit?: Acc; onClose: ()
         {pmsg ? <Err t={pmsg} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Pick a picture and cut out the square you want, then tap CROP at the top right to finish (that button is your phone's own editor). {photoSyncOn() ? "The logo is saved to your account too." : "The logo stays on this phone only and is not saved to your account. The rest of the account is."}</Text>
         <Lab t={liab ? 'HOW MUCH YOU OWE' : 'HOW MUCH IS IN IT'} />
-        <Inp form="acc" need="an amount" zeroOk value={start} onChangeText={setStart} keyboardType="decimal-pad" placeholder={liab ? 'Amount owed in ' + cs() + ' (0 if none)' : 'Balance in ' + cs() + ' (0 if empty)'} />
+        <AmountField form="acc" zeroOk value={start} onChangeText={setStart} label={liab ? 'Amount owed (0 if none)' : 'Balance (0 if empty)'} />
         <Lab t="AS OF" />
         <DateField value={since} onChange={setSince} />
         {!liab ? (<>
           <Lab t="MINIMUM TO KEEP (OPTIONAL)" />
-          <Inp form="acc" need="an amount" zeroOk value={keep} onChangeText={setKeep} keyboardType="decimal-pad" placeholder={'Amount your bank wants left, in ' + cs() + ' (leave empty if none)'} />
+          <AmountField form="acc" zeroOk value={keep} onChangeText={setKeep} label="Amount your bank wants left (leave empty if none)" />
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Many banks need a small amount to stay in the account. It is kept out of the money you can spend, and you will see it as Reserved. Each bank is different, so type the amount your bank asks for. Saved with your account data and synced like your other finance entries.</Text>
         </>) : null}
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{'The balance above is how much it was on this date. Spending, money in and transfers after it change the balance by themselves. Saved with your account data and synced like your other finance entries.'}</Text>
@@ -164,7 +165,8 @@ function MoveSheet({ ctx, mv, onClose }: { ctx: Ctx; mv: MoveMode; onClose: () =
         {mv.mode === 'transfer' && tried && from === to ? <Err t="Pick two different accounts." /> : null}
         {mv.mode === 'transfer' && (() => { const fa = accs.find((a) => a.id === from); if (!fa || !(n > 0) || keepOf(fa) <= 0) return null; const left = balanceOf(fa, data, spends, feeds) - n; return left < keepOf(fa) ? <Text style={{ color: '#ffc46b', fontSize: 12.5, lineHeight: 18, marginTop: 8 }}>{'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.'}</Text> : null; })()}
         <Lab t={mv.mode === 'adjust' ? 'BALANCE NOW' : 'AMOUNT'} />
-        <Inp form="mov" need="an amount" zeroOk={mv.mode === 'adjust'} value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder={mv.mode === 'adjust' ? 'What it should be, in ' + cs() : 'Amount in ' + cs()} />
+        <AmountField form="mov" zeroOk={mv.mode === 'adjust'} value={amt} onChangeText={setAmt} label={mv.mode === 'adjust' ? 'What it should be' : undefined} />
+        {mv.mode === 'transfer' ? (() => { const fa = accs.find((a) => a.id === from); if (!fa) return null; const bal = balanceOf(fa, data, spends, feeds); const av = Math.max(0, bal - keepOf(fa)); const over = n > 0 && n > bal; return <Text style={{ color: over ? '#ffc46b' : dim, fontSize: 12.5, lineHeight: 18, marginTop: 8, textAlign: 'center' }}>{over ? 'Careful: ' + fa.name + ' only has ' + cs() + money(bal) + '.' : 'Available in ' + fa.name + ': ' + cs() + money(av)}</Text>; })() : null}
         {mv.mode === 'adjust' && target ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>{'My Life 1.0 shows ' + cs() + money(cur) + ' now.' + (amt && n >= 0 ? ' This ' + (n - cur >= 0 ? 'adds ' : 'takes off ') + cs() + money(Math.abs(n - cur)) + '.' : '')}</Text> : null}
         <Lab t="DATE" />
         <DateField value={date} onChange={setDate} />
