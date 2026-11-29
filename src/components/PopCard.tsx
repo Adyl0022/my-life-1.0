@@ -12,14 +12,14 @@ const TONE: Record<PopTone, { c: string; g: [string, string]; sym: string; edge:
   info: { c: '#8fe9e2', g: ['#8fe9e2', '#7c9cff'], sym: '?', edge: 'rgba(143,233,226,.38)' },
   ok: { c: '#7df0c6', g: ['#7df0c6', '#5ee7df'], sym: '✓', edge: 'rgba(125,240,198,.42)' },
 };
-export function PopCard({ tone = 'info', sym, badge = true, icon, pad = 22, children, style, inner }: { tone?: PopTone; sym?: string; badge?: boolean; icon?: React.ReactNode; pad?: number; children: React.ReactNode; style?: any; inner?: any }) {
+export function PopCard({ tone = 'info', sym, badge = true, icon, pad = 22, rings, children, style, inner }: { tone?: PopTone; sym?: string; badge?: boolean; icon?: React.ReactNode; pad?: number; rings?: boolean; children: React.ReactNode; style?: any; inner?: any }) {
   const t = TONE[tone];
-  // The glow is made of soft rings drawn behind the card, not an Android shadow: that shadow is always black and showed as a dark smudge under the box.
   return (
-    <View style={[{ flexShrink: 1 }, style]}>
-      <View pointerEvents="none" style={{ position: 'absolute', left: -12, right: -12, top: -12, bottom: -12, borderRadius: 40, backgroundColor: t.c, opacity: 0.05 }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: -6, bottom: -6, borderRadius: 34, backgroundColor: t.c, opacity: 0.09 }} />
-    <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, flexShrink: 1 }}>
+    <View style={[rings ? { flexShrink: 1 } : { borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, shadowColor: t.c, shadowOpacity: 0.28, shadowRadius: 22, shadowOffset: { width: 0, height: 0 }, elevation: 12, flexShrink: 1 }, style]}>
+      {/* rings: the same glow drawn as see-through rings (no Android shadow), for a popup that fades in and out, where the real shadow would flash black */}
+      {rings ? <View pointerEvents="none" style={{ position: 'absolute', left: -12, right: -12, top: -12, bottom: -12, borderRadius: 40, backgroundColor: t.c, opacity: 0.05 }} /> : null}
+      {rings ? <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: -6, bottom: -6, borderRadius: 34, backgroundColor: t.c, opacity: 0.09 }} /> : null}
+      <View style={rings ? { borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, flexShrink: 1 } : { flexShrink: 1 }}>
       <LinearGradient colors={['#2b3180', '#1a2058', '#141a4a']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <LinearGradient colors={[t.c + '47', t.c + '00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 130 }} />
       <View style={[{ padding: pad, paddingTop: badge ? 20 : pad, flexShrink: 1 }, inner]}>
@@ -32,7 +32,7 @@ export function PopCard({ tone = 'info', sym, badge = true, icon, pad = 22, chil
         ) : null}
         {children}
       </View>
-    </View>
+      </View>
     </View>
   );
 }
