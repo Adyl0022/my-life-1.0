@@ -20,7 +20,8 @@ export function MonthCard() {
     a.start(); return () => a.stop();
   }, [isNew]);
   const glow = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0.95] });
-  const tag = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
+  const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+  const ringS = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.2] });
   const sx = sweep.interpolate({ inputRange: [0, 1], outputRange: [-120, W] });
   const title = !s.hasData ? 'Your month in review' : s.partial ? s.name + ' so far' : s.name + ' in review';
   const sub = !s.hasData ? 'Log a few days and your summary will appear here' : 'See how your month went and what to aim for next to keep improving.';
@@ -31,23 +32,23 @@ export function MonthCard() {
           {s.score !== null ? <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{s.score}</Text> : <Text style={{ fontSize: 20 }}>📅</Text>}
         </View>
         <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{title}</Text>
-            {isNew ? (
-              <Animated.View style={{ transform: [{ scale: tag }], borderRadius: 99, overflow: 'hidden', shadowColor: '#ffd27a', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 }}>
-                <LinearGradient colors={['#ffd27a', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 2, paddingHorizontal: 8 }}>
-                  <Text style={{ color: '#2a0a14', fontSize: 9.5, fontWeight: '900', letterSpacing: 1 }}>NEW</Text>
-                </LinearGradient>
-              </Animated.View>
-            ) : null}
-          </View>
+          {isNew ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+              <View style={{ width: 14, height: 14, alignItems: 'center', justifyContent: 'center' }}>
+                <Animated.View style={{ position: 'absolute', width: 14, height: 14, borderRadius: 7, backgroundColor: '#8fe9e2', opacity: ring, transform: [{ scale: ringS }] }} />
+                <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#8fe9e2' }} />
+              </View>
+              <Text style={{ color: '#8fe9e2', fontSize: 9.5, fontWeight: '800', letterSpacing: 1.5 }}>NEW REPORT</Text>
+            </View>
+          ) : null}
+          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{title}</Text>
           <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>{sub}</Text>
         </View>
         <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
       </LinearGradient>
       {isNew ? (
         <>
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 22, borderWidth: 1.6, borderColor: '#ffd27a', opacity: glow }} />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 22, borderWidth: 1.6, borderColor: '#8fe9e2', opacity: glow }} />
           <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 90, transform: [{ translateX: sx }, { skewX: '-20deg' }] }}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
           </Animated.View>
