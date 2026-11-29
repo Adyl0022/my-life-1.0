@@ -2,7 +2,7 @@
   "expo": {
     "name": "My Life 1.0",
     "slug": "my-life",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -19,6 +19,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.adyl0022.mylife",
+      "versionCode": 2,
       "backgroundColor": "#0a0f2c",
       "permissions": [
         "android.permission.health.READ_STEPS",
