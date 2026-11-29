@@ -14,7 +14,7 @@ import { photoSyncOn } from '../lib/sync';
 import { confirmDelete } from '../lib/dialog';
 import { takePhoto } from '../lib/photo';
 import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, type WStore, type WItem, type WStatus } from '../lib/watch';
-import { HistoryView, StatsView } from '../components/WatchViews';
+import { HistoryView, StatsView, WIcon } from '../components/WatchViews';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
 const BG = '#07070b', CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d';
@@ -216,7 +216,7 @@ export default function Screen() {
         <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 12 }}>My library</Text>
         <EqPills tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} />
         {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} />)}</View> : null}
-        {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><Text style={{ fontSize: 30 }}>🎬</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
+        {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
         </View>}
       </ScrollView>
       <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 24, marginTop: -2 }}>‹</Text></View></Pressable>

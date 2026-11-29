@@ -11,6 +11,7 @@ import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path } from 'react-
 import { useRouter, useFocusEffect } from 'expo-router';
 import { photoSyncOn } from '../lib/sync';
 import { W_EMPTY, progressOf, type WStore } from '../lib/watch';
+import { WIcon } from '../components/WatchViews';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { PlannerArt } from '../components/PlannerArt';
@@ -1052,7 +1053,7 @@ export default function Planner() {
               {isToday && photoSyncOn() ? (() => { const wi = ((wst && wst.items) || []).filter((x) => x.status === 'watching').sort((a, b) => (a.updated < b.updated ? 1 : -1)); const w1 = wi[0]; return (
                 <Pressable onPress={() => router.push('/watchlist' as any)} accessibilityLabel="Open Watchlist" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: '#0b0b10', borderWidth: 1, borderColor: 'rgba(255,61,87,.45)' }}>
-                    <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,61,87,.2)' }}><Text style={{ fontSize: 20 }}>🎬</Text></View>
+                    <WIcon kind="movie" size={42} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text>
                       <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, marginTop: 2 }}>{w1 ? 'Continue: ' + w1.title + (progressOf(w1) ? ' · ' + progressOf(w1) : '') : 'Movies and series you follow'}</Text>

@@ -1,10 +1,31 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { monthGrid, dayKey, niceDay, MONTHS, type WLog, type WItem, type WStats } from '../lib/watch';
 
 const CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d', INK2 = 'rgba(255,255,255,.62)';
+
+// Drawn icons for the Watchlist: a television for series and a film strip for movies, on a soft gradient tile.
+export function WIcon({ kind, size = 42, c = '#fff' }: { kind: 'tv' | 'movie'; size?: number; c?: string }) {
+  const g: [string, string] = kind === 'tv' ? ['#2dd4bf', '#3b82f6'] : ['#ff3d57', '#ff8a3d']; const i = Math.round(size * 0.52);
+  return (
+    <LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size * 0.34, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={i} height={i} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+        {kind === 'tv' ? (<>
+          <Rect x={3} y={7} width={18} height={13} rx={3} />
+          <Path d="M8 3l4 3.4L16 3" />
+          <Path d="M10.5 11.2v4.6l4-2.3z" fill={c} />
+        </>) : (<>
+          <Rect x={3} y={4} width={18} height={16} rx={2.5} />
+          <Path d="M7.5 4v16M16.5 4v16M3 9h4.5M3 15h4.5M16.5 9H21M16.5 15H21" />
+        </>)}
+      </Svg>
+    </LinearGradient>
+  );
+}
 const Head = ({ t, s }: { t: string; s?: string }) => <View style={{ marginTop: 24, marginBottom: 12 }}><Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t}</Text>{s ? <Text style={{ color: INK2, fontSize: 12, marginTop: 2 }}>{s}</Text> : null}</View>;
 
 // History: a month calendar with a dot on every day you watched something, and the list under it.
@@ -49,7 +70,7 @@ export function HistoryView({ logs, today }: { logs: WLog[]; today: string }) {
           {!sel ? <Text style={{ color: INK2, fontSize: 12, fontWeight: '700', marginTop: 6, marginBottom: 6 }}>{niceDay(k)}</Text> : null}
           {(days[k] || []).map((l) => (
             <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, backgroundColor: CARD, marginBottom: 8 }}>
-              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: l.kind === 'tv' ? 'rgba(94,231,181,.16)' : 'rgba(255,61,87,.18)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 17 }}>{l.kind === 'tv' ? '📺' : '🎬'}</Text></View>
+              <WIcon kind={l.kind} size={42} />
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>{l.title}</Text><Text style={{ color: INK2, fontSize: 12, marginTop: 1 }}>{l.label}</Text></View>
             </View>
           ))}
