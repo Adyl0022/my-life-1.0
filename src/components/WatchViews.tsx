@@ -8,6 +8,14 @@ import { monthGrid, dayKey, niceDay, MONTHS, type WLog, type WItem, type WStats 
 
 const CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d', INK2 = 'rgba(255,255,255,.62)';
 
+// A drawn play mark for the buttons (the plain play character turns into a coloured emoji box on some phones): a round red-to-orange tile with a soft white triangle, or a white tile with a red triangle on dark buttons.
+export function WPlay({ size = 28, onRed = false }: { size?: number; onRed?: boolean }) {
+  const i = Math.round(size * 0.46);
+  const tri = (c: string) => (<Svg width={i} height={i} viewBox="0 0 24 24"><Path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l10.6-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2z" fill={c} stroke={c} strokeWidth={1.6} strokeLinejoin="round" /></Svg>);
+  if (onRed) return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingLeft: 1.5 }}>{tri('#ff3d57')}</View>;
+  return <LinearGradient colors={['#ff3d57', '#ff8a3d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', paddingLeft: 1.5 }}>{tri('#fff')}</LinearGradient>;
+}
+
 // Drawn icons for the Watchlist: a television for series and a film strip for movies, on a soft gradient tile.
 export function WIcon({ kind, size = 42, c = '#fff' }: { kind: 'tv' | 'movie'; size?: number; c?: string }) {
   const g: [string, string] = kind === 'tv' ? ['#2dd4bf', '#3b82f6'] : ['#ff3d57', '#ff8a3d']; const i = Math.round(size * 0.52);

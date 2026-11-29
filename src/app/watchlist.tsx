@@ -14,7 +14,7 @@ import { photoSyncOn } from '../lib/sync';
 import { confirmDelete } from '../lib/dialog';
 import { takePhoto } from '../lib/photo';
 import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, seasonDone, type WLog, type WStore, type WItem, type WStatus } from '../lib/watch';
-import { HistoryView, StatsView, WIcon } from '../components/WatchViews';
+import { HistoryView, StatsView, WIcon, WPlay } from '../components/WatchViews';
 import { WatchPicker } from '../components/WatchPicker';
 import { SearchField } from '../components/Shine';
 import { searchTmdb, seasonsOf, posterOf, type TmdbHit } from '../lib/tmdb';
@@ -203,10 +203,10 @@ function Hero({ x, top, onOpen, onPlus, onNext, onFinish }: { x: WItem; top: num
         {x.eps ? <View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.2)', marginTop: 12, overflow: 'hidden' }}><View style={{ width: Math.min(100, Math.round((x.episode / x.eps) * 100)) + '%', height: 4, borderRadius: 2, backgroundColor: RED }} /></View> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
           {sd ? <>
-            <Pressable onPress={onNext} accessibilityLabel={'Start season ' + (x.season + 1)} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'▶  Start season ' + (x.season + 1)}</Text></View></Pressable>
+            <Pressable onPress={onNext} accessibilityLabel={'Start season ' + (x.season + 1)} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}><WPlay size={26} /><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'Start season ' + (x.season + 1)}</Text></View></Pressable>
             <Pressable onPress={onFinish} accessibilityLabel="Mark as completed"><View style={{ height: 48, paddingHorizontal: 18, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Finished</Text></View></Pressable>
           </> : <>
-            <Pressable onPress={onPlus} accessibilityLabel={'Watched episode ' + (x.episode + 1) + ' of ' + x.title} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'▶  Watched episode ' + (x.episode + 1)}</Text></View></Pressable>
+            <Pressable onPress={onPlus} accessibilityLabel={'Watched episode ' + (x.episode + 1) + ' of ' + x.title} style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 12, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}><WPlay size={26} /><Text style={{ color: '#0b0b10', fontSize: 15, fontWeight: '800' }}>{'Watched episode ' + (x.episode + 1)}</Text></View></Pressable>
             <Pressable onPress={onOpen} accessibilityLabel="Details"><View style={{ height: 48, paddingHorizontal: 20, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Details</Text></View></Pressable>
           </>}
         </View>

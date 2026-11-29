@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { EqPills } from './TabSlide';
+import { WPlay } from './WatchViews';
 import * as Haptics from '../lib/haptics';
 import { PLATFORMS, type WItem } from '../lib/watch';
 
@@ -54,7 +55,7 @@ export function WatchPicker({ items, poster, onStart, onClose }: { items: WItem[
           </View>
           {!pool.length ? <Text style={{ color: '#ffd593', fontSize: 13, textAlign: 'center', lineHeight: 19, marginTop: 20 }}>{want.length ? 'Nothing matches. Try another type or platform.' : 'Your Want to watch list is empty. Add a few titles first.'}</Text> : null}
           {shown && !spin ? (<>
-            <Pressable buzz onPress={() => onStart(shown)} accessibilityLabel={'Start watching ' + shown.title} style={{ marginTop: 22 }}><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>▶  Start watching</Text></LinearGradient></Pressable>
+            <Pressable buzz onPress={() => onStart(shown)} accessibilityLabel={'Start watching ' + shown.title} style={{ marginTop: 22 }}><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}><WPlay size={28} onRed /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>Start watching</Text></LinearGradient></Pressable>
             <Pressable onPress={pick} accessibilityLabel="Pick again" style={{ marginTop: 10 }}><View style={{ height: 50, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Pick again</Text></View></Pressable>
           </>) : <Pressable buzz onPress={pick} disabled={!pool.length || spin} accessibilityLabel="Pick for me" style={{ marginTop: 22, opacity: !pool.length || spin ? 0.5 : 1 }}><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>{tried ? 'Choosing…' : 'Pick for me'}</Text></LinearGradient></Pressable>}
           <Text style={{ color: INK2, fontSize: 11.5, textAlign: 'center', marginTop: 16 }}>{pool.length + (pool.length === 1 ? ' title' : ' titles') + ' to choose from'}</Text>
