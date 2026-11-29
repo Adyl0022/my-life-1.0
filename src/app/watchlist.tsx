@@ -13,7 +13,8 @@ import { useStored } from '../lib/store';
 import { photoSyncOn } from '../lib/sync';
 import { confirmDelete } from '../lib/dialog';
 import { takePhoto } from '../lib/photo';
-import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, progressOf, wholeNum, yearError, ymd, type WStore, type WItem, type WStatus } from '../lib/watch';
+import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, type WStore, type WItem, type WStatus } from '../lib/watch';
+import { HistoryView, StatsView } from '../components/WatchViews';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
 const BG = '#07070b', CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d';
@@ -178,8 +179,8 @@ function Hero({ x, top, onOpen, onPlus }: { x: WItem; top: number; onOpen: () =>
 export default function Screen() {
   const router = useRouter(); const ins = useSafeAreaInsets();
   const [st, setSt] = useStored<WStore>('ml_watch', W_EMPTY);
-  const items = (st && st.items) || [];
-  const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null);
+  const items = (st && st.items) || []; const hist = (st && st.history) || [];
+  const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null);
   const mine = photoSyncOn(); const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 40 - 24) / 3);
   const count = (k: WStatus) => items.filter((x) => x.status === k).length;
   const list = useMemo(() => {
@@ -188,11 +189,12 @@ export default function Screen() {
   }, [st, tab]);
   const cw = items.filter((x) => x.kind === 'tv' && x.status === 'watching').sort((a, b) => (a.updated < b.updated ? 1 : -1));
   const save = (x: WItem) => {
-    if (x.id) setSt({ ...st, items: items.map((y) => (y.id === x.id ? x : y)) }); else setSt({ ...st, items: [...items, { ...x, id: st.next }], next: st.next + 1 });
+    const id = x.id || st.next; const logs = logsFor(items.find((y) => y.id === x.id), { ...x, id }, id, ymd());
+    if (x.id) setSt({ ...st, items: items.map((y) => (y.id === x.id ? x : y)), history: [...hist, ...logs] }); else setSt({ ...st, items: [...items, { ...x, id }], next: st.next + 1, history: [...hist, ...logs] });
     setF(null);
   };
   const del = () => { if (!f || !f.id) return; confirmDelete(f.title || 'this title', () => { setSt({ ...st, items: items.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this title?', message: 'It will be removed from your Watchlist. This cannot be undone.' }); };
-  const plus = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)) }); };
+  const plus = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
   if (!mine) return <View style={{ flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>Not available</Text><Pressable onPress={() => router.back()} accessibilityLabel="Go back"><Text style={{ color: RED, marginTop: 12, fontSize: 14 }}>Go back</Text></Pressable></View>;
   const empty = ['Nothing here yet.', 'Nothing waiting. Add something you want to watch.', 'Nothing finished yet.', 'Nothing on hold or dropped.'][tab];
   const hero = cw[0]; const rest = cw.slice(1);
@@ -202,6 +204,8 @@ export default function Screen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}>
         {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} /> : <View style={{ height: top + 62 }} />}
         {!hero ? <View style={{ marginTop: -8 }}><Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>Watchlist</Text><Text style={{ color: INK2, fontSize: 13.5, marginTop: 3 }}>Movies and series, in one place</Text></View> : null}
+        <View style={{ marginTop: 18 }}><EqPills tabs={['Library', 'History', 'Stats']} index={page} onChange={setPage} colors={GP} fontSize={13.5} /></View>
+        {page === 1 ? <HistoryView logs={hist} today={ymd()} /> : page === 2 ? <StatsView s={statsOf(items, hist, ymd())} /> : <View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           {[['Watching', count('watching')], ['Want to watch', count('want')], ['Completed', count('done')]].map((a) => <View key={String(a[0])} style={{ flex: 1, paddingVertical: 12, borderRadius: 14, backgroundColor: CARD, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{a[1]}</Text><Text numberOfLines={1} style={{ color: INK2, fontSize: 11, marginTop: 2 }}>{a[0]}</Text></View>)}
         </View>
@@ -213,6 +217,7 @@ export default function Screen() {
         <EqPills tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} />
         {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} />)}</View> : null}
         {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><Text style={{ fontSize: 30 }}>🎬</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
+        </View>}
       </ScrollView>
       <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 24, marginTop: -2 }}>‹</Text></View></Pressable>
       {hero ? <View pointerEvents="none" style={{ position: 'absolute', top: ins.top + 16, left: 0, right: 0, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text></View> : null}
