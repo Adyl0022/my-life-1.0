@@ -164,7 +164,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   body += '<div class="kt"><h1 class="sec"><i>' + num('Recommendations') + '</i>Recommendations</h1><h2 class="sub">Advice</h2>' + items(s.advice, P, '•') + '</div><div class="kt"><h2 class="sub">' + (s.partial ? 'Goals for the rest of the month' : 'Goals for next month') + '</h2>' + tx('These goals are written so the next report can check them against what happens.') + items(s.focus, T, '○') + '</div>';
 
   // ----- Appendix -----
-  body += '<div class="kt"><h1 class="sec"><i>A</i>Appendix: how this report is worked out</h1>'
+  body += '<div class="kt"><h1 class="sec">Appendix A: how this report is worked out</h1>'
     + ul(['Everything here is calculated on your phone from the entries you made. No AI is used and nothing is sent to any server.', 'The overall life score is the average of the scores for each area that has entries: habits (average of water, sleep and steps against your goals), money (savings rate and bills paid) and the planner (tasks and events finished).', 'Percentages compared with the previous month are shown only when the previous month had entries.', 'Patterns are links between things you entered. They show that two things tended to happen together, not that one caused the other.', 'Areas you turned off in My Life 1.0 are left out.'])
     + '<div class="note">This is a personal record. It is not medical, financial or professional advice.</div>' + pdfFooter(name) + '</div>';
 
