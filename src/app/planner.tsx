@@ -132,8 +132,10 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
   );
 };
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
-type STile = { t: string; v: string; sub: string; r: number | null; c: string };
-const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[] }) => {
+type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
+type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
+const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void }) => {
+  const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null);
   const ins = useSafeAreaInsets(); const scrollMax = Math.max(150, Dimensions.get('window').height - ins.top - ins.bottom - 48 - 300);
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (open) { a.setValue(0); Animated.timing(a, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); } }, [open, a]);
@@ -152,17 +154,44 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips }: { open: 
               <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: scrollMax }}>
               {[['YOUR PLAN', plan], ['YOUR BODY', body]].map((g: any) => (g[1].length ? (
                 <View key={g[0]}>
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 8, marginLeft: 2 }}>{g[0]}</Text>
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 8, marginLeft: 2 }}>{g[0] === 'YOUR PLAN' ? 'YOUR PLAN · TAP A BOX TO SEE IT' : g[0]}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                    {g[1].map((x: STile) => (
-                  <View key={x.t} style={{ width: g[1].length === 3 ? '31%' : '48%', flexGrow: 1, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
-                    <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>{x.t.toUpperCase()}</Text>
-                    <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 3 }}>{x.v}</Text>
-                    <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
-                    {x.r != null ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}><View style={{ width: Math.max(4, Math.round(Math.min(x.r, 1) * 100)) + '%', height: 5, borderRadius: 3, backgroundColor: x.c }} /></View> : null}
+                    {g[1].map((x: STile) => {
+                      const tap = !!x.items; const on = pick === x.t;
+                      return (
+                        <Pressable key={x.t} disabled={!tap} onPress={() => { if (on) setPick(null); else { setPick(x.t); setLast(x); } }} accessibilityLabel={tap ? 'Show ' + x.t : x.t} style={{ width: g[1].length === 3 ? '31%' : '48%', flexGrow: 1 }}>
+                          <View style={{ padding: 12, borderRadius: 16, backgroundColor: on ? 'rgba(143,233,226,.14)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.14)' }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>{x.t.toUpperCase()}</Text>
+                              {tap ? <Chevron open={on} size={18} /> : null}
+                            </View>
+                            <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 3 }}>{x.v}</Text>
+                            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
+                            {x.r != null ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}><View style={{ width: Math.max(4, Math.round(Math.min(x.r, 1) * 100)) + '%', height: 5, borderRadius: 3, backgroundColor: x.c }} /></View> : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
                   </View>
-                ))}
-                  </View>
+                  {g[0] === 'YOUR PLAN' ? (
+                    <Expand open={!!pick}>
+                      <View style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)', gap: 2 }}>
+                        <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', marginBottom: 4 }}>{last ? last.t + ' · ' + (last.items || []).length : ''}</Text>
+                        {last && (last.items || []).length ? (last.items || []).map((it) => (
+                          <Pressable key={String(it.id)} onPress={() => onOpenTask(it.task)} accessibilityLabel={'Open ' + it.name}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+                              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: it.done ? '#2dd4bf' : 'rgba(143,233,226,.7)', backgroundColor: it.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{it.done ? <Text style={{ color: '#06241d', fontSize: 11, fontWeight: '900' }}>✓</Text> : null}</View>
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ color: W, fontSize: 13.5, fontWeight: '700', opacity: it.done ? 0.6 : 1, textDecorationLine: it.done ? 'line-through' : 'none' }}>{it.name}</Text>
+                                {it.sub ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>{it.sub}</Text> : null}
+                              </View>
+                              <Chevron dir="right" size={16} />
+                            </View>
+                          </Pressable>
+                        )) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, paddingVertical: 6 }}>Nothing here. That is good.</Text>}
+                      </View>
+                    </Expand>
+                  ) : null}
                 </View>
               ) : null))}
               <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
@@ -693,11 +722,13 @@ export default function Planner() {
   const prTk = dayTk.filter((x) => isP(x.prio)); const prDone = prTk.filter((x) => x.status === 'done').length;
   const lateN = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today).length;
   const carryN = dayLeft.length; const carryPr = dayLeft.filter((x) => isP(x.prio)).length;
+  const lateTk = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today);
+  const itm = (x: Tk): SItem => ({ id: x.id, name: x.name, done: x.status === 'done', sub: x.status === 'done' ? 'Done' : x.due && x.due < today ? 'Due ' + dueText(x.due) : x.time ? time12(x.time) : '', task: x });
   const storyPlan: STile[] = [
-    { t: 'Tasks', v: planned ? dayDone + ' of ' + planned : 'None planned', sub: planned ? (dayDone === planned ? 'All done' : planned - dayDone + ' left') : 'A free day', r: planned ? dayDone / planned : null, c: '#8ea8ff' },
-    { t: 'Priority', v: prTk.length ? prDone + ' of ' + prTk.length : 'None today', sub: prTk.length ? (prDone === prTk.length ? 'All done' : prTk.length - prDone + ' left') : 'No priority tasks', r: prTk.length ? prDone / prTk.length : null, c: '#ff8a6b' },
-    { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d' },
-    { t: 'Late', v: lateN ? String(lateN) : 'Nothing', sub: lateN ? (lateN === 1 ? 'task past its date' : 'tasks past their date') : 'Nothing is late', r: null, c: '#ff6b81' },
+    { t: 'Tasks', v: planned ? dayDone + ' of ' + planned : 'None planned', sub: planned ? (dayDone === planned ? 'All done' : planned - dayDone + ' left') : 'A free day', r: planned ? dayDone / planned : null, c: '#8ea8ff', items: dayTk.map(itm) },
+    { t: 'Priority', v: prTk.length ? prDone + ' of ' + prTk.length : 'None today', sub: prTk.length ? (prDone === prTk.length ? 'All done' : prTk.length - prDone + ' left') : 'No priority tasks', r: prTk.length ? prDone / prTk.length : null, c: '#ff8a6b', items: prTk.map(itm) },
+    { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d', items: dayLeft.map(itm) },
+    { t: 'Late', v: lateN ? String(lateN) : 'Nothing', sub: lateN ? (lateN === 1 ? 'task past its date' : 'tasks past their date') : 'Nothing is late', r: null, c: '#ff6b81', items: lateTk.map(itm) },
   ];
   const sleepTxt = hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'Not logged';
   const storyBody: STile[] = [
@@ -886,7 +917,7 @@ export default function Planner() {
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
               {story ? <Pressable onPress={() => setStoryOpen(true)} accessibilityLabel="Open Today Story" style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Chevron dir="right" /></View></Pressable> : null}
-              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} /> : null}
+              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} /> : null}
               {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them</Text><Chevron dir="right" size={24} color="#8fe9e2" /></View></View></Pressable> : null}
               {shown.filter((x) => !x.leaving)[0] ? (() => { const e = shown.filter((x) => !x.leaving)[0].e; const pp = e.date.split('-'); const added = d.events.some((y) => y.date === e.date && y.name === e.name); return (
                 <><Sec t="Next public holiday" hint="" c="#ffd27d" />
