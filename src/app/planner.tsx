@@ -311,6 +311,7 @@ export default function Planner() {
       <GInp value={edit.name} onChangeText={(v: string) => setEdit({ ...edit, name: v })} placeholder={kind === 'event' ? 'Event name' : 'What needs doing?'} />
       <Lbl t="on" />
       <DateField value={edit.date} onChange={(v) => setEdit({ ...edit, date: v })} style={{ alignSelf: 'stretch' }} />
+      <QuickDays today={today} value={edit.date} onPick={(v) => setEdit({ ...edit, date: v })} />
       {kind === 'task' ? (<>
         <Lbl t="repeat" />
         <Field t={RPT[edit.repeat || 'none']} teal={!!edit.repeat && edit.repeat !== 'none'} label="Repeat" onPress={() => setEdit({ ...edit, repeat: nextRpt(edit.repeat) })} />
