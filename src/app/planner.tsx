@@ -103,8 +103,8 @@ const SwipeRow = ({ onDone, onMove, children }: { onDone: () => void; onMove: ()
 // The Right Now card changes colour with the moment: red for a priority, gold near prayer, orange when something is late, green when all is clear, indigo at night.
 const MOODS: Record<string, { k: string; g: [string, string]; a: string; b: string }> = {
   normal: { k: 'normal', g: ['rgba(45,212,191,.3)', 'rgba(142,168,255,.2)'], a: '#5eead4', b: 'rgba(143,233,226,.4)' },
-  urgent: { k: 'urgent', g: ['rgba(255,95,115,.45)', 'rgba(255,160,107,.22)'], a: '#ff9fb0', b: 'rgba(255,140,150,.65)' },
-  late: { k: 'late', g: ['rgba(255,179,107,.4)', 'rgba(255,107,129,.2)'], a: '#ffc48a', b: 'rgba(255,190,120,.6)' },
+  urgent: { k: 'urgent', g: ['rgba(255,70,95,.58)', 'rgba(255,140,90,.26)'], a: '#ff9fb0', b: 'rgba(255,140,150,.65)' },
+  late: { k: 'late', g: ['rgba(255,170,80,.52)', 'rgba(255,107,129,.24)'], a: '#ffc48a', b: 'rgba(255,190,120,.6)' },
   prayer: { k: 'prayer', g: ['rgba(255,210,125,.42)', 'rgba(94,231,181,.26)'], a: '#ffd27d', b: 'rgba(255,210,125,.65)' },
   clear: { k: 'clear', g: ['rgba(52,211,153,.42)', 'rgba(45,212,191,.2)'], a: '#7df0a0', b: 'rgba(125,240,160,.55)' },
   night: { k: 'night', g: ['rgba(124,156,255,.44)', 'rgba(183,148,255,.3)'], a: '#b8c6ff', b: 'rgba(160,170,255,.6)' },
@@ -444,12 +444,15 @@ export default function Planner() {
   type Sug = { key: string; title: string; body: string; task?: Tk; go?: string };
   const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
   const cands: Sug[] = [];
-  pend.filter((x) => !x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(isP(x.prio) ? 'This is a priority.' : x.note), task: x }));
+  const todayC = (x: Tk) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(isP(x.prio) ? 'This is a priority.' : x.note), task: x });
+  pend.filter((x) => !x.auto && isP(x.prio)).forEach(todayC);
+  late.filter((x) => !x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx('Late since ' + dueText(x.due) + '.'), task: x }));
+  pend.filter((x) => !x.auto && !isP(x.prio)).forEach(todayC);
   pend.filter((x) => x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(autoProg(x.auto || '').t + '.'), go: autoGo(x.auto || ''), task: x }));
   if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.'), go: '/habit' });
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
   const soon = isToday && nextP && toNext <= 15;
-  const mood = soon ? MOODS.prayer : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : late.length ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : MOODS.normal;
+  const mood = soon ? MOODS.prayer : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : MOODS.normal;
   const bodyPct = hx.cups || hx.steps || hx.sleep ? Math.round(((Math.min(hx.cups / cg, 1) + Math.min(hx.steps / sg, 1) + Math.min(hx.sleep / 7, 1)) / 3) * 100) : null;
   const workPct = planned ? Math.round((dayDone / planned) * 100) : null;
   const parts = [bodyPct, workPct].filter((v) => v != null) as number[];
