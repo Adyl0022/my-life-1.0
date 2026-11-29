@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, Easing, PanResponder, LayoutAnimation } from 'react-native';
+import { View, Animated, Easing, PanResponder } from 'react-native';
 import { Pressable } from './Press';
 import { useRouter } from 'expo-router';
 import { Text } from './Txt';
@@ -108,7 +108,7 @@ export function RecordCarousel() {
   const swap = (dir: number) => {
     if (busy.current) return; busy.current = true;
     Animated.parallel([Animated.timing(tx, { toValue: -dir * 24, duration: 200, useNativeDriver: true }), Animated.timing(fade, { toValue: 0, duration: 200, useNativeDriver: true })]).start(() => {
-      LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity')); setSlide((v) => (v + dir + kinds.length) % kinds.length); tx.setValue(dir * 24);
+      setSlide((v) => (v + dir + kinds.length) % kinds.length); tx.setValue(dir * 24);
       Animated.parallel([Animated.timing(tx, { toValue: 0, duration: 300, useNativeDriver: true }), Animated.timing(fade, { toValue: 1, duration: 300, useNativeDriver: true })]).start(() => { busy.current = false; });
     });
   };
@@ -142,27 +142,29 @@ export function RecordCarousel() {
   const go = (p: string) => router.push(p as any);
   return (
     <View style={{ height: CH }}>
-      <Animated.View {...pan.panHandlers} style={{ opacity: fade, transform: [{ translateX: tx }] }}>
+      <Animated.View {...pan.panHandlers}>
+        <Pressable {...hold} onPress={cur === 'tip' ? undefined : () => go(cur === 'doc' ? '/documents' : '/vehicle')}><Glass radius={22} style={{ padding: 14, paddingBottom: 26, height: CH }}>
+        <Animated.View style={{ flex: 1, opacity: fade, transform: [{ translateX: tx }] }}>
         {cur === 'veh' ? (
-          <Pressable {...hold} onPress={() => go('/vehicle')}><Glass radius={22} style={{ padding: 14, paddingBottom: 26, height: CH }}>
+          <>
             <Text style={lab}>MAINTENANCE TASK</Text>
             {jobs.length ? jobs.slice(0, 3).map((j, i) => <Row key={i} l={j.name} sub={j.veh} r={j.text} c={j.lv === 2 ? '#ff6b81' : j.lv === 1 ? '#ffd593' : '#5ee7b5'} />) : (
               <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>No jobs yet</Text><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Add oil change, chain spray or tyre checks and the app tells you when they are due.</Text></View>
             )}
             {jobs.length ? <View style={{ flex: 1 }} /> : null}
             {jobs.length ? <Foot l={lastKm ? (multi && lastVeh ? lastVeh + ' · ' : 'Last reading ') + lastKm.toLocaleString('en-MY') + ' km' : 'No odometer reading yet'} r="Open ›" /> : null}
-          </Glass></Pressable>
+          </>
         ) : cur === 'ren' ? (
-          <Pressable {...hold} onPress={() => go('/vehicle')}><Glass radius={22} style={{ padding: 14, paddingBottom: 26, height: CH }}>
+          <>
             <Text style={lab}>RENEWALS · ROAD TAX, INSURANCE, LICENCE</Text>
             {rens.length ? rens.slice(0, 3).map((x, i) => <Row key={i} l={x.label} sub={x.veh} r={dueText(x.n)} c={tone(x.n)} />) : (
               <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>No dates saved</Text><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Add your road tax, insurance and licence dates. The app reminds you before they end.</Text></View>
             )}
             {rens.length ? <View style={{ flex: 1 }} /> : null}
             {rens.length ? <Foot l={rens[0].n < 0 ? 'Something has expired' : rens[0].n <= 30 ? 'Renew soon' : 'All up to date'} r="Open ›" /> : null}
-          </Glass></Pressable>
+          </>
         ) : cur === 'doc' ? (
-          <Pressable {...hold} onPress={() => go('/documents')}><Glass radius={22} style={{ padding: 14, paddingBottom: 26, height: CH }}>
+          <>
             <Text style={lab}>DOCUMENTS</Text>
             {dsoon.length ? dsoon.slice(0, 3).map((x, i) => <Row key={i} l={x.label} r={dueText(x.n)} c={tone(x.n)} />) : (
               <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -172,15 +174,17 @@ export function RecordCarousel() {
             )}
             {dsoon.length ? <View style={{ flex: 1 }} /> : null}
             {dsoon.length ? <Foot l={dsoon[0].n < 0 ? 'Something has expired' : dsoon[0].n <= 30 ? 'Renew soon' : 'All up to date'} r="Open ›" /> : null}
-          </Glass></Pressable>
+          </>
         ) : (
-          <Pressable {...hold}><Glass radius={22} style={{ padding: 14, paddingBottom: 26, height: CH }}>
+          <>
             <Text style={lab}>TIP OF THE DAY</Text>
             <View style={{ flex: 1, justifyContent: 'center' }}>
               <Text style={{ color: W, fontSize: 18, fontWeight: '800', lineHeight: 25 }}>{tip}</Text>
             </View>
-          </Glass></Pressable>
+          </>
         )}
+        </Animated.View>
+        </Glass></Pressable>
       </Animated.View>
       <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 6 }}>{kinds.map((_k, i) => (<View key={i} style={{ flex: 1, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.2)' }}>{slide === i ? <Animated.View style={{ height: 3, borderRadius: 2, backgroundColor: '#5ee7df', width: prog.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /> : null}</View>))}</View>
     </View>

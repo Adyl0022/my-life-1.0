@@ -19,14 +19,16 @@ export function MonthCard() {
     const a = Animated.loop(Animated.sequence([Animated.timing(sweep, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.delay(2200), Animated.timing(sweep, { toValue: 0, duration: 0, useNativeDriver: true })]));
     a.start(); return () => a.stop();
   }, [isNew]);
-  const glow = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0.95] });
+  const glow = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] });
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const ringS = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.2] });
   const sx = sweep.interpolate({ inputRange: [0, 1], outputRange: [-120, W] });
   const title = !s.hasData ? 'Your month in review' : s.partial ? s.name + ' so far' : s.name + ' in review';
   const sub = !s.hasData ? 'Log a few days and your summary will appear here' : 'See how your month went and what to aim for next to keep improving.';
   return (
-    <Pressable onPress={() => router.push('/monthly' as any)} accessibilityLabel="Open your month in review" style={({ pressed }) => ({ marginBottom: 12, transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', borderTopColor: 'rgba(255,255,255,.4)' })}>
+    <View style={{ marginBottom: 12 }}>
+      {isNew ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, right: 4, top: 4, bottom: 4, borderRadius: 22, backgroundColor: '#243a6e', shadowColor: '#8fe9e2', shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 10, opacity: glow }} /> : null}
+    <Pressable onPress={() => router.push('/monthly' as any)} accessibilityLabel="Open your month in review" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: isNew ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.22)', borderTopColor: isNew ? 'rgba(143,233,226,.9)' : 'rgba(255,255,255,.4)' })}>
       <LinearGradient colors={['rgba(124,156,255,.4)', 'rgba(183,148,255,.3)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
           {s.score !== null ? <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{s.score}</Text> : <Text style={{ fontSize: 20 }}>📅</Text>}
@@ -48,12 +50,13 @@ export function MonthCard() {
       </LinearGradient>
       {isNew ? (
         <>
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 22, borderWidth: 1.6, borderColor: '#8fe9e2', opacity: glow }} />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 22, borderWidth: 0, opacity: 0 }} />
           <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 90, transform: [{ translateX: sx }, { skewX: '-20deg' }] }}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
           </Animated.View>
         </>
       ) : null}
     </Pressable>
+    </View>
   );
 }

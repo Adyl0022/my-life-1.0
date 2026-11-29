@@ -53,8 +53,8 @@ function ScanBeam() {
   const [h, setH] = useState(0);
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(2400)]));
-    const t = setTimeout(() => a.start(), 900); return () => { clearTimeout(t); a.stop(); };
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(9000)]));
+    const t = setTimeout(() => a.start(), 6000); return () => { clearTimeout(t); a.stop(); };
   }, []);
   return (
     <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
@@ -67,13 +67,13 @@ function ScanBeam() {
 }
 // Personal Collection: a few tiny stars that fade in and out one after another.
 function Twinkles() {
-  const spots: [number, number, number, number][] = [[0.22, 0.2, 0, 2600], [0.62, 0.14, 700, 3100], [0.8, 0.46, 1500, 2800], [0.4, 0.62, 2200, 3400], [0.1, 0.5, 900, 3000]];
+  const spots: [number, number, number, number][] = [[0.22, 0.2, 0, 4200], [0.7, 0.3, 2500, 4800], [0.4, 0.62, 5000, 4400]];
   return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 1 }}>{spots.map((s, i) => <Star key={i} x={s[0]} y={s[1]} delay={s[2]} dur={s[3]} />)}</View>;
 }
 function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: number }) {
   const v = useCycle(dur, delay);
   return (
-    <Animated.View style={{ position: 'absolute', left: (x * 100) + '%', top: (y * 100) + '%', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.05, 0.85] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.1] }) }] }}>
+    <Animated.View style={{ position: 'absolute', left: (x * 100) + '%', top: (y * 100) + '%', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.1] }) }] }}>
       <Svg width={10} height={10} viewBox="0 0 24 24"><Path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" fill="#fff" /></Svg>
     </Animated.View>
   );
@@ -82,7 +82,7 @@ function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: 
 function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 0.8)]));
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
     const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
   }, []);
   return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;

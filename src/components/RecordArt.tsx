@@ -38,14 +38,14 @@ for (let q = -6; q <= 6; q++) for (let p = -6; p <= 6; p++) {
 }
 
 // Wave of light: cells are grouped into diagonal bands. One looping value drives every band, and each band lights up when the wave reaches it.
-const PER = 7000, SWEEP = 5200 / PER, W0 = -200, W1 = 1100;
+const PER = 14000, SWEEP = 6000 / PER, W0 = -200, W1 = 1100;
 const dOf = (c: Cell) => (390 - c.x) * 0.45 + c.y * 0.85;
 const toBands = (list: Cell[]) => { const m = new Map<number, Cell[]>(); list.forEach((c) => { const k = Math.floor(dOf(c) / 60); (m.get(k) || m.set(k, []).get(k)!).push(c); }); return [...m.entries()].map(([k, cells]) => ({ dc: k * 60 + 30, cells })); };
 const BOTTOM_BANDS = toBands([...COLD, ...HOT_A, ...HOT_B]), CORNER_BANDS = toBands(CORNER);
 // Gold dust on star corners, in a few groups that twinkle at different speeds.
 const dust = (list: Cell[], groups: number) => {
   const out: { x: number; y: number }[][] = Array.from({ length: groups }, () => []);
-  for (let i = 0; i < groups * 6; i++) { const c = list[Math.floor(rnd() * list.length)], a = (Math.PI / 3) * Math.floor(rnd() * 6); out[i % groups].push({ x: c.x + SZ * Math.cos(a), y: c.y + SZ * Math.sin(a) }); }
+  for (let i = 0; i < groups * 3; i++) { const c = list[Math.floor(rnd() * list.length)], a = (Math.PI / 3) * Math.floor(rnd() * 6); out[i % groups].push({ x: c.x + SZ * Math.cos(a), y: c.y + SZ * Math.sin(a) }); }
   return out;
 };
 const DUST_B = dust([...COLD, ...HOT_A, ...HOT_B], 4), DUST_C = dust(CORNER, 3);
@@ -59,7 +59,7 @@ const star = (pts: { x: number; y: number }[]) => pts.map((p, i) => (
 ));
 const lines = (list: Cell[], hot: boolean) => list.map((c, i) => (
   <React.Fragment key={i}>
-    {hot && <Polygon points={c.poly} fill={GOLD} fillOpacity={0.2 * c.f} />}
+    {hot && <Polygon points={c.poly} fill={GOLD} fillOpacity={0.1 * c.f} />}
     <Path d={c.d} fill="none" stroke={GOLD} strokeWidth={0.5} strokeOpacity={(hot ? 0.5 : 0.75) * c.f} />
   </React.Fragment>
 ));
@@ -68,24 +68,24 @@ const bottomSvg = (list: Cell[], hot: boolean) => (
   <Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{lines(list, hot)}</Svg>
 );
 const cornerSvg = (children: React.ReactNode) => (
-  <Svg width="100%" height={280} viewBox="0 0 390 280" preserveAspectRatio="xMaxYMin slice" style={{ position: 'absolute', right: 0, top: 0 }}>{children}</Svg>
+  <Svg width="100%" height={340} viewBox="0 -60 450 340" preserveAspectRatio="xMaxYMin slice" style={{ position: 'absolute', right: 0, top: 0 }}>{children}</Svg>
 );
 function Band({ t, dc, children }: { t: Animated.Value; dc: number; children: React.ReactNode }) {
   const pk = ((dc - W0) / (W1 - W0)) * SWEEP;
-  const o = t.interpolate({ inputRange: [pk - 0.25, pk - 0.12, pk, pk + 0.12, pk + 0.25], outputRange: [0.42, 0.55, 1, 0.55, 0.42], extrapolate: 'clamp' });
+  const o = t.interpolate({ inputRange: [pk - 0.25, pk - 0.12, pk, pk + 0.12, pk + 0.25], outputRange: [0.5, 0.6, 0.85, 0.6, 0.5], extrapolate: 'clamp' });
   return <Animated.View style={{ ...FILL, opacity: o }}>{children}</Animated.View>;
 }
 // A sparkle group: dark most of the time, then a short flash.
 function Dust({ sec, delay, children }: { sec: number; delay: number; children: React.ReactNode }) {
   const v = useSway(sec, delay);
-  return <Animated.View style={{ ...FILL, opacity: v.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 0, 1] }) }}>{children}</Animated.View>;
+  return <Animated.View style={{ ...FILL, opacity: v.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 0, 0.7] }) }}>{children}</Animated.View>;
 }
 
 export function RecordArt() {
   const { width: W } = useWindowDimensions();
   const t = React.useRef(new Animated.Value(0)).current;
   React.useEffect(() => { const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: PER, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, []);
-  const drift = useSway(12), a = useSway(8), b = useSway(8, 4), corner = useSway(20);
+  const drift = useSway(12), a = useSway(14), b = useSway(14, 7), corner = useSway(20);
   const dy = drift.interpolate({ inputRange: [0, 1], outputRange: [5, -5] });
   const oa = a.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }), ob = b.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
   const rot = corner.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '5deg'] });
@@ -95,11 +95,11 @@ export function RecordArt() {
         {BOTTOM_BANDS.map((bd) => <Band key={bd.dc} t={t} dc={bd.dc}>{bottomSvg(bd.cells, false)}</Band>)}
         <Animated.View style={{ ...FILL, opacity: oa }}>{bottomSvg(HOT_A, true)}</Animated.View>
         <Animated.View style={{ ...FILL, opacity: ob }}>{bottomSvg(HOT_B, true)}</Animated.View>
-        {DUST_B.map((g, i) => <Dust key={i} sec={5 + i * 1.7} delay={i * 1.3}><Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{star(g)}</Svg></Dust>)}
+        {DUST_B.map((g, i) => <Dust key={i} sec={9 + i * 2.3} delay={i * 1.3}><Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{star(g)}</Svg></Dust>)}
       </Animated.View>
-      <Animated.View style={{ position: 'absolute', right: 0, top: 0, width: W, height: 280, transform: [{ translateX: W / 2 }, { translateY: -140 }, { rotate: rot }, { translateX: -W / 2 }, { translateY: 140 }] }}>
+      <Animated.View style={{ position: 'absolute', right: -60, top: -60, width: W + 60, height: 340, transform: [{ translateX: W - (W + 60) / 2 }, { translateY: 60 - 170 }, { rotate: rot }, { translateX: -(W - (W + 60) / 2) }, { translateY: -(60 - 170) }] }}>
         {CORNER_BANDS.map((bd) => <Band key={bd.dc} t={t} dc={bd.dc}>{cornerSvg(lines(bd.cells, false))}</Band>)}
-        {DUST_C.map((g, i) => <Dust key={i} sec={6 + i * 1.9} delay={i * 1.7}>{cornerSvg(star(g))}</Dust>)}
+        {DUST_C.map((g, i) => <Dust key={i} sec={10 + i * 2.5} delay={i * 1.7}>{cornerSvg(star(g))}</Dust>)}
       </Animated.View>
     </View>
   );
