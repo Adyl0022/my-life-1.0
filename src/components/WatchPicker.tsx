@@ -37,7 +37,7 @@ export function WatchPicker({ items, poster, onStart, onClose }: { items: WItem[
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 22, marginTop: -2 }}>‹</Text></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>What to watch?</Text><Text style={{ color: INK2, fontSize: 12 }}>A random pick from your Want to watch list</Text></View>
           </View>
-          <View style={{ marginTop: 18 }}><EqPills tabs={['Anything', 'Movies', 'Series']} index={kind} onChange={(i) => reset(() => setKind(i))} colors={GP} fontSize={13.5} /></View>
+          <View style={{ marginTop: 18 }}><EqPills track="#1a1a24" tabs={['Anything', 'Movies', 'Series']} index={kind} onChange={(i) => reset(() => setKind(i))} colors={GP} fontSize={13.5} /></View>
           {plats.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
             {['', ...plats].map((p) => { const on = plat === p; return <Pressable key={p || 'all'} onPress={() => reset(() => setPlat(p))} accessibilityLabel={p || 'Any platform'}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: on ? 'rgba(255,61,87,.2)' : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: on ? RED : 'rgba(255,255,255,.12)' }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{p || 'Any platform'}</Text></View></Pressable>; })}
           </ScrollView> : null}

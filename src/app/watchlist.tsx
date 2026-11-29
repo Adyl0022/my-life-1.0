@@ -85,7 +85,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
   return (
     <Frame title={f.id ? 'Edit title' : 'Add title'} sub="A movie or a series you follow" onClose={onClose}>
       <Sec><L2 t="TYPE" />
-        <EqPills tabs={['Series', 'Movie']} index={tv ? 0 : 1} onChange={(i) => set({ kind: i === 0 ? 'tv' : 'movie' })} colors={GP} fontSize={13.5} />
+        <EqPills track="#1a1a24" tabs={['Series', 'Movie']} index={tv ? 0 : 1} onChange={(i) => set({ kind: i === 0 ? 'tv' : 'movie' })} colors={GP} fontSize={13.5} />
       </Sec>
       <Sec><L2 t="DETAILS" />
         <Inp value={f.title} onChangeText={(x: string) => set({ title: x })} placeholder="Title, e.g. Planet Earth" maxLength={80} />
@@ -210,7 +210,7 @@ export default function Screen() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}>
         {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} /> : <View style={{ height: top + 62 }} />}
         {!hero ? <View style={{ marginTop: -8 }}><Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>Watchlist</Text><Text style={{ color: INK2, fontSize: 13.5, marginTop: 3 }}>Movies and series, in one place</Text></View> : null}
-        <View style={{ marginTop: 18 }}><EqPills tabs={['Library', 'History', 'Stats']} index={page} onChange={setPage} colors={GP} fontSize={13.5} /></View>
+        <View style={{ marginTop: 18 }}><EqPills track="#1a1a24" tabs={['Library', 'History', 'Stats']} index={page} onChange={setPage} colors={GP} fontSize={13.5} /></View>
         {page === 1 ? <HistoryView logs={hist} today={ymd()} onRemove={removeLog} /> : page === 2 ? <StatsView s={statsOf(items, hist, ymd())} /> : <View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           {[['Watching', count('watching')], ['Want to watch', count('want')], ['Completed', count('done')]].map((a) => <View key={String(a[0])} style={{ flex: 1, paddingVertical: 12, borderRadius: 14, backgroundColor: CARD, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{a[1]}</Text><Text numberOfLines={1} style={{ color: INK2, fontSize: 11, marginTop: 2 }}>{a[0]}</Text></View>)}
@@ -223,7 +223,7 @@ export default function Screen() {
           <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>My library</Text>
           <Pressable onPress={() => setPickOpen(true)} accessibilityLabel="Pick something to watch"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,61,87,.16)', borderWidth: 1, borderColor: 'rgba(255,61,87,.55)' }}><Text style={{ color: RED, fontSize: 14, fontWeight: '900' }}>?</Text><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>What to watch?</Text></View></Pressable>
         </View>
-        <EqPills tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} />
+        <EqPills track="#1a1a24" tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} />
         {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} />)}</View> : null}
         {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
         </View>}

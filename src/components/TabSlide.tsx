@@ -61,10 +61,10 @@ export function SlidePills({ tabs, index, onChange, colors, textOn = '#fff', tex
 }
 
 /** Equal-width tabs that fill the row, with one pill that glides to the tab you press, and a light vibration. */
-export function EqPills({ tabs, index, onChange, colors, textOn = '#fff', fontSize = 12.5, width }: { tabs: string[]; index: number; onChange: (i: number) => void; colors: [string, string]; textOn?: string; fontSize?: number; width?: number }) {
+export function EqPills({ tabs, index, onChange, colors, textOn = '#fff', fontSize = 12.5, width, track }: { tabs: string[]; index: number; onChange: (i: number) => void; colors: [string, string]; textOn?: string; fontSize?: number; width?: number; track?: string }) {
   const pill = useTabPill(index, tabs.length, colors, 3);
   return (
-    <View onLayout={pill.onLayout} style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)', width: width || undefined }}>
+    <View onLayout={pill.onLayout} style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: track || 'rgba(0,0,0,.28)', width: width || undefined, ...(track ? { borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' } : {}) }}>
       {pill.indicator}
       {tabs.map((t, i) => (
         <Pressable key={t} onPress={() => { if (i === index) return; if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onChange(i); }} accessibilityLabel={t} style={{ flex: 1 }}>
