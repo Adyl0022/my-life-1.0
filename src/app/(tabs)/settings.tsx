@@ -141,7 +141,12 @@ function Doc({ title, secs, onClose }: { title: string; secs: Sec[]; onClose: ()
     <Overlay onClose={onClose}>
       <PopCard tone="info" sym="i" style={{ maxHeight: '82%' }}>
         <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 18 }}>{title}</Text>
-        <ScrollView>{secs.map((s) => (<View key={s.h} style={{ marginBottom: 16 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{s.h}</Text><Text style={{ color: '#fff', fontSize: 13.5, lineHeight: 20, marginTop: 3 }}>{s.p}</Text></View>))}</ScrollView>
+        <ScrollView>{secs.map((s) => s.h.indexOf('Version ') === 0 ? (
+          <View key={s.h} style={{ marginTop: 6, marginBottom: 14, padding: 14, borderRadius: 18, borderWidth: 1.2, borderColor: 'rgba(143,233,226,.55)', backgroundColor: 'rgba(143,233,226,.1)' }}>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{s.h}</Text>
+            <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, lineHeight: 20, marginTop: 4 }}>{s.p}</Text>
+          </View>
+        ) : (<View key={s.h} style={{ marginBottom: 16 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{s.h}</Text><Text style={{ color: '#fff', fontSize: 13.5, lineHeight: 20, marginTop: 3 }}>{s.p}</Text></View>))}</ScrollView>
         <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Close" onPress={onClose} /></View>
       </PopCard>
     </Overlay>

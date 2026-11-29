@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing, PanResponder } from 'react-native';
+import { View, ScrollView, Animated, Easing, PanResponder, TextInput } from 'react-native';
 import { PopCard } from '../components/PopCard';
 import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';
@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { PlannerArt } from '../components/PlannerArt';
+import { GlowField } from '../components/Shine';
 import { Inp, DateField, TimeField, time12, pickDate, Pill, SBtn, Sheet, Toast, todayStr, W, GP } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
@@ -117,12 +118,16 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
   useEffect(() => { const d2 = mood.k === 'urgent' ? 1300 : 2600; const l = Animated.loop(Animated.sequence([Animated.timing(br, { toValue: 1, duration: d2, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(br, { toValue: 0, duration: d2, easing: Easing.inOut(Easing.quad), useNativeDriver: true })])); l.start(); return () => l.stop(); }, [mood.k]);
   const fill = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
   return (
-    <View style={{ marginTop: 10, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: cur.b, backgroundColor: '#1b2360', padding: 16, shadowColor: cur.a, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+    <View style={{ marginTop: 10 }}>
+    <AC pointerEvents="none" style={{ position: 'absolute', left: -10, right: -10, top: -10, bottom: -10, borderRadius: 36, backgroundColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.02, 0.09] }) }} />
+    <AC pointerEvents="none" style={{ position: 'absolute', left: -5, right: -5, top: -5, bottom: -5, borderRadius: 31, backgroundColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.04, 0.17] }) }} />
+    <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: cur.b, backgroundColor: '#1b2360', padding: 16 }}>
       <LinearGradient colors={prev.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={fill} />
       <AC pointerEvents="none" style={[fill, { opacity: f }]}><LinearGradient colors={cur.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /></AC>
       <AC pointerEvents="none" style={[fill, { backgroundColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.02, 0.3] }) }]} />
-      <AC pointerEvents="none" style={[fill, { borderRadius: 26, borderWidth: 2.5, borderColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.95] }) }]} />
+      <AC pointerEvents="none" style={[fill, { borderRadius: 26, borderWidth: 1.2, borderColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0.9] }) }]} />
       {children}
+    </View>
     </View>
   );
 };
@@ -255,7 +260,7 @@ export default function Planner() {
   const [stepIn, setStepIn] = useState('');
   const slide = useTabSlide(tab === 'today' ? 0 : tab === 'tasks' ? 2 + cat : 100);
   const [sel, setSel] = useState(todayStr());
-  const [qa, setQa] = useState('');
+  const [qa, setQa] = useState(''); const [qf, setQf] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [fold, setFold] = useState(false);
   const [addingCat, setAddingCat] = useState(false); const [catIn, setCatIn] = useState('');
@@ -634,7 +639,17 @@ export default function Planner() {
   const moveTo = (x: Tk, due: string) => { setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, due } : y)) }); setMoveFor(null); say('Moved to ' + (due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : dueText(due))); };
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
-      <Inp value={qa} onChangeText={setQa} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow"'} style={{ borderRadius: 999, paddingHorizontal: 18 }} />
+      <GlowField focused={qf} radius={999} soft>
+        <TextInput value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow"'} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
+        {qa.trim() ? (
+          <Pressable buzz onPress={quickAdd} accessibilityLabel="Add" hitSlop={6}>
+            <LinearGradient colors={['#5eead4', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }}>
+              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#06241d" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
+              <Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>Add</Text>
+            </LinearGradient>
+          </Pressable>
+        ) : null}
+      </GlowField>
     </View>
   );
 
@@ -688,17 +703,17 @@ export default function Planner() {
                   ) : null}
                 </RightNow>
               ) : null}
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 22, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
+              <View style={{ marginTop: 22, flexDirection: 'row', gap: 6 }}>
                 {wk.map((ds) => {
                   const pd = parseD(ds); const on = ds === sel; const has = d.events.some((e) => e.date === ds) || d.tasks.some((t) => t.due === ds && t.status !== 'done');
                   return (
-                    <Pressable key={ds} onPress={() => setSel(ds)} accessibilityLabel={DAYN[pd.getDay()] + ' ' + pd.getDate()}>
-                      {on ? <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 46, paddingVertical: 9, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 10.5 }}>{DAYN[pd.getDay()].slice(0, 3)}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{pd.getDate()}</Text><View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: has ? '#ffd27d' : 'transparent' }} /></LinearGradient>
-                        : <View style={{ width: 46, paddingVertical: 9, borderRadius: 16, alignItems: 'center', backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>{DAYN[pd.getDay()].slice(0, 3)}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{pd.getDate()}</Text><View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: has ? '#ffd27d' : 'transparent' }} /></View>}
+                    <Pressable key={ds} style={{ flex: 1 }} onPress={() => setSel(ds)} accessibilityLabel={DAYN[pd.getDay()] + ' ' + pd.getDate()}>
+                      {on ? <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: '100%', paddingVertical: 9, borderRadius: 16, alignItems: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 10.5 }}>{DAYN[pd.getDay()].slice(0, 3)}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{pd.getDate()}</Text><View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: has ? '#ffd27d' : 'transparent' }} /></LinearGradient>
+                        : <View style={{ width: '100%', paddingVertical: 9, borderRadius: 16, alignItems: 'center', backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>{DAYN[pd.getDay()].slice(0, 3)}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{pd.getDate()}</Text><View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: has ? '#ffd27d' : 'transparent' }} /></View>}
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
               {quickBar()}
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                 <Pressable onPress={() => router.push('/notes' as any)} accessibilityLabel="Notes and Reminders" style={{ flex: 1 }}><Glass radius={20} style={{ padding: 9, flexDirection: 'row', alignItems: 'center', gap: 10 }}><LinearGradient colors={['rgba(255,149,0,.45)', 'rgba(255,31,90,.35)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center' }}><Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 3h10l4 4v14H5z" /><Path d="M14 3v5h5M8 13h8M8 17h5" /></Svg></LinearGradient><Text numberOfLines={2} style={{ flex: 1, color: W, fontSize: 12.5, fontWeight: '800' }}>Notes &amp; Reminders</Text></Glass></Pressable>
