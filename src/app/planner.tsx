@@ -160,7 +160,7 @@ const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) =>
 const DayRing = ({ body, work, score, onPress }: { body: number | null; work: number | null; score: number | null; onPress: () => void }) => {
   const C1 = 2 * Math.PI * 52, C2 = 2 * Math.PI * 36;
   return (
-    <Pressable onPress={onPress} accessibilityLabel="Why this score" style={{ alignItems: 'center' }}>
+    <Pressable onPress={onPress} accessibilityLabel="Score breakdown" style={{ alignItems: 'center' }}>
       <View style={{ width: 84, height: 84 }}>
         <Svg width={84} height={84} viewBox="0 0 120 120">
           <Circle cx={60} cy={60} r={52} stroke="rgba(255,255,255,.13)" strokeWidth={11} fill="none" />
@@ -170,7 +170,7 @@ const DayRing = ({ body, work, score, onPress }: { body: number | null; work: nu
         </Svg>
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : score}</Text></View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5 }}>Tap for why</Text><Chevron dir="right" size={16} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5 }}>Score breakdown</Text><Chevron dir="right" size={16} /></View>
     </Pressable>
   );
 };
