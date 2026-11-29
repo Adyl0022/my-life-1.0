@@ -795,11 +795,13 @@ export default function Planner() {
   for (let k = 0; k >= -6; k--) { const z = getDay(hd, k); if (/^\d{1,2}:\d{2}$/.test(z.wake || '')) { wk0 = +(z.wake as string).split(':')[0] * 60 + +(z.wake as string).split(':')[1]; if (/^\d{1,2}:\d{2}$/.test(z.bed || '')) bd0 = +(z.bed as string).split(':')[0] * 60 + +(z.bed as string).split(':')[1]; break; } }
   let bed = wk0 + 16 * 60;
   if (bd0 >= 0) { let b = bd0; while (b < wk0 + 10 * 60) b += 1440; if (b <= wk0 + 20 * 60) bed = b; }
+  // Shift work: when your bedtime is after midnight (or you sleep in the morning), the early hours still belong to the day you woke up in. nowA counts on past midnight so wind down and the tips stay in order.
+  const nowA = nowM < wk0 && nowM + 1440 <= bed + 120 ? nowM + 1440 : nowM;
   // Right Now: scores everything that could be done next and picks the best for this moment.
   type Sug = { key: string; title: string; body: string; task?: Tk; ev?: Ev; go?: string; score: number; kind?: 'soon' | 'wind'; med?: { id: string; name: string; dose: string; time: string }; medLate?: boolean };
   const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
   const tmin = (z: { time?: string }) => (z.time ? +z.time.slice(0, 2) * 60 + +z.time.slice(3) : null);
-  const tired = hx.sleep > 0 && hx.sleep < 6; const lateNight = nowM >= 21 * 60 + 30;
+  const tired = hx.sleep > 0 && hx.sleep < 6; const lateNight = nowA >= bed - 90;
   const gapShort = !!nextP && toNext < 30; const gapLong = !nextP || toNext >= 60;
   const cands: Sug[] = [];
   if (isToday) {
@@ -810,7 +812,7 @@ export default function Planner() {
     // 2. Payments and documents due today.
     dueToday.forEach((a) => cands.push({ key: a.key, title: a.tag === 'Payment' ? 'Pay ' + a.name : a.name + ' expires today', body: a.sub + ' is due today.', go: a.go, score: 90 }));
     // 3. Winding down before bed.
-    if (nowM >= bed - 60 && nowM <= bed + 120) cands.push({ key: 'wind', title: 'Wind down for sleep', body: 'Dim the lights and lower the screen brightness. Aim for 7 hours or more.', score: 88, kind: 'wind' });
+    if (nowA >= bed - 60 && nowA <= bed + 120) cands.push({ key: 'wind', title: 'Wind down for sleep', body: 'Dim the lights and lower the screen brightness. Aim for 7 hours or more.', score: 88, kind: 'wind' });
     // 4. Tasks, late ones, events with no time.
     pend.filter((x) => !tmin(x)).forEach((x) => {
       const pr = isP(x.prio); const od = !!x.due && x.due < today; const stp = (x.steps || []).length;
@@ -823,10 +825,10 @@ export default function Planner() {
     late.filter((x) => !x.auto && !pend.some((p) => p.id === x.id)).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx('Late since ' + dueText(x.due) + '.'), task: x, score: 75 }));
     dayEv.filter((x) => !x.done && !x.time).forEach((x) => cands.push({ key: 'e' + x.id, title: x.name, body: ctx('This event is today.'), ev: x, score: 60 }));
     // 5. Body: water on pace, steps behind, spending not logged.
-    const dayFrac = Math.max(0, Math.min(1, (nowM - wk0) / (bed - wk0 || 1)));
-    if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.') + (hx.cups < cg * dayFrac - 1 ? ' You are behind for this time of day.' : ''), go: '/habit', score: hx.cups < cg * dayFrac - 1 ? 66 : 38 });
-    if (!pend.some((x) => x.auto === 'steps') && sg - hx.steps > 500 && nowM >= wk0 + 480 && hx.steps < sg * dayFrac * 0.8) cands.push({ key: 'steps', title: 'Take a walk', body: ctx((sg - hx.steps).toLocaleString() + ' steps to your goal. A short walk helps.'), go: '/habit', score: 55 });
-    if (hid.on('finance') && spentToday.length === 0 && nowM >= 20 * 60) cands.push({ key: 'spend', title: 'Log today\'s spending', body: 'Nothing logged yet today. It takes under a minute.', go: '/finance', score: 52 });
+    const dayFrac = Math.max(0, Math.min(1, (nowA - wk0) / (bed - wk0 || 1)));
+    if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowA >= wk0 + 60 && nowA < bed - 60) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.') + (hx.cups < cg * dayFrac - 1 ? ' You are behind for this time of day.' : ''), go: '/habit', score: hx.cups < cg * dayFrac - 1 ? 66 : 38 });
+    if (!pend.some((x) => x.auto === 'steps') && sg - hx.steps > 500 && nowA >= wk0 + 480 && hx.steps < sg * dayFrac * 0.8) cands.push({ key: 'steps', title: 'Take a walk', body: ctx((sg - hx.steps).toLocaleString() + ' steps to your goal. A short walk helps.'), go: '/habit', score: 55 });
+    if (hid.on('finance') && spentToday.length === 0 && nowA >= bed - 180) cands.push({ key: 'spend', title: 'Log today\'s spending', body: 'Nothing logged yet today. It takes under a minute.', go: '/finance', score: 52 });
     cands.sort((a, b) => b.score - a.score);
   }
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
@@ -866,7 +868,7 @@ export default function Planner() {
     ];
     const busy = [...dayEv, ...dayTk].filter((x: any) => x.time && !(x.done || x.status === 'done')).map((x: any) => +x.time.slice(0, 2) * 60 + +x.time.slice(3));
     const hidden = new Set(tipSt.hide.filter((h) => h.slice(0, 10) === today).map((h) => h.slice(11)));
-    const fut = tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowM && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
+    const fut = tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowA && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
     // The tips are spread over the day (blocks of 4 hours from when you wake up), at most two a block, the most useful first. The sleep tips are always kept.
     const PR: Record<string, number> = { wnd: 100, phn: 100, slp: 100, stp: 80, pln: 75, wtr: 70, wt2: 70, spd: 60, exr: 55, wake: 50, din: 50, caf: 45, lun: 45, brk: 40, wlk: 40, mov: 35 };
     const per: Record<number, number> = {}; const keepT = new Set<string>();
@@ -889,7 +891,7 @@ export default function Planner() {
   const view: TI[] = [...headShow, ...bodyShow];
   const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
-  const story = isToday && nowD.getHours() >= 20 ? [dayDone + (dayDone === 1 ? ' task' : ' tasks') + ' done', spentToday.length ? rg.cur + ' ' + spentAmt.toFixed(2) + ' spent' : '', hx.steps ? hx.steps.toLocaleString() + ' steps' : '', hx.sleep ? 'slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', hx.cups ? hx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
+  const story = isToday && bed - 180 < 1440 && nowM >= bed - 180 ? [dayDone + (dayDone === 1 ? ' task' : ' tasks') + ' done', spentToday.length ? rg.cur + ' ' + spentAmt.toFixed(2) + ' spent' : '', hx.steps ? hx.steps.toLocaleString() + ' steps' : '', hx.sleep ? 'slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', hx.cups ? hx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
   const prTk = dayTk.filter((x) => isP(x.prio)); const prDone = prTk.filter((x) => x.status === 'done').length;
   const lateN = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today).length;
   const carryN = dayLeft.length; const carryPr = dayLeft.filter((x) => isP(x.prio)).length;
