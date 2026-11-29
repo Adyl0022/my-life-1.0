@@ -1051,8 +1051,8 @@ export default function Planner() {
               {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
               {isToday && photoSyncOn() ? (() => { const wi = ((wst && wst.items) || []).filter((x) => x.status === 'watching').sort((a, b) => (a.updated < b.updated ? 1 : -1)); const w1 = wi[0]; return (
                 <Pressable onPress={() => router.push('/watchlist' as any)} accessibilityLabel="Open Watchlist" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.17)' }}>
-                    <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(183,148,255,.22)' }}><Text style={{ fontSize: 20 }}>🎬</Text></View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: '#0b0b10', borderWidth: 1, borderColor: 'rgba(255,61,87,.45)' }}>
+                    <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,61,87,.2)' }}><Text style={{ fontSize: 20 }}>🎬</Text></View>
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text>
                       <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, marginTop: 2 }}>{w1 ? 'Continue: ' + w1.title + (progressOf(w1) ? ' · ' + progressOf(w1) : '') : 'Movies and series you follow'}</Text>
