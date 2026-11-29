@@ -63,20 +63,37 @@ const Bar = ({ l, left, p, c, over }: { l: string; left: string; p: number; c: s
 const Delta = ({ d, good }: { d?: number | null; good?: boolean }) => (d !== undefined && d !== null && d !== 0
   ? <View style={{ alignSelf: 'flex-start', marginTop: 5, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 99, backgroundColor: good ? 'rgba(125,240,198,.16)' : 'rgba(255,143,171,.16)' }}><Text style={{ color: good ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + '%'}</Text></View> : null);
 // The score as a ring that fills up.
+const AnimCircle = Animated.createAnimatedComponent(Circle);
+// The score ring draws itself, the number counts up, a bright dot rides the tip, and a soft glow breathes behind it. Tap it to play again.
 const Ring = ({ score }: { score: number }) => {
-  const R = 44, C = 2 * Math.PI * R;
+  const R = 44, C = 2 * Math.PI * R; const sc = Math.max(0, Math.min(100, score));
+  const p = React.useRef(new Animated.Value(0)).current; const br = React.useRef(new Animated.Value(0)).current; const sp = React.useRef(new Animated.Value(0)).current;
+  const [n, setN] = useState(0);
+  const play = () => { p.setValue(0); sp.setValue(0); Animated.parallel([Animated.timing(p, { toValue: 1, duration: 1700, easing: Easing.out(Easing.cubic), useNativeDriver: false }), Animated.sequence([Animated.delay(1500), Animated.timing(sp, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true })])]).start(); };
+  useEffect(() => { const id = p.addListener(({ value }) => setN(Math.round(sc * value))); play(); return () => p.removeListener(id); }, [sc]);
+  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(br, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(br, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.quad), useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
+  const off = p.interpolate({ inputRange: [0, 1], outputRange: [C, C * (1 - sc / 100)] });
+  const rot = p.interpolate({ inputRange: [0, 1], outputRange: ['0deg', (sc * 3.6) + 'deg'] });
   return (
-    <View style={{ width: 104, height: 104 }}>
-      <Svg width={104} height={104} viewBox="0 0 104 104">
-        <Defs><SvgGrad id="rg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8fe9e2" /><Stop offset="1" stopColor="#7c9cff" /></SvgGrad></Defs>
-        <Circle cx={52} cy={52} r={R} fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)" strokeWidth={9} />
-        <Circle cx={52} cy={52} r={R} fill="none" stroke="url(#rg)" strokeWidth={9} strokeLinecap="round" strokeDasharray={[(C * Math.max(0, Math.min(100, score))) / 100, C]} transform="rotate(-90 52 52)" />
-      </Svg>
-      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800', lineHeight: 36 }}>{score}</Text>
-        <Text style={{ color: DIM, fontSize: 10 }}>out of 100</Text>
+    <Pressable onPress={play} accessibilityLabel={'Score ' + sc + ' out of 100. Tap to play again'} fx={false}>
+      <View style={{ width: 104, height: 104 }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -6, top: -6, width: 116, height: 116, borderRadius: 58, backgroundColor: '#8fe9e2', opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.04, 0.2] }), transform: [{ scale: br.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.07] }) }] }} />
+        <Svg width={104} height={104} viewBox="0 0 104 104">
+          <Defs><SvgGrad id="rg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8fe9e2" /><Stop offset="1" stopColor="#7c9cff" /></SvgGrad></Defs>
+          <Circle cx={52} cy={52} r={R} fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)" strokeWidth={9} />
+          {Array.from({ length: 40 }, (_, k) => { const a = (k / 40) * Math.PI * 2; return <Path key={k} d={'M' + (52 + Math.sin(a) * 36.5).toFixed(2) + ' ' + (52 - Math.cos(a) * 36.5).toFixed(2) + 'L' + (52 + Math.sin(a) * 34).toFixed(2) + ' ' + (52 - Math.cos(a) * 34).toFixed(2)} stroke="rgba(255,255,255,.22)" strokeWidth={1} strokeLinecap="round" />; })}
+          <AnimCircle cx={52} cy={52} r={R} fill="none" stroke="url(#rg)" strokeWidth={9} strokeLinecap="round" strokeDasharray={[C, C]} strokeDashoffset={off as any} transform="rotate(-90 52 52)" />
+        </Svg>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 104, height: 104, transform: [{ rotate: rot }] }}>
+          <View style={{ position: 'absolute', left: 46, top: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', shadowColor: '#8fe9e2', shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 4 }} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 104, height: 104, borderRadius: 52, borderWidth: 2, borderColor: '#fff', opacity: sp.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.7, 0] }), transform: [{ scale: sp.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.22] }) }] }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800', lineHeight: 36 }}>{n}</Text>
+          <Text style={{ color: DIM, fontSize: 10 }}>out of 100</Text>
+        </View>
       </View>
-    </View>
+    </Pressable>
   );
 };
 // One thin bar for every day of the month: tall = a busy day, a dot = nothing logged.
