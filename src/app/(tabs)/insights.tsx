@@ -149,6 +149,7 @@ export default function Insights() {
               ))}
             </View>
           ) : null}
+          <MonthCard />
           <View style={{ gap: 10 }}>
             {shown.length === 0 && (
               <Glass radius={22} style={{ paddingVertical: 16, paddingHorizontal: 16 }}>
@@ -182,7 +183,6 @@ export default function Insights() {
             )}
           </View>
 
-          <MonthCard />
 
           {parts.length > 1 && (
             <Rise i={4}>
