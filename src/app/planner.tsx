@@ -182,7 +182,7 @@ const StoryCard = ({ score, chips, onPress }: { score: number | null; chips: { l
 };
 // The Watchlist card on the Today tab (owner only): same size as the Today Story card. Bold and colourful: a pink, orange and violet mix, a giant faint "E4" that follows the title you are on (the first letter for a movie), a play button with the progress ring around it, and glass tiles.
 const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: string; v: string }[]; onPress: () => void }) => {
-  const [w, setW] = useState(360);
+  const [w, setW] = useState(360); const [hh, setHh] = useState(175);
   const dr = useRef(new Animated.Value(0)).current; const hl = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const ease = Easing.inOut(Easing.sin);
@@ -198,17 +198,17 @@ const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: 
   const mfs = mark.length >= 3 ? 96 : 140;
   return (
     <Pressable onPress={onPress} accessibilityLabel="Open Watchlist" style={{ marginTop: 12 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: 'rgba(255,255,255,.16)', backgroundColor: '#0d0818', padding: 16 }}>
-        <LinearGradient colors={['#1a0a22', '#0d0a24', '#07101f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <AC pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: 175, transform: [{ translateX: dr.interpolate({ inputRange: [0, 1], outputRange: [0, 26] }) }] }}>
-          <Svg width={w + 26} height={175} style={{ position: 'absolute', left: -26, top: 0 }}>
+      <View onLayout={(e) => { setW(e.nativeEvent.layout.width); setHh(e.nativeEvent.layout.height); }} style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: 'rgba(255,255,255,.16)', backgroundColor: '#0d0818', padding: 16 }}>
+        <LinearGradient colors={['#1a0a22', '#0f0b2a', '#0a1430']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <AC pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: hh, transform: [{ translateX: dr.interpolate({ inputRange: [0, 1], outputRange: [0, 26] }) }] }}>
+          <Svg width={w + 26} height={hh} style={{ position: 'absolute', left: -26, top: 0 }}>
             <Defs>
               <RadialGradient id="wb1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#6a3dff" stopOpacity="0.6" /><Stop offset="1" stopColor="#6a3dff" stopOpacity="0" /></RadialGradient>
               <RadialGradient id="wb2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#14b8c4" stopOpacity="0.34" /><Stop offset="1" stopColor="#14b8c4" stopOpacity="0" /></RadialGradient>
               <RadialGradient id="wb3" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#ff2e5b" stopOpacity="0.55" /><Stop offset="1" stopColor="#ff2e5b" stopOpacity="0" /></RadialGradient>
             </Defs>
-            <Circle cx={w * 0.95} cy={175} r={150} fill="url(#wb1)" />
-            <Circle cx={w * 0.12} cy={190} r={120} fill="url(#wb2)" />
+            <Circle cx={w * 0.95} cy={hh} r={150} fill="url(#wb1)" />
+            <Circle cx={w * 0.12} cy={hh + 15} r={120} fill="url(#wb2)" />
             <Circle cx={w * 0.62} cy={-10} r={110} fill="url(#wb3)" />
           </Svg>
         </AC>
@@ -236,7 +236,7 @@ const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: 
           {chips.map((c) => (
             <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.11)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{c.v}</Text>
-              <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
             </View>
           ))}
         </View>
