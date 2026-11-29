@@ -37,7 +37,7 @@ for (let q = -6; q <= 6; q++) for (let p = -6; p <= 6; p++) {
 }
 
 // Wave of light: cells are grouped into diagonal bands. One looping value drives every band, and each band lights up when the wave reaches it.
-const PER = 14000, SWEEP = 6000 / PER, W0 = -200, W1 = 1100;
+const PER = 12000, SWEEP = 9000 / PER, W0 = -200, W1 = 1100;
 const dOf = (c: Cell) => (390 - c.x) * 0.45 + c.y * 0.85;
 const toBands = (list: Cell[]) => { const m = new Map<number, Cell[]>(); list.forEach((c) => { const k = Math.floor(dOf(c) / 60); (m.get(k) || m.set(k, []).get(k)!).push(c); }); return [...m.entries()].map(([k, cells]) => ({ dc: k * 60 + 30, cells })); };
 const BOTTOM_BANDS = toBands([...COLD, ...HOT_A, ...HOT_B]), CORNER_BANDS = toBands(CORNER);
@@ -71,7 +71,7 @@ const cornerSvg = (children: React.ReactNode) => (
 );
 function Band({ t, dc, children }: { t: Animated.Value; dc: number; children: React.ReactNode }) {
   const pk = ((dc - W0) / (W1 - W0)) * SWEEP;
-  const o = t.interpolate({ inputRange: [pk - 0.06, pk - 0.025, pk, pk + 0.025, pk + 0.06], outputRange: [0.55, 0.7, 1, 0.7, 0.55], extrapolate: 'clamp' });
+  const o = t.interpolate({ inputRange: [pk - 0.12, pk - 0.05, pk, pk + 0.05, pk + 0.12], outputRange: [0.55, 0.7, 1, 0.7, 0.55], extrapolate: 'clamp' });
   return <Animated.View style={{ ...FILL, opacity: o }}>{children}</Animated.View>;
 }
 // A sparkle group: dark most of the time, then a short flash.
