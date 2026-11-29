@@ -977,7 +977,27 @@ export default function Planner() {
                 ) : null}
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              {story ? <Pressable onPress={() => setStoryOpen(true)} accessibilityLabel="Open Today Story" style={{ marginTop: 10 }}><Glass radius={18} style={{ padding: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Chevron dir="right" /></Glass></Pressable> : null}
+              {story ? <Pressable onPress={() => setStoryOpen(true)} accessibilityLabel="Open Today Story" style={{ marginTop: 12 }}>
+                <Glass radius={24} style={{ padding: 16 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <LinearGradient colors={['#3b4398', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ fontSize: 24 }}>🌙</Text></LinearGradient>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Today Story</Text>
+                      <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800', marginTop: 2 }}>{score == null ? 'A quiet day' : (score >= 80 ? 'A strong day' : score >= 55 ? 'A steady day' : 'A gentle day') + ' · ' + score + ' of 100'}</Text>
+                    </View>
+                    <Chevron dir="right" />
+                  </View>
+                  {score != null ? <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 14, overflow: 'hidden' }}><LinearGradient colors={['#5eead4', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: Math.max(3, Math.min(100, score)) + '%', height: 6, borderRadius: 3 }} /></View> : null}
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+                    {[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }].map((c) => (
+                      <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{c.v}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </Glass>
+              </Pressable> : null}
               {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
             </View>
           ) : tab === 'tasks' ? (
