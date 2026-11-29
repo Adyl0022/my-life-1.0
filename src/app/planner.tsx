@@ -9,6 +9,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { photoSyncOn } from '../lib/sync';
+import { W_EMPTY, progressOf, type WStore } from '../lib/watch';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { PlannerArt } from '../components/PlannerArt';
@@ -438,6 +440,7 @@ const Ic = ({ t, onPress, label }: { t: string; onPress: () => void; label: stri
 
 export default function Planner() {
   const router = useRouter();
+  const [wst] = useStored<WStore>('ml_watch', W_EMPTY);
   const [d, setD, ok] = useStored<Data>('ml_planner', EMPTY);
   const [tab, setTab] = useState<'today' | 'tasks' | 'cal'>('today');
   const [cat, setCat] = useState(-1);
@@ -1046,6 +1049,18 @@ export default function Planner() {
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
               {story ? <StoryCard score={score} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }]} /> : null}
               {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
+              {isToday && photoSyncOn() ? (() => { const wi = ((wst && wst.items) || []).filter((x) => x.status === 'watching').sort((a, b) => (a.updated < b.updated ? 1 : -1)); const w1 = wi[0]; return (
+                <Pressable onPress={() => router.push('/watchlist' as any)} accessibilityLabel="Open Watchlist" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.17)' }}>
+                    <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(183,148,255,.22)' }}><Text style={{ fontSize: 20 }}>🎬</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text>
+                      <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, marginTop: 2 }}>{w1 ? 'Continue: ' + w1.title + (progressOf(w1) ? ' · ' + progressOf(w1) : '') : 'Movies and series you follow'}</Text>
+                    </View>
+                    <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
+                  </View>
+                </Pressable>
+              ); })() : null}
             </View>
           ) : tab === 'tasks' ? (
             <View>
