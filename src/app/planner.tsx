@@ -365,7 +365,7 @@ export default function Planner() {
             <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : '#8fe9e2', backgroundColor: x.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
           </Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: W, fontSize: 15.5, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
+            <Text style={{ color: W, fontSize: 15.5, fontWeight: '800', textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5, flexWrap: 'wrap' }}>
               {!x.done && dc ? <View style={{ paddingVertical: 2, paddingHorizontal: 9, borderRadius: 999, backgroundColor: dc + '33', borderWidth: 1, borderColor: dc + '88' }}><Text style={{ color: dc, fontSize: 11, fontWeight: '800' }}>{dt}</Text></View> : null}
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5 }}>{x.done ? 'Done' : x.remind === 'None' ? 'No reminder' : 'Reminder ' + x.remind.toLowerCase()}</Text>
@@ -535,7 +535,7 @@ export default function Planner() {
   const dueToday = ahead.filter((a) => a.days === 0);
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
-  type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; min?: number; sug?: boolean; dismiss?: () => void };
+  type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
   dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
@@ -571,7 +571,15 @@ export default function Planner() {
   mid.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
   const line: TI[] = [...head, ...mid, ...tail];
   const real = line.filter((x) => !x.sug);
-  const nowIdx = isToday ? (() => { const k = line.findIndex((z, i) => i >= head.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
+  // What is shown: finished and passed things fold into one row, and a long list shows the next few things plus the nearest tip.
+  const [doneOpen, setDoneOpen] = useState(false); const [moreOpen, setMoreOpen] = useState(false);
+  const headShow: TI[] = head.length >= 2 && !doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: head.length + (head.length === 1 ? ' item' : ' items') + ' finished or passed', sub: 'Tap to show them', ic: '✓', done: true, tap: () => setDoneOpen(true) }] : head;
+  const body: TI[] = [...mid, ...tail];
+  let bodyShow = body;
+  if (body.length > 5 && !moreOpen) { const pend = body.filter((x) => !x.sug).slice(0, 4); const tp = body.filter((x) => x.sug).slice(0, 5 - pend.length); const keep = new Set([...pend, ...tp].map((x) => x.key)); bodyShow = body.filter((x) => keep.has(x.key)); }
+  const hiddenN = body.length - bodyShow.length;
+  const view: TI[] = [...headShow, ...bodyShow];
+  const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
   const story = isToday && nowD.getHours() >= 21 ? [dayDone + (dayDone === 1 ? ' task' : ' tasks') + ' done', spentToday.length ? rg.cur + ' ' + spentAmt.toFixed(2) + ' spent' : '', hx.steps ? hx.steps.toLocaleString() + ' steps' : '', hx.sleep ? 'slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', hx.cups ? hx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
   const tkRow = (x: Tk, k: number, swipe: boolean) => {
@@ -679,7 +687,7 @@ export default function Planner() {
                 </Pressable>
                 {fold ? null : line.length === 0 ? <View style={{ marginTop: 10, marginBottom: 6 }}><Empty t="Nothing planned. Use the quick add bar above, or tap +." /></View> : (
                   <View style={{ marginTop: 10 }}>
-                    {line.map((x, i) => {
+                    {view.map((x, i) => {
                       const st = x.done ? 'done' : i === nowIdx ? 'now' : x.passed ? 'far' : 'next';
                       const fillTop = nowIdx >= 0 && i <= nowIdx, fillBot = nowIdx >= 0 && i < nowIdx;
                       const dim = x.done || x.passed;
@@ -688,9 +696,9 @@ export default function Planner() {
                           <View style={{ width: 30, alignItems: 'center' }}>
                             <View style={{ flex: 1, width: 3, backgroundColor: i === 0 ? 'transparent' : fillTop ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
                             <TNode s={st} ic={x.ic} />
-                            <View style={{ flex: 1, width: 3, backgroundColor: i === line.length - 1 ? 'transparent' : fillBot ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
+                            <View style={{ flex: 1, width: 3, backgroundColor: i === view.length - 1 ? 'transparent' : fillBot ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
                           </View>
-                          <Pressable disabled={!x.go} onPress={() => x.go && router.push(x.go as any)} style={{ flex: 1, paddingVertical: 4, paddingLeft: 8 }}>
+                          <Pressable disabled={!x.go && !x.tap} onPress={() => (x.tap ? x.tap() : x.go && router.push(x.go as any))} style={{ flex: 1, paddingVertical: 4, paddingLeft: 8 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: x.sug ? 'rgba(94,234,212,.07)' : st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: x.sug || st === 'now' ? 1 : 0, borderStyle: x.sug ? 'dashed' : 'solid', borderColor: x.sug ? 'rgba(94,234,212,.4)' : 'rgba(142,168,255,.5)' }}>
                               {x.check ? <Check on={x.done} onPress={x.check} /> : null}
                               <View style={{ flex: 1, minWidth: 0 }}>
@@ -707,6 +715,12 @@ export default function Planner() {
                         </View>
                       );
                     })}
+                    {hiddenN > 0 || (moreOpen && body.length > 5) ? (
+                      <Pressable onPress={() => setMoreOpen(!moreOpen)} accessibilityLabel={moreOpen ? 'Show less' : 'See more'} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 10 }}>
+                        <Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{moreOpen ? 'Show less' : 'See more · ' + hiddenN + ' more'}</Text>
+                        <Chevron open={moreOpen} />
+                      </Pressable>
+                    ) : null}
                   </View>
                 )}
                 {!fold && isToday && hid.on('habit') ? (
