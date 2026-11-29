@@ -13,7 +13,7 @@ import { useStored } from '../lib/store';
 import { photoSyncOn } from '../lib/sync';
 import { confirmDelete } from '../lib/dialog';
 import { takePhoto } from '../lib/photo';
-import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, type WStore, type WItem, type WStatus } from '../lib/watch';
+import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, type WLog, type WStore, type WItem, type WStatus } from '../lib/watch';
 import { HistoryView, StatsView, WIcon } from '../components/WatchViews';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
@@ -194,6 +194,11 @@ export default function Screen() {
     setF(null);
   };
   const del = () => { if (!f || !f.id) return; confirmDelete(f.title || 'this title', () => { setSt({ ...st, items: items.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this title?', message: 'It will be removed from your Watchlist. This cannot be undone.' }); };
+  // Takes one line out of the history. For a series it also steps the episode back, so the count stays honest.
+  const removeLog = (l: WLog) => {
+    const it = items.find((y) => y.id === l.itemId); const back = l.kind === 'tv' && l.n > 0 && !!it && it.episode >= l.n && /^S(\d+)/.test(l.label) && it.season === Number((/^S(\d+)/.exec(l.label) || [])[1]);
+    confirmDelete(l.title + ' · ' + l.label, () => setSt({ ...st, history: hist.filter((h) => h.id !== l.id), items: back && it ? items.map((y) => (y.id === it.id ? { ...y, episode: y.episode - l.n } : y)) : items }), { title: 'Remove from history?', message: back ? 'This line is removed and ' + it!.title + ' goes back ' + l.n + (l.n === 1 ? ' episode' : ' episodes') + '. This cannot be undone.' : 'This line is removed from your history. This cannot be undone.', yes: 'Remove' });
+  };
   const plus = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
   if (!mine) return <View style={{ flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>Not available</Text><Pressable onPress={() => router.back()} accessibilityLabel="Go back"><Text style={{ color: RED, marginTop: 12, fontSize: 14 }}>Go back</Text></Pressable></View>;
   const empty = ['Nothing here yet.', 'Nothing waiting. Add something you want to watch.', 'Nothing finished yet.', 'Nothing on hold or dropped.'][tab];
@@ -205,7 +210,7 @@ export default function Screen() {
         {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} /> : <View style={{ height: top + 62 }} />}
         {!hero ? <View style={{ marginTop: -8 }}><Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>Watchlist</Text><Text style={{ color: INK2, fontSize: 13.5, marginTop: 3 }}>Movies and series, in one place</Text></View> : null}
         <View style={{ marginTop: 18 }}><EqPills tabs={['Library', 'History', 'Stats']} index={page} onChange={setPage} colors={GP} fontSize={13.5} /></View>
-        {page === 1 ? <HistoryView logs={hist} today={ymd()} /> : page === 2 ? <StatsView s={statsOf(items, hist, ymd())} /> : <View>
+        {page === 1 ? <HistoryView logs={hist} today={ymd()} onRemove={removeLog} /> : page === 2 ? <StatsView s={statsOf(items, hist, ymd())} /> : <View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           {[['Watching', count('watching')], ['Want to watch', count('want')], ['Completed', count('done')]].map((a) => <View key={String(a[0])} style={{ flex: 1, paddingVertical: 12, borderRadius: 14, backgroundColor: CARD, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{a[1]}</Text><Text numberOfLines={1} style={{ color: INK2, fontSize: 11, marginTop: 2 }}>{a[0]}</Text></View>)}
         </View>

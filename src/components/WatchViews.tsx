@@ -29,7 +29,7 @@ export function WIcon({ kind, size = 42, c = '#fff' }: { kind: 'tv' | 'movie'; s
 const Head = ({ t, s }: { t: string; s?: string }) => <View style={{ marginTop: 24, marginBottom: 12 }}><Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{t}</Text>{s ? <Text style={{ color: INK2, fontSize: 12, marginTop: 2 }}>{s}</Text> : null}</View>;
 
 // History: a month calendar with a dot on every day you watched something, and the list under it.
-export function HistoryView({ logs, today }: { logs: WLog[]; today: string }) {
+export function HistoryView({ logs, today, onRemove }: { logs: WLog[]; today: string; onRemove: (l: WLog) => void }) {
   const t = new Date(today + 'T12:00:00'); const [ym, setYm] = useState({ y: t.getFullYear(), m: t.getMonth() }); const [sel, setSel] = useState('');
   const days: Record<string, WLog[]> = {}; logs.forEach((l) => { (days[l.at] = days[l.at] || []).push(l); });
   const rows = monthGrid(ym.y, ym.m); const go = (d: number) => { const x = new Date(ym.y, ym.m + d, 1); setYm({ y: x.getFullYear(), m: x.getMonth() }); setSel(''); };
@@ -72,6 +72,7 @@ export function HistoryView({ logs, today }: { logs: WLog[]; today: string }) {
             <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 14, backgroundColor: CARD, marginBottom: 8 }}>
               <WIcon kind={l.kind} size={42} />
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>{l.title}</Text><Text style={{ color: INK2, fontSize: 12, marginTop: 1 }}>{l.label}</Text></View>
+              <Pressable onPress={() => onRemove(l)} accessibilityLabel={'Remove ' + l.title + ' ' + l.label + ' from history'} hitSlop={8}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.07)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: INK2, fontSize: 15 }}>✕</Text></View></Pressable>
             </View>
           ))}
         </View>
