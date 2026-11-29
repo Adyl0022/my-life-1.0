@@ -95,7 +95,7 @@ const SwipeRow = ({ onDone, onMove, children }: { onDone: () => void; onMove: ()
     onPanResponderTerminate: back,
   })).current;
   return (
-    <View style={{ overflow: 'hidden' }}>
+    <View style={{ overflow: 'hidden', borderRadius: 20 }}>
       <AC pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, backgroundColor: '#2dd4bf', opacity: x.interpolate({ inputRange: [0, 50], outputRange: [0, 0.55], extrapolate: 'clamp' }), justifyContent: 'center', paddingLeft: 18 }}><Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>✓  Done</Text></AC>
       <AC pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, right: 0, backgroundColor: '#7c9cff', opacity: x.interpolate({ inputRange: [-50, 0], outputRange: [0.55, 0], extrapolate: 'clamp' }), justifyContent: 'center', alignItems: 'flex-end', paddingRight: 18 }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Move to another day</Text></AC>
       <AC {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>{children}</AC>
@@ -624,7 +624,7 @@ export default function Planner() {
     const rp = x.repeat && x.repeat !== 'none' ? 'Repeats ' + RPT[x.repeat].toLowerCase().replace('every ', 'every ') : '';
     const sub = [od ? 'Due ' + dueText(x.due) : '', rp, x.auto && !dn ? autoProg(x.auto).t + ' · auto' : '', x.note].filter(Boolean).join(' · ');
     const body = (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.45)' : 'rgba(255,255,255,.12)' }}>
         <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
         <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setEdit(editOf(x))} accessibilityLabel={'Open ' + x.name}>
           <Text style={{ color: W, fontSize: 14.5, fontWeight: '700', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
@@ -816,12 +816,12 @@ export default function Planner() {
                     <Text style={{ color: g.c, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>{g.t}</Text>
                     <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{g.l.length}</Text></View>
                   </View>
-                  <Glass radius={20} style={{ overflow: 'hidden' }}>{g.l.map((x, k) => tkRow(x, k, true))}</Glass>
+                  <View style={{ gap: 8 }}>{g.l.map((x, k) => tkRow(x, k, true))}</View>
                 </View>
               ))}
               {ok && pendAll.length === 0 && <View style={{ marginTop: 16 }}><Empty t="All caught up. Nothing waiting." c="#b794ff" /></View>}
               <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks"><Glass radius={20} style={{ marginTop: 18, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{'Done · ' + doneAll.length}</Text>{showDone && doneAll.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !(x.status === 'done' && (cat < 0 || (x.cat || 'Tasks') === curCat))) }), { title: 'Clear done tasks?', message: 'All done tasks in this view are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 14 }}>Clear</Text></Pressable> : null}<Chevron open={showDone} /></Glass></Pressable>
-              {showDone && doneAll.length ? <Glass radius={20} style={{ marginTop: 8, overflow: 'hidden' }}>{doneAll.map((x, k) => tkRow(x, k, false))}</Glass> : null}
+              {showDone && doneAll.length ? <View style={{ marginTop: 8, gap: 8 }}>{doneAll.map((x, k) => tkRow(x, k, false))}</View> : null}
               {cat > 0 && <Pressable onPress={() => confirmDelete('this list', () => { const n = curCat; setD({ ...d, cats: d.cats.filter((c) => c !== n), tasks: d.tasks.filter((x) => (x.cat || 'Tasks') !== n) }); setCat(-1); say('Category deleted'); }, { title: 'Delete this list?', message: 'All tasks in it are deleted too. This cannot be undone.' })} style={{ alignSelf: 'center', marginTop: 12 }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '700' }}>Delete this category</Text></Pressable>}
             </View>
           ) : (
