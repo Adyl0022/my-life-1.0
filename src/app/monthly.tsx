@@ -259,11 +259,7 @@ function Body({ s }: { s: MSum }) {
       <Rise i={0}>
         <Glass radius={28} style={{ marginTop: 16, padding: 18 }}>
           <LinearGradient colors={['rgba(124,156,255,.42)', 'rgba(183,148,255,.26)', 'rgba(94,231,223,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>MONTHLY REPORT</Text>
-            <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.5)' }} />
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{s.label}</Text>
-          </View>
+          <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.5 }}>MONTHLY REPORT<Text style={{ color: 'rgba(255,255,255,.5)' }}>{'   ·   '}</Text><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.5 }}>{s.label.toUpperCase()}</Text></Text>
           <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17, marginTop: 5 }}>{s.partial ? 'A look at your month up to today.' : 'A look back at how your whole month went.'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
             {s.score !== null ? <Ring score={s.score} /> : null}
