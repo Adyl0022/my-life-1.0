@@ -15,6 +15,7 @@ import { confirmDelete } from '../lib/dialog';
 import { takePhoto } from '../lib/photo';
 import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError, ymd, logsFor, logPlus, statsOf, type WLog, type WStore, type WItem, type WStatus } from '../lib/watch';
 import { HistoryView, StatsView, WIcon } from '../components/WatchViews';
+import { WatchPicker } from '../components/WatchPicker';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
 const BG = '#07070b', CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d';
@@ -180,7 +181,7 @@ export default function Screen() {
   const router = useRouter(); const ins = useSafeAreaInsets();
   const [st, setSt] = useStored<WStore>('ml_watch', W_EMPTY);
   const items = (st && st.items) || []; const hist = (st && st.history) || [];
-  const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null);
+  const [pickOpen, setPickOpen] = useState(false); const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null);
   const mine = photoSyncOn(); const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 40 - 24) / 3);
   const count = (k: WStatus) => items.filter((x) => x.status === k).length;
   const list = useMemo(() => {
@@ -218,7 +219,10 @@ export default function Screen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
             {rest.map((x) => <View key={x.id} style={{ width: 118 }}><GridItem x={x} w={118} onPress={() => setF(toForm(x))} /><Pressable onPress={() => plus(x)} accessibilityLabel={'Watched one more episode of ' + x.title} style={{ marginTop: 8 }}><View style={{ height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{'+1 episode'}</Text></View></Pressable></View>)}
           </ScrollView></> : null}
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 26, marginBottom: 12 }}>My library</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>My library</Text>
+          <Pressable onPress={() => setPickOpen(true)} accessibilityLabel="Pick something to watch"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,61,87,.16)', borderWidth: 1, borderColor: 'rgba(255,61,87,.55)' }}><Text style={{ color: RED, fontSize: 14, fontWeight: '900' }}>?</Text><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>What to watch?</Text></View></Pressable>
+        </View>
         <EqPills tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} />
         {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} />)}</View> : null}
         {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
@@ -229,6 +233,7 @@ export default function Screen() {
       <View pointerEvents="box-none" style={{ position: 'absolute', right: 18, bottom: 22 }}>
         <Pressable onPress={() => setF(toForm({ ...blankItem(), status: tab === 2 ? 'done' : 'want' }))} accessibilityLabel="Add title"><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, paddingHorizontal: 24, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '800' }}>+ Add title</Text></LinearGradient></Pressable>
       </View>
+      {pickOpen ? <WatchPicker items={items} poster={(x, w) => <Poster x={x} w={w} big />} onClose={() => setPickOpen(false)} onStart={(x) => { setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, status: 'watching', updated: ymd() } : y)) }); setPickOpen(false); }} /> : null}
       {f ? <Sheet f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </View>
   );
