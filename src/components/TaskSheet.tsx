@@ -15,12 +15,12 @@ const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStar
 const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
 
 // Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
-export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'edit' | 'event'; title: string; right?: React.ReactNode }) => (
+export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'task' | 'edit' | 'event'; title: string; right?: React.ReactNode }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
     <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
       <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-        {kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
+        {kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
       </Svg>
     </LinearGradient>
     <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>

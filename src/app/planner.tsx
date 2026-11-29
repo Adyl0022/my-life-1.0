@@ -824,7 +824,7 @@ export default function Planner() {
                 ))}
               </Glass>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, marginHorizontal: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 12, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
                 <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 58, height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 7 }}>
                   <LinearGradient colors={['rgba(255,255,255,.32)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 26, borderRadius: 17 }} />
                   <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>{MON[+calSel.slice(5, 7) - 1]}</Text>
@@ -878,7 +878,7 @@ export default function Planner() {
         {add && (
           <Sheet onClose={() => setAdd(null)}>
             <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-              <SheetHead kind={add.kind === 'task' ? 'add' : 'event'} title={add.kind === 'task' ? 'New task' : 'New event'} />
+              <SheetHead kind={add.kind === 'task' ? 'task' : 'event'} title={add.kind === 'task' ? 'New task' : 'New event'} />
               <FormScroll>
               <View style={{ marginTop: 14 }}><EqPills tabs={['Task', 'Event']} index={add.kind === 'task' ? 0 : 1} onChange={(i) => setAdd({ ...add, kind: i === 0 ? 'task' : 'event' })} colors={GP} fontSize={13.5} /></View>
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 4 }}>{add.kind === 'task' ? 'Something to do. You tick it off when it is done.' : 'Something on a date, like an appointment. It stays on your calendar.'}</Text>
