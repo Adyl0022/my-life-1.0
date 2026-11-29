@@ -254,7 +254,7 @@ const DayRing = ({ body, work, score, onPress }: { body: number | null; work: nu
   useEffect(() => {
     from.b = shown.b; from.w = shown.w; from.s = shown.s; p.setValue(0);
     const id = p.addListener(({ value }) => { shown.b = from.b + (tgt.b - from.b) * value; shown.w = from.w + (tgt.w - from.w) * value; shown.s = from.s + (tgt.s - from.s) * value; setT(value); });
-    Animated.timing(p, { toValue: 1, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => { p.removeListener(id); });
+    Animated.timing(p, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: false }).start(() => { p.removeListener(id); });
     return () => { p.removeListener(id); };
   }, [tgt.b, tgt.w, tgt.s]);
   const bv = t >= 1 ? tgt.b : shown.b, wv = t >= 1 ? tgt.w : shown.w, sv = t >= 1 ? tgt.s : shown.s;
