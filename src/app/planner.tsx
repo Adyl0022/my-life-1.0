@@ -128,12 +128,18 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
   const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null); const [moved, setMoved] = useState('');
   useEffect(() => { if (!moved) return; const t = setTimeout(() => setMoved(''), 3200); return () => clearTimeout(t); }, [moved]);
   const ins = useSafeAreaInsets(); const scrollMax = Math.max(150, Dimensions.get('window').height - ins.top - ins.bottom - 48 - 300);
-  const a = useRef(new Animated.Value(0)).current; const [vis, setVis] = useState(open);
-  // Opens slowly and softly: the dark backdrop fades in and the card rises from below (it is never see-through, so its glow does not flash black on Android), and it closes the same way back.
+  const a = useRef(new Animated.Value(0)).current; const c = useRef(new Animated.Value(1)).current; const [vis, setVis] = useState(open); const [closing, setClosing] = useState(false);
+  // Opens slowly and softly: the dark backdrop fades in and the card rises from below. It closes more quietly: the card stays where it is, loses its glow and fades away while the backdrop fades out. Nothing slides, so there is no second copy of the card on the way out.
   useEffect(() => {
-    if (open) { setVis(true); a.setValue(0); Animated.timing(a, { toValue: 1, duration: 620, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start(); }
-    else Animated.timing(a, { toValue: 0, duration: 360, easing: Easing.bezier(0.4, 0, 0.6, 1), useNativeDriver: true }).start(({ finished }) => { if (finished) setVis(false); });
-  }, [open, a]);
+    if (open) { setClosing(false); c.setValue(1); setVis(true); a.setValue(0); Animated.timing(a, { toValue: 1, duration: 620, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start(); }
+    else {
+      setClosing(true);
+      Animated.parallel([
+        Animated.timing(c, { toValue: 0, duration: 420, easing: Easing.bezier(0.4, 0, 0.6, 1), useNativeDriver: true }),
+        Animated.timing(a, { toValue: 0, duration: 520, easing: Easing.bezier(0.4, 0, 0.6, 1), useNativeDriver: true }),
+      ]).start(({ finished }) => { if (finished) { setVis(false); setClosing(false); } });
+    }
+  }, [open, a, c]);
   if (!vis) return null;
   const head = score == null ? 'A quiet day' : score >= 80 ? 'A strong day' : score >= 55 ? 'A steady day' : 'A gentle day';
   const note = score == null ? 'Nothing logged yet today.' : score >= 80 ? 'You looked after your body and got things done.' : score >= 55 ? 'A good base. A little more tomorrow adds up.' : 'Rest counts too. Start small tomorrow.';
@@ -142,9 +148,9 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,8,24,.72)', opacity: a }} />
         <Pressable onPress={onClose} accessibilityLabel="Close Today Story" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-        <Animated.View style={{ width: '100%', maxWidth: 400, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get('window').height * 0.45, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
+        <Animated.View pointerEvents={closing ? 'none' : 'auto'} style={{ width: '100%', maxWidth: 400, opacity: closing ? c : 1, transform: [{ translateY: closing ? 0 : a.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get('window').height * 0.45, 0] }) }, { scale: closing ? c.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) : a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
           <View>
-            <PopCard tone="info" icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
+            <PopCard tone="info" flat={closing} icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
               <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 6 }}>{head + (score != null ? ' · ' + score + ' of 100' : '')}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 }}>{note}</Text>
