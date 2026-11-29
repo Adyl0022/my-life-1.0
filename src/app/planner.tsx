@@ -807,7 +807,7 @@ export default function Planner() {
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
       <GlowField focused={qf} radius={999} soft>
-        <TextInput ref={qref} value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow 3pm"'} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
+        <TextInput ref={qref} value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder="Quick add: Call mum tomorrow 3pm" placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
         {qa.trim() ? (
           <Pressable buzz onPress={quickAdd} accessibilityLabel="Add" hitSlop={6}>
             <LinearGradient colors={['#5eead4', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }}>
@@ -817,6 +817,15 @@ export default function Planner() {
           </Pressable>
         ) : null}
       </GlowField>
+      {qf ? (() => {
+        const r = qa.trim() ? parseQuick(qa.trim(), today, tab === 'today' ? sel : '') : null;
+        const when = r ? [r.due ? (r.due === today ? 'Today' : r.due === addDays(today, 1) ? 'Tomorrow' : dueText(r.due)) : '', r.time ? time12(r.time) : '', r.prio === 'High' ? 'Priority' : ''].filter(Boolean).join('  ·  ') : '';
+        return (
+          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 8, marginHorizontal: 12 }}>
+            {r && r.name ? <Text style={{ color: '#8fe9e2', fontWeight: '800' }}>{'Will add: ' + r.name + (when ? '  ·  ' + when : '')}</Text> : 'Type what to do, then a day, a time, and ! at the end for priority. Bahasa Malaysia works too.'}
+          </Text>
+        );
+      })() : null}
     </View>
   );
 
