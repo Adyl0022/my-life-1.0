@@ -16,18 +16,28 @@ import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
 import { useRegion, regionCountry } from '../lib/region';
 import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
+import { usePrayer } from '../lib/prayer';
+import { useHidden } from '../lib/hidden';
+import { HData, HEMPTY, getDay, cupsGoal } from '../lib/habit';
+import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
+import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string };
-type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string };
+type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
 const EMPTY: Data = { events: [], tasks: [], cats: ['Tasks'], nextId: 1 };
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const Mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REM = ['None', 'On the day', '1 day before', '1 week before'];
-const PR = ['High', 'Medium', 'Low'];
-const PC: any = { High: '#ff8fab', Medium: '#ffc46b', Low: '#5ee7b5' };
-const PB: any = { High: 'rgba(255,143,171,.18)', Medium: 'rgba(255,196,107,.18)', Low: 'rgba(94,231,181,.18)' };
+// Two choices only: a task is a Priority or it is not. Older tasks marked High stay Priority, the rest are normal.
+const isP = (p: string) => p === 'High';
+const rk = (x: { prio: string }) => (isP(x.prio) ? 0 : 1);
+const PC = '#ffa06b'; const PB = 'rgba(255,160,107,.2)';
+// A task named like these can tick itself from the matching module.
+const autoOf = (n: string) => { const t = (n || '').toLowerCase(); if (/\b(drink|water)\b/.test(t)) return 'water'; if (/\b(walk|steps?)\b/.test(t)) return 'steps'; if (/\b(log|record|add|enter)\b.*\b(spend|spending|expenses?)\b/.test(t)) return 'spend'; if (/\bsleep\b/.test(t)) return 'sleep'; return ''; };
+const AUTO_HINT: any = { water: 'Ticks itself when you reach your water goal in Habit & Health.', steps: 'Ticks itself when you reach your step goal in Habit & Health.', spend: 'Ticks itself when you log a spending today.', sleep: 'Ticks itself when you log your sleep in Habit & Health.' };
+const durTxt = (m: number) => { const h = Math.floor(m / 60), r = m % 60; const a = h ? h + (h === 1 ? ' hour' : ' hours') : ''; const b = r || !h ? r + (r === 1 ? ' minute' : ' minutes') : ''; return (a + (a && b ? ' ' : '') + b).trim(); };
 const dueText = (d: string) => { const p = (d || '').split('-'); return p.length === 3 ? parseInt(p[2], 10) + ' ' + Mn[parseInt(p[1], 10) - 1] : ''; };
 const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -36,7 +46,7 @@ const fmtD = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padSt
 const addDays = (s: string, n: number) => { const d = parseD(s); d.setDate(d.getDate() + n); return fmtD(d); };
 // "Call the bank tomorrow" becomes the task "Call the bank" due tomorrow. Words understood: today, tomorrow, a weekday name, and "!" at the end for High priority.
 const parseQuick = (text: string, today: string, fallbackDue: string) => {
-  let name = text.trim(); let due = ''; let prio = 'Medium';
+  let name = text.trim(); let due = ''; let prio = 'Normal';
   const cut = (re: RegExp) => { const m = name.match(re); if (m) { name = name.replace(re, ' ').replace(/\s+/g, ' ').trim(); return true; } return false; };
   if (/!\s*$/.test(name)) { prio = 'High'; name = name.replace(/!+\s*$/, '').trim(); }
   if (cut(/\btomorrow\b/i)) due = addDays(today, 1);
@@ -48,6 +58,39 @@ const parseQuick = (text: string, today: string, fallbackDue: string) => {
   return { name: name.replace(/\b(on|by)\s*$/i, '').trim(), due: due || fallbackDue, prio };
 };
 const AC = Animated.createAnimatedComponent(View);
+// One stop on the day line. The "now" stop pulses softly.
+const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) => {
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (s !== 'now') return; const a = Animated.loop(Animated.timing(p, { toValue: 1, duration: 1700, easing: Easing.out(Easing.quad), useNativeDriver: true })); a.start(); return () => a.stop(); }, [s]);
+  const bg = s === 'done' ? '#2dd4bf' : s === 'now' ? '#8ea8ff' : '#10153a';
+  const bd = s === 'done' ? '#2dd4bf' : s === 'now' ? '#c7d2ff' : s === 'next' ? 'rgba(142,168,255,.55)' : 'rgba(255,255,255,.3)';
+  return (
+    <View style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+      {s === 'now' ? <AC pointerEvents="none" style={{ position: 'absolute', width: 26, height: 26, borderRadius: 13, backgroundColor: '#8ea8ff', opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }] }} /> : null}
+      <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: bg, borderWidth: 2, borderColor: bd, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ fontSize: s === 'done' ? 13 : 12, color: s === 'done' ? '#06241d' : W, fontWeight: '800' }}>{s === 'done' ? '✓' : ic}</Text>
+      </View>
+    </View>
+  );
+};
+// Two rings: body (water, steps, sleep) outside, tasks inside. The number in the middle is the day score.
+const DayRing = ({ body, work, score, onPress }: { body: number | null; work: number | null; score: number | null; onPress: () => void }) => {
+  const C1 = 2 * Math.PI * 52, C2 = 2 * Math.PI * 36;
+  return (
+    <Pressable onPress={onPress} accessibilityLabel="Why this score" style={{ alignItems: 'center' }}>
+      <View style={{ width: 84, height: 84 }}>
+        <Svg width={84} height={84} viewBox="0 0 120 120">
+          <Circle cx={60} cy={60} r={52} stroke="rgba(255,255,255,.13)" strokeWidth={11} fill="none" />
+          <Circle cx={60} cy={60} r={36} stroke="rgba(255,255,255,.13)" strokeWidth={11} fill="none" />
+          {body ? <Circle cx={60} cy={60} r={52} stroke="#2dd4bf" strokeWidth={11} fill="none" strokeLinecap="round" strokeDasharray={C1} strokeDashoffset={C1 * (1 - body / 100)} transform="rotate(-90 60 60)" /> : null}
+          {work ? <Circle cx={60} cy={60} r={36} stroke="#8ea8ff" strokeWidth={11} fill="none" strokeLinecap="round" strokeDasharray={C2} strokeDashoffset={C2 * (1 - work / 100)} transform="rotate(-90 60 60)" /> : null}
+        </Svg>
+        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : score}</Text></View>
+      </View>
+      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, marginTop: 4 }}>Tap for why ›</Text>
+    </Pressable>
+  );
+};
 // The load ring: how many tasks are planned compared with how many you usually finish in a day.
 const LoadCard = ({ planned, usual, moveN, onMove }: { planned: number; usual: number; moveN: number; onMove: () => void }) => {
   const f = useRef(new Animated.Value(0)).current;
@@ -144,25 +187,25 @@ export default function Planner() {
   useEffect(() => { const i = setInterval(() => { const t = todayStr(); setToday((p) => (p === t ? p : t)); }, 15000); return () => clearInterval(i); }, []);
   const curCat = d.cats[cat] || 'Tasks';
 
-  const openAdd = () => { setEdit(null); setAdd(tab === 'cal' ? { kind: 'event', name: '', date: sel, remind: '1 day before' } : { kind: 'task', name: '', note: '', prio: 'Medium', due: tab === 'today' ? sel : '', cat: curCat }); };
+  const openAdd = () => { setEdit(null); setAdd(tab === 'cal' ? { kind: 'event', name: '', date: sel, remind: '1 day before' } : { kind: 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat }); };
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
     if (!r.name) return;
-    setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo' }] });
+    setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
     setQa(''); say(r.due ? 'Task added for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : 'Task added');
   };
   const saveAdd = () => {
     const name = (add.name || '').trim(); if (!name) return;
     if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false }] });
-    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo' }] });
+    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
     setAdd(null); say(add.kind === 'event' ? 'Event added' : 'Task added');
   };
   const setStatus = (id: number, status: Tk['status']) => { setD({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, status, doneAt: status === 'done' ? (x.status === 'done' && x.doneAt ? x.doneAt : todayStr()) : undefined } : x)) }); setEdit(null); };
   const saveEdit = () => {
     const name = edit.name.trim() || 'Untitled';
     if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind } : x)) });
-    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, due: edit.date } : x)) });
+    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, due: edit.date, auto: autoOf(name) || undefined } : x)) });
     setEdit(null);
   };
 
@@ -173,7 +216,7 @@ export default function Planner() {
       {kind === 'task' && <Inp value={edit.note} onChangeText={(v: string) => setEdit({ ...edit, note: v })} placeholder="Note (optional)" />}
       <DateField value={edit.date} onChange={(v) => setEdit({ ...edit, date: v })} />
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        {kind === 'event' ? <Pill t={'Reminder: ' + edit.remind} onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} /> : <Pill t={'Priority: ' + edit.prio} onPress={() => setEdit({ ...edit, prio: cyc(PR, edit.prio) })} />}
+        {kind === 'event' ? <Pill t={'Reminder: ' + edit.remind} onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} /> : <Pill t={isP(edit.prio) ? 'Priority: On' : 'Priority: Off'} on={isP(edit.prio)} onPress={() => setEdit({ ...edit, prio: isP(edit.prio) ? 'Normal' : 'High' })} />}
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <SBtn t="Cancel" onPress={() => setEdit(null)} />
@@ -215,7 +258,7 @@ export default function Planner() {
             </LinearGradient>
           </Pressable>
           <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '700', textDecorationLine: done ? 'line-through' : 'none' }}>{x.name}</Text><Text style={{ color: overdue ? '#ffb3c0' : 'rgba(255,255,255,.72)', fontSize: 11.5, marginTop: 4 }}>{parts.join(' · ')}</Text></View>
-          <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB[x.prio] }}><Text style={{ color: PC[x.prio], fontSize: 11, fontWeight: '700' }}>{x.prio}</Text></View>
+          {isP(x.prio) ? <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB }}><Text style={{ color: PC, fontSize: 11, fontWeight: '700' }}>Priority</Text></View> : null}
           <Ic t="✎" label="Edit" onPress={() => setEdit({ id: x.id, kind: 'task', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None' })} />
         </Raise>
       </Pressable>
@@ -241,9 +284,8 @@ export default function Planner() {
     const t = setTimeout(() => setShown((prev) => prev.filter((x) => !x.leaving)), 700);
     return () => clearTimeout(t);
   }, [myKey]);
-  const rank: any = { High: 0, Medium: 1, Low: 2 };
   const inCat = d.tasks.filter((x) => (x.cat || 'Tasks') === curCat);
-  const byP = (a: Tk, b: Tk) => rank[a.prio] - rank[b.prio];
+  const byP = (a: Tk, b: Tk) => rk(a) - rk(b);
   const doing = inCat.filter((x) => x.status === 'doing').sort(byP), todo = inCat.filter((x) => x.status === 'todo').sort(byP), done = inCat.filter((x) => x.status === 'done');
   const total = inCat.length, pct = total ? Math.round((done.length / total) * 100) : 0;
   const saveCat = () => {
@@ -255,7 +297,7 @@ export default function Planner() {
 
   // Today: what is planned for the chosen day, what is late, and how heavy the day is compared with what you usually finish.
   const dayEv = d.events.filter((x) => x.date === sel);
-  const dayTk = d.tasks.filter((x) => x.due === sel).sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || rank[a.prio] - rank[b.prio]);
+  const dayTk = d.tasks.filter((x) => x.due === sel).sort((a, b) => (a.status === 'done' ? 1 : 0) - (b.status === 'done' ? 1 : 0) || rk(a) - rk(b));
   const late = sel === today ? d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today) : [];
   const undated = d.tasks.filter((x) => x.status !== 'done' && !x.due).length;
   const doneBy: Record<string, number> = {}; d.tasks.forEach((x) => { if (x.status === 'done' && x.doneAt) doneBy[x.doneAt] = (doneBy[x.doneAt] || 0) + 1; });
@@ -264,7 +306,7 @@ export default function Planner() {
   const dayLeft = dayTk.filter((x) => x.status !== 'done');
   const planned = dayTk.length; const dayDone = planned - dayLeft.length;
   const spill = Math.min(Math.max(0, planned - usual), dayLeft.length);
-  const moveList = dayLeft.slice().sort((a, b) => rank[b.prio] - rank[a.prio]).slice(0, spill);
+  const moveList = dayLeft.slice().sort((a, b) => rk(b) - rk(a)).slice(0, spill);
   const moveTomorrow = () => showAlert('Move ' + moveList.length + (moveList.length === 1 ? ' task' : ' tasks') + ' to tomorrow?', moveList.map((x) => '• ' + x.name).join('\n'), [{ text: 'Cancel', style: 'cancel' }, { text: 'Move', onPress: () => { const ids = new Set(moveList.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: addDays(sel, 1) } : x)) }); say('Moved to tomorrow'); } }]);
   const pullLate = () => { const ids = new Set(late.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: today } : x)) }); say('Moved to today'); };
   const wk = [-3, -2, -1, 0, 1, 2, 3].map((n) => addDays(today, n));
@@ -276,6 +318,72 @@ export default function Planner() {
       <LinearGradient colors={on ? ['#34d399', '#5ee7df'] : ['transparent', 'transparent']} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? 'transparent' : '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>✓</Text> : null}</LinearGradient>
     </Pressable>
   );
+
+  // What the other modules know about today: prayer times, water, steps, sleep, spending, payments and documents.
+  const pr = usePrayer(true);
+  const hid = useHidden();
+  const [hd] = useStored<HData>('ml_habit', HEMPTY);
+  const [fin] = useStored<{ spends?: { date: string; cat: string; amt: number }[] }>('ml_finance', {});
+  const [subS] = useStored<SubStore>('ml_subs', SUB_EMPTY);
+  const [docS] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
+  const [clock, setClock] = useState(0);
+  useEffect(() => { const i = setInterval(() => setClock((c) => c + 1), 30000); return () => clearInterval(i); }, []);
+  const [skip, setSkip] = useState<string[]>([]);
+  const [why, setWhy] = useState(false);
+  const hx = getDay(hd, 0); const cg = cupsGoal(hd); const sg = hd.goal || 8000;
+  const spentToday = (fin.spends || []).filter((x) => x.date === today && x.cat !== 'Savings');
+  const spentAmt = spentToday.reduce((t, x) => t + (x.amt || 0), 0);
+  const autoMet = (k: string) => (k === 'water' ? hx.cups >= cg : k === 'steps' ? hx.steps >= sg : k === 'spend' ? spentToday.length > 0 : k === 'sleep' ? hx.sleep > 0 : false);
+  const autoProg = (k: string): { v: number; t: string } => (k === 'water' ? { v: Math.min(1, hx.cups / cg), t: hx.cups + ' of ' + cg + ' glasses' } : k === 'steps' ? { v: Math.min(1, hx.steps / sg), t: hx.steps.toLocaleString() + ' of ' + sg.toLocaleString() + ' steps' } : k === 'spend' ? { v: spentToday.length ? 1 : 0, t: spentToday.length ? spentToday.length + ' logged today' : 'Nothing logged yet' } : { v: hx.sleep > 0 ? 1 : 0, t: hx.sleep > 0 ? 'Slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'Not logged yet' });
+  const autoGo = (k: string) => (k === 'spend' ? '/finance' : '/habit');
+  // A task that is linked to a module ticks itself the moment the goal is met.
+  const autoIds = ok ? d.tasks.filter((x) => x.auto && x.due === today && x.status !== 'done' && autoMet(x.auto)).map((x) => x.id).join(',') : '';
+  useEffect(() => { if (!autoIds) return; const ids = autoIds.split(',').map(Number); setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, status: 'done', doneAt: today } : x)) }); }, [autoIds]);
+  const nowD = new Date(); const nowM = nowD.getHours() * 60 + nowD.getMinutes();
+  const clock12 = ((nowD.getHours() % 12) || 12) + ':' + String(nowD.getMinutes()).padStart(2, '0') + ' ' + (nowD.getHours() < 12 ? 'AM' : 'PM');
+  const solat = hid.on('islamic') ? pr.times.filter((t) => t.key !== 'syuruk') : [];
+  const nextP = solat.find((t) => t.h * 60 + t.m > nowM);
+  const toNext = nextP ? nextP.h * 60 + nextP.m - nowM : 0;
+  const isToday = sel === today;
+  const pend = dayTk.filter((x) => x.status !== 'done');
+  type Sug = { key: string; title: string; body: string; task?: Tk; go?: string };
+  const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
+  const cands: Sug[] = [];
+  pend.filter((x) => !x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(isP(x.prio) ? 'This is a priority.' : x.note), task: x }));
+  pend.filter((x) => x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(autoProg(x.auto || '').t + '.'), go: autoGo(x.auto || ''), task: x }));
+  if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.'), go: '/habit' });
+  const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
+  const soon = isToday && nextP && toNext <= 15;
+  const bodyPct = hx.cups || hx.steps || hx.sleep ? Math.round(((Math.min(hx.cups / cg, 1) + Math.min(hx.steps / sg, 1) + Math.min(hx.sleep / 7, 1)) / 3) * 100) : null;
+  const workPct = planned ? Math.round((dayDone / planned) * 100) : null;
+  const parts = [bodyPct, workPct].filter((v) => v != null) as number[];
+  const score = parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) : null;
+  const lowD: number[] = [], okD: number[] = [];
+  Object.keys(hd.days || {}).forEach((k) => { const h = hd.days[k]; if (k >= today || k < addDays(today, -90) || !(h.sleep > 0)) return; (h.sleep < 6 ? lowD : okD).push(doneBy[k] || 0); });
+  const avg = (a: number[]) => a.reduce((t, v) => t + v, 0) / (a.length || 1);
+  const whyTxt = lowD.length >= 2 && okD.length >= 2 ? 'On days you sleep under 6 hours you finish about ' + Math.round(avg(lowD)) + ' tasks, against ' + Math.round(avg(okD)) + ' on other days.' : 'Keep logging sleep and finishing tasks. After a couple of weeks this shows how your sleep changes your day.';
+  // Payments and documents: due today go in the day line, the next ones go under Coming up.
+  const subDue = subS.subs.filter((x) => live(x) && x.next);
+  const docDue = docS.docs.filter((x) => x.expiry);
+  const aheadN = (ds: string) => dayN(ds) - dayN(today);
+  type Ahead = { key: string; ic: string; name: string; sub: string; days: number; go: string; tag: string };
+  const ahead: Ahead[] = [
+    ...subDue.map((x) => ({ key: 's' + x.id, ic: '💳', name: x.name, sub: x.price ? 'Payment · ' + x.price : 'Payment', days: aheadN(x.next), go: '/subscriptions', tag: 'Payment' })),
+    ...docDue.map((x) => ({ key: 'd' + x.id, ic: '📄', name: x.title, sub: 'Document', days: aheadN(x.expiry as string), go: '/documents', tag: 'Expires' })),
+  ];
+  const dueToday = ahead.filter((a) => a.days === 0);
+  const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
+  // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
+  type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string } };
+  const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
+  if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📅', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind }) }; (x.done ? head : mid).push(it); });
+  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit({ id: x.id, kind: 'task', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None' }) }; (dn ? head : mid).push(it); });
+  if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
+  const line: TI[] = [...head, ...mid, ...tail];
+  const nowIdx = isToday ? head.length : -1;
+  const doneN = line.filter((x) => x.done).length; const lineN = line.filter((x) => x.ic !== '🕌').length;
+  const story = isToday && nowD.getHours() >= 21 ? [dayDone + (dayDone === 1 ? ' task' : ' tasks') + ' done', spentToday.length ? rg.cur + ' ' + spentAmt.toFixed(2) + ' spent' : '', hx.steps ? hx.steps.toLocaleString() + ' steps' : '', hx.sleep ? 'slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', hx.cups ? hx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
       <Inp value={qa} onChangeText={setQa} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow"'} style={{ borderRadius: 999, paddingHorizontal: 18 }} />
@@ -298,13 +406,33 @@ export default function Planner() {
           <Animated.View style={slide}>
           {tab === 'today' ? (
             <View>
-              <Glass radius={26} style={{ marginTop: 14, padding: 16 }}>
-                <LinearGradient colors={['rgba(124,156,255,.35)', 'rgba(183,148,255,.22)']} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-                <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>{DAYN[sd.getDay()].toUpperCase() + (sel === today ? ' · TODAY' : '')}</Text>
-                <Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: 2 }}>{sd.getDate() + ' ' + MONN[sd.getMonth()]}</Text>
-                <View style={{ height: 8, borderRadius: 5, backgroundColor: 'rgba(255,255,255,.15)', marginTop: 12, overflow: 'hidden' }}><LinearGradient colors={['#8fe9e2', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 8, width: (planned ? Math.round((dayDone / planned) * 100) : 0) + '%' }} /></View>
-                <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 7 }}>{planned ? dayDone + ' of ' + planned + ' tasks done' : dayEv.length ? 'No tasks, ' + dayEv.length + (dayEv.length === 1 ? ' event' : ' events') : 'Nothing planned yet'}</Text>
-              </Glass>
+              <Text style={{ marginTop: 16, color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 }}>{DAYN[sd.getDay()].toUpperCase() + ' · ' + sd.getDate() + ' ' + MONN[sd.getMonth()].toUpperCase()}</Text>
+              {isToday ? (
+                <View style={{ marginTop: 10, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: '#1b2360', padding: 16 }}>
+                  <LinearGradient colors={['rgba(45,212,191,.3)', 'rgba(142,168,255,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#5eead4', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{'RIGHT NOW · ' + clock12}</Text>
+                      <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 5 }} numberOfLines={2}>{soon && nextP ? nextP.name + ' in ' + durTxt(toNext) : sug ? sug.title : 'You are all clear'}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{soon ? 'Time to get ready.' : sug ? sug.body : nextP ? nextP.name + ' in ' + durTxt(toNext) + '. Nothing else is waiting.' : 'Nothing is waiting. Enjoy the rest of your day.'}</Text>
+                      {!soon && sug ? (
+                        <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
+                          <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(45,212,191,.28)' }}><Text style={{ color: '#5eead4', fontSize: 12.5, fontWeight: '800' }}>{sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable>
+                          {cands.length > 1 ? <Pressable onPress={() => setSkip([...skip, sug.key])} accessibilityLabel="Not now"><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: '#b8c6ff', fontSize: 12.5, fontWeight: '800' }}>Not now</Text></View></Pressable> : null}
+                        </View>
+                      ) : null}
+                    </View>
+                    <DayRing body={bodyPct} work={workPct} score={score} onPress={() => setWhy(!why)} />
+                  </View>
+                  {why ? (
+                    <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)', gap: 5 }}>
+                      <Text style={{ color: W, fontSize: 12.5 }}><Text style={{ color: '#2dd4bf', fontWeight: '800' }}>● Body </Text>{bodyPct == null ? 'Nothing logged yet today' : 'water ' + hx.cups + ' of ' + cg + ', steps ' + hx.steps.toLocaleString() + ' of ' + sg.toLocaleString() + ', sleep ' + (hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'not logged')}</Text>
+                      <Text style={{ color: W, fontSize: 12.5 }}><Text style={{ color: '#8ea8ff', fontWeight: '800' }}>● Tasks </Text>{planned ? dayDone + ' of ' + planned + ' done' : 'No tasks planned today'}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{whyTxt}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
                 {wk.map((ds) => {
                   const pd = parseD(ds); const on = ds === sel; const has = d.events.some((e) => e.date === ds) || d.tasks.some((t) => t.due === ds && t.status !== 'done');
@@ -324,32 +452,65 @@ export default function Planner() {
                   <Pressable onPress={pullLate}><View style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 99, backgroundColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>Move to today</Text></View></Pressable>
                 </View>
               ) : null}
-              {planned > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              <Pressable onPress={() => setFold(!fold)} accessibilityLabel={fold ? 'Show the list' : 'Hide the list'}>
-                <Sec t={sel === today ? 'Today' : 'This day'} hint={dayEv.length + (dayEv.length === 1 ? ' event · ' : ' events · ') + planned + (planned === 1 ? ' task' : ' tasks')} c="#8ea8ff" right={<Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 18, marginLeft: 6 }}>{fold ? '⌄' : '⌃'}</Text>} />
-              </Pressable>
-              {fold ? null : dayEv.length + planned === 0 ? <Empty t="Nothing planned. Use the quick add bar above, or tap +." /> : (
-                <Glass radius={22} style={{ padding: 4 }}>
-                  {dayEv.map((x, k) => (
-                    <View key={'e' + x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
-                      <Check on={x.done} onPress={() => toggleEv(x)} />
-                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '700', opacity: x.done ? 0.55 : 1, textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{'Event · ' + (x.remind === 'None' ? 'no reminder' : 'reminder ' + x.remind.toLowerCase())}</Text></View>
-                      <Ic t="✎" label="Edit" onPress={() => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Medium', date: x.date, remind: x.remind })} />
-                    </View>
-                  ))}
-                  {dayTk.map((x, k) => (
-                    <View key={'t' + x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderTopWidth: dayEv.length || k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
-                      <Check on={x.status === 'done'} onPress={() => toggleTk(x)} />
-                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '700', opacity: x.status === 'done' ? 0.55 : 1, textDecorationLine: x.status === 'done' ? 'line-through' : 'none' }}>{x.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{x.cat + (x.note ? ' · ' + x.note : '')}</Text></View>
-                      <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB[x.prio] }}><Text style={{ color: PC[x.prio], fontSize: 11, fontWeight: '700' }}>{x.prio}</Text></View>
-                      <Ic t="✎" label="Edit" onPress={() => setEdit({ id: x.id, kind: 'task', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None' })} />
-                    </View>
-                  ))}
-                </Glass>
-              )}
+              <Glass radius={24} style={{ marginTop: 14, padding: 14, paddingBottom: fold ? 14 : 8 }}>
+                <Pressable onPress={() => setFold(!fold)} accessibilityLabel={fold ? 'Show the list' : 'Hide the list'} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#8ea8ff', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{isToday ? 'TODAY' : 'THIS DAY'}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{line.length ? (lineN ? doneN + ' of ' + line.length + ' done' : line.length + ' coming up') : 'Nothing planned'}</Text>
+                  </View>
+                  {line.length ? <View style={{ width: 80, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginRight: 12 }}><View style={{ width: Math.round((doneN / line.length) * 100) + '%', height: 6, borderRadius: 3, backgroundColor: '#2dd4bf' }} /></View> : null}
+                  <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 18 }}>{fold ? '⌄' : '⌃'}</Text>
+                </Pressable>
+                {fold ? null : line.length === 0 ? <View style={{ marginTop: 10, marginBottom: 6 }}><Empty t="Nothing planned. Use the quick add bar above, or tap +." /></View> : (
+                  <View style={{ marginTop: 10 }}>
+                    {line.map((x, i) => {
+                      const st = x.done ? 'done' : i === nowIdx ? 'now' : x.passed ? 'far' : 'next';
+                      const fillTop = nowIdx >= 0 && i <= nowIdx, fillBot = nowIdx >= 0 && i < nowIdx;
+                      const dim = x.done || x.passed;
+                      return (
+                        <View key={x.key} style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                          <View style={{ width: 30, alignItems: 'center' }}>
+                            <View style={{ flex: 1, width: 3, backgroundColor: i === 0 ? 'transparent' : fillTop ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
+                            <TNode s={st} ic={x.ic} />
+                            <View style={{ flex: 1, width: 3, backgroundColor: i === line.length - 1 ? 'transparent' : fillBot ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
+                          </View>
+                          <Pressable disabled={!x.go} onPress={() => x.go && router.push(x.go as any)} style={{ flex: 1, paddingVertical: 4, paddingLeft: 8 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: st === 'now' ? 1 : 0, borderColor: 'rgba(142,168,255,.5)' }}>
+                              {x.check ? <Check on={x.done} onPress={x.check} /> : null}
+                              <View style={{ flex: 1, minWidth: 0 }}>
+                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done ? 'NOW' : x.cap}</Text>
+                                <Text style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 1, opacity: dim ? 0.55 : 1, textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
+                                {x.sub ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text> : null}
+                                {x.prog ? <View style={{ marginTop: 6 }}><View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }}><View style={{ width: Math.round(x.prog.v * 100) + '%', height: 4, borderRadius: 2, backgroundColor: '#2dd4bf' }} /></View><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 3 }}>{x.prog.t}</Text></View> : null}
+                              </View>
+                              {x.tag ? <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: (x.tagc || '#8ea8ff') + '30' }}><Text numberOfLines={1} style={{ color: x.tagc || '#8ea8ff', fontSize: 10.5, fontWeight: '800' }}>{x.tag}</Text></View> : null}
+                              {x.edit ? <Ic t="✎" label="Edit" onPress={x.edit} /> : null}
+                            </View>
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </Glass>
+              {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
+              {story ? <Pressable onPress={() => showAlert('Today in one line', story, [{ text: 'Close', style: 'cancel' }])} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 16 }}>›</Text></View></Pressable> : null}
               {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them ›</Text></View></Pressable> : null}
+              {coming.length ? (<>
+                <Sec t="Coming up" hint="payments and documents" c="#ffd27d" />
+                <Glass radius={22} style={{ padding: 6 }}>
+                  {coming.map((a, k) => (
+                    <Pressable key={a.key} onPress={() => router.push(a.go as any)} accessibilityLabel={a.name}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
+                        <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,179,107,.18)' }}><Text style={{ fontSize: 17 }}>{a.ic}</Text></View>
+                        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{a.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{a.sub}</Text></View>
+                        <Text style={{ color: '#ffd27d', fontSize: 12, fontWeight: '800' }}>{a.days === 1 ? 'Tomorrow' : 'In ' + a.days + ' days'}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </Glass></>) : null}
               {shown.filter((x) => !x.leaving)[0] ? (() => { const e = shown.filter((x) => !x.leaving)[0].e; const pp = e.date.split('-'); const added = d.events.some((y) => y.date === e.date && y.name === e.name); return (
-                <><Sec t="Coming up" hint="next public holiday" c="#ffd27d" />
+                <><Sec t="Next public holiday" hint="" c="#ffd27d" />
                 <Glass radius={22} style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: '#ffd27d' }}><Text style={{ color: '#ffd27d', fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text></View>
                   <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{e.days === 0 ? 'Today' : e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}</Text></View>
@@ -443,8 +604,8 @@ export default function Planner() {
               <Inp autoFocus value={add.name} onChangeText={(v: string) => setAdd({ ...add, name: v })} placeholder={add.kind === 'task' ? 'What needs to be done?' : 'Event name'} {...(add.kind === 'event' ? { onSubmitEditing: () => pickDate(add.date, (v) => setAdd({ ...add, date: v })) } : {})} />
               {add.kind === 'task' ? (<>
                 <Inp value={add.note} onChangeText={(v: string) => setAdd({ ...add, note: v })} placeholder="Note (optional)" onSubmitEditing={() => pickDate(add.due, (v) => setAdd({ ...add, due: v }))} />
-                <View style={{ flexDirection: 'row', gap: 8 }}>{PR.map((n) => (
-                  <Pressable key={n} style={{ flex: 1 }} onPress={() => setAdd({ ...add, prio: n })}><View style={{ paddingVertical: 9, borderRadius: 12, alignItems: 'center', backgroundColor: add.prio === n ? PB[n] : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: add.prio === n ? PC[n] : 'rgba(255,255,255,.2)' }}><Text style={{ color: add.prio === n ? PC[n] : W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>))}</View>
+                <Pressable onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} accessibilityLabel="Priority"><View style={{ paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: isP(add.prio) ? PB : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: isP(add.prio) ? PC : 'rgba(255,255,255,.2)' }}><Text style={{ color: isP(add.prio) ? PC : W, fontSize: 13, fontWeight: '700' }}>{isP(add.prio) ? 'Priority: On' : 'Priority: Off'}</Text></View></Pressable>
+                {autoOf(add.name) ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17 }}>{AUTO_HINT[autoOf(add.name)]}</Text> : null}
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5 }}>Due</Text><DateField value={add.due} onChange={(v) => setAdd({ ...add, due: v })} style={{ flex: 1 }} /></View>
               </>) : (
                 <View style={{ gap: 8 }}><DateField value={add.date} onChange={(v) => setAdd({ ...add, date: v })} /><View style={{ flexDirection: 'row' }}><Pill t={'Reminder: ' + add.remind} onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} /></View></View>
