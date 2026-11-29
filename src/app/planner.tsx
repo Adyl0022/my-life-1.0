@@ -174,7 +174,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                     })}
                   </View>
                   {g[0] === 'YOUR PLAN' ? (
-                    <Expand open={!!pick}>
+                    <Expand open={!!pick} swap={pick || ''}>
                       <View style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)', gap: 2 }}>
                         <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', marginBottom: 4 }}>{last ? last.t + ' · ' + (last.items || []).length : ''}</Text>
                         {last && (last.items || []).length ? (last.items || []).map((it) => (
@@ -216,12 +216,16 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
   );
 };
 // Opens and closes downwards: the height and the fade are driven by one smooth animation.
-const Expand = ({ open, children }: { open: boolean; children: React.ReactNode }) => {
-  const a = useRef(new Animated.Value(open ? 1 : 0)).current; const [h, setH] = useState(0);
-  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: 420, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: false }).start(); }, [open, a]);
+const Expand = ({ open, children, swap }: { open: boolean; children: React.ReactNode; swap?: string }) => {
+  const a = useRef(new Animated.Value(open ? 1 : 0)).current; const hv = useRef(new Animated.Value(0)).current; const c = useRef(new Animated.Value(1)).current;
+  const hRef = useRef(0); const openRef = useRef(open); openRef.current = open;
+  const ease = Easing.bezier(0.33, 1, 0.68, 1);
+  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: 420, easing: ease, useNativeDriver: false }).start(); Animated.timing(hv, { toValue: open ? hRef.current : 0, duration: 420, easing: ease, useNativeDriver: false }).start(); }, [open]);
+  useEffect(() => { if (!openRef.current) return; c.setValue(0.25); Animated.timing(c, { toValue: 1, duration: 360, easing: ease, useNativeDriver: false }).start(); }, [swap]);
+  const onH = (h: number) => { const first = hRef.current === 0; hRef.current = h; if (!openRef.current) return; if (first) hv.setValue(h); else Animated.timing(hv, { toValue: h, duration: 360, easing: ease, useNativeDriver: false }).start(); };
   return (
-    <Animated.View style={{ height: a.interpolate({ inputRange: [0, 1], outputRange: [0, h] }), opacity: a.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0.6, 1] }), overflow: 'hidden' }}>
-      <View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>{children}</View>
+    <Animated.View style={{ height: hv, opacity: a.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0.6, 1] }), overflow: 'hidden' }}>
+      <Animated.View onLayout={(e) => onH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: c }}>{children}</Animated.View>
     </Animated.View>
   );
 };
