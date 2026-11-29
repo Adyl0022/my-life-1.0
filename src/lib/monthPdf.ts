@@ -18,7 +18,7 @@ const CSS = '.cover{height:250mm;display:flex;flex-direction:column;justify-cont
   + '.cols{display:flex;gap:12px;align-items:flex-end}.cols .c{flex:1;text-align:center;font-size:11px;color:#667}.cols .c div{border-radius:6px;background:#7c9cff;margin:3px auto 0;width:70%}.cols .c b{color:#1b2140;font-size:12px}'
   + '.aw{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.aw div{flex:1 1 44%;border:1px solid #f1dfb0;background:#fff8e6;border-radius:12px;padding:14px 16px;page-break-inside:avoid}.aw .e{display:block;font-size:20px;line-height:1.2;margin-bottom:8px}.aw b{display:block;font-size:13px;line-height:1.35;margin-bottom:4px;color:#1b2140}.aw span.d{display:block;font-size:11.5px;line-height:1.5;color:#667}'
   + '.li{display:flex;gap:9px;margin:7px 0;font-size:12.5px;line-height:1.55;page-break-inside:avoid}.li .k{flex:none;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;font-weight:700;font-size:11px}'
-  + '.note{border-left:3px solid #4b3bb8;background:#f3f5fd;padding:10px 14px;font-size:12px;line-height:1.6;color:#232a4d;margin:12px 0;page-break-inside:avoid}';
+  + '.kt{page-break-inside:avoid;break-inside:avoid}.note{border-left:3px solid #4b3bb8;background:#f3f5fd;padding:10px 14px;font-size:12px;line-height:1.6;color:#232a4d;margin:12px 0;page-break-inside:avoid}';
 const G = '#1a9d6f', R = '#d6456b', A = '#d98a1f', P = '#7a50e6', T = '#2fa8c9';
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ul = (a: string[]) => '<ul class="k">' + a.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
@@ -60,10 +60,10 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   body += '<div class="toc"><h1>Contents</h1>' + find.map((x, i) => '<div><b>' + (i + 1) + '</b><span>' + esc(x.t) + '</span></div>' + x.subs.map((z, k) => '<div class="s"><b>' + (i + 1) + '.' + (k + 1) + '</b><span>' + esc(z) + '</span></div>').join('')).join('') + '<div><b>A</b><span>Appendix: how this report is worked out</span></div></div>';
 
   // ----- 1 Introduction -----
-  body += '<h1 class="sec"><i>' + num('Introduction') + '</i>Introduction</h1>'
+  body += '<div class="kt"><h1 class="sec"><i>' + num('Introduction') + '</i>Introduction</h1>'
     + tx('This report looks back at ' + MON[m0] + ' ' + y + ' ' + (s.partial ? '(so far) ' : '') + 'using what you entered in My Life 1.0. Its purpose is to show clearly how the month went, what worked, what did not, and what to focus on next.')
     + tx('It covers the following areas, because these are the modules that are turned on and have entries: ' + list(areas) + '. You made entries on ' + s.logged + ' of the ' + s.upto + ' days in the period.')
-    + tx('The report is arranged so it can be read from top to bottom: first a summary, then the detailed findings for each area, then a review of your goals, a conclusion, and finally recommendations for the next month.');
+    + tx('The report is arranged so it can be read from top to bottom: first a summary, then the detailed findings for each area, then a review of your goals, a conclusion, and finally recommendations for the next month.') + '</div>';
 
   // ----- 2 Executive summary -----
   const key: string[] = [];
@@ -73,45 +73,49 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   if (money) { const r = money.rows.filter((x) => ['Income', 'Spent', 'Left over', 'Over income by'].indexOf(x.l) >= 0).map((x) => x.l.toLowerCase() + ' ' + x.v); if (r.length) key.push('Money: ' + list(r) + '.'); }
   if (gc) key.push('You reached ' + gDone + ' of ' + gc.items.length + ' goals set by the ' + s.prevName + ' report' + (gc.final ? '.' : ' so far.'));
   key.push('You made entries on ' + s.logged + ' of ' + s.upto + ' days' + (s.logged < s.upto * 0.5 ? ', so some figures may not show the whole month.' : '.'));
-  body += '<h1 class="sec"><i>' + num('Executive summary') + '</i>Executive summary</h1>' + tx(s.story) + '<h2 class="sub">Key findings</h2>' + ul(key);
+  body += '<div class="kt"><h1 class="sec"><i>' + num('Executive summary') + '</i>Executive summary</h1>' + tx(s.story) + '<h2 class="sub">Key findings</h2>' + ul(key);
   if (s.stats.length) body += '<div class="tiles">' + s.stats.map((t) => '<div class="tile"><span>' + esc(t.l) + '</span><b>' + esc(t.v) + '</b></div>').join('') + '<div class="tile"><span>Days with entries</span><b>' + s.logged + ' of ' + s.upto + '</b></div></div>';
   if (s.daily.length) body += '<div class="strip">' + s.daily.map((x) => x > 0 ? '<div style="height:' + Math.max(5, Math.round(x * 0.46)) + 'px' + (x === 45 ? ';background:#f3b04e' : '') + '"></div>' : '<div class="e"></div>').join('') + '</div><div class="m" style="margin-top:4px">Daily activity across the month. A short grey dash means nothing was entered that day.</div>';
+  body += '</div>';
 
   // ----- 3 Findings -----
   const fn = num('Findings'); let k = 0;
-  body += '<h1 class="sec"><i>' + fn + '</i>Findings</h1>';
-  const subh = (t: string) => '<h2 class="sub"><i>' + fn + '.' + (++k) + '</i>' + esc(t) + '</h2>';
+  let fh = '<h1 class="sec"><i>' + fn + '</i>Findings</h1>';
+  const subh = (t: string) => { const h = fh; fh = ''; return h + '<h2 class="sub"><i>' + fn + '.' + (++k) + '</i>' + esc(t) + '</h2>'; };
   if (moved) {
-    body += subh('How the month moved');
+    body += '<div class="kt">' + subh('How the month moved');
     if (s.weeks.length > 1) body += card('Week by week', '<div class="cols">' + s.weeks.map((w) => '<div class="c"><b>' + (w.p >= 0 ? w.p : '-') + '</b><div style="height:' + (w.p >= 0 ? Math.max(5, Math.round(w.p * 0.6)) : 4) + 'px"></div>' + esc(w.l) + (s.money && w.spent > 0 ? '<br/>' + Math.round(w.spent).toLocaleString() + ' spent' : '') + '</div>').join('') + '</div><div class="m" style="margin-top:6px">Bars show the habit score for each week, out of 100.</div>');
     if (s.trend.length) body += card('Life score, last 3 months', '<div class="cols">' + s.trend.map((t, i) => '<div class="c"><b>' + (t.s === null ? '-' : t.s) + '</b><div style="height:' + (t.s === null ? 4 : Math.max(5, Math.round(t.s * 0.6))) + 'px;background:' + (i === 2 ? '#4fc7bd' : '#a9c0ff') + '"></div>' + esc(t.l) + '</div>').join('') + '</div>');
+    body += '</div>';
   }
   if (health) {
-    body += subh('Body and habits');
+    body += '<div class="kt">' + subh('Body and habits');
     if (s.tiles.length) body += '<div class="tiles">' + s.tiles.map((t) => '<div class="tile"><span>' + esc(t.l) + '</span><b>' + esc(t.v) + (t.u ? ' <small style="font-size:10.5px;color:#667;font-weight:400">' + esc(t.u) + '</small>' : '') + '</b>' + (t.d ? '<i style="color:' + (t.good ? G : R) + '">' + (t.d > 0 ? '▲ ' : '▼ ') + Math.abs(t.d) + '% on ' + esc(s.prevName) + '</i>' : '') + '</div>').join('') + '</div>';
     body += sec(health);
     if (s.best || s.worst) body += '<div class="tiles">' + (s.best ? '<div class="tile"><span style="color:' + G + ';font-weight:700">BEST DAY</span><b>' + esc(s.best.d) + '</b><span>' + esc(s.best.line) + '</span></div>' : '') + (s.worst ? '<div class="tile"><span style="color:' + A + ';font-weight:700">QUIETEST DAY</span><b>' + esc(s.worst.d) + '</b><span>' + esc(s.worst.line) + '</span></div>' : '') + '</div>';
+    body += '</div>';
   }
   if (money) {
-    body += subh('Money');
+    body += '<div class="kt">' + subh('Money');
     if (s.money && s.money.income > 0) { const tot = s.money.spent + s.money.kept, sp = tot > 0 ? Math.round((s.money.spent / tot) * 100) : 0; body += card('Income and spending', '<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px"><div style="flex:' + Math.max(1, sp) + ';background:#ff8fab"></div>' + (s.money.kept > 0 ? '<div style="flex:' + Math.max(1, 100 - sp) + ';background:#52d6a6"></div>' : '') + '</div><div class="m" style="margin-top:6px">' + (s.money.over > 0 ? 'Spending was higher than income.' : 'Spent ' + sp + '% of income and kept ' + (100 - sp) + '%.') + '</div>'); }
-    body += sec(money);
+    body += sec(money) + '</div>';
     if (s.cats.length) body += card('Where the money went', s.cats.map((c) => bar(c.l, c.v + ' · ' + c.p + '%', c.p, '#f6a93b')).join(''));
     if (s.budgets.length) body += card('Spending limits', s.budgets.map((b) => bar(b.l, b.p > 100 ? 'Over by ' + Math.round(b.spent - b.limit).toLocaleString() : b.p + '% of ' + Math.round(b.limit).toLocaleString(), b.p, b.p > 100 ? R : '#f6a93b')).join(''));
     if (s.debtList.length) body += card('Loans and debts', s.debtList.map((d) => bar(d.l, d.p + '% paid · ' + Math.round(d.left).toLocaleString() + ' left', d.p, '#7c9cff')).join(''));
     if (s.savings.length) body += card('Savings goals', s.savings.map((g) => bar(g.l, Math.round(g.saved).toLocaleString() + (g.target > 0 ? ' of ' + Math.round(g.target).toLocaleString() : '') + (g.added > 0 ? ' · +' + Math.round(g.added).toLocaleString() : ''), g.p, '#52d6a6')).join(''));
   }
-  if (others.length) { body += subh(list(others.map((x) => x.title))); body += others.map((x) => sec(x)).join(''); }
+  if (others.length) { body += '<div class="kt">' + subh(list(others.map((x) => x.title))) + others.map((x) => sec(x)).join('') + '</div>'; }
   if (hl) {
-    body += subh('Highlights and patterns');
+    body += '<div class="kt">' + subh('Highlights and patterns');
     if (s.awards.length) body += '<div class="aw">' + s.awards.map((a) => '<div><span class="e">' + a.e + '</span><b>' + esc(a.t) + '</b><span class="d">' + esc(a.s) + '</span></div>').join('') + '</div>';
     if (s.patterns.length) body += '<p class="tx" style="font-weight:700;margin-top:14px">Patterns found</p>' + items(s.patterns, P, '•') + '<div class="m">These are links in what you entered. They do not prove a cause.</div>';
+    body += '</div>';
   }
 
   // ----- 4 Review of goals -----
   if (gc) {
-    body += '<h1 class="sec"><i>' + num('Review of last month\'s goals') + '</i>Review of last month\'s goals</h1>' + tx('The ' + s.prevName + ' report set ' + gc.items.length + (gc.items.length === 1 ? ' goal' : ' goals') + ' for this period. ' + (gc.final ? 'You reached ' : 'So far you have reached ') + gDone + ' of ' + gc.items.length + '.')
-      + gc.items.map((g) => '<div class="li"><span class="k" style="background:' + (g.done ? G : '#999') + '26;color:' + (g.done ? G : '#889') + '">' + (g.done ? '✓' : gc.final ? '✗' : '…') + '</span><span>' + esc(g.text) + '<br/><span class="m">' + (gc.final ? 'Result: ' : 'So far: ') + esc(g.got) + '</span></span></div>').join('');
+    body += '<div class="kt"><h1 class="sec"><i>' + num('Review of last month\'s goals') + '</i>Review of last month\'s goals</h1>' + tx('The ' + s.prevName + ' report set ' + gc.items.length + (gc.items.length === 1 ? ' goal' : ' goals') + ' for this period. ' + (gc.final ? 'You reached ' : 'So far you have reached ') + gDone + ' of ' + gc.items.length + '.')
+      + gc.items.map((g) => '<div class="li"><span class="k" style="background:' + (g.done ? G : '#999') + '26;color:' + (g.done ? G : '#889') + '">' + (g.done ? '✓' : gc.final ? '✗' : '…') + '</span><span>' + esc(g.text) + '<br/><span class="m">' + (gc.final ? 'Result: ' : 'So far: ') + esc(g.got) + '</span></span></div>').join('') + '</div>';
   }
 
   // ----- 5 Conclusion -----
@@ -120,15 +124,15 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   if (s.wins.length) concl.push('The main strength was this: ' + s.wins[0].charAt(0).toLowerCase() + s.wins[0].slice(1));
   if (s.improve.length) concl.push('The main area to improve: ' + s.improve[0].charAt(0).toLowerCase() + s.improve[0].slice(1));
   if (gc) concl.push('Of the goals set last time, ' + gDone + ' of ' + gc.items.length + (gc.final ? ' were reached.' : ' are reached so far.'));
-  body += '<h1 class="sec"><i>' + num('Conclusion') + '</i>Conclusion</h1>' + concl.map(tx).join('') + '<div class="note">' + esc(s.logged < s.upto * 0.5 ? 'Because entries were made on fewer than half of the days, the results above are a partial picture. More regular entries will make the next report more accurate.' : 'Entries were made on most days, so this report is a fair picture of the period.') + '</div>';
+  body += '<div class="kt"><h1 class="sec"><i>' + num('Conclusion') + '</i>Conclusion</h1>' + concl.map(tx).join('') + '<div class="note">' + esc(s.logged < s.upto * 0.5 ? 'Because entries were made on fewer than half of the days, the results above are a partial picture. More regular entries will make the next report more accurate.' : 'Entries were made on most days, so this report is a fair picture of the period.') + '</div></div>';
 
   // ----- 6 Recommendations -----
-  body += '<h1 class="sec"><i>' + num('Recommendations') + '</i>Recommendations</h1><h2 class="sub">Advice</h2>' + items(s.advice, P, '•') + '<h2 class="sub">' + (s.partial ? 'Goals for the rest of the month' : 'Goals for next month') + '</h2>' + tx('These goals are written so the next report can check them against what happens.') + items(s.focus, T, '○');
+  body += '<div class="kt"><h1 class="sec"><i>' + num('Recommendations') + '</i>Recommendations</h1><h2 class="sub">Advice</h2>' + items(s.advice, P, '•') + '</div><div class="kt"><h2 class="sub">' + (s.partial ? 'Goals for the rest of the month' : 'Goals for next month') + '</h2>' + tx('These goals are written so the next report can check them against what happens.') + items(s.focus, T, '○') + '</div>';
 
   // ----- Appendix -----
-  body += '<h1 class="sec"><i>A</i>Appendix: how this report is worked out</h1>'
+  body += '<div class="kt"><h1 class="sec"><i>A</i>Appendix: how this report is worked out</h1>'
     + ul(['Everything here is calculated on your phone from the entries you made. No AI is used and nothing is sent to any server.', 'The overall life score is the average of the scores for each area that has entries: habits (average of water, sleep and steps against your goals), money (savings rate and bills paid) and the planner (tasks and events finished).', 'Percentages compared with the previous month are shown only when the previous month had entries.', 'Patterns are links between things you entered. They show that two things tended to happen together, not that one caused the other.', 'Areas you turned off in My Life 1.0 are left out.'])
-    + '<div class="note">This is a personal record. It is not medical, financial or professional advice.</div>' + pdfFooter(name);
+    + '<div class="note">This is a personal record. It is not medical, financial or professional advice.</div>' + pdfFooter(name) + '</div>';
 
   const html = '<html><head><meta charset="utf-8"><style>' + PDF_CSS + CSS + '</style></head><body>' + body + '</body></html>';
   return deliverPdf(html, 'Monthly-my-life-export-' + s.ym + '.pdf');
