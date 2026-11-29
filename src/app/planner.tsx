@@ -15,7 +15,7 @@ import { PlannerArt } from '../components/PlannerArt';
 import { Inp, DateField, pickDate, Pill, SBtn, Sheet, Toast, todayStr, W, GP } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
-import { useRegion, regionCountry } from '../lib/region';
+import { useRegion, regionCountry, weekStart } from '../lib/region';
 import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
 import { usePrayer } from '../lib/prayer';
 import { useHidden } from '../lib/hidden';
@@ -24,7 +24,7 @@ import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
-import { SheetHead, Lbl, GInp, Field, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn } from '../components/TaskSheet';
+import { SheetHead, Lbl, GInp, Field, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string };
 type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
@@ -120,7 +120,8 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
     <View style={{ marginTop: 10, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: cur.b, backgroundColor: '#1b2360', padding: 16, shadowColor: cur.a, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
       <LinearGradient colors={prev.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={fill} />
       <AC pointerEvents="none" style={[fill, { opacity: f }]}><LinearGradient colors={cur.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /></AC>
-      <AC pointerEvents="none" style={[fill, { backgroundColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0, 0.14] }) }]} />
+      <AC pointerEvents="none" style={[fill, { backgroundColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.02, 0.3] }) }]} />
+      <AC pointerEvents="none" style={[fill, { borderRadius: 26, borderWidth: 2.5, borderColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.95] }) }]} />
       {children}
     </View>
   );
@@ -307,6 +308,7 @@ export default function Planner() {
           </View>
         </Pressable>
       )} />
+      <FormScroll>
       <Lbl t={kind === 'event' ? 'Event name' : 'Remind me to'} />
       <GInp value={edit.name} onChangeText={(v: string) => setEdit({ ...edit, name: v })} placeholder={kind === 'event' ? 'Event name' : 'What needs doing?'} />
       <Lbl t="on" />
@@ -343,6 +345,7 @@ export default function Planner() {
         <Lbl t="reminder" />
         <Field t={edit.remind} label="Reminder" onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} />
       </>)}
+      </FormScroll>
       <BigBtn t="Save" onPress={saveEdit} />
     </PopCard>
   );
@@ -400,7 +403,7 @@ export default function Planner() {
   const mk = (e: any) => e.date + '|' + e.name;
   // Calendar tab: the month in view, the day picked, the dots on each day, and what is coming in the next 30 days.
   const cy = +calM.slice(0, 4), cmn = +calM.slice(5, 7);
-  const dim = new Date(cy, cmn, 0).getDate(); const lead = new Date(cy, cmn - 1, 1).getDay();
+  const dim = new Date(cy, cmn, 0).getDate(); const lead = (new Date(cy, cmn - 1, 1).getDay() - weekStart() + 7) % 7;
   const monthHol = upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM);
   const holOn = (dt: string) => monthHol.filter((e) => e.date === dt);
   const evOn = (dt: string) => d.events.filter((x) => x.date === dt);
@@ -461,7 +464,7 @@ export default function Planner() {
   const moveList = dayLeft.slice().sort((a, b) => rk(b) - rk(a)).slice(0, spill);
   const moveTomorrow = () => showAlert('Move ' + moveList.length + (moveList.length === 1 ? ' task' : ' tasks') + ' to tomorrow?', moveList.map((x) => '• ' + x.name).join('\n'), [{ text: 'Cancel', style: 'cancel' }, { text: 'Move', onPress: () => { const ids = new Set(moveList.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: addDays(sel, 1) } : x)) }); say('Moved to tomorrow'); } }]);
   const pullLate = () => { const ids = new Set(late.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: today } : x)) }); say('Moved to today'); };
-  const wk = [-3, -2, -1, 0, 1, 2, 3].map((n) => addDays(today, n));
+  const wk = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n - ((parseD(today).getDay() - weekStart() + 7) % 7)));
   const sd = parseD(sel);
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
   const toggleEv = (x: Ev) => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) });
@@ -600,8 +603,16 @@ export default function Planner() {
                   </View>
                   {why ? (
                     <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)', gap: 5 }}>
-                      <Text style={{ color: W, fontSize: 12.5 }}><Text style={{ color: '#2dd4bf', fontWeight: '800' }}>● Body </Text>{bodyPct == null ? 'Nothing logged yet today' : 'water ' + hx.cups + ' of ' + cg + ', steps ' + hx.steps.toLocaleString() + ' of ' + sg.toLocaleString() + ', sleep ' + (hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'not logged')}</Text>
-                      <Text style={{ color: W, fontSize: 12.5 }}><Text style={{ color: '#8ea8ff', fontWeight: '800' }}>● Tasks </Text>{planned ? dayDone + ' of ' + planned + ' done' : 'No tasks planned today'}</Text>
+                      <Text style={{ color: '#2dd4bf', fontSize: 12.5, fontWeight: '800' }}>● Body</Text>
+                      {bodyPct == null ? <Text style={{ color: W, fontSize: 12.5, marginLeft: 14 }}>Nothing logged yet today</Text> : (
+                        <View style={{ marginLeft: 14, gap: 3 }}>
+                          {[['Water', hx.cups + ' of ' + cg + ' glasses'], ['Steps', hx.steps.toLocaleString() + ' of ' + sg.toLocaleString()], ['Sleep', hx.sleep ? Math.floor(hx.sleep) + (Math.floor(hx.sleep) === 1 ? ' hour ' : ' hours ') + Math.round((hx.sleep % 1) * 60) + ' minutes' : 'Not logged yet']].map((r) => (
+                            <View key={r[0]} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5 }}>{r[0]}</Text><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{r[1]}</Text></View>
+                          ))}
+                        </View>
+                      )}
+                      <Text style={{ color: '#8ea8ff', fontSize: 12.5, fontWeight: '800', marginTop: 6 }}>● Tasks</Text>
+                      <Text style={{ color: W, fontSize: 12.5, marginLeft: 14 }}>{planned ? dayDone + ' of ' + planned + ' done' : 'No tasks planned today'}</Text>
                       <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{whyTxt}</Text>
                     </View>
                   ) : null}
@@ -742,7 +753,7 @@ export default function Planner() {
                   <Pressable onPress={() => goMonth(1)} accessibilityLabel="Next month" hitSlop={8}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 5l7 7-7 7" /></Svg></View></Pressable>
                 </View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((h) => <View key={h} style={{ width: '14.2857%', alignItems: 'center', paddingVertical: 5 }}><Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 10.5, fontWeight: '800' }}>{h}</Text></View>)}
+                  {[0, 1, 2, 3, 4, 5, 6].map((k) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][(weekStart() + k) % 7]).map((h) => <View key={h} style={{ width: '14.2857%', alignItems: 'center', paddingVertical: 5 }}><Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 10.5, fontWeight: '800' }}>{h}</Text></View>)}
                   {Array.from({ length: lead }, (_, i) => <View key={'l' + i} style={{ width: '14.2857%' }} />)}
                   {Array.from({ length: dim }, (_, i) => {
                     const day = i + 1; const dt = calM + '-' + String(day).padStart(2, '0');
@@ -759,6 +770,12 @@ export default function Planner() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#8ea8ff' }} /><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Event</Text></View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ffd24a' }} /><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Public holiday</Text></View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1.5, borderColor: '#8fe9e2' }} /><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Today</Text></View>
+                </View>
+                <View style={{ marginTop: 10, padding: 10, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.22)', gap: 5 }}>
+                  <Text style={{ color: '#c4b8ff', fontSize: 12, fontWeight: '800' }}>{(calSel === today ? 'Today' : DAYN[parseD(calSel).getDay()]) + ', ' + parseD(calSel).getDate() + ' ' + MONN[parseD(calSel).getMonth()]}</Text>
+                  {holOn(calSel).map((h) => <View key={h.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ffd24a' }} /><Text style={{ color: W, fontSize: 13, fontWeight: '700', flexShrink: 1 }}>{h.name}</Text></View>)}
+                  {evOn(calSel).map((x) => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#8ea8ff' }} /><Text style={{ color: W, fontSize: 13, fontWeight: '700', flexShrink: 1 }}>{x.name}</Text></View>)}
+                  {holOn(calSel).length + evOn(calSel).length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5 }}>Nothing planned on this day</Text> : null}
                 </View>
               </Glass>
 
@@ -827,13 +844,13 @@ export default function Planner() {
                   <Text style={{ color: W, fontSize: 25, fontWeight: '900', marginTop: -2 }}>{+calSel.slice(8)}</Text>
                 </LinearGradient>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: '#c4b8ff', fontSize: 21, fontWeight: '900' }}>{DAYN[parseD(calSel).getDay()]}</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ color: '#c4b8ff', fontSize: 21, fontWeight: '900' }}>{DAYN[parseD(calSel).getDay()]}</Text>
                     <View style={{ paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{dayDiff(calSel) === 0 ? 'Today' : dayDiff(calSel) === 1 ? 'Tomorrow' : dayDiff(calSel) === -1 ? 'Yesterday' : dayDiff(calSel) > 0 ? 'In ' + dayDiff(calSel) + ' days' : -dayDiff(calSel) + ' days ago'}</Text></View>
-                    <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5 }}>{+calSel.slice(8) + ' ' + MONN[+calSel.slice(5, 7) - 1] + ' ' + calSel.slice(0, 4)}</Text>
                   </View>
+                  <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 13, marginTop: 3 }}>{+calSel.slice(8) + ' ' + MONN[+calSel.slice(5, 7) - 1] + ' ' + calSel.slice(0, 4)}</Text>
                 </View>
-                <Pressable onPress={openAdd} accessibilityLabel="Add event"><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 99 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>+ Add event</Text></LinearGradient></Pressable>
+                <Pressable onPress={openAdd} accessibilityLabel="Add event" hitSlop={6}><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }}><Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg></LinearGradient></Pressable>
               </View>
               {holOn(calSel).map((e) => {
                 const added = d.events.some((y) => y.date === e.date && y.name === e.name); const pp = e.date.split('-');
@@ -846,7 +863,7 @@ export default function Planner() {
                 );
               })}
               {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <EventRow key={x.id} x={x} />)}
-              {evOn(calSel).length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, marginLeft: 6, marginTop: 2 }}>{holOn(calSel).length ? 'Nothing else planned. A free day.' : 'Nothing planned. A free day.'}</Text> : null}
+              {evOn(calSel).length === 0 ? <Pressable onPress={openAdd} accessibilityLabel="Add event on this day"><View style={{ paddingVertical: 18, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', gap: 4 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 14, fontWeight: '800' }}>{holOn(calSel).length ? 'Nothing else planned' : 'A free day'}</Text><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Tap to add an event</Text></View></Pressable> : null}
 
             </View>
           )}
@@ -874,7 +891,8 @@ export default function Planner() {
         {add && (
           <Sheet onClose={() => setAdd(null)}>
             <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-              <SheetHead kind="add" title={add.kind === 'task' ? 'New task' : 'New event'} />
+              <SheetHead kind={add.kind === 'task' ? 'add' : 'event'} title={add.kind === 'task' ? 'New task' : 'New event'} />
+              <FormScroll>
               <View style={{ marginTop: 14 }}><EqPills tabs={['Task', 'Event']} index={add.kind === 'task' ? 0 : 1} onChange={(i) => setAdd({ ...add, kind: i === 0 ? 'task' : 'event' })} colors={GP} fontSize={13.5} /></View>
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 4 }}>{add.kind === 'task' ? 'Something to do. You tick it off when it is done.' : 'Something on a date, like an appointment. It stays on your calendar.'}</Text>
               <Lbl t={add.kind === 'task' ? 'Remind me to' : 'Event name'} />
@@ -897,6 +915,7 @@ export default function Planner() {
                 <Lbl t="reminder" />
                 <Field t={add.remind} label="Reminder" onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} />
               </>)}
+              </FormScroll>
               <BigBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} dim={!add.name.trim()} onPress={saveAdd} />
             </PopCard>
           </Sheet>

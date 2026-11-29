@@ -241,19 +241,20 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     const rows: MRow[] = [];
     if (c.income > 0) rows.push({ l: 'Income', v: rm(c.income) });
     if (c.spent > 0 || c.income > 0) rows.push({ l: 'Spent', v: rm(c.spent), d: full && p.spent > 0 ? pctChange(c.spent, p.spent) : null, good: c.spent <= p.spent });
-    if (c.income > 0 && c.spent > 0) { const left = c.income - c.spent; rows.push({ l: left >= 0 ? 'Left over' : 'Over income by', v: rm(Math.abs(left)) }); }
+    if (c.cDue > 0) rows.push({ l: 'Bills and loans', v: rm(c.cDue) });
     if (c.saved > 0) rows.push({ l: 'Put into savings', v: rm(c.saved) });
+    if (c.income > 0 && (c.spent > 0 || c.cDue > 0)) { const left = c.income - c.cDue - c.spent - c.saved; rows.push({ l: left >= 0 ? 'Left over' : 'Over income by', v: rm(Math.abs(left)) }); }
     if (c.spent > 0) rows.push({ l: 'Average a day', v: rm(c.perDay) });
     if (c.topDay && c.spent > 0) rows.push({ l: 'Biggest day', v: c.topDay.d + ' ' + MONTHS[m0].slice(0, 3) + ' · ' + rm(c.topDay.a) });
     if (c.noSpend >= 3) rows.push({ l: 'Days with no spending', v: String(c.noSpend) });
     if (c.cCount > 0) rows.push({ l: 'Bills and loans paid', v: c.cDone + ' of ' + c.cCount });
     let mp = 0;
-    if (c.income > 0 && c.spent > 0) { const rate = (c.income - c.spent) / c.income; mp = rate >= 0.2 ? 100 : rate >= 0.1 ? 85 : rate >= 0 ? 65 : 30; }
+    if (c.income > 0 && c.spent > 0) { const rate = (c.income - c.cDue - c.spent) / c.income; mp = rate >= 0.2 ? 100 : rate >= 0.1 ? 85 : rate >= 0 ? 65 : 30; }
     if (c.cCount > 0) { const cp = Math.round((c.cDone / c.cCount) * 100); mp = mp > 0 ? Math.round((mp + cp) / 2) : cp; }
     sections.push({ k: 'money', title: 'Money', c: '#ffc46b', pct: mp > 0 ? mp : undefined, rows });
     if (mp > 0) parts.push(mp);
     if (c.spent > 0) stats.push({ l: 'Spent', v: rm(c.spent) });
-    if (c.income > 0 && c.income > c.spent && c.spent > 0) { const rate = Math.round(((c.income - c.spent) / c.income) * 100); if (rate >= 20) wins.push('You kept ' + rate + '% of your income. Saving 20% or more is a strong habit.'); else if (rate >= 5) wins.push('You spent less than you earned and kept ' + rate + '% of your income.'); }
+    if (c.income > 0 && c.income > c.spent + c.cDue && c.spent > 0) { const rate = Math.round(((c.income - c.cDue - c.spent) / c.income) * 100); if (rate >= 20) wins.push('You kept ' + rate + '% of your income. Saving 20% or more is a strong habit.'); else if (rate >= 5) wins.push('You spent less than you earned and kept ' + rate + '% of your income.'); }
     if (c.saved > 0) wins.push('You put ' + rm(c.saved) + ' into your savings goals.');
     if (c.cCount > 0 && c.cDone === c.cCount) wins.push('Every bill and loan was paid this month.');
     if (c.noSpend >= 5) wins.push('You had ' + c.noSpend + ' days with no spending.');

@@ -24,7 +24,7 @@ export function MonthCard() {
   const ring = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
   const ringS = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.2] });
   const sx = sweep.interpolate({ inputRange: [0, 1], outputRange: [-120, W] });
-  const title = !s.hasData ? 'Your month in review' : s.partial ? s.name + ' so far' : s.name + ' in review';
+  const title = !s.hasData ? 'Your month in review' : s.partial ? s.label + ' so far' : s.label + ' in review';
   const sub = !s.hasData ? 'Log a few days and your summary will appear here' : 'See how your month went and what to aim for next to keep improving.';
   return (
     <View style={{ marginBottom: 12 }}>

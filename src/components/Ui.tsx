@@ -1,6 +1,6 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import React from 'react';
-import { View, TextInput, Modal, Platform, Keyboard, Dimensions, ScrollView, StyleSheet, Animated } from 'react-native';
+import { View, TextInput, Modal, StatusBar, Platform, Keyboard, Dimensions, ScrollView, StyleSheet, Animated } from 'react-native';
 import { Pressable } from './Press';
 import * as Haptics from '../lib/haptics';
 import { Text } from './Txt';
@@ -91,7 +91,7 @@ export function DateField({ value, onChange, style, past }: { value: string; onC
   return (
     <Pressable style={[box, style]} onPress={() => DateTimePickerAndroid.open({ value: d, mode: 'date', maximumDate: past ? new Date() : undefined, onChange: (e: any, x?: Date) => { if (e.type === 'set' && x) onChange(fmt(x)); } })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Text style={{ fontSize: 16 }}>📅</Text>
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#8fe9e2" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v3M16 3v3" /></Svg>
         <View style={{ flex: 1 }}>
           <Text style={{ color: value ? '#fff' : 'rgba(255,255,255,.55)', fontSize: 15, fontWeight: '700' }}>{value ? nice(value) : 'Pick a date'}</Text>
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>Tap to change the date</Text>
@@ -161,7 +161,7 @@ export function Sheet({ children, onClose }: { children: React.ReactNode; onClos
     <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
       <View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.72)', paddingBottom: pad }}>
         <Pressable onPress={onClose} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }} showsVerticalScrollIndicator={false}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20, paddingTop: 20 + (Platform.OS === 'android' ? StatusBar.currentHeight || 28 : 0) }} showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>
       </View>

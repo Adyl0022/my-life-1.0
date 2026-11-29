@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, TextInput } from 'react-native';
+import { View, Animated, TextInput, ScrollView, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Pressable } from './Press';
@@ -15,12 +15,12 @@ const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStar
 const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
 
 // Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
-export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'edit'; title: string; right?: React.ReactNode }) => (
+export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'edit' | 'event'; title: string; right?: React.ReactNode }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
     <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
       <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-        {kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
+        {kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
       </Svg>
     </LinearGradient>
     <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>
@@ -76,7 +76,7 @@ export const QuickDays = ({ today, value, onPick }: { today: string; value: stri
   const dow = pd(today).getDay();
   const weekend = plus(today, dow === 6 ? 1 : dow === 0 ? 6 : 6 - dow);
   const nextWeek = plus(today, ((8 - dow) % 7) || 7);
-  const items: { t: string; v: string }[] = [{ t: 'Tomorrow', v: plus(today, 1) }, { t: 'This weekend', v: weekend }, { t: 'Next week', v: nextWeek }, { t: 'Pick a date', v: '' }];
+  const items: { t: string; v: string }[] = [{ t: 'Today', v: today }, { t: 'Tomorrow', v: plus(today, 1) }, { t: 'This weekend', v: weekend }, { t: 'Next week', v: nextWeek }];
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
       {items.map((x) => {
@@ -166,11 +166,16 @@ export const BigBtn = ({ t, onPress, dim, onTrash }: { t: string; onPress: () =>
         </View>
       </Pressable>
     ) : null}
-    <Pressable buzz onPress={onPress} style={{ flex: 1, opacity: dim ? 0.5 : 1 }} accessibilityLabel={t}>
-      <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, shadowColor: '#7c9cff', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+    <Pressable buzz onPress={onPress} style={{ flex: 1 }} accessibilityLabel={t}>
+      <LinearGradient colors={dim ? ['#4a4f86', '#3f5f8a'] : GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={dim ? { height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 } : { height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, shadowColor: '#7c9cff', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
-        <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{t}</Text>
+        <Text style={{ color: dim ? 'rgba(255,255,255,.6)' : W, fontSize: 16, fontWeight: '800' }}>{t}</Text>
       </LinearGradient>
     </Pressable>
   </View>
+);
+
+// The middle of a pop-up form scrolls by itself, so the title above and the big button below always stay on the screen.
+export const FormScroll = ({ children }: { children: React.ReactNode }) => (
+  <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(240, Dimensions.get('window').height * 0.82 - 190), marginTop: 2 }}>{children}</ScrollView>
 );
