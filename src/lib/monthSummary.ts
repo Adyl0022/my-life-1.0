@@ -35,7 +35,7 @@ export type MSum = {
   wins: string[]; improve: string[]; advice: string[]; focus: string[];
   /** Extras for the report page. */
   prevScore: number | null; prevName: string; tiles: MTile[]; best: MDayCard | null; worst: MDayCard | null; weeks: MWeek[]; cats: MCat[]; awards: MAward[]; trend: MTrend[];
-  money: { income: number; spent: number; kept: number; over: number } | null;
+  money: { income: number; spent: number; bills: number; kept: number; over: number } | null;
   /** Did you reach the goals the report of the month before set? Null when there were none. `final` is false while the month is still running. */
   goalCheck: { final: boolean; items: MGoalCheck[] } | null;
   patterns: string[]; budgets: MBudget[]; debtList: MDebt[]; savings: MSave[];
@@ -359,7 +359,7 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
   if (hasM && c.saved > 0) awards.push({ e: '🐷', t: 'Added to savings', s: rm(c.saved) });
   if (hasT && c.tasks + c.events >= 5 && (c.tasksDone + c.eventsDone) / (c.tasks + c.events) >= 0.8) awards.push({ e: '🎯', t: 'Planner star', s: (c.tasksDone + c.eventsDone) + ' of ' + (c.tasks + c.events) + ' done' });
   if (hasF && c.fast.s >= 4) awards.push({ e: '🌙', t: 'Sunnah fasts', s: c.fast.s + ' days' });
-  const money = hasM && (c.income > 0 || c.spent > 0) ? { income: c.income, spent: c.spent, kept: Math.max(0, c.income - c.spent), over: Math.max(0, c.spent - c.income) } : null;
+  const money = hasM && (c.income > 0 || c.spent > 0) ? { income: c.income, spent: c.spent, bills: c.cDue, kept: Math.max(0, c.income - c.cDue - c.spent), over: Math.max(0, c.cDue + c.spent - c.income) } : null;
   // Score of this month and the two before, so the report can show a small trend.
   const sc = (yy: number, mm: number) => { try { return buildMonth(i, yy, mm, false).score; } catch { return null; } };
   let trend: MTrend[] = [];

@@ -132,7 +132,7 @@ const DayCard = ({ title, d, c }: { title: string; d: MDayCard; c: string }) => 
 );
 
 const Money = ({ m, cats, spent }: { m: NonNullable<MSum['money']>; cats: MCat[]; spent: number }) => {
-  const tot = m.spent + m.kept; const sp = tot > 0 ? Math.round((m.spent / tot) * 100) : 0;
+  const out = m.spent + m.bills; const tot = out + m.kept; const sp = tot > 0 ? Math.round((out / tot) * 100) : 0;
   return (
     <View>
       {m.income > 0 ? (
@@ -141,7 +141,7 @@ const Money = ({ m, cats, spent }: { m: NonNullable<MSum['money']>; cats: MCat[]
             <View style={{ flex: Math.max(1, sp), backgroundColor: BAD }} />{m.kept > 0 ? <View style={{ flex: Math.max(1, 100 - sp), backgroundColor: GOOD }} /> : null}
           </View>
           <View style={{ flexDirection: 'row', gap: 14, marginTop: 7 }}>
-            <Text style={{ color: DIM, fontSize: 11 }}><Text style={{ color: BAD }}>● </Text>{m.over > 0 ? 'Spent more than income' : 'Spent ' + sp + '%'}</Text>
+            <Text style={{ color: DIM, fontSize: 11 }}><Text style={{ color: BAD }}>● </Text>{m.over > 0 ? 'Spending and bills were more than income' : 'Spent and bills ' + sp + '%'}</Text>
             {m.kept > 0 ? <Text style={{ color: DIM, fontSize: 11 }}><Text style={{ color: GOOD }}>● </Text>Kept {100 - sp}%</Text> : null}
           </View>
         </View>
