@@ -888,7 +888,7 @@ export default function Planner() {
                     <Text style={{ color: '#8ea8ff', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{isToday ? 'TODAY' : 'THIS DAY'}</Text>
                     <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{real.length ? (lineN ? doneN + ' of ' + real.length + ' done' : real.length + ' coming up') : 'Nothing planned'}</Text>
                   </View>
-                  {real.length ? <View style={{ width: 80, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginRight: 12 }}><View style={{ width: Math.round((doneN / real.length) * 100) + '%', height: 6, borderRadius: 3, backgroundColor: '#2dd4bf' }} /></View> : null}
+                  {real.length && doneN > 0 ? <View style={{ width: 80, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginRight: 12 }}><View style={{ width: Math.round((doneN / real.length) * 100) + '%', height: 6, borderRadius: 3, backgroundColor: '#2dd4bf' }} /></View> : null}
                   <Chevron open={!fold} />
                 </Pressable>
                 {fold ? null : line.length === 0 ? <View style={{ marginTop: 10, marginBottom: 6 }}><Empty t="Nothing planned. Use the quick add bar above, or tap +." /></View> : (
