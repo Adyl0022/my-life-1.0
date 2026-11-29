@@ -799,8 +799,8 @@ export default function Planner() {
               <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 8, marginLeft: 6 }}>Things to do. Events on a date are in Calendar.</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
                 <Pill t={'All · ' + d.tasks.filter((x) => x.status !== 'done').length} on={cat < 0} onPress={() => { setCat(-1); setEdit(null); setAddingCat(false); }} />
-                {d.cats.map((n, i) => <Pill key={n} t={n + ' · ' + catCount(n)} on={i === cat} onPress={() => { setCat(i); setEdit(null); setAddingCat(false); }} />)}
-                {!addingCat && <Pill t="+ New category" onPress={() => { setAddingCat(true); setCatIn(''); }} />}
+                {d.cats.map((n, i) => <Pill glass key={n} t={n + ' · ' + catCount(n)} on={i === cat} onPress={() => { setCat(i); setEdit(null); setAddingCat(false); }} />)}
+                {!addingCat && <Pill glass t="+ New category" onPress={() => { setAddingCat(true); setCatIn(''); }} />}
               </ScrollView>
               {addingCat && (
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
