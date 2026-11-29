@@ -94,7 +94,7 @@ export default function Planner() {
   };
 
   const editBox = (kind: 'event' | 'task') => (
-    <View style={{ padding: 18, gap: 10, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+    <View style={{ padding: 18, gap: 10, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
       <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '700', letterSpacing: 1 }}>{kind === 'event' ? 'EDIT EVENT' : 'EDIT TASK'}</Text>
       <Inp value={edit.name} onChangeText={(v: string) => setEdit({ ...edit, name: v })} placeholder={kind === 'event' ? 'Event name' : 'Task name'} />
       {kind === 'task' && <Inp value={edit.note} onChangeText={(v: string) => setEdit({ ...edit, note: v })} placeholder="Note (optional)" />}
@@ -291,7 +291,7 @@ export default function Planner() {
         {edit && <Sheet onClose={() => setEdit(null)}>{editBox(edit.kind)}</Sheet>}
         {add && (
           <Sheet onClose={() => setAdd(null)}>
-            <View style={{ padding: 20, gap: 10, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+            <View style={{ padding: 20, gap: 10, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
               <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>{add.kind === 'task' ? 'New task' : 'New event'}</Text>
               <Inp autoFocus value={add.name} onChangeText={(v: string) => setAdd({ ...add, name: v })} placeholder={add.kind === 'task' ? 'What needs to be done?' : 'Event name'} {...(add.kind === 'event' ? { onSubmitEditing: () => pickDate(add.date, (v) => setAdd({ ...add, date: v })) } : {})} />
               {add.kind === 'task' ? (<>

@@ -232,7 +232,7 @@ export default function Notes() {
 
         {menuNote && (
           <Sheet onClose={() => setMenuId(0)}>
-            <View style={{ padding: 16, gap: 8, borderRadius: 24, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+            <View style={{ padding: 16, gap: 8, borderRadius: 24, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
               <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginBottom: 4 }} numberOfLines={1}>{menuNote.t || 'Untitled'}</Text>
               <SBtn t={menuNote.pin ? 'Unpin' : 'Pin to top'} style={{ flex: 0 }} onPress={() => { const go = () => { setData({ ...data, notes: notes.map((x) => (x.id === menuNote.id ? { ...x, pin: !x.pin } : x)) }); setMenuId(0); say(menuNote.pin ? 'Unpinned' : 'Pinned to top'); }; if (menuNote.pin) confirmDelete('this pin', go, { title: 'Unpin this note?', message: 'It goes back to its normal place in the list.', yes: 'Unpin' }); else go(); }} />
               {menuNote.rm ? <SBtn t={menuNote.rd ? 'Remind me again' : 'Mark reminder done'} style={{ flex: 0 }} onPress={() => { const again = menuNote.rd && (menuNote.rm as number) <= Date.now(); setData({ ...data, notes: notes.map((x) => (x.id === menuNote.id ? { ...x, rd: !x.rd } : x)) }); setMenuId(0); say(again ? 'Reminder is in the past. Open the note to set a new time.' : menuNote.rd ? 'Reminder is on again' : 'Reminder done'); }} /> : null}
@@ -288,7 +288,7 @@ export default function Notes() {
               </View>
               {rmOpen && (
                 <Sheet onClose={() => setRmOpen(false)}>
-                  <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                  <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
                     <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Remind me</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
                       {([['In 1 hour', hourLater()], ...(tonight() > Date.now() + 600000 ? [['Tonight 8 PM', tonight()]] : []), ['Tomorrow 9 AM', at9(1)]] as [string, number][]).map(([l, v]) => (
@@ -313,7 +313,7 @@ export default function Notes() {
               )}
               {confirmDel && (
                 <Sheet onClose={() => setConfirmDel(false)}>
-                  <View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                  <View style={{ padding: 20, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
                     <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Delete this note?</Text>
                     <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 13, marginTop: 4 }}>This can't be undone.</Text>
                     <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><SBtn t="Cancel" onPress={() => setConfirmDel(false)} /><SBtn t="Delete" kind="danger" onPress={() => { del(draft.id); closeEd(); say('Note deleted'); }} /></View>

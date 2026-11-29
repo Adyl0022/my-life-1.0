@@ -85,7 +85,7 @@ export function QuickRemind({ onClose, onDone }: { onClose: () => void; onDone: 
   const on = (v: number) => Math.abs(when - v) < 60000;
   return (
     <Sheet onClose={onClose}>
-      <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+      <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
         <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Remind me</Text>
         <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, marginTop: 2 }}>Saved in Notes & Reminders</Text>
         <Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>WHAT</Text>

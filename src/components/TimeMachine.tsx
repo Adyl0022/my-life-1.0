@@ -142,6 +142,7 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -4 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
         <SlidePills tabs={TABS.map((x) => x[1])} index={Math.max(0, TABS.findIndex((x) => x[0] === tab))} onChange={(i) => setTab(TABS[i][0])} colors={['#7c9cff', '#b794ff']} fontSize={12.5} padX={14} />
       </ScrollView>
+      <Text style={{ color: DIM, fontSize: 11, marginTop: 6 }}>Swipe the tabs sideways to see them all: Calendar, Explore, Then vs Now, Future and Memories.</Text>
 
       {tab === 'cal' ? (<>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
@@ -253,7 +254,11 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
       </>) : null}
 
       {tab === 'future' ? (<>
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 14, flexWrap: 'wrap' }}>
+        <View style={{ marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
+          <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO READ THIS</Text>
+          <Text style={{ color: W, fontSize: 12.5, lineHeight: 19, marginTop: 6 }}>{'1. Choose Steps, Water, Sleep or Weight below.\n2. The solid line is your last 4 weeks.\n3. The dashed line is a guess for the next 4 weeks.\n4. It needs about 3 weeks of logs. For Weight, log twice, a week apart.'}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
           {([['steps', 'Steps'], ['water', 'Water'], ['sleep', 'Sleep'], ['weight', 'Weight']] as const).map(([k, l]) => <Chip key={k} on={fm === k} t={l} onPress={() => setFm(k)} />)}
         </View>
         {fut ? (<>
