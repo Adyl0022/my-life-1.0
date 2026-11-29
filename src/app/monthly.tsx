@@ -29,6 +29,7 @@ const Part = ({ t, sub, children }: { t: string; sub: string; children: React.Re
         <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
       </View>
     </View>
+    <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.16)', marginTop: 14, marginBottom: 6 }} />
     {children}
   </Glass>
 );
