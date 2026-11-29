@@ -192,16 +192,16 @@ export const BigBtn = ({ t, onPress, dim, onTrash }: { t: string; onPress: () =>
 export const FormScroll = ({ children }: { children: React.ReactNode }) => {
   const ref = useRef<any>(null); const m = useRef({ y: 0, c: 0, l: 0 }).current;
   const vis = useRef(new Animated.Value(0)).current; const bob = useRef(new Animated.Value(0)).current; const [on, setOn] = useState(false);
-  const upd = () => { const more = m.c - m.l - m.y > 28 && m.l > 0; setOn(more); Animated.timing(vis, { toValue: more ? 1 : 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); };
+  const upd = () => { const more = m.c - m.l - m.y > 28 && m.l > 0; setOn(more); Animated.timing(vis, { toValue: more ? 1 : 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); };
   useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(bob, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(bob, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
   return (
     <View style={{ marginTop: 2, marginHorizontal: -10 }}>
       <ScrollView ref={ref} nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} scrollEventThrottle={16}
         onScroll={(e) => { m.y = e.nativeEvent.contentOffset.y; upd(); }} onContentSizeChange={(_w, h) => { m.c = h; upd(); }} onLayout={(e) => { m.l = e.nativeEvent.layout.height; upd(); }}
         style={{ maxHeight: Math.max(240, Dimensions.get('window').height * 0.82 - 190) }} contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 6 }}>{children}</ScrollView>
-      <Animated.View pointerEvents={on ? 'auto' : 'none'} style={{ position: 'absolute', left: 0, right: 0, bottom: 6, alignItems: 'center', opacity: vis, transform: [{ translateY: vis.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}>
-        <Pressable onPress={() => ref.current?.scrollToEnd({ animated: true })} accessibilityLabel="Scroll down for more">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingLeft: 16, paddingRight: 12, borderRadius: 20, backgroundColor: 'rgba(20,28,84,.92)', borderWidth: 1, borderColor: 'rgba(143,233,226,.6)' }}>
+      <Animated.View pointerEvents={on ? 'auto' : 'none'} style={{ height: vis.interpolate({ inputRange: [0, 1], outputRange: [0, 30] }), opacity: vis, overflow: 'hidden' }}>
+        <Pressable onPress={() => ref.current?.scrollToEnd({ animated: true })} accessibilityLabel="Scroll down for more" style={{ height: 30, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>More below</Text>
             <Animated.View style={{ transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [-1.5, 2.5] }) }] }}>
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#8fe9e2" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M6 9l6 6 6-6" /></Svg>
