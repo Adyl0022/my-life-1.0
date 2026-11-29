@@ -15,6 +15,8 @@ import { useMonths, useMonthSeen } from '../lib/useMonth';
 import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend } from '../lib/monthSummary';
 import { monthPdf } from '../lib/monthPdf';
 import { useName } from '../lib/store';
+import { usePro } from '../lib/pro';
+import { openPaywall, ProTag } from '../components/Paywall';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
@@ -250,9 +252,9 @@ const Trend = ({ t }: { t: MTrend[] }) => (
 );
 
 function Body({ s }: { s: MSum }) {
-  const [busy, setBusy] = useState(false); const owner = useName();
+  const [busy, setBusy] = useState(false); const owner = useName(); const pro = usePro();
   const share = async () => {
-    if (busy) return; setBusy(true);
+    if (busy) return; if (!pro) { openPaywall(); return; } setBusy(true);
     try { const ok = await monthPdf(s, owner || undefined); if (!ok) Alert.alert('Could not share', 'This phone cannot share files right now.'); } catch (e) { Alert.alert('Could not make the PDF', 'Please try again.'); }
     setBusy(false);
   };
@@ -396,7 +398,7 @@ function Body({ s }: { s: MSum }) {
       <Rise i={n++}>
         <Pressable onPress={share} accessibilityLabel="Save the report as a PDF" style={({ pressed }) => ({ marginTop: 28, borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], opacity: busy ? 0.6 : 1 })}>
           <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 13, alignItems: 'center' }}>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{busy ? 'Making your PDF...' : 'Save report as PDF'}</Text>
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{busy ? 'Making your PDF...' : 'Save report as PDF'}</Text>{!pro ? <View style={{ position: 'absolute', right: 14, top: 0, bottom: 0, justifyContent: 'center' }}><ProTag s={9} /></View> : null}
           </LinearGradient>
         </Pressable>
       </Rise>
