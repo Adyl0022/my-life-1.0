@@ -146,12 +146,12 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onClose}>
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
         <Animated.View style={{ width: '100%', maxWidth: 400, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
-          <Pressable onPress={() => {}}>
+          <View onStartShouldSetResponder={() => true}>
             <PopCard tone="info" icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
               <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 6 }}>{head + (score != null ? ' · ' + score + ' of 100' : '')}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 }}>{note}</Text>
-              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: scrollMax }}>
+              <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={{ maxHeight: scrollMax }}>
               {[['YOUR PLAN', plan], ['YOUR BODY', body]].map((g: any) => (g[1].length ? (
                 <View key={g[0]}>
                   <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 8, marginLeft: 2 }}>{g[0] === 'YOUR PLAN' ? 'YOUR PLAN · TAP A BOX TO SEE IT' : g[0]}</Text>
@@ -161,11 +161,11 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                       return (
                         <Pressable key={x.t} disabled={!tap} onPress={() => { if (on) setPick(null); else { setPick(x.t); setLast(x); } }} accessibilityLabel={tap ? 'Show ' + x.t : x.t} style={{ width: g[1].length === 3 ? '31%' : '48%', flexGrow: 1 }}>
                           <View style={{ padding: 12, borderRadius: 16, backgroundColor: on ? 'rgba(143,233,226,.14)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.14)' }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>{x.t.toUpperCase()}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>{x.t.toUpperCase()}</Text>
                               {tap ? <Chevron open={on} size={18} /> : null}
                             </View>
-                            <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 3 }}>{x.v}</Text>
+                            <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 6 }}>{x.v}</Text>
                             <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
                             {x.r != null ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}><View style={{ width: Math.max(4, Math.round(Math.min(x.r, 1) * 100)) + '%', height: 5, borderRadius: 3, backgroundColor: x.c }} /></View> : null}
                           </View>
@@ -209,7 +209,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                 <View style={{ paddingVertical: 13, borderRadius: 999, alignItems: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Close</Text></View>
               </Pressable>
             </PopCard>
-          </Pressable>
+          </View>
         </Animated.View>
       </Pressable>
     </Modal>
