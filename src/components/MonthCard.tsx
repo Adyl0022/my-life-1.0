@@ -1,15 +1,27 @@
 import React from 'react';
-import { View } from 'react-native';
+import { View, Animated, Easing, useWindowDimensions } from 'react-native';
 import { Pressable } from './Press';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
-import { useMonths } from '../lib/useMonth';
+import { useMonths, useMonthSeen } from '../lib/useMonth';
+import { useSway } from './artMotion';
 
 // Entry card at the top of Smart suggestions in Insights (styled like the Memories card): opens the full "Your month" summary. Shows last month when there is one, otherwise the month so far.
 export function MonthCard() {
-  const router = useRouter(); const m = useMonths();
+  const router = useRouter(); const m = useMonths(); const [seen] = useMonthSeen(); const { width: W } = useWindowDimensions();
   const s = m.last.hasData ? m.last : m.cur;
+  // A new report is ready until you open it: the card glows, a light sweeps across it, and a NEW tag pulses.
+  const isNew = m.last.hasData && seen !== m.last.ym;
+  const pulse = useSway(2.4), sweep = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    if (!isNew) return;
+    const a = Animated.loop(Animated.sequence([Animated.timing(sweep, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.delay(2200), Animated.timing(sweep, { toValue: 0, duration: 0, useNativeDriver: true })]));
+    a.start(); return () => a.stop();
+  }, [isNew]);
+  const glow = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.2, 0.95] });
+  const tag = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
+  const sx = sweep.interpolate({ inputRange: [0, 1], outputRange: [-120, W] });
   const title = !s.hasData ? 'Your month in review' : s.partial ? s.name + ' so far' : s.name + ' in review';
   const sub = !s.hasData ? 'Log a few days and your summary will appear here' : 'See how your month went and what to aim for next to keep improving.';
   return (
@@ -19,11 +31,28 @@ export function MonthCard() {
           {s.score !== null ? <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{s.score}</Text> : <Text style={{ fontSize: 20 }}>📅</Text>}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{title}</Text>
+            {isNew ? (
+              <Animated.View style={{ transform: [{ scale: tag }], borderRadius: 99, overflow: 'hidden', shadowColor: '#ffd27a', shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 }}>
+                <LinearGradient colors={['#ffd27a', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 2, paddingHorizontal: 8 }}>
+                  <Text style={{ color: '#2a0a14', fontSize: 9.5, fontWeight: '900', letterSpacing: 1 }}>NEW</Text>
+                </LinearGradient>
+              </Animated.View>
+            ) : null}
+          </View>
           <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>{sub}</Text>
         </View>
         <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
       </LinearGradient>
+      {isNew ? (
+        <>
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 22, borderWidth: 1.6, borderColor: '#ffd27a', opacity: glow }} />
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 90, transform: [{ translateX: sx }, { skewX: '-20deg' }] }}>
+            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+          </Animated.View>
+        </>
+      ) : null}
     </Pressable>
   );
 }
