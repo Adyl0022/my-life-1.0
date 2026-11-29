@@ -247,16 +247,27 @@ const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) =>
 // Two rings: body (water, steps, sleep) outside, tasks inside. The number in the middle is the day score.
 const DayRing = ({ body, work, score, onPress }: { body: number | null; work: number | null; score: number | null; onPress: () => void }) => {
   const C1 = 2 * Math.PI * 52, C2 = 2 * Math.PI * 36;
+  // The rings fill up and the number counts up when the screen opens, and again (from where they were) when the score changes.
+  const tgt = { b: body || 0, w: work || 0, s: score == null ? 0 : score };
+  const from = useRef({ b: 0, w: 0, s: 0 }).current; const p = useRef(new Animated.Value(1)).current; const [t, setT] = useState(0);
+  const shown = useRef({ b: 0, w: 0, s: 0 }).current;
+  useEffect(() => {
+    from.b = shown.b; from.w = shown.w; from.s = shown.s; p.setValue(0);
+    const id = p.addListener(({ value }) => { shown.b = from.b + (tgt.b - from.b) * value; shown.w = from.w + (tgt.w - from.w) * value; shown.s = from.s + (tgt.s - from.s) * value; setT(value); });
+    Animated.timing(p, { toValue: 1, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => { p.removeListener(id); });
+    return () => { p.removeListener(id); };
+  }, [tgt.b, tgt.w, tgt.s]);
+  const bv = t >= 1 ? tgt.b : shown.b, wv = t >= 1 ? tgt.w : shown.w, sv = t >= 1 ? tgt.s : shown.s;
   return (
-    <Pressable onPress={onPress} accessibilityLabel="Score breakdown" style={{ alignItems: 'center' }}>
+    <Pressable fx={false} onPress={onPress} accessibilityLabel="Score breakdown" style={{ alignItems: 'center' }}>
       <View style={{ width: 84, height: 84 }}>
         <Svg width={84} height={84} viewBox="0 0 120 120">
           <Circle cx={60} cy={60} r={52} stroke="rgba(255,255,255,.13)" strokeWidth={11} fill="none" />
           <Circle cx={60} cy={60} r={36} stroke="rgba(255,255,255,.13)" strokeWidth={11} fill="none" />
-          {body ? <Circle cx={60} cy={60} r={52} stroke="#2dd4bf" strokeWidth={11} fill="none" strokeLinecap="round" strokeDasharray={C1} strokeDashoffset={C1 * (1 - body / 100)} transform="rotate(-90 60 60)" /> : null}
-          {work ? <Circle cx={60} cy={60} r={36} stroke="#8ea8ff" strokeWidth={11} fill="none" strokeLinecap="round" strokeDasharray={C2} strokeDashoffset={C2 * (1 - work / 100)} transform="rotate(-90 60 60)" /> : null}
+          {bv > 0.5 ? <Circle cx={60} cy={60} r={52} stroke="#2dd4bf" strokeWidth={11} fill="none" strokeLinecap="round" strokeDasharray={C1} strokeDashoffset={C1 * (1 - bv / 100)} transform="rotate(-90 60 60)" /> : null}
+          {wv > 0.5 ? <Circle cx={60} cy={60} r={36} stroke="#8ea8ff" strokeWidth={11} fill="none" strokeLinecap="round" strokeDasharray={C2} strokeDashoffset={C2 * (1 - wv / 100)} transform="rotate(-90 60 60)" /> : null}
         </Svg>
-        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : score}</Text></View>
+        <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : Math.round(sv)}</Text></View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5 }}>Score breakdown</Text><Chevron dir="right" size={16} /></View>
     </Pressable>
