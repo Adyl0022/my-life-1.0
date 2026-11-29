@@ -558,12 +558,19 @@ export default function Planner() {
       ...(left > 500 ? [{ id: 'stp', at: wk0 + 600, ic: '👟', name: left.toLocaleString() + ' steps to your goal', sub: 'Two short walks are enough to get there.' }] : []),
       { id: 'caf', at: bed - 480, ic: '☕', name: 'Last coffee or tea', sub: 'Caffeine stays in your body for hours. Stop about 8 hours before bed.' },
       { id: 'din', at: bed - 180, ic: '🍲', name: 'Last big meal', sub: 'Finish heavy meals a few hours before you sleep.' },
-      { id: 'wnd', at: bed - 60, ic: '🌙', name: 'Wind down', sub: 'Dim the lights, lower the screen brightness and put the phone away from the bed.' },
+      { id: 'mov', at: wk0 + 240, ic: '🧍', name: 'Stand up and stretch', sub: 'If you have been sitting for a while, move around for a couple of minutes.' },
+      ...(hx.cups < cg / 2 ? [{ id: 'wtr', at: wk0 + 360, ic: '💧', name: 'Have a glass of water', sub: 'You have had ' + hx.cups + ' of ' + cg + ' glasses so far today.' }] : []),
+      { id: 'exr', at: wk0 + 480, ic: '🏃', name: 'A good time to exercise', sub: 'Walk, or do some strength work like squats and push-ups. Finish hard workouts a few hours before bed.' },
+      ...(hx.cups < cg ? [{ id: 'wt2', at: wk0 + 660, ic: '💧', name: (cg - hx.cups) + (cg - hx.cups === 1 ? ' glass of water to go' : ' glasses of water to go'), sub: 'Spread them out so you are not drinking a lot right before bed.' }] : []),
+      ...(hid.on('finance') && spentToday.length === 0 ? [{ id: 'spd', at: bed - 240, ic: '🧾', name: 'Log today\'s spending', sub: 'Nothing logged yet today. It takes under a minute.' }] : []),
+      { id: 'pln', at: bed - 90, ic: '📝', name: 'Plan tomorrow', sub: (() => { const n = d.tasks.filter((z) => z.due === tmr && z.status !== 'done').length; return n ? n + (n === 1 ? ' task is planned for tomorrow.' : ' tasks are planned for tomorrow.') : 'Nothing is planned for tomorrow yet. Add a few things so you can switch off.'; })() },
+      { id: 'wnd', at: bed - 60, ic: '🌙', name: 'Wind down', sub: 'Dim the lights and lower the screen brightness.' },
+      { id: 'phn', at: bed - 30, ic: '📵', name: 'Phone away from the bed', sub: 'Keep screens out of the bedroom so you fall asleep more easily.' },
       { id: 'slp', at: bed, ic: '😴', name: 'Time to sleep', sub: 'Aim for 7 hours or more, at the same time each night.' },
     ];
     const busy = [...dayEv, ...dayTk].filter((x: any) => x.time && !(x.done || x.status === 'done')).map((x: any) => +x.time.slice(0, 2) * 60 + +x.time.slice(3));
     const hidden = new Set(tipSt.hide.filter((h) => h.slice(0, 10) === today).map((h) => h.slice(11)));
-    tips.filter((t) => t.at > nowM && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).slice(0, 4).forEach((t) => {
+    tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowM && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25)).slice(0, 6).forEach((t) => {
       tail.push({ key: 'tip' + t.id, cap: time12((String(Math.floor((t.at % 1440) / 60)).padStart(2, '0')) + ':' + String(t.at % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.at, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
   }
