@@ -6,7 +6,7 @@ import { cs, useRegion } from './region';
 import { useStored } from './store';
 import { buildMonth, ymKey, lastMonthOf, MIn, MSum, DASH_DAYS } from './monthSummary';
 
-const EMPTY = (y: number, m0: number): MSum => ({ ym: ymKey(y, m0), label: '', name: '', partial: false, daysIn: 30, upto: 0, logged: 0, hasData: false, score: null, headline: '', story: '', daily: [], stats: [], sections: [], wins: [], improve: [], advice: [], focus: [], prevScore: null, prevName: '', tiles: [], best: null, worst: null, weeks: [], cats: [], awards: [], trend: [], money: null });
+const EMPTY = (y: number, m0: number): MSum => ({ ym: ymKey(y, m0), label: '', name: '', partial: false, daysIn: 30, upto: 0, logged: 0, hasData: false, score: null, headline: '', story: '', daily: [], stats: [], sections: [], wins: [], improve: [], advice: [], focus: [], prevScore: null, prevName: '', tiles: [], best: null, worst: null, weeks: [], cats: [], awards: [], trend: [], money: null, goalCheck: null, patterns: [], budgets: [], debtList: [], savings: [] });
 const rm = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** "Your month": last month's summary and the month so far, worked out on this phone. Modules the person turned off are left out. */

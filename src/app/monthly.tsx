@@ -17,7 +17,24 @@ import { monthPdf } from '../lib/monthPdf';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
-const Head = ({ t, c = '#fff' }: { t: string; c?: string }) => <Text style={{ color: c, fontSize: 15, fontWeight: '800', marginTop: 24, marginBottom: 10, marginHorizontal: 4 }}>{t}</Text>;
+const Head = ({ t, c = '#fff' }: { t: string; c?: string }) => <Text style={{ color: c, fontSize: 14, fontWeight: '800', marginTop: 18, marginBottom: 10, marginHorizontal: 4 }}>{t}</Text>;
+// Each part of the report starts with a number, a title and one line saying what it shows.
+const PartHead = ({ n, t, sub }: { n: number; t: string; sub: string }) => (
+  <View style={{ marginTop: 34, marginBottom: 12, marginHorizontal: 2 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+      <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)' }}><Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>{n}</Text></View>
+      <Text style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
+    </View>
+    <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 6, marginLeft: 41 }}>{sub}</Text>
+    <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.12)', marginTop: 12 }} />
+  </View>
+);
+const Bar = ({ l, left, p, c, over }: { l: string; left: string; p: number; c: string; over?: boolean }) => (
+  <View style={{ marginTop: 11 }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, flex: 1 }} numberOfLines={1}>{l}</Text><Text style={{ color: over ? BAD : DIM, fontSize: 12 }}>{left}</Text></View>
+    <View style={{ marginTop: 5 }}><FillBar p={Math.min(100, p)} color={over ? BAD : c} dep={l + p + left} /></View>
+  </View>
+);
 const Delta = ({ d, good }: { d?: number | null; good?: boolean }) => (d !== undefined && d !== null && d !== 0
   ? <View style={{ alignSelf: 'flex-start', marginTop: 5, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 99, backgroundColor: good ? 'rgba(125,240,198,.16)' : 'rgba(255,143,171,.16)' }}><Text style={{ color: good ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + '%'}</Text></View> : null);
 // The score as a ring that fills up.
@@ -174,8 +191,6 @@ const Trend = ({ t }: { t: MTrend[] }) => (
 
 function Body({ s }: { s: MSum }) {
   const [busy, setBusy] = useState(false);
-  const hasMoney = !!s.money;
-  const grade = s.score === null ? '' : s.score >= 80 ? 'A strong month' : s.score >= 60 ? 'A steady, solid month' : 'A building month';
   const share = async () => {
     if (busy) return; setBusy(true);
     try { const ok = await monthPdf(s); if (!ok) Alert.alert('Could not share', 'This phone cannot share files right now.'); } catch (e) { Alert.alert('Could not make the PDF', 'Please try again.'); }
@@ -189,8 +204,13 @@ function Body({ s }: { s: MSum }) {
       </Glass>
     );
   }
-  let n = 1;
+  let n = 1, pn = 0;
+  const grade = s.score === null ? '' : s.score >= 80 ? 'A strong month' : s.score >= 60 ? 'A steady, solid month' : 'A building month';
   const diff = s.score !== null && s.prevScore !== null ? s.score - s.prevScore : null;
+  const health = s.sections.find((x) => x.k === 'health'), money = s.sections.find((x) => x.k === 'money'), others = s.sections.filter((x) => x.k !== 'health' && x.k !== 'money');
+  const moved = s.trend.length > 0 || s.weeks.length > 1;
+  const hl = s.awards.length > 0 || s.patterns.length > 0;
+  const gc = s.goalCheck; const gDone = gc ? gc.items.filter((x) => x.done).length : 0;
   return (
     <>
       <Rise i={0}>
@@ -214,52 +234,95 @@ function Body({ s }: { s: MSum }) {
         </Glass>
       </Rise>
 
-      {s.tiles.length ? <Rise i={n++}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 14 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View></Rise> : null}
-
-      {s.trend.length || s.weeks.length > 1 ? (
+      {moved ? (
         <Rise i={n++}>
-          <Head t="How the month moved" />
-          {s.weeks.length > 1 ? <Card><Mini t="WEEK BY WEEK" /><Weeks w={s.weeks} rm={hasMoney} /></Card> : null}
+          <PartHead n={++pn} t="How the month moved" sub="Week by week, and compared with the two months before." />
+          {s.weeks.length > 1 ? <Card><Mini t="WEEK BY WEEK" /><Weeks w={s.weeks} rm={!!s.money} /></Card> : null}
           {s.trend.length ? <Card style={{ marginTop: 12 }}><Mini t="LIFE SCORE, LAST 3 MONTHS" /><Trend t={s.trend} /></Card> : null}
         </Rise>
       ) : null}
 
-      {s.awards.length ? (
+      {health ? (
+        <>
+          <Rise i={n++}><PartHead n={++pn} t="Body and habits" sub="Steps, water, sleep and mood, and how they compare with the month before." /></Rise>
+          {s.tiles.length ? <Rise i={n++}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View></Rise> : null}
+          <Section s={health} i={n++} sum={s} />
+          {s.best || s.worst ? (
+            <Rise i={n++}>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                {s.best ? <DayCard title="BEST DAY" d={s.best} c={GOOD} /> : null}
+                {s.worst ? <DayCard title="QUIETEST DAY" d={s.worst} c="#ffc46b" /> : null}
+              </View>
+            </Rise>
+          ) : null}
+        </>
+      ) : null}
+
+      {money ? (
+        <>
+          <Rise i={n++}><PartHead n={++pn} t="Money" sub="What came in, what went out, and how your limits, loans and savings stood." /></Rise>
+          <Section s={money} i={n++} sum={s} />
+          {s.budgets.length ? <Rise i={n++}><Card style={{ marginTop: 12 }}><Mini t="SPENDING LIMITS" />{s.budgets.map((b) => <Bar key={b.l} l={b.l} left={b.p > 100 ? 'Over by ' + Math.round(b.spent - b.limit).toLocaleString() : b.p + '% of ' + Math.round(b.limit).toLocaleString()} p={b.p} c="#ffc46b" over={b.p > 100} />)}</Card></Rise> : null}
+          {s.debtList.length ? <Rise i={n++}><Card style={{ marginTop: 12 }}><Mini t="LOANS AND DEBTS" />{s.debtList.map((d) => <Bar key={d.l} l={d.l} left={d.p + '% paid · ' + Math.round(d.left).toLocaleString() + ' left'} p={d.p} c="#7c9cff" />)}</Card></Rise> : null}
+          {s.savings.length ? <Rise i={n++}><Card style={{ marginTop: 12 }}><Mini t="SAVINGS GOALS" />{s.savings.map((g) => <Bar key={g.l} l={g.l} left={Math.round(g.saved).toLocaleString() + (g.target > 0 ? ' of ' + Math.round(g.target).toLocaleString() : '') + (g.added > 0 ? ' · +' + Math.round(g.added).toLocaleString() + ' this month' : '')} p={g.p} c={GOOD} />)}</Card></Rise> : null}
+        </>
+      ) : null}
+
+      {others.length ? (
+        <>
+          <Rise i={n++}><PartHead n={++pn} t={others.map((x) => x.title).join(', ').replace(/, ([^,]*)$/, ' and $1')} sub="Your other areas this month." /></Rise>
+          {others.map((x) => <Section key={x.k} s={x} i={n++} sum={s} />)}
+        </>
+      ) : null}
+
+      {hl ? (
+        <>
+          <Rise i={n++}><PartHead n={++pn} t="Highlights and patterns" sub="What stood out, and links between the things you logged." /></Rise>
+          {s.awards.length ? (
+            <Rise i={n++}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+                {s.awards.map((a) => (
+                  <View key={a.t} style={{ width: '48.5%', padding: 13, borderRadius: 20, backgroundColor: 'rgba(255,210,122,.1)', borderWidth: 1, borderColor: 'rgba(255,210,122,.28)' }}>
+                    <Text style={{ fontSize: 22 }}>{a.e}</Text>
+                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', marginTop: 6 }}>{a.t}</Text>
+                    <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2, lineHeight: 15 }}>{a.s}</Text>
+                  </View>
+                ))}
+              </View>
+            </Rise>
+          ) : null}
+          {s.patterns.length ? <Rise i={n++}><Head t="Patterns we found" c="#c3b0ff" /><Items items={s.patterns} c="#c3b0ff" ic="🔍" /><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, lineHeight: 15, marginTop: 8, marginHorizontal: 4 }}>These are links in what you logged. They do not prove a cause.</Text></Rise> : null}
+        </>
+      ) : null}
+
+      <Rise i={n++}><PartHead n={++pn} t="Review" sub={gc ? 'Did you reach your goals, what went well and what to improve.' : 'What went well and what to improve.'} /></Rise>
+      {gc ? (
         <Rise i={n++}>
-          <Head t="Highlights of the month" c="#ffd27a" />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-            {s.awards.map((a) => (
-              <View key={a.t} style={{ width: '48.5%', padding: 13, borderRadius: 20, backgroundColor: 'rgba(255,210,122,.1)', borderWidth: 1, borderColor: 'rgba(255,210,122,.28)' }}>
-                <Text style={{ fontSize: 22 }}>{a.e}</Text>
-                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', marginTop: 6 }}>{a.t}</Text>
-                <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2, lineHeight: 15 }}>{a.s}</Text>
+          <Card>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Mini t={'GOALS FROM ' + s.prevName.toUpperCase()} />
+              <Text style={{ color: gDone === gc.items.length ? GOOD : '#fff', fontSize: 12.5, fontWeight: '800' }}>{gDone + ' of ' + gc.items.length + (gc.final ? ' reached' : ' reached so far')}</Text>
+            </View>
+            {gc.items.map((g, k) => (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k ? 0 : 8 }}>
+                <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: g.done ? 'rgba(125,240,198,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: g.done ? GOOD : 'rgba(255,255,255,.2)' }}><Text style={{ color: g.done ? GOOD : DIM, fontSize: 12, fontWeight: '800' }}>{g.done ? '✓' : gc.final ? '✗' : '…'}</Text></View>
+                <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 12.5, lineHeight: 17 }}>{g.text}</Text><Text style={{ color: g.done ? GOOD : DIM, fontSize: 11.5, marginTop: 2 }}>{(gc.final ? 'Result: ' : 'So far: ') + g.got}</Text></View>
               </View>
             ))}
-          </View>
+          </Card>
         </Rise>
       ) : null}
-
-      <Head t="Details" />
-      {s.sections.map((x) => <Section key={x.k} s={x} i={n++} sum={s} />)}
-
-      {s.best || s.worst ? (
-        <Rise i={n++}>
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            {s.best ? <DayCard title="BEST DAY" d={s.best} c={GOOD} /> : null}
-            {s.worst ? <DayCard title="QUIETEST DAY" d={s.worst} c="#ffc46b" /> : null}
-          </View>
-        </Rise>
-      ) : null}
-
       <Rise i={n++}><Head t="What went well" c={GOOD} /><Items items={s.wins} c={GOOD} ic="✓" /></Rise>
       <Rise i={n++}><Head t="What you can improve" c="#ffc46b" /><Items items={s.improve} c="#ffc46b" ic="!" /></Rise>
+
+      <Rise i={n++}><PartHead n={++pn} t={s.partial ? 'The rest of the month' : 'Next month'} sub="Simple advice, and goals that this report will check for you next time." /></Rise>
       <Rise i={n++}><Head t="Tips and advice" c="#c3b0ff" /><Items items={s.advice} c="#c3b0ff" ic="💡" /></Rise>
       <Rise i={n++}>
         <Head t={s.partial ? 'Goals for the rest of the month' : 'Goals for next month'} c="#8fe9e2" />
         <Items items={s.focus} c="#8fe9e2" ic="box" />
       </Rise>
       <Rise i={n++}>
-        <Pressable onPress={share} accessibilityLabel="Save the report as a PDF" style={({ pressed }) => ({ marginTop: 24, borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], opacity: busy ? 0.6 : 1 })}>
+        <Pressable onPress={share} accessibilityLabel="Save the report as a PDF" style={({ pressed }) => ({ marginTop: 28, borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], opacity: busy ? 0.6 : 1 })}>
           <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 13, alignItems: 'center' }}>
             <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{busy ? 'Making your PDF...' : 'Save report as PDF'}</Text>
           </LinearGradient>

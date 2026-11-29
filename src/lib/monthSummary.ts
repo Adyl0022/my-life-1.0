@@ -2,7 +2,7 @@ import type { HData, HDay } from './habit';
 import type { Fin, Pl, Veh } from './insights';
 import type { DebtData } from './debts';
 import type { PuasaData } from './fasting';
-import type { SavData } from './savings';
+import { goalLines, type SavData } from './savings';
 
 // "Your month": a plain look back at one calendar month, worked out on this phone from what the person logged. No AI and nothing is sent anywhere.
 // Pure code on purpose (no screens, no storage), so it is easy to test. Hidden modules are left out. Wording is a personal record, not medical or financial advice.
@@ -20,6 +20,12 @@ export type MAward = { e: string; t: string; s: string };
 export type MDayCard = { d: string; p: number; line: string };
 export type MWeek = { l: string; p: number; spent: number };
 export type MTrend = { l: string; s: number | null };
+export type MGoalCheck = { text: string; got: string; done: boolean };
+export type MBudget = { l: string; spent: number; limit: number; p: number };
+export type MDebt = { l: string; paid: number; left: number; p: number };
+export type MSave = { l: string; saved: number; target: number; p: number; added: number };
+type GoalM = 'sleep' | 'steps' | 'water' | 'spend' | 'bills' | 'save' | 'log' | 'tasks';
+type Goal = { text: string; m: GoalM; t: number };
 export type MSum = {
   ym: string; label: string; name: string; partial: boolean; daysIn: number; upto: number; logged: number;
   hasData: boolean; score: number | null; headline: string; story: string;
@@ -30,6 +36,9 @@ export type MSum = {
   /** Extras for the report page. */
   prevScore: number | null; prevName: string; tiles: MTile[]; best: MDayCard | null; worst: MDayCard | null; weeks: MWeek[]; cats: MCat[]; awards: MAward[]; trend: MTrend[];
   money: { income: number; spent: number; kept: number; over: number } | null;
+  /** Did you reach the goals the report of the month before set? Null when there were none. `final` is false while the month is still running. */
+  goalCheck: { final: boolean; items: MGoalCheck[] } | null;
+  patterns: string[]; budgets: MBudget[]; debtList: MDebt[]; savings: MSave[];
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -131,6 +140,57 @@ function calc(i: MIn, y: number, m0: number) {
   };
 }
 
+// Goals for the next month, written so they can be checked later against what really happened.
+function goalsOf(i: MIn, c: Raw, p: Raw, full: boolean): Goal[] {
+  const out: Goal[] = []; const H = i.on.habit && c.logged >= 3, F = i.on.finance && (c.spent > 0 || c.income > 0 || c.cDue > 0), P = i.on.planner && c.tasks + c.events > 0;
+  if (H && c.sleep.n && c.sleep.avg < 7) { const n = Math.min(20, Math.max(10, c.sleep.ok + 5)); out.push({ m: 'sleep', t: n, text: 'Sleep at least 7 h on ' + n + ' nights.' }); }
+  if (H && c.steps.n && c.steps.avg < i.goal) { const n = Math.round(Math.min(i.goal, c.steps.avg * 1.1) / 100) * 100; out.push({ m: 'steps', t: n, text: 'Raise your daily steps to ' + n.toLocaleString() + ' on average.' }); }
+  if (H && c.water.n && c.water.days < c.upto * 0.6) { const n = Math.min(c.daysIn, c.water.days + 5); out.push({ m: 'water', t: n, text: 'Reach your water goal on ' + n + ' days.' }); }
+  if (H && c.logged < c.upto * 0.5) { const n = Math.min(c.daysIn, c.logged + 7); out.push({ m: 'log', t: n, text: 'Log your habits on at least ' + n + ' days.' }); }
+  if (F && c.spent > 0) { const t = Math.round((full && p.spent > 0 ? Math.min(c.spent, p.spent) * 0.95 : c.spent * 0.95) / 10) * 10; out.push({ m: 'spend', t, text: 'Keep spending under ' + i.rm(t) + '.' }); }
+  if (F && c.cCount > 0 && c.cDone < c.cCount) out.push({ m: 'bills', t: 1, text: 'Pay every bill and loan on time.' });
+  if (F && c.income > 0 && c.saved === 0) out.push({ m: 'save', t: 1, text: 'Put something into savings on payday.' });
+  if (P && c.tasks + c.events - c.tasksDone - c.eventsDone >= 3) { const n = Math.min(c.tasks + c.events, c.tasksDone + c.eventsDone + 3); out.push({ m: 'tasks', t: n, text: 'Finish at least ' + n + ' planned tasks.' }); }
+  return out;
+}
+function checkGoal(g: Goal, c: Raw, rm: (n: number) => string): MGoalCheck {
+  switch (g.m) {
+    case 'sleep': return { text: g.text, got: c.sleep.ok + (c.sleep.ok === 1 ? ' night' : ' nights'), done: c.sleep.ok >= g.t };
+    case 'steps': return { text: g.text, got: Math.round(c.steps.avg).toLocaleString() + ' a day', done: c.steps.avg >= g.t };
+    case 'water': return { text: g.text, got: c.water.days + (c.water.days === 1 ? ' day' : ' days'), done: c.water.days >= g.t };
+    case 'log': return { text: g.text, got: c.logged + (c.logged === 1 ? ' day' : ' days'), done: c.logged >= g.t };
+    case 'spend': return { text: g.text, got: rm(c.spent), done: c.spent <= g.t };
+    case 'bills': return { text: g.text, got: c.cDone + ' of ' + c.cCount + ' paid', done: c.cCount > 0 && c.cDone === c.cCount };
+    case 'save': return { text: g.text, got: c.saved > 0 ? rm(c.saved) + ' saved' : 'nothing saved', done: c.saved > 0 };
+    default: return { text: g.text, got: c.tasksDone + c.eventsDone + ' done', done: c.tasksDone + c.eventsDone >= g.t };
+  }
+}
+// Plain links between things you logged. They show a pattern, not a cause, so they only appear when there are enough days.
+const WD = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+function patternsOf(i: MIn, c: Raw, y: number, m0: number): string[] {
+  const out: string[] = []; const days = Array.from({ length: c.upto }, (_, k) => ({ d: k + 1, x: c.dayAt(k + 1) }));
+  const pctMood = (a: typeof days) => Math.round((a.filter((z) => z.x.mood >= 3).length / a.length) * 100);
+  const A = days.filter((z) => z.x.sleep >= 7 && z.x.mood >= 0), B = days.filter((z) => z.x.sleep > 0 && z.x.sleep < 7 && z.x.mood >= 0);
+  if (A.length >= 4 && B.length >= 4 && pctMood(A) - pctMood(B) >= 20) out.push('Mood was Good or Great on ' + pctMood(A) + '% of the days you slept 7 h or more, against ' + pctMood(B) + '% after shorter nights.');
+  const S1 = days.filter((z) => z.x.steps >= i.goal && z.x.mood >= 0), S2 = days.filter((z) => z.x.steps > 0 && z.x.steps < i.goal && z.x.mood >= 0);
+  if (S1.length >= 4 && S2.length >= 4 && pctMood(S1) - pctMood(S2) >= 20) out.push('Mood was Good or Great on ' + pctMood(S1) + '% of the days you reached your step goal, against ' + pctMood(S2) + '% on other days.');
+  const sp = (d: number) => c.byDay[keyOf(y, m0, d)] || 0;
+  const low = days.filter((z) => z.x.mood >= 0 && z.x.mood <= 1), rest = days.filter((z) => z.x.mood >= 2);
+  if (c.spendDays >= 7 && low.length >= 3 && rest.length >= 3) { const a = avg(low.map((z) => sp(z.d))), b = avg(rest.map((z) => sp(z.d))); if (b > 0 && a >= b * 1.3) out.push('On days your mood was Low you spent ' + i.rm(a) + ' on average, against ' + i.rm(b) + ' on other days.'); }
+  if (c.spendDays >= 10) {
+    const tot: number[] = [0, 0, 0, 0, 0, 0, 0], cnt: number[] = [0, 0, 0, 0, 0, 0, 0];
+    days.forEach((z) => { const w = new Date(y, m0, z.d).getDay(); tot[w] += sp(z.d); cnt[w]++; });
+    const av = tot.map((t, w) => (cnt[w] ? t / cnt[w] : 0)); const all = avg(av.filter((_, w) => cnt[w] > 0)); const top = av.indexOf(Math.max(...av));
+    if (all > 0 && av[top] >= all * 1.5) out.push('You spent the most on ' + WD[top] + ', about ' + i.rm(av[top]) + ' a day on average.');
+  }
+  if (c.logged >= 12) {
+    const g: number[][] = [[], [], [], [], [], [], []]; days.forEach((z) => { const v = c.daily[z.d - 1]; if (v >= 0 && v !== 45) g[new Date(y, m0, z.d).getDay()].push(v); });
+    const av = g.map((a) => (a.length >= 3 ? avg(a) : -1)); const ok = av.map((v, w) => [v, w]).filter((q) => q[0] >= 0).sort((a, b) => b[0] - a[0]);
+    if (ok.length >= 4 && ok[0][0] - ok[ok.length - 1][0] >= 15) out.push('Your habits were strongest on ' + WD[ok[0][1]] + ' and weakest on ' + WD[ok[ok.length - 1][1]] + '.');
+  }
+  return out.slice(0, 3);
+}
+
 const MON_OF = (y: number, m0: number) => MONTHS[m0] + ' ' + y;
 
 export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
@@ -174,9 +234,6 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (c.mood.n >= 7 && c.mood.low / c.mood.n >= 0.4) { improve.push('Mood was Low on ' + c.mood.low + ' days.'); advice.push('Look at the days your mood was best. What did you do that day: sleep, walk, time with people? Do a bit more of that. If low days keep coming, talking to someone you trust or a health professional can help.'); }
     if (c.logged < c.upto * 0.5) { improve.push('You logged habits on only ' + c.logged + ' of ' + c.upto + ' days.'); advice.push('Log at the same moment each day, for example when you brush your teeth at night. It takes under a minute and makes this summary far more accurate.'); }
     // focus
-    if (c.sleep.n && c.sleep.avg < 7) focus.push('Sleep at least 7 h on ' + Math.min(20, Math.max(10, c.sleep.ok + 5)) + ' nights.');
-    if (c.steps.n && c.steps.avg < i.goal) focus.push('Raise your daily steps to ' + (Math.round((Math.min(i.goal, c.steps.avg * 1.1)) / 100) * 100).toLocaleString() + ' on average.');
-    if (c.water.n && c.water.days < c.upto * 0.6) focus.push('Reach your water goal on ' + Math.min(c.daysIn, c.water.days + 5) + ' days.');
   }
 
   // ----- Money -----
@@ -206,9 +263,6 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (c.cats.length && c.spent > 0 && c.cats[0][1] / c.spent >= 0.4 && c.cats.length > 1) { improve.push(c.cats[0][0] + ' took ' + sub(c.cats[0][1], c.spent) + '% of your spending.'); advice.push('When one category is this big, a small change there beats cutting many small things.'); }
     if (c.cCount > 0 && c.cDone < c.cCount) { improve.push(c.cCount - c.cDone + (c.cCount - c.cDone === 1 ? ' bill or loan was' : ' bills or loans were') + ' not marked paid.'); advice.push('Set a reminder two days before each due date so nothing is missed or paid late.'); }
     if (c.income > 0 && c.saved === 0 && c.income > c.spent) advice.push('You had money left over. Moving even a small part to a savings goal on payday keeps it from being spent.');
-    if (c.spent > 0) { const target = full && p.spent > 0 ? Math.min(c.spent, p.spent) * 0.95 : c.spent * 0.95; focus.push('Keep spending under ' + rm(Math.round(target / 10) * 10) + '.'); }
-    if (c.cCount > 0 && c.cDone < c.cCount) focus.push('Pay every bill and loan on time.');
-    if (c.income > 0 && c.saved === 0) focus.push('Put something into savings on payday.');
   }
 
   // ----- Tasks -----
@@ -221,7 +275,6 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     parts.push(tp);
     if (tot >= 5 && tp >= 80) wins.push('You finished ' + done + ' of ' + tot + ' tasks and events planned for the month.');
     if (tot - done >= 3) { improve.push(tot - done + ' planned tasks or events were left undone.'); advice.push('Plan fewer things for each day, three at most. Move the rest to another day instead of leaving them overdue.'); }
-    if (tot - done >= 3) focus.push('Finish at least ' + Math.min(tot, done + 3) + ' planned tasks.');
   }
 
   // ----- Faith -----
@@ -271,6 +324,7 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
   if (hasData && wins.length === 0) wins.push('You kept using My Life 1.0 this month, and that is the habit that makes everything else easier.');
   if (hasData && improve.length === 0) improve.push('Nothing stands out as a problem. Keep your routine going.');
   if (hasData && advice.length === 0) advice.push('Your month looks balanced. Pick one small thing to push a little further next month, rather than changing everything at once.');
+  goalsOf(i, c, p, full).forEach((g) => focus.push(g.text));
   if (hasData && focus.length === 0) focus.push('Keep your current routine and log on most days.');
   if (hasData && c.logged < c.upto * 0.5 && !improve.some((x) => x.indexOf('logged') >= 0)) improve.push('Habits were logged on only ' + c.logged + ' of ' + c.upto + ' days.');
   if (hasData && !c.partial) focus.push('Look at this page again on the 1st and see what changed.');
@@ -314,11 +368,34 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (trend.filter((x) => x.s !== null).length < 2) trend = [];
   }
   const prevScore = trend.length === 3 ? trend[1].s : null;
+  // Did you reach the goals the month before set?
+  let goalCheck: MSum['goalCheck'] = null;
+  if (deep) {
+    const m1 = m0 === 0 ? 11 : m0 - 1, y1 = m0 === 0 ? y - 1 : y, m2 = m1 === 0 ? 11 : m1 - 1, y2 = m1 === 0 ? y1 - 1 : y1;
+    const gl = goalsOf(i, p, calc(i, y2, m2), true);
+    if (gl.length && (c.logged > 0 || c.spent > 0 || c.tasks + c.events > 0)) goalCheck = { final: !c.partial, items: gl.map((g) => checkGoal(g, c, rm)) };
+  }
+  const patterns = sections.length > 0 ? patternsOf(i, c, y, m0) : [];
+  // Spending limits, debts and savings goals, as they stood at the end of the month.
+  const budgets: MBudget[] = []; const lim = (i.fin && i.fin.limits) || {};
+  if (F) Object.keys(lim).forEach((k) => { if (lim[k] > 0) { const t = c.cats.filter((z) => z[0] === k).reduce((a, z) => a + z[1], 0); if (t > 0 || c.cats.length) budgets.push({ l: k, spent: t, limit: lim[k], p: Math.round((t / lim[k]) * 100) }); } });
+  budgets.sort((a, b) => b.p - a.p);
+  const debtList: MDebt[] = [];
+  if (F) ((i.debts && i.debts.debts) || []).forEach((x: any) => {
+    if (x.fixed) return; const paidTo = Object.keys(x.paid || {}).filter((k) => k <= c.ym).reduce((a, k) => a + num(x.paid[k]), 0), paid = num(x.paid && x.paid[c.ym]);
+    if ((x.since || '') > c.ym || (paid <= 0 && num(x.bal) - paidTo <= 0.005)) return;
+    const left = Math.max(0, num(x.bal) - paidTo); debtList.push({ l: String(x.name || 'Loan'), paid, left, p: num(x.bal) > 0 ? Math.round(((num(x.bal) - left) / num(x.bal)) * 100) : 0 });
+  });
+  const savings: MSave[] = [];
+  if (F) ((i.sav && i.sav.goals) || []).forEach((g) => {
+    const L = goalLines(g, ((i.fin && i.fin.spends) || []) as any, i.debts); const saved = Math.max(0, L.filter((l) => l.date.slice(0, 7) <= c.ym).reduce((a, l) => a + l.amt, 0)), added = L.filter((l) => l.date.slice(0, 7) === c.ym).reduce((a, l) => a + l.amt, 0);
+    if (saved > 0 || added !== 0) savings.push({ l: g.name || 'Savings goal', saved, target: num(g.target), p: num(g.target) > 0 ? Math.min(100, Math.round((saved / num(g.target)) * 100)) : 0, added });
+  });
 
   return {
     ym: ymKey(y, m0), label: MON_OF(y, m0), name, partial: c.partial, daysIn: c.daysIn, upto: c.upto, logged: c.logged, hasData, score, headline, story, daily: c.daily,
     stats: stats.slice(0, 3), sections, wins: wins.slice(0, 5), improve: improve.slice(0, 5), advice: advice.slice(0, 5), focus: focus.slice(0, 5),
-    prevScore, prevName: MONTHS[m0 === 0 ? 11 : m0 - 1], tiles, best, worst, weeks, cats, awards: awards.slice(0, 4), trend, money,
+    prevScore, prevName: MONTHS[m0 === 0 ? 11 : m0 - 1], tiles, best, worst, weeks, cats, awards: awards.slice(0, 4), trend, money, goalCheck, patterns, budgets: budgets.slice(0, 5), debtList: debtList.slice(0, 4), savings: savings.slice(0, 4),
   };
 }
 
