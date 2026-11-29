@@ -282,7 +282,7 @@ function Body({ s }: { s: MSum }) {
               <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v3M16 3v3" /><Path d="M8 17v-3M12 17v-5M16 17v-2" strokeWidth={2.4} /></Svg>
             </LinearGradient>
             <View style={{ flex: 1 }}>
-              <View style={{ alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>MONTHLY REPORT</Text></View>
+              <View style={{ alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>{s.partial ? 'MONTH SO FAR' : 'MONTHLY REPORT'}</Text></View>
               <Text style={{ color: '#c4b8ff', fontSize: 27, fontWeight: '900', marginTop: 5 }}>{s.label}</Text>
             </View>
           </View>
