@@ -246,7 +246,7 @@ function Body({ s }: { s: MSum }) {
       {health ? (
         <>
           <Rise i={n++}><PartHead n={++pn} t="Body and habits" sub="Steps, water, sleep and mood, and how they compare with the month before." /></Rise>
-          {s.tiles.length ? <Rise i={n++}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View></Rise> : null}
+          {s.tiles.length ? <Rise i={n++}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Each average uses only the days you logged an entry. Average mood is worked out from the moods you picked.</Text></Rise> : null}
           <Section s={health} i={n++} sum={s} />
           {s.best || s.worst ? (
             <Rise i={n++}>

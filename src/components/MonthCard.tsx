@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { useMonths, useMonthSeen } from '../lib/useMonth';
 import { useSway } from './artMotion';
+import Svg, { Rect, Polyline, Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 
 // Entry card at the top of Smart suggestions in Insights (styled like the Memories card): opens the full "Your month" summary. Shows last month when there is one, otherwise the month so far.
 export function MonthCard() {
@@ -31,7 +32,7 @@ export function MonthCard() {
     <Pressable onPress={() => router.push('/monthly' as any)} accessibilityLabel="Open your month in review" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: isNew ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.22)', borderTopColor: isNew ? 'rgba(143,233,226,.9)' : 'rgba(255,255,255,.4)' })}>
       <LinearGradient colors={['rgba(124,156,255,.4)', 'rgba(183,148,255,.3)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
-          {s.score !== null ? <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{s.score}</Text> : <Text style={{ fontSize: 20 }}>📅</Text>}
+          {s.score !== null ? <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800' }}>{s.score}</Text> : <Svg width={26} height={24} viewBox="0 0 96 90"><Defs><SvgGrad id="mc" x1="0" y1="1" x2="0" y2="0"><Stop offset="0" stopColor="#8fe9e2" stopOpacity="0.7" /><Stop offset="1" stopColor="#c6d4ff" stopOpacity="1" /></SvgGrad></Defs><Rect x={10} y={50} width={17} height={32} rx={6} fill="url(#mc)" /><Rect x={34} y={36} width={17} height={46} rx={6} fill="url(#mc)" /><Rect x={58} y={20} width={17} height={62} rx={6} fill="url(#mc)" /><Polyline points="6,44 30,28 52,34 82,6" fill="none" stroke="#ffffff" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" /><Circle cx={82} cy={6} r={5} fill="#ffffff" /></Svg>}
         </View>
         <View style={{ flex: 1 }}>
           {isNew ? (

@@ -86,7 +86,10 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
   const hid = useHidden();
   const core = useCore();
   const mon = useMonthsFrom(core); const [monSeen] = useMonthSeen();
-  const [sel, setSel] = useStored<string>('ml_dcard2', 'log');
+  const [saved, setSaved] = useStored<string>('ml_dcard2', 'log');
+  // The page shown is kept here at once; saving it to storage comes later, so the save cannot stall the swap.
+  const [pick, setPick] = React.useState<string | null>(null);
+  const sel = pick !== null ? pick : saved;
   const [colS] = useStored<ColStore>('ml_collection', EMPTY_COL);
   const [hd, setHd] = useStored<HData>('ml_habit', HEMPTY);
   const [slp, setSlp] = React.useState(7);
@@ -127,8 +130,12 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
   const goTo = (to: Kind) => {
     if (avail.length < 2 || to === kind) return;
     Animated.parallel([Animated.timing(v, { toValue: 0, duration: 160, useNativeDriver: true }), Animated.timing(ty, { toValue: -8, duration: 160, useNativeDriver: true })]).start(() => {
-      setSel(to); ty.setValue(8);
-      Animated.parallel([Animated.timing(v, { toValue: 1, duration: 160, useNativeDriver: true }), Animated.timing(ty, { toValue: 0, duration: 160, useNativeDriver: true })]).start();
+      setPick(to); ty.setValue(8);
+      setTimeout(() => setSaved(to), 700);
+      // Wait until the new page is on screen, then fade it in, so a slow draw never shows as an empty card.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        Animated.parallel([Animated.timing(v, { toValue: 1, duration: 240, useNativeDriver: true }), Animated.timing(ty, { toValue: 0, duration: 240, useNativeDriver: true })]).start();
+      }));
     });
   };
   const next = () => goTo(avail[(idx + 1) % avail.length]);

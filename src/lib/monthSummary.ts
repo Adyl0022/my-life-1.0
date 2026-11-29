@@ -209,16 +209,16 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
   if (hasH) {
     const rows: MRow[] = [];
     rows.push({ l: 'Days you logged', v: c.logged + ' of ' + c.upto });
-    if (c.steps.n) rows.push({ l: 'Steps a day', v: Math.round(c.steps.avg).toLocaleString(), d: p.steps.n ? pctChange(c.steps.avg, p.steps.avg) : null, good: c.steps.avg >= p.steps.avg });
+    if (c.steps.n) rows.push({ l: 'Average steps per day', v: Math.round(c.steps.avg).toLocaleString(), d: p.steps.n ? pctChange(c.steps.avg, p.steps.avg) : null, good: c.steps.avg >= p.steps.avg });
     if (c.steps.n) rows.push({ l: 'Step goal reached', v: c.steps.days + (c.steps.days === 1 ? ' day' : ' days') });
     if (c.water.n) rows.push({ l: 'Water goal reached', v: c.water.days + (c.water.days === 1 ? ' day' : ' days') });
-    if (c.sleep.n) rows.push({ l: 'Sleep a night', v: r1(c.sleep.avg) + ' h', d: p.sleep.n ? pctChange(c.sleep.avg, p.sleep.avg) : null, good: c.sleep.avg >= p.sleep.avg });
+    if (c.sleep.n) rows.push({ l: 'Average sleep per night', v: r1(c.sleep.avg) + ' h', d: p.sleep.n ? pctChange(c.sleep.avg, p.sleep.avg) : null, good: c.sleep.avg >= p.sleep.avg });
     if (c.mood.n) rows.push({ l: 'Mood on most days', v: MOODN[clamp(Math.round(c.mood.avg), 0, 4)] });
     if (c.streak >= 2) rows.push({ l: 'Longest good streak', v: c.streak + ' days' });
     if (c.relax > 0) rows.push({ l: 'Relax time', v: c.relax + ' min' });
     sections.push({ k: 'health', title: 'Body and habits', c: '#34d399', pct: c.healthPct, rows });
     parts.push(c.healthPct);
-    if (c.steps.n) stats.push({ l: 'Steps a day', v: Math.round(c.steps.avg).toLocaleString() });
+    if (c.steps.n) stats.push({ l: 'Average steps per day', v: Math.round(c.steps.avg).toLocaleString() });
     // wins
     if (c.steps.days >= 10) wins.push('You reached your step goal on ' + c.steps.days + ' days.');
     if (c.water.days >= 10) wins.push('You drank enough water on ' + c.water.days + ' days.');
@@ -336,9 +336,9 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
   const worst = hasH && c.worst.d > 0 && c.worst.d !== c.best.d && c.logged >= 4 ? { d: dl(c.worst.d), p: c.worst.p, line: dayLine(c.worst.d) } : null;
   const tiles: MTile[] = [];
   if (hasH) {
-    if (c.steps.n) tiles.push({ l: 'Steps a day', v: Math.round(c.steps.avg).toLocaleString(), d: p.steps.n ? pctChange(c.steps.avg, p.steps.avg) : null, good: c.steps.avg >= p.steps.avg });
-    if (c.water.n) tiles.push({ l: 'Water a day', v: r1(c.water.avg) + '', u: 'of ' + i.cg + ' cups', d: p.water.n ? pctChange(c.water.avg, p.water.avg) : null, good: c.water.avg >= p.water.avg });
-    if (c.sleep.n) tiles.push({ l: 'Sleep a night', v: r1(c.sleep.avg) + '', u: 'h', d: p.sleep.n ? pctChange(c.sleep.avg, p.sleep.avg) : null, good: c.sleep.avg >= p.sleep.avg });
+    if (c.steps.n) tiles.push({ l: 'Average steps per day', v: Math.round(c.steps.avg).toLocaleString(), d: p.steps.n ? pctChange(c.steps.avg, p.steps.avg) : null, good: c.steps.avg >= p.steps.avg });
+    if (c.water.n) tiles.push({ l: 'Average water per day', v: r1(c.water.avg) + '', u: 'of ' + i.cg + ' cups', d: p.water.n ? pctChange(c.water.avg, p.water.avg) : null, good: c.water.avg >= p.water.avg });
+    if (c.sleep.n) tiles.push({ l: 'Average sleep per night', v: r1(c.sleep.avg) + '', u: 'h', d: p.sleep.n ? pctChange(c.sleep.avg, p.sleep.avg) : null, good: c.sleep.avg >= p.sleep.avg });
     if (c.mood.n) tiles.push({ l: 'Average mood', v: MOODN[clamp(Math.round(c.mood.avg), 0, 4)] });
   }
   const weeks: MWeek[] = [];
