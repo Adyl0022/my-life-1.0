@@ -317,7 +317,7 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (bits.length) s.push((c.partial ? 'So far this month you ' : 'In ' + name + ' you ') + bits.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
   }
   if (hasM && c.spent > 0) {
-    s.push('You spent ' + rm(c.spent) + (c.income > 0 ? ' from ' + rm(c.income) + ' income' + (c.income >= c.spent ? ', keeping ' + rm(c.income - c.spent) + '.' : ', which is ' + rm(c.spent - c.income) + ' more than you earned.') : '.'));
+    s.push('You spent ' + rm(c.spent) + (c.cDue > 0 ? ' and paid ' + rm(c.cDue) + ' in bills and loans' : '') + (c.income > 0 ? ' from ' + rm(c.income) + ' income' + (c.income >= c.spent + c.cDue ? ', keeping ' + rm(c.income - c.spent - c.cDue) + '.' : ', which is ' + rm(c.spent + c.cDue - c.income) + ' more than you earned.') : '.'));
   }
   if (hasT) s.push('You completed ' + (c.tasksDone + c.eventsDone) + ' of ' + (c.tasks + c.events) + ' planned tasks and events.');
   if (hasF && c.fast.s + c.fast.r + c.fast.q > 0) s.push('You fasted ' + (c.fast.s + c.fast.r + c.fast.q) + ' days.');

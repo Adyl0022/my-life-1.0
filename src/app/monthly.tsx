@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, ScrollView, Alert, Animated, Easing } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
+import Svg, { Circle, Path, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Text } from '../components/Txt';
 import { Pressable } from '../components/Press';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -259,8 +259,17 @@ function Body({ s }: { s: MSum }) {
       <Rise i={0}>
         <Glass radius={28} style={{ marginTop: 16, padding: 18 }}>
           <LinearGradient colors={['rgba(124,156,255,.42)', 'rgba(183,148,255,.26)', 'rgba(94,231,223,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-          <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.5 }}>MONTHLY REPORT{'   ·   '}{s.label.toUpperCase()}</Text>
-          <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17, marginTop: 5, marginBottom: 8 }}>{s.partial ? 'A look at your month up to today.' : 'A look back at how your whole month went.'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 54, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)' }}>
+              <LinearGradient colors={['rgba(255,255,255,.3)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 24, borderRadius: 15 }} />
+              <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v3M16 3v3" /><Path d="M8 17v-3M12 17v-5M16 17v-2" strokeWidth={2.4} /></Svg>
+            </LinearGradient>
+            <View style={{ flex: 1 }}>
+              <View style={{ alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>MONTHLY REPORT</Text></View>
+              <Text style={{ color: '#c4b8ff', fontSize: 27, fontWeight: '900', marginTop: 5 }}>{s.label}</Text>
+            </View>
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 13, lineHeight: 18, marginTop: 12 }}>{s.partial ? 'A look at your month up to today.' : 'A look back at how your whole month went.'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
             {s.score !== null ? <Ring score={s.score} /> : null}
             <View style={{ flex: 1 }}>
