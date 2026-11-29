@@ -152,15 +152,20 @@ type STile = { t: string; v: string; sub: string; r: number | null; c: string; i
 const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void }) => {
   const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null);
   const ins = useSafeAreaInsets(); const scrollMax = Math.max(150, Dimensions.get('window').height - ins.top - ins.bottom - 48 - 300);
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { if (open) { a.setValue(0); Animated.timing(a, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); } }, [open, a]);
-  if (!open) return null;
+  const a = useRef(new Animated.Value(0)).current; const [vis, setVis] = useState(open);
+  // Opens slowly and softly (the dark backdrop fades in, the card rises and grows a little), and closes the same way back.
+  useEffect(() => {
+    if (open) { setVis(true); a.setValue(0); Animated.timing(a, { toValue: 1, duration: 620, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start(); }
+    else Animated.timing(a, { toValue: 0, duration: 360, easing: Easing.bezier(0.4, 0, 0.6, 1), useNativeDriver: true }).start(({ finished }) => { if (finished) setVis(false); });
+  }, [open, a]);
+  if (!vis) return null;
   const head = score == null ? 'A quiet day' : score >= 80 ? 'A strong day' : score >= 55 ? 'A steady day' : 'A gentle day';
   const note = score == null ? 'Nothing logged yet today.' : score >= 80 ? 'You looked after your body and got things done.' : score >= 55 ? 'A good base. A little more tomorrow adds up.' : 'Rest counts too. Start small tomorrow.';
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
-        <Animated.View style={{ width: '100%', maxWidth: 400, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
+      <Pressable onPress={onClose} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,8,24,.72)', opacity: a }} />
+        <Animated.View style={{ width: '100%', maxWidth: 400, opacity: a.interpolate({ inputRange: [0, 0.7, 1], outputRange: [0, 0.85, 1] }), transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
           <View onStartShouldSetResponder={() => true}>
             <PopCard tone="info" icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
