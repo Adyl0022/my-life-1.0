@@ -13,6 +13,7 @@ export const ROUTES: Record<string, string> = {
   'Savings.dc.html': '/savings',
   'Record.dc.html': '/record',
   'Habit.dc.html': '/habit',
+  'Cycle.dc.html': '/cycle',
   'Islamic.dc.html': '/islamic',
   'Mathurat.dc.html': '/mathurat',
   'Tahlil.dc.html': '/tahlil',
