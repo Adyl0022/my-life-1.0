@@ -24,6 +24,22 @@ const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
 const ul = (a: string[]) => '<ul class="k">' + a.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
 const tx = (x: string) => '<p class="tx">' + esc(x) + '</p>';
 const card = (t: string, inner: string) => '<div class="card"><h3>' + esc(t) + '</h3>' + inner + '</div>';
+
+// Cover pattern: an "asanoha" lattice (tiny stars drawn with fine lines, the same pattern as My Record) that fades out toward the text, with a few gold sparkles.
+function coverArt(): string {
+  const SZ = 24, H3 = (Math.sqrt(3) / 2) * SZ, n = (x: number) => x.toFixed(1);
+  let d = '';
+  for (let c = 4; c < 17; c++) for (let r = -1; r < 6; r++) {
+    const cx = c * SZ * 1.5, cy = r * H3 * 2 + (c % 2 ? H3 : 0);
+    const v = Array.from({ length: 6 }, (_, i) => [cx + SZ * Math.cos((Math.PI / 3) * i), cy + SZ * Math.sin((Math.PI / 3) * i)]);
+    for (let i = 0; i < 6; i++) {
+      const p = v[i], q = v[(i + 1) % 6], m = [(cx + p[0] + q[0]) / 3, (cy + p[1] + q[1]) / 3];
+      d += 'M' + n(p[0]) + ' ' + n(p[1]) + 'L' + n(q[0]) + ' ' + n(q[1]) + 'M' + n(cx) + ' ' + n(cy) + 'L' + n(p[0]) + ' ' + n(p[1]) + 'M' + n(m[0]) + ' ' + n(m[1]) + 'L' + n(cx) + ' ' + n(cy) + 'M' + n(m[0]) + ' ' + n(m[1]) + 'L' + n(p[0]) + ' ' + n(p[1]) + 'M' + n(m[0]) + ' ' + n(m[1]) + 'L' + n(q[0]) + ' ' + n(q[1]);
+    }
+  }
+  const spark = [[560, 38], [470, 112], [390, 20], [585, 150]].map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.4" fill="#fff3d0"/><path d="M' + (q[0] - 8) + ' ' + q[1] + 'H' + (q[0] + 8) + 'M' + q[0] + ' ' + (q[1] - 8) + 'V' + (q[1] + 8) + '" stroke="#fff3d0" stroke-width=".8"/>').join('');
+  return '<svg viewBox="0 0 600 190" preserveAspectRatio="xMaxYMid slice" style="position:absolute;left:0;top:0;width:100%;height:100%"><defs><linearGradient id="cf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c3590" stop-opacity="1"/><stop offset=".4" stop-color="#3a3aa6" stop-opacity=".92"/><stop offset=".75" stop-color="#4b3bb8" stop-opacity="0"/></linearGradient></defs><path d="' + d + '" fill="none" stroke="#ecd49a" stroke-opacity=".55" stroke-width=".7"/><rect width="600" height="190" fill="url(#cf)"/>' + spark + '</svg>';
+}
 const bar = (l: string, right: string, p: number, c: string) => '<div class="rw"><div class="rt"><span>' + esc(l) + '</span><b>' + esc(right) + '</b></div><div class="bar"><div style="width:' + Math.max(2, Math.min(100, p)) + '%;background:' + c + '"></div></div></div>';
 const items = (a: string[], c: string, ic: string) => a.map((x) => '<div class="li"><span class="k" style="background:' + c + '26;color:' + c + '">' + ic + '</span><span>' + esc(x) + '</span></div>').join('');
 const table = (x: MSec) => '<table><tbody>' + x.rows.map((r) => '<tr><td>' + esc(r.l) + '</td><td style="text-align:right"><b>' + esc(r.v) + '</b></td><td style="text-align:right;width:54px;color:' + (r.good ? G : R) + '">' + (r.d ? (r.d > 0 ? '+' : '') + r.d + '%' : '') + '</td></tr>').join('') + '</tbody></table>';
@@ -53,7 +69,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   const num = (t: string) => find.findIndex((x) => x.t === t) + 1;
 
   // ----- Cover and contents -----
-  let body = '<div class="cover"><div><div class="cv-top">' + '<svg width="100%" height="100%" viewBox="0 0 600 220" preserveAspectRatio="xMaxYMid slice" style="position:absolute;right:0;top:0;width:100%;height:100%"><g fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="1.2"><circle cx="520" cy="60" r="150"/><circle cx="520" cy="60" r="115"/><circle cx="520" cy="60" r="80"/><circle cx="520" cy="60" r="45"/><circle cx="430" cy="210" r="90"/><circle cx="430" cy="210" r="60"/></g><g stroke="#fff" stroke-opacity=".2" stroke-width="1">' + Array.from({ length: 14 }, (_, k) => '<line x1="' + (330 + k * 24) + '" y1="0" x2="' + (250 + k * 24) + '" y2="220"/>').join('') + '</g><g fill="#fff" fill-opacity=".5"><circle cx="560" cy="150" r="2.5"/><circle cx="470" cy="40" r="2"/><circle cx="380" cy="120" r="2"/><circle cx="585" cy="30" r="1.8"/></g></svg>' + '<small>MY LIFE 1.0</small><h1>Monthly Life Report</h1><div class="p">' + esc(MON[m0] + ' ' + y) + (s.partial ? ' · month so far' : '') + '</div></div>'
+  let body = '<div class="cover"><div><div class="cv-top">' + coverArt() + '<small>MY LIFE 1.0</small><h1>Monthly Life Report</h1><div class="p">' + esc(MON[m0] + ' ' + y) + (s.partial ? ' · month so far' : '') + '</div></div>'
     + (s.score !== null ? '<div class="cv-score"><div class="b">' + s.score + '</div><div class="t">' + esc(grade) + '<span>Overall life score, out of 100' + (diff !== null && diff !== 0 ? '. ' + (diff > 0 ? 'Up ' : 'Down ') + Math.abs(diff) + ' on ' + esc(s.prevName) + '.' : '.') + '</span></div></div>' : '<div style="height:30px"></div>')
     + '<table class="meta"><tbody><tr><td>Prepared for</td><td>' + esc(name || 'Personal report') + '</td></tr><tr><td>Reporting period</td><td>' + esc(period) + '</td></tr><tr><td>Areas covered</td><td>' + esc(list(areas)) + '</td></tr><tr><td>Days with entries</td><td>' + s.logged + ' of ' + s.upto + '</td></tr><tr><td>Date prepared</td><td>' + esc(made) + '</td></tr><tr><td>Status</td><td>' + (s.partial ? 'Interim report (the month is not finished)' : 'Final report') + '</td></tr></tbody></table></div>'
     + '<div class="m" style="font-size:10.5px">Prepared privately on the phone from the entries you made in My Life 1.0. Nothing was sent anywhere. Keep this file safe, it may contain personal details.</div></div>';
