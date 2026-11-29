@@ -1,0 +1,171 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Animated, TextInput } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { Pressable } from './Press';
+import { Text } from './Txt';
+import { Chevron } from './Chevron';
+import { GlowField } from './Shine';
+import { Pill, W, GP, pickDate } from './Ui';
+
+// The pieces of the Add task / Edit task popups in the Daily Planner.
+
+const pd = (s: string) => { const p = (s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
+const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
+
+// Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
+export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'edit'; title: string; right?: React.ReactNode }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+      <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
+      <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
+        {kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
+      </Svg>
+    </LinearGradient>
+    <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>
+    {right}
+  </View>
+);
+
+export const Lbl = ({ t }: { t: string }) => <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>{t}</Text>;
+
+// A text box with the same glow and shine as the search boxes.
+export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number }) => {
+  const [f, setF] = useState(false);
+  return (
+    <GlowField focused={f} radius={15}>
+      <TextInput value={value} onChangeText={onChangeText} onFocus={() => setF(true)} onBlur={() => setF(false)} autoFocus={autoFocus} onSubmitEditing={onSubmitEditing} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} maxLength={maxLength} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel={placeholder} style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 13, outlineStyle: 'none' } as any} />
+    </GlowField>
+  );
+};
+
+// A tappable box with an arrow at the right (repeat, reminder, category).
+export const Field = ({ t, onPress, teal, open, label }: { t: string; onPress: () => void; teal?: boolean; open?: boolean; label: string }) => (
+  <Pressable onPress={onPress} accessibilityLabel={label}>
+    <View style={{ height: 46, borderRadius: 15, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: teal ? 'rgba(45,212,191,.16)' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: teal ? 'rgba(143,233,226,.6)' : 'rgba(255,255,255,.16)' }}>
+      <Text numberOfLines={1} style={{ flex: 1, color: teal ? '#8fe9e2' : W, fontSize: 15, fontWeight: '800' }}>{t}</Text>
+      <Chevron open={open} size={26} />
+    </View>
+  </Pressable>
+);
+
+// Priority: on or off, with a switch that slides.
+export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }) => {
+  const a = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 220, useNativeDriver: false }).start(); }, [on, a]);
+  return (
+    <Pressable buzz onPress={onPress} accessibilityLabel={on ? 'Priority on' : 'Priority off'}>
+      <Animated.View style={{ height: 46, borderRadius: 15, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.1)', 'rgba(255,118,112,.92)'] }), borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,175,130,.95)'] }) }}>
+        <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{on ? 'On' : 'Off'}</Text>
+        <View style={{ width: 50, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.26)', justifyContent: 'center' }}>
+          <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }] }} />
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+};
+
+// Four quick dates in a 2 x 2 grid.
+export const QuickDays = ({ today, value, onPick }: { today: string; value: string; onPick: (v: string) => void }) => {
+  const dow = pd(today).getDay();
+  const weekend = plus(today, dow === 6 ? 1 : dow === 0 ? 6 : 6 - dow);
+  const nextWeek = plus(today, ((8 - dow) % 7) || 7);
+  const items: { t: string; v: string }[] = [{ t: 'Tomorrow', v: plus(today, 1) }, { t: 'This weekend', v: weekend }, { t: 'Next week', v: nextWeek }, { t: 'Pick a date', v: '' }];
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+      {items.map((x) => {
+        const on = !!x.v && x.v === value;
+        return (
+          <Pressable key={x.t} onPress={() => (x.v ? onPick(x.v) : pickDate(value, onPick))} accessibilityLabel={x.t} style={{ flexBasis: '47%', flexGrow: 1 }}>
+            <View style={{ paddingVertical: 11, borderRadius: 14, alignItems: 'center', backgroundColor: on ? 'rgba(143,233,226,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.8)' : 'rgba(255,255,255,.12)' }}>
+              <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13, fontWeight: '700' }}>{x.t}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
+
+// Category chooser: pick one you have, make a new one with any name, or hold one to rename it.
+export const CategoryPicker = ({ cats, value, onChange, onAdd, onRename }: { cats: string[]; value: string; onChange: (c: string) => void; onAdd: (n: string) => void; onRename: (from: string, to: string) => void }) => {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'' | 'new' | 'rename'>('');
+  const [from, setFrom] = useState('');
+  const [txt, setTxt] = useState('');
+  const [err, setErr] = useState('');
+  const close = () => { setMode(''); setTxt(''); setErr(''); setFrom(''); };
+  const submit = () => {
+    const n = txt.trim();
+    if (!n) { setErr('Type a name first.'); return; }
+    if (n.length > 24) { setErr('Keep the name under 24 characters.'); return; }
+    if (cats.some((c) => c.toLowerCase() === n.toLowerCase() && c !== (mode === 'rename' ? from : ''))) { setErr('You already have a category called "' + n + '".'); return; }
+    if (mode === 'rename') { if (n !== from) onRename(from, n); } else { onAdd(n); setOpen(false); }
+    close();
+  };
+  return (
+    <View>
+      <Field t={value || 'Tasks'} open={open} label="Category" onPress={() => { setOpen(!open); close(); }} />
+      {open ? (
+        <View style={{ marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {cats.map((n) => (
+              <Pressable key={n} onPress={() => { onChange(n); setOpen(false); close(); }} onLongPress={() => { setMode('rename'); setFrom(n); setTxt(n); setErr(''); }} delayLongPress={350} accessibilityLabel={'Category ' + n}>
+                <View pointerEvents="none"><Pill t={n} on={n === value} onPress={() => {}} /></View>
+              </Pressable>
+            ))}
+            <Pill t="+ New category" onPress={() => { setMode('new'); setFrom(''); setTxt(''); setErr(''); }} />
+          </View>
+          {mode === '' ? <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11.5, marginTop: 8, marginLeft: 4 }}>Hold a category to rename it.</Text> : (
+            <View style={{ marginTop: 10, gap: 8 }}>
+              <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '700', marginLeft: 4 }}>{mode === 'rename' ? 'Rename "' + from + '"' : 'New category'}</Text>
+              <GInp autoFocus value={txt} onChangeText={(v) => { setTxt(v); setErr(''); }} placeholder="Any name, e.g. Shopping" onSubmitEditing={submit} maxLength={30} />
+              {err ? <Text style={{ color: '#ff9fb0', fontSize: 12, marginLeft: 4 }}>{err}</Text> : null}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pill t={mode === 'rename' ? 'Rename' : 'Add category'} on onPress={submit} />
+                <Pill t="Cancel" onPress={close} />
+              </View>
+            </View>
+          )}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+// Shown in the Add popup when the chosen day would hold more than you usually finish.
+export const LoadHint = ({ planned, usual, dayName, btn, onTomorrow }: { planned: number; usual: number; dayName: string; btn: string; onTomorrow: () => void }) => {
+  if (planned <= usual) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14, padding: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+      <View style={{ width: 54, height: 54, borderRadius: 27, borderWidth: 6, borderColor: '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 20, fontWeight: '900' }}>{planned}</Text></View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{dayName} gets busier</Text>
+        <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5, marginTop: 2 }}>{'You usually finish ' + usual + '. This makes ' + planned + '.'}</Text>
+        <Pressable onPress={onTomorrow} style={{ alignSelf: 'flex-start', marginTop: 8 }} accessibilityLabel={btn}>
+          <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99 }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{btn}</Text></LinearGradient>
+        </Pressable>
+      </View>
+    </View>
+  );
+};
+
+// The big button at the bottom, with an optional round delete button beside it.
+export const BigBtn = ({ t, onPress, dim, onTrash }: { t: string; onPress: () => void; dim?: boolean; onTrash?: () => void }) => (
+  <View style={{ flexDirection: 'row', gap: 10, marginTop: 18, alignItems: 'center' }}>
+    {onTrash ? (
+      <Pressable buzz onPress={onTrash} accessibilityLabel="Delete task">
+        <View style={{ width: 54, height: 54, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,95,115,.18)', borderWidth: 1, borderColor: 'rgba(255,120,140,.5)' }}>
+          <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#ff8fa3" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" /></Svg>
+        </View>
+      </Pressable>
+    ) : null}
+    <Pressable buzz onPress={onPress} style={{ flex: 1, opacity: dim ? 0.5 : 1 }} accessibilityLabel={t}>
+      <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 54, borderRadius: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, shadowColor: '#7c9cff', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M5 12.5l4.5 4.5L19 7.5" /></Svg>
+        <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{t}</Text>
+      </LinearGradient>
+    </Pressable>
+  </View>
+);

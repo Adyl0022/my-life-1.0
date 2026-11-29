@@ -24,6 +24,7 @@ import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
+import { SheetHead, Lbl, GInp, Field, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn } from '../components/TaskSheet';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string };
 type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
@@ -270,42 +271,67 @@ export default function Planner() {
     setAdd(null); say(add.kind === 'event' ? 'Event added' : 'Task added');
   };
   const setStatus = (id: number, status: Tk['status']) => { if (status === 'done') setD(finish(d, [id])); else setD({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, status, doneAt: undefined } : x)) }); setEdit(null); };
-  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', steps: x.steps || [], repeat: x.repeat || 'none' });
+  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', steps: x.steps || [], repeat: x.repeat || 'none' });
   const saveEdit = () => {
     const name = edit.name.trim() || 'Untitled';
     if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind } : x)) });
-    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
+    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
     setEdit(null);
   };
 
+  const renameCat = (from: string, to: string) => {
+    setD({ ...d, cats: d.cats.map((c) => (c === from ? to : c)), tasks: d.tasks.map((x) => ((x.cat || 'Tasks') === from ? { ...x, cat: to } : x)) });
+    if (add && add.cat === from) setAdd({ ...add, cat: to });
+    if (edit && edit.cat === from) setEdit({ ...edit, cat: to });
+  };
+  const newCat = (n: string, set: (c: string) => void) => { setD({ ...d, cats: [...d.cats, n] }); set(n); };
+  const addStep = () => { const t = stepIn.trim(); if (!t) return; setEdit({ ...edit, steps: [...(edit.steps || []), { t, done: false }] }); setStepIn(''); };
+
   const editBox = (kind: 'event' | 'task') => (
-    <PopCard tone="info" sym="✎" inner={{ gap: 10 }}>
-      <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '700', letterSpacing: 1 }}>{kind === 'event' ? 'EDIT EVENT' : 'EDIT TASK'}</Text>
-      <Inp value={edit.name} onChangeText={(v: string) => setEdit({ ...edit, name: v })} placeholder={kind === 'event' ? 'Event name' : 'Task name'} />
-      {kind === 'task' && <Inp value={edit.note} onChangeText={(v: string) => setEdit({ ...edit, note: v })} placeholder="Note (optional)" />}
-      <DateField value={edit.date} onChange={(v) => setEdit({ ...edit, date: v })} />
-      {kind === 'task' ? (
-        <View style={{ gap: 8 }}>
-          <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>STEPS</Text>
+    <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+      <SheetHead kind="edit" title={kind === 'event' ? 'Edit event' : 'Edit task'} right={kind === 'task' ? (
+        <Pressable buzz onPress={() => confirmDelete('this task', () => { setD({ ...d, tasks: d.tasks.filter((y) => y.id !== edit.id) }); setEdit(null); })} accessibilityLabel="Delete task">
+          <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,95,115,.18)', borderWidth: 1, borderColor: 'rgba(255,120,140,.5)' }}>
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#ff8fa3" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" /></Svg>
+          </View>
+        </Pressable>
+      ) : undefined} />
+      <Lbl t={kind === 'event' ? 'Event name' : 'Remind me to'} />
+      <GInp value={edit.name} onChangeText={(v: string) => setEdit({ ...edit, name: v })} placeholder={kind === 'event' ? 'Event name' : 'What needs doing?'} />
+      <Lbl t="on" />
+      <DateField value={edit.date} onChange={(v) => setEdit({ ...edit, date: v })} style={{ alignSelf: 'stretch' }} />
+      {kind === 'task' ? (<>
+        <Lbl t="repeat" />
+        <Field t={RPT[edit.repeat || 'none']} teal={!!edit.repeat && edit.repeat !== 'none'} label="Repeat" onPress={() => setEdit({ ...edit, repeat: nextRpt(edit.repeat) })} />
+        <Lbl t="in" />
+        <CategoryPicker cats={d.cats} value={edit.cat || 'Tasks'} onChange={(c) => setEdit({ ...edit, cat: c })} onAdd={(n) => newCat(n, (c) => setEdit({ ...edit, cat: c }))} onRename={renameCat} />
+        <Lbl t="priority" />
+        <PrioToggle on={isP(edit.prio)} onPress={() => setEdit({ ...edit, prio: isP(edit.prio) ? 'Normal' : 'High' })} />
+        <Lbl t="note (optional)" />
+        <GInp value={edit.note} onChangeText={(v: string) => setEdit({ ...edit, note: v })} placeholder="Anything to remember" />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, marginHorizontal: 2 }}>
+          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.4 }}>STEPS</Text>
+          {(edit.steps || []).length ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{(edit.steps || []).filter((z: any) => z.done).length + ' of ' + (edit.steps || []).length}</Text> : null}
+        </View>
+        {(edit.steps || []).length ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><LinearGradient colors={['#8fe9e2', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3, width: Math.round(((edit.steps || []).filter((z: any) => z.done).length / (edit.steps || []).length) * 100) + '%' }} /></View> : null}
+        <View style={{ gap: 10, marginTop: 10 }}>
           {(edit.steps || []).map((z: any, i: number) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable onPress={() => setEdit({ ...edit, steps: edit.steps.map((q: any, j: number) => (j === i ? { ...q, done: !q.done } : q)) })} hitSlop={8} accessibilityLabel="Tick step"><View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View></Pressable>
-              <Text style={{ flex: 1, color: W, fontSize: 14, opacity: z.done ? 0.55 : 1, textDecorationLine: z.done ? 'line-through' : 'none' }}>{z.t}</Text>
+              <Pressable onPress={() => setEdit({ ...edit, steps: edit.steps.map((q: any, j: number) => (j === i ? { ...q, done: !q.done } : q)) })} hitSlop={8} accessibilityLabel="Tick step"><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View></Pressable>
+              <Text style={{ flex: 1, color: W, fontSize: 14.5, opacity: z.done ? 0.55 : 1, textDecorationLine: z.done ? 'line-through' : 'none' }}>{z.t}</Text>
               <Ic t="✕" label="Delete step" onPress={() => confirmDelete('this step', () => setEdit({ ...edit, steps: edit.steps.filter((_: any, j: number) => j !== i) }))} />
             </View>
           ))}
-          <Inp value={stepIn} onChangeText={setStepIn} placeholder="Add a step" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={() => { const t = stepIn.trim(); if (!t) return; setEdit({ ...edit, steps: [...(edit.steps || []), { t, done: false }] }); setStepIn(''); }} />
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+            <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a step" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStep} /></View>
+            <Ic t="+" label="Add step" onPress={addStep} />
+          </View>
         </View>
-      ) : null}
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        {kind === 'task' ? <Pill t={'Repeat: ' + RPT[edit.repeat || 'none']} on={!!edit.repeat && edit.repeat !== 'none'} onPress={() => setEdit({ ...edit, repeat: nextRpt(edit.repeat) })} /> : null}
-        {kind === 'event' ? <Pill t={'Reminder: ' + edit.remind} onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} /> : <Pill t={isP(edit.prio) ? 'Priority: On' : 'Priority: Off'} on={isP(edit.prio)} onPress={() => setEdit({ ...edit, prio: isP(edit.prio) ? 'Normal' : 'High' })} />}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <SBtn t="Cancel" onPress={() => setEdit(null)} />
-        {kind === 'task' && <SBtn t="Delete" kind="danger" onPress={() => confirmDelete('this task', () => { setD({ ...d, tasks: d.tasks.filter((y) => y.id !== edit.id) }); setEdit(null); })} />}
-        <SBtn t="Save" kind="primary" onPress={saveEdit} />
-      </View>
+      </>) : (<>
+        <Lbl t="reminder" />
+        <Field t={edit.remind} label="Reminder" onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} />
+      </>)}
+      <BigBtn t="Save" onPress={saveEdit} />
     </PopCard>
   );
 
@@ -732,20 +758,31 @@ export default function Planner() {
         {edit && <Sheet onClose={() => setEdit(null)}>{editBox(edit.kind)}</Sheet>}
         {add && (
           <Sheet onClose={() => setAdd(null)}>
-            <PopCard tone="info" sym="+" inner={{ gap: 10 }}>
-              <EqPills tabs={['Task', 'Event']} index={add.kind === 'task' ? 0 : 1} onChange={(i) => setAdd({ ...add, kind: i === 0 ? 'task' : 'event' })} colors={GP} fontSize={13.5} />
-              <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, lineHeight: 17 }}>{add.kind === 'task' ? 'Something to do. You tick it off when it is done.' : 'Something on a date, like an appointment. It stays on your calendar.'}</Text>
-              <Inp autoFocus value={add.name} onChangeText={(v: string) => setAdd({ ...add, name: v })} placeholder={add.kind === 'task' ? 'What needs to be done?' : 'Event name'} {...(add.kind === 'event' ? { onSubmitEditing: () => pickDate(add.date, (v) => setAdd({ ...add, date: v })) } : {})} />
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="add" title={add.kind === 'task' ? 'New task' : 'New event'} />
+              <View style={{ marginTop: 14 }}><EqPills tabs={['Task', 'Event']} index={add.kind === 'task' ? 0 : 1} onChange={(i) => setAdd({ ...add, kind: i === 0 ? 'task' : 'event' })} colors={GP} fontSize={13.5} /></View>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 4 }}>{add.kind === 'task' ? 'Something to do. You tick it off when it is done.' : 'Something on a date, like an appointment. It stays on your calendar.'}</Text>
+              <Lbl t={add.kind === 'task' ? 'Remind me to' : 'Event name'} />
+              <GInp autoFocus value={add.name} onChangeText={(v: string) => setAdd({ ...add, name: v })} placeholder={add.kind === 'task' ? 'What needs doing?' : 'Event name'} />
+              {add.kind === 'task' && autoOf(add.name) ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 4 }}>{AUTO_HINT[autoOf(add.name)]}</Text> : null}
+              <Lbl t="on" />
+              <DateField value={add.kind === 'task' ? add.due : add.date} onChange={(v) => setAdd(add.kind === 'task' ? { ...add, due: v } : { ...add, date: v })} style={{ alignSelf: 'stretch' }} />
+              <QuickDays today={today} value={add.kind === 'task' ? add.due : add.date} onPick={(v) => setAdd(add.kind === 'task' ? { ...add, due: v } : { ...add, date: v })} />
               {add.kind === 'task' ? (<>
-                <Inp value={add.note} onChangeText={(v: string) => setAdd({ ...add, note: v })} placeholder="Note (optional)" onSubmitEditing={() => pickDate(add.due, (v) => setAdd({ ...add, due: v }))} />
-                <Pressable onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} accessibilityLabel="Priority"><View style={{ paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: isP(add.prio) ? PB : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: isP(add.prio) ? PC : 'rgba(255,255,255,.2)' }}><Text style={{ color: isP(add.prio) ? PC : W, fontSize: 13, fontWeight: '700' }}>{isP(add.prio) ? 'Priority: On' : 'Priority: Off'}</Text></View></Pressable>
-                {autoOf(add.name) ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17 }}>{AUTO_HINT[autoOf(add.name)]}</Text> : null}
-                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5 }}>Due</Text><DateField value={add.due} onChange={(v) => setAdd({ ...add, due: v })} style={{ flex: 1 }} /></View>
-                <View style={{ flexDirection: 'row' }}><Pill t={'Repeat: ' + RPT[add.repeat || 'none']} on={!!add.repeat && add.repeat !== 'none'} onPress={() => setAdd({ ...add, repeat: nextRpt(add.repeat) })} /></View>
-              </>) : (
-                <View style={{ gap: 8 }}><DateField value={add.date} onChange={(v) => setAdd({ ...add, date: v })} /><View style={{ flexDirection: 'row' }}><Pill t={'Reminder: ' + add.remind} onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} /></View></View>
-              )}
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 4, opacity: add.name.trim() ? 1 : 0.5 }}><SBtn t="Cancel" onPress={() => setAdd(null)} /><SBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} kind="primary" onPress={saveAdd} /></View>
+                <Lbl t="repeat" />
+                <Field t={RPT[add.repeat || 'none']} teal={!!add.repeat && add.repeat !== 'none'} label="Repeat" onPress={() => setAdd({ ...add, repeat: nextRpt(add.repeat) })} />
+                <Lbl t="in" />
+                <CategoryPicker cats={d.cats} value={add.cat || 'Tasks'} onChange={(c) => setAdd({ ...add, cat: c })} onAdd={(n) => newCat(n, (c) => setAdd({ ...add, cat: c }))} onRename={renameCat} />
+                <Lbl t="priority" />
+                <PrioToggle on={isP(add.prio)} onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} />
+                <Lbl t="note (optional)" />
+                <GInp value={add.note} onChangeText={(v: string) => setAdd({ ...add, note: v })} placeholder="Anything to remember" />
+                {add.due ? <LoadHint planned={d.tasks.filter((x) => x.due === add.due && x.status !== 'done').length + 1} usual={usual} dayName={add.due === today ? 'Today' : add.due === addDays(today, 1) ? 'Tomorrow' : dueText(add.due)} btn={add.due === today ? 'Use tomorrow instead' : 'Use the next day instead'} onTomorrow={() => setAdd({ ...add, due: addDays(add.due, 1) })} /> : null}
+              </>) : (<>
+                <Lbl t="reminder" />
+                <Field t={add.remind} label="Reminder" onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} />
+              </>)}
+              <BigBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} dim={!add.name.trim()} onPress={saveAdd} />
             </PopCard>
           </Sheet>
         )}
