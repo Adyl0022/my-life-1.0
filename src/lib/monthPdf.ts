@@ -12,11 +12,11 @@ const CSS = '.cover{height:250mm;display:flex;flex-direction:column;justify-cont
   + 'h2.sub{margin:20px 0 8px;font-size:14px;color:#1b2140;page-break-after:avoid}h2.sub i{font-style:normal;color:#4b3bb8;margin-right:6px}'
   + 'p.tx{font-size:12.5px;line-height:1.65;margin:8px 0;color:#232a4d}ul.k{margin:8px 0 8px 18px;padding:0;font-size:12.5px;line-height:1.65;color:#232a4d}ul.k li{margin:4px 0}'
   + '.card{border:1px solid #e3e6f5;border-radius:12px;padding:12px 16px;margin:10px 0;page-break-inside:avoid}.card h3{margin:0 0 6px;font-size:11.5px;letter-spacing:.6px;text-transform:uppercase;color:#667}'
-  + '.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.tile{flex:1 1 22%;background:#f3f5fd;border-radius:12px;padding:10px 12px;page-break-inside:avoid}.tile span{font-size:10.5px;color:#667}.tile b{display:block;font-size:19px;margin-top:2px}.tile i{font-style:normal;font-size:10.5px;font-weight:700}'
+  + '.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.tile{flex:1 1 22%;background:#f3f5fd;border-radius:12px;padding:10px 12px;page-break-inside:avoid}.tile span{font-size:10.5px;color:#667}.tile b{display:block;font-size:19px;margin:3px 0 3px}.tile span{line-height:1.5}.tile i{font-style:normal;font-size:10.5px;font-weight:700}'
   + '.bar{height:7px;border-radius:4px;background:#e6e9f5;margin-top:4px}.bar div{height:7px;border-radius:4px}.row{margin:9px 0;font-size:12px}.row .t{display:flex;justify-content:space-between}'
   + '.strip{display:flex;align-items:flex-end;gap:2px;height:46px;margin-top:10px}.strip div{flex:1;border-radius:2px;background:#4fc7bd}.strip div.e{height:4px;background:#d9dcec}'
   + '.cols{display:flex;gap:12px;align-items:flex-end}.cols .c{flex:1;text-align:center;font-size:11px;color:#667}.cols .c div{border-radius:6px;background:#7c9cff;margin:3px auto 0;width:70%}.cols .c b{color:#1b2140;font-size:12px}'
-  + '.aw{display:flex;gap:10px;flex-wrap:wrap}.aw div{flex:1 1 44%;border:1px solid #f1dfb0;background:#fff8e6;border-radius:12px;padding:10px 12px;page-break-inside:avoid}.aw b{display:block;font-size:13px}.aw span{font-size:11px;color:#667}'
+  + '.aw{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.aw div{flex:1 1 44%;border:1px solid #f1dfb0;background:#fff8e6;border-radius:12px;padding:14px 16px;page-break-inside:avoid}.aw .e{display:block;font-size:20px;line-height:1.2;margin-bottom:8px}.aw b{display:block;font-size:13px;line-height:1.35;margin-bottom:4px;color:#1b2140}.aw span.d{display:block;font-size:11.5px;line-height:1.5;color:#667}'
   + '.li{display:flex;gap:9px;margin:7px 0;font-size:12.5px;line-height:1.55;page-break-inside:avoid}.li .k{flex:none;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;font-weight:700;font-size:11px}'
   + '.note{border-left:3px solid #4b3bb8;background:#f3f5fd;padding:10px 14px;font-size:12px;line-height:1.6;color:#232a4d;margin:12px 0;page-break-inside:avoid}';
 const G = '#1a9d6f', R = '#d6456b', A = '#d98a1f', P = '#7a50e6', T = '#2fa8c9';
@@ -104,7 +104,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   if (others.length) { body += subh(list(others.map((x) => x.title))); body += others.map((x) => sec(x)).join(''); }
   if (hl) {
     body += subh('Highlights and patterns');
-    if (s.awards.length) body += '<div class="aw">' + s.awards.map((a) => '<div><b>' + a.e + ' ' + esc(a.t) + '</b><span>' + esc(a.s) + '</span></div>').join('') + '</div>';
+    if (s.awards.length) body += '<div class="aw">' + s.awards.map((a) => '<div><span class="e">' + a.e + '</span><b>' + esc(a.t) + '</b><span class="d">' + esc(a.s) + '</span></div>').join('') + '</div>';
     if (s.patterns.length) body += '<p class="tx" style="font-weight:700;margin-top:14px">Patterns found</p>' + items(s.patterns, P, '•') + '<div class="m">These are links in what you entered. They do not prove a cause.</div>';
   }
 
