@@ -88,8 +88,16 @@ export function HeartLog({ h, setH, off = 0 }: { h: HData; setH: (v: HData) => v
           {watchOn && wh && wh.ok ? (
             <View style={{ marginTop: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}><Text style={{ color: W, fontSize: 30, fontWeight: '800' }}>{wh.latest.bpm}</Text><Text style={{ color: DIM, fontSize: 12.5 }}>bpm · latest at {wh.latest.at}</Text></View>
-              <Text style={{ color: DIM, fontSize: 12, marginTop: 4 }}>Last 24 hours: average {wh.avg} · lowest {wh.min} · highest {wh.max} bpm</Text>
-              <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, marginTop: 6, lineHeight: 15 }}>One reading every 6 hours is added to your notebook below. The numbers come from your watch and are only a guide, not medical advice.</Text>
+              <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.8, marginTop: 12 }}>LAST 24 HOURS</Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                {[['Average', wh.avg], ['Lowest', wh.min], ['Highest', wh.max]].map((x: any) => (
+                  <View key={x[0]} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                    <Text style={{ color: DIM, fontSize: 11 }}>{x[0]}</Text>
+                    <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 1 }}>{x[1]}<Text style={{ color: DIM, fontSize: 11, fontWeight: '600' }}> bpm</Text></Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Every 6 hours, one reading is saved to your notebook below. These numbers come from your watch. They are a guide, not medical advice.</Text>
             </View>
           ) : null}
           {watchOn && wh && !wh.ok ? (

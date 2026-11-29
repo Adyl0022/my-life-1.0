@@ -331,7 +331,11 @@ export default function Stats() {
               ) : null}
 
               {(() => {
-                const pats = findPatterns(hd).list.filter((x) => x.id.endsWith('-energy')).slice(0, 3);
+                const fp = findPatterns(hd);
+                const pats = fp.list.filter((x) => x.id.endsWith('-energy')).slice(0, 3);
+                // Days where the energy rating and at least one of sleep, water or steps are on the same day (the days a pattern is worked out from).
+                let both = 0;
+                for (let o = -29; o <= 0; o++) { const d = getDay(hd, o); if ((d.en ?? -1) >= 0 && (d.sleep > 0 || d.cups > 0 || d.steps > 0)) both++; }
                 if (!pats.length && en30 === 0) return null;
                 return (
                   <Rise i={4}>
@@ -343,7 +347,34 @@ export default function Stats() {
                         <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 4, lineHeight: 17 }}>{x.detail}</Text>
                         <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, marginTop: 4 }}>{x.range}</Text>
                       </View>
-                    )) : <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{'Nothing clear yet. You rated your energy on ' + en30 + (en30 === 1 ? ' day' : ' days') + '. Rate it on about 10 days, together with sleep, water or steps, and this card shows what lifts it for you.'}</Text>}
+                    )) : <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{both < 10
+                      ? 'Nothing clear yet. You rated your energy on ' + en30 + (en30 === 1 ? ' day' : ' days') + ', but only ' + both + (both === 1 ? ' day also has' : ' days also have') + ' sleep, water or steps on the same day. This card needs 10 such days.'
+                      : 'Nothing clear yet. ' + both + ' days were compared, and your energy looked about the same on days with more sleep, steps or water. A pattern shows here once the difference is clear.'}</Text>}
+                    {!pats.length ? (
+                      <View style={{ marginTop: 12, padding: 11, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', gap: 8 }}>
+                        <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 }}>WHAT THIS CARD NEEDS</Text>
+                        {[
+                          { ok: both >= 10, t: 'Your energy rated on the same day as sleep, steps or water: ' + Math.min(both, 10) + ' of 10 days' },
+                          { ok: el.filter((n) => n > 0).length >= 2, t: 'Not always the same answer. Rate how you really feel, even when it is Tired or Very energetic: ' + Math.min(el.filter((n) => n > 0).length, 2) + ' of 2 different levels' },
+                          { ok: false, t: 'A clear difference between days with more and days with less sleep, steps or water' },
+                        ].map((r, i) => (
+                          <View key={i} style={{ flexDirection: 'row', gap: 9, alignItems: 'flex-start' }}>
+                            <View style={{ width: 18, height: 18, borderRadius: 9, marginTop: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: r.ok ? '#2dd4bf' : 'transparent', borderWidth: r.ok ? 0 : 1.5, borderColor: 'rgba(255,255,255,.35)' }}>{r.ok ? <Text style={{ color: '#06241d', fontSize: 10, fontWeight: '900' }}>✓</Text> : null}</View>
+                            <Text style={{ flex: 1, color: 'rgba(255,255,255,.82)', fontSize: 12, lineHeight: 17 }}>{r.t}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                    {!pats.length && both >= 10 && fp.flat.filter((x) => x.id.endsWith('-energy')).length ? (
+                      <View style={{ marginTop: 10, gap: 8 }}>
+                        {fp.flat.filter((x) => x.id.endsWith('-energy')).slice(0, 3).map((x) => (
+                          <View key={x.id} style={{ padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 }}>{(x.title === 'sleep' ? 'SLEEP' : x.title === 'steps' ? 'STEPS' : 'WATER') + ' AND YOUR ENERGY'}</Text>
+                            <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12, lineHeight: 17, marginTop: 3 }}>{x.detail}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
                     <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 10, lineHeight: 16 }}>Only the energy you rated yourself is counted, never the estimate. It shows what went together on your days, not what caused it.</Text>
                   </Glass>
                   </Rise>
@@ -496,9 +527,9 @@ export default function Stats() {
                   <Text style={{ color: at.total < 0 ? '#ff9aa9' : '#7df0c6', fontSize: 22, fontWeight: '800', marginTop: 6 }}>{at.total < 0 ? '-' : ''}{fm(at.total)}</Text>
                   <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>What you have, minus what you owe, across {accD.accs.length} {accD.accs.length === 1 ? 'account' : 'accounts'}.</Text>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>All my money</Text><Text style={{ color: '#9fb6ff', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{fm(at.assets)}</Text></View>
-                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Liabilities</Text><Text style={{ color: '#ff8fab', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{fm(at.liab)}</Text></View>
-                    {reservedTotal(accD) > 0 ? <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Can spend</Text><Text style={{ color: '#7df0c6', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{fm(Math.max(0, at.assets - reservedTotal(accD)))}</Text></View> : null}
+                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>All my money</Text><Text style={{ color: '#9fb6ff', fontSize: 15, fontWeight: '800', marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{fm(at.assets)}</Text></View>
+                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Liabilities</Text><Text style={{ color: '#ff8fab', fontSize: 15, fontWeight: '800', marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{fm(at.liab)}</Text></View>
+                    {reservedTotal(accD) > 0 ? <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Can spend</Text><Text style={{ color: '#7df0c6', fontSize: 15, fontWeight: '800', marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{fm(Math.max(0, at.assets - reservedTotal(accD)))}</Text></View> : null}
                   </View>
                 </>)}
                 {act.length > 0 && (<>

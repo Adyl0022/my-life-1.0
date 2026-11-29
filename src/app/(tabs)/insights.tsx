@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { InsightsBg } from '../../components/PageBg';
 import { PageIn } from '../../components/PageIn';
+import { MonthCard } from '../../components/MonthCard';
 import { Rise, FillBar, GrowBar, useReplay } from '../../components/Anim';
 import { HeadIcon } from '../../components/HabitIcons';
 import { navScroll } from '../../lib/navbar';
@@ -151,6 +152,7 @@ export default function Insights() {
               ))}
             </View>
           ) : null}
+          <Rise i={5}><MonthCard /></Rise>
           <View style={{ gap: 10 }}>
             {shown.length === 0 && (
               <Glass radius={22} style={{ paddingVertical: 16, paddingHorizontal: 16 }}>

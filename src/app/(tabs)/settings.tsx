@@ -4,6 +4,7 @@ import { PageIn } from '../../components/PageIn';
 import { navScroll } from '../../lib/navbar';
 import { View, ScrollView, TextInput, Modal, Animated, Easing, Linking, Platform, Keyboard } from 'react-native';
 import { Pressable } from '../../components/Press';
+import { PwField } from '../../components/Ui';
 import * as Notifications from 'expo-notifications';
 import { setup } from '../../lib/adhan';
 import { Text } from '../../components/Txt';
@@ -11,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { PopCard, BackupIcon, LogoutIcon } from '../../components/PopCard';
 import { Glass } from '../../components/Glass';
 import { MemoriesCard } from '../../components/MemoriesCard';
 import { DashCardPicks } from '../../components/DashCardPicks';
@@ -110,7 +112,8 @@ const Btn = ({ t, onPress, kind = 'glass', style }: { t: string; onPress: () => 
     </Pressable>
   );
 };
-const Inp = (p: any) => <TextInput placeholderTextColor="rgba(255,255,255,.4)" {...p} style={[{ color: W, fontSize: 14, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', outlineStyle: 'none' } as any, p.style]} />;
+const InpRaw = (p: any) => <TextInput placeholderTextColor="rgba(255,255,255,.4)" {...p} style={[{ color: W, fontSize: 14, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', outlineStyle: 'none' } as any, p.style]} />;
+const Inp = (p: any) => (p.secureTextEntry && !p.__eye ? <PwField Base={InpRaw} {...p} /> : <InpRaw {...p} />);
 
 function Overlay({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   const kb = useKb();
@@ -138,11 +141,16 @@ function Float({ children }: { children: React.ReactNode }) {
 function Doc({ title, secs, onClose }: { title: string; secs: Sec[]; onClose: () => void }) {
   return (
     <Overlay onClose={onClose}>
-      <View style={{ maxHeight: '82%', padding: 18, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+      <PopCard tone="info" sym="i" style={{ maxHeight: '82%' }}>
         <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 18 }}>{title}</Text>
-        <ScrollView>{secs.map((s) => (<View key={s.h} style={{ marginBottom: 16 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{s.h}</Text><Text style={{ color: '#fff', fontSize: 13.5, lineHeight: 20, marginTop: 3 }}>{s.p}</Text></View>))}</ScrollView>
+        <ScrollView>{secs.map((s) => s.h.indexOf('Version ') === 0 ? (
+          <View key={s.h} style={{ marginTop: 6, marginBottom: 14, padding: 14, borderRadius: 18, borderWidth: 1.2, borderColor: 'rgba(143,233,226,.55)', backgroundColor: 'rgba(143,233,226,.1)' }}>
+            <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{s.h}</Text>
+            <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, lineHeight: 20, marginTop: 4 }}>{s.p}</Text>
+          </View>
+        ) : (<View key={s.h} style={{ marginBottom: 16 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{s.h}</Text><Text style={{ color: '#fff', fontSize: 13.5, lineHeight: 20, marginTop: 3 }}>{s.p}</Text></View>))}</ScrollView>
         <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Close" onPress={onClose} /></View>
-      </View>
+      </PopCard>
     </Overlay>
   );
 }
@@ -186,7 +194,7 @@ export default function Settings() {
     const [bkRem, setBkRem] = useStored<boolean>('ml_backup_rem', false);
   const [bkLast] = useStored<number>('ml_backup_last', 0);
   const mail = (subj: string, body: string) => Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body)).catch(() => say('No email app found. Write to ' + SUPPORT_EMAIL + ' or ' + SUPPORT_EMAIL2));
-  const info = 'App: My Life 1.0 (1.0.1, build 1)\nPhone: ' + Platform.OS + ' ' + String(Platform.Version) + '\n\n';
+  const info = 'App: My Life 1.0 (1.0.2, build 1)\nPhone: ' + Platform.OS + ' ' + String(Platform.Version) + '\n\n';
   // Android 12+: without "Alarms & reminders" allowed, reminders and prayer alerts can arrive a few minutes late.
   const [exact, setExact] = useState<boolean | null>(null);
   React.useEffect(() => { if (Platform.OS !== 'android') return; Notifications.getExactAlarmPermissionsAsync().then((r: any) => setExact(!!r.granted)).catch(() => setExact(null)); }, []);
@@ -212,7 +220,7 @@ export default function Settings() {
   const [sto, setSto] = useState<{ data: number; temp: number } | null>(null); const [stoMsg, setStoMsg] = useState('');
   React.useEffect(() => { if (tab === 2) storageInfo().then(setSto); }, [tab]);
   const [doneMsg, setDoneMsg] = useState('');
-  const [typed, setTyped] = useState(''); const [pwv, setPwv] = useState('');
+  const [typed, setTyped] = useState(''); const [pwv, setPwv] = useState(''); const [goErr, setGoErr] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [p3, setP3] = useState(''); const [pwErr, setPwErr] = useState('');
   const [toast, setToast] = useState('');
   const { cfg: lk } = useLock();
@@ -220,7 +228,7 @@ export default function Settings() {
   const [bioAv, setBioAv] = useState(false);
   React.useEffect(() => { bioReady().then(setBioAv); }, []);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2200); };
-  const close = () => { setDlg(''); setTyped(''); setPwv(''); setP1(''); setP2(''); setP3(''); setPwErr(''); };
+  const close = () => { setDlg(''); setTyped(''); setPwv(''); setGoErr(''); setP1(''); setP2(''); setP3(''); setPwErr(''); };
 
   const TOG: [string, string, string][] = [['ev', 'Event reminders', 'Before each Planner event'], ['md', 'Medicine reminders', 'At the time you set, and again an hour later'], ['qh', 'Quiet hours', 'Mute alerts from 12 am to 5 am']];
   const hid = useHidden();
@@ -378,10 +386,10 @@ export default function Settings() {
               </View>
               {FREEMIUM ? <AccountType /> : null}
               <Glass style={{ paddingHorizontal: 16 }}>
-                {[['Version', '1.0.1'], ['Build', '1'], ['Developed', 'November 2026'], ['Developer', 'Adli Syahmi']].map(([a, b], i) => <Row key={a} t={a} last={i === 3} right={<Text style={{ color: DIM, fontSize: 13 }}>{b}</Text>} />)}
+                {[['Version', '1.0.2'], ['Build', '1'], ['Developed', 'November 2026']].map(([a, b], i) => <Row key={a} t={a} last={i === 2} right={<Text style={{ color: DIM, fontSize: 13 }}>{b}</Text>} />)}
               </Glass>
               <Glass style={{ paddingHorizontal: 16 }}>
-                <Row t="What's new in 1.0.1" onPress={() => setDlg('new')} right={<Chev />} />
+                <Row t="What's new in 1.0.2" onPress={() => setDlg('new')} right={<Chev />} />
                 <Row t="Privacy Policy" onPress={() => setDlg('privacy')} right={<Chev />} />
                 <Row t="Privacy Policy on the web" onPress={() => Linking.openURL(PRIVACY_URL)} right={<Chev />} />
                 <Row t="Terms of Use" onPress={() => setDlg('terms')} right={<Chev />} />
@@ -429,19 +437,19 @@ export default function Settings() {
         {dlg === 'privacy' && <Doc title="Privacy Policy" secs={PRIVACY} onClose={close} />}
         {dlg === 'terms' && <Doc title="Terms of Use" secs={TERMS} onClose={close} />}
         {dlg === 'copy' && <Doc title="Copyright and licence" secs={COPYRIGHT} onClose={close} />}
-        {dlg === 'new' && <Doc title="What's new in 1.0.1" secs={WHATS_NEW} onClose={close} />}
+        {dlg === 'new' && <Doc title="What's new in 1.0.2" secs={WHATS_NEW} onClose={close} />}
         {dlg === 'done' && (
-          <Overlay onClose={() => { close(); router.replace('/' as any); }}><View style={{ padding: 22, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', alignItems: 'center' }}>
+          <Overlay onClose={() => { close(); router.replace('/' as any); }}><PopCard tone="ok" badge={false} inner={{ alignItems: 'center' }}>
             <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: 'rgba(94,231,181,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#5ee7b5', fontSize: 28, fontWeight: '800' }}>✓</Text></View>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 12 }}>Done</Text>
             <Text style={{ color: DIM, fontSize: 13.5, lineHeight: 20, marginTop: 6, textAlign: 'center' }}>{doneMsg}</Text>
             <View style={{ flexDirection: 'row', marginTop: 16, alignSelf: 'stretch' }}><Btn t="Back to Home" kind="primary" onPress={() => { close(); router.replace('/' as any); }} /></View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'restore' && (
-          <Overlay onClose={close}><ScrollView style={{ flexGrow: 0, maxHeight: '88%' }} contentContainerStyle={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
-            <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Backup and restore</Text>
-            <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6 }}>Save a copy of your data as a file, or bring it back from a file you saved before. This is how you move to a new phone until accounts arrive.</Text>
+          <Overlay onClose={close}><PopCard tone="info" icon={<BackupIcon />} pad={0} style={{ maxHeight: '88%' }}><ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20, paddingTop: 0 }}>
+            <Text style={{ color: W, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>Backup and restore</Text>
+            <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6, textAlign: 'center' }}>Save a copy of your data as a file, or bring it back from a file you saved before. This is how you move to a new phone until accounts arrive.</Text>
             <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(124,156,255,.12)', borderWidth: 1, borderColor: 'rgba(124,156,255,.28)' }}>
               <Text style={{ color: '#b9c8ff', fontSize: 12.5, fontWeight: '800', marginBottom: 6 }}>How to back up and restore</Text>
               {['Open Export all my data, choose Backup (JSON) and tap Export. The backup file is created and shared from your phone.', 'Save that file somewhere safe, such as Google Drive or Files. This is the file you upload later.', 'On the new phone, open Backup and restore, tap Restore from a file and choose the same Backup (JSON) file.', 'Check what is in the backup, then tap Restore to bring your data back.'].map((t, n) => (
@@ -466,10 +474,10 @@ export default function Settings() {
               }} /></View>
               <View style={{ flexDirection: 'row' }}><Btn t="Cancel" onPress={close} /></View>
             </View>
-          </ScrollView></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {dlg === 'confirm' && bk && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="⟲">
             <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Restore this backup?</Text>
             {bk.created ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 4 }}>Saved {bk.created}</Text> : null}
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 8 }}>This backup holds:</Text>
@@ -479,7 +487,7 @@ export default function Settings() {
               <Btn t="Cancel" onPress={close} />
               <Btn t="Restore" kind="primary" onPress={async () => { const np = await applyBackup(bk); setDoneMsg('Your backup has been restored: ' + bk.parts.join(', ') + '.' + (np > 0 ? ' ' + np + (np === 1 ? ' receipt photo' : ' receipt photos') + ' restored.' : '')); setBk(null); setDlg('done'); }} />
             </View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'howto' && <Doc title="How to use My Life 1.0" secs={HOWTO} onClose={close} />}
         {dlg === 'faq' && <Doc title="Help and FAQ" secs={FAQ} onClose={close} />}
@@ -488,23 +496,23 @@ export default function Settings() {
         {dlg === 'log' && <Doc title="Security activity log" secs={[{ h: 'Last 30 days', p: 'Sign-ins, password changes and device removals will be listed here once your account is connected.' }]} onClose={close} />}
 
         {dlg === 'out' && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+          <Overlay onClose={close}><PopCard tone="info" icon={<LogoutIcon />}>
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Log out of My Life 1.0?</Text>
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6 }}>Your data is backed up first. You will need your email and password to sign back in on this device.</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}><Btn t="Cancel" onPress={close} /><Btn t="Log out" kind="danger" onPress={async () => { await syncNow(); close(); await signOut(); }} /></View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'fb' && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="💬" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Send feedback</Text>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Found a problem, or have an idea? Tell us. Your email is sent with it so we can reply.</Text>
             <View style={{ marginTop: 12 }}><Inp multiline value={fbText} onChangeText={(v: string) => { setFbText(v.slice(0, 1000)); setFbMsg(''); }} placeholder="Your message" style={{ minHeight: 110, textAlignVertical: 'top' }} /></View>
             {fbMsg ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{fbMsg}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Btn t="Cancel" onPress={close} /><Btn t={busy ? 'Sending…' : 'Send'} kind="primary" onPress={sendFb} /></View>
-          </View></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {dlg === 'pw' && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="🔑" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Change password</Text>
             <View style={{ gap: 8, marginTop: 12 }}>
               <Inp secureTextEntry placeholder="Current password" value={p1} onChangeText={setP1} />
@@ -513,19 +521,21 @@ export default function Settings() {
             </View>
             {pwErr ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{pwErr}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Btn t="Cancel" onPress={close} /><Btn t="Update" kind="primary" onPress={savePw} /></View>
-          </View></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {(dlg === 'reset' || dlg === 'delete') && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
-            <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>{isDel ? 'Delete your account?' : 'Reset all your data?'}</Text>
-            <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>{isDel ? 'This permanently deletes your account and everything in it: planner, notes, finance, records and habits, on all your devices. This cannot be undone. Export your data first if you want a copy.' : 'This erases ALL your data: planner, notes, finance, records and habits. Your account and login stay, and the saved copy online is erased too. This cannot be undone. Export your data first if you want a copy.'}</Text>
+          <Overlay onClose={close}><PopCard tone="danger" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
+            <Text style={{ color: W, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{isDel ? 'Delete your account?' : 'Reset all your data?'}</Text>
+            <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 19, marginTop: 8, textAlign: 'center' }}>{isDel ? 'This permanently deletes your account and everything in it: planner, notes, finance, records and habits, on all your devices. This cannot be undone. Export your data first if you want a copy.' : 'This erases ALL your data: planner, notes, finance, records and habits. Your account and login stay, and the saved copy online is erased too. This cannot be undone. Export your data first if you want a copy.'}</Text>
             {isDel && fam ? <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,213,147,.12)', borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}><Text style={{ color: '#ffe0ad', fontSize: 12.5, lineHeight: 18 }}>{fam.role === 'owner' ? 'You are the owner of the family "' + fam.name + '" (' + fam.n + (fam.n === 1 ? ' member' : ' members') + '). Deleting your account also deletes that family for everyone: its members, tasks, activities and shopping list. To keep the family, close this and make another member the owner first (Daily Planner, Family, Members).' : 'You are in the family "' + fam.name + '". Deleting your account also removes you from it.'}</Text></View> : null}
             <Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 12, marginBottom: 6 }}>{isDel ? 'Type DELETE to confirm' : 'Type RESET to confirm'}</Text>
             <Inp autoCapitalize="characters" value={typed} onChangeText={setTyped} />
             {isDel && (<><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 10, marginBottom: 6 }}>Enter your password</Text><Inp secureTextEntry value={pwv} onChangeText={setPwv} /></>)}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <Btn t="Cancel" onPress={close} />
-              {canGo ? <Btn t={isDel ? 'Delete forever' : 'Reset everything'} kind="danger" onPress={async () => {
+              <Btn t={isDel ? 'Delete forever' : 'Reset everything'} kind="danger" style={canGo ? undefined : { opacity: 0.55 }} onPress={async () => {
+                if (!canGo) { setGoErr(isDel ? (typed.trim().toUpperCase() !== 'DELETE' ? 'Type DELETE in the first box.' : 'Enter your password in the second box.') : 'Type RESET in the box first.'); return; }
+                setGoErr('');
                 Keyboard.dismiss(); if (busy) return; setBusy(true);
                 if (isDel) {
                   if (!(await checkPassword(pwv))) { setBusy(false); say('Wrong password, or no internet.'); return; }
@@ -537,9 +547,9 @@ export default function Settings() {
                 }
                 setBusy(false); close(); setDoneMsg(isDel ? 'Your account and all its data have been deleted.' : 'All your data has been erased. The app is now like new.'); setDlg('done');
               }} />
-                : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 12.5 }}>{isDel ? 'Fill both fields' : 'Type RESET'}</Text></View>}
             </View>
-          </View></Overlay>
+            {goErr && !canGo ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8, textAlign: 'center' }}>{goErr}</Text> : null}
+          </ScrollView></PopCard></Overlay>
         )}
         {toast ? <View pointerEvents="none" style={{ position: 'absolute', bottom: 110, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.75)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '600' }}>{toast}</Text></View> : null}
       </SafeAreaView>

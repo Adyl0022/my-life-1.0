@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Animated, Easing } from 'react-native';
+const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -45,6 +46,46 @@ function Sheen({ delay = 0 }: { delay?: number }) {
       </Animated.View> : null}
     </View>
   );
+}
+
+// Documents: a thin light line goes down the card like a scanner, then rests.
+function ScanBeam() {
+  const [h, setH] = useState(0);
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(9000)]));
+    const t = setTimeout(() => a.start(), 6000); return () => { clearTimeout(t); a.stop(); };
+  }, []);
+  return (
+    <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
+      {h > 0 ? <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 26, opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-26, h] }) }] }}>
+        <LinearGradient colors={['rgba(190,235,255,0)', 'rgba(190,235,255,.2)']} style={{ flex: 1 }} />
+        <View style={{ height: 1.5, backgroundColor: 'rgba(225,248,255,.8)' }} />
+      </Animated.View> : null}
+    </View>
+  );
+}
+// Personal Collection: a few tiny stars that fade in and out one after another.
+function Twinkles() {
+  const spots: [number, number, number, number][] = [[0.22, 0.2, 0, 4200], [0.7, 0.3, 2500, 4800], [0.4, 0.62, 5000, 4400]];
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 1 }}>{spots.map((s, i) => <Star key={i} x={s[0]} y={s[1]} delay={s[2]} dur={s[3]} />)}</View>;
+}
+function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: number }) {
+  const v = useCycle(dur, delay);
+  return (
+    <Animated.View style={{ position: 'absolute', left: (x * 100) + '%', top: (y * 100) + '%', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.1] }) }] }}>
+      <Svg width={10} height={10} viewBox="0 0 24 24"><Path d="M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z" fill="#fff" /></Svg>
+    </Animated.View>
+  );
+}
+// A bright dash that runs along one circuit line of the My Vehicle card.
+function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
+    const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
+  }, []);
+  return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
 }
 function Spin({ dur, children, style }: { dur: number; children: React.ReactNode; style?: any }) {
   const v = useCycle(dur, 0, false);
@@ -200,13 +241,14 @@ export function PicCard({ e, title, sub, colors, pat, onPress, sheen = 0 }: { sh
 }
 
 // Documents and Personal Collection sit side by side, so each one is a tall half-width card.
-export function HalfCard({ e, title, sub, colors, pat, onPress, sheen = 0 }: { e: string; title: string; sub: string; colors: [string, string]; pat: 'dots' | 'lines' | 'rings' | 'grid'; onPress: () => void; sheen?: number }) {
+export function HalfCard({ e, title, sub, colors, pat, onPress, sheen = 0, live }: { e: string; title: string; sub: string; colors: [string, string]; pat: 'dots' | 'lines' | 'rings' | 'grid'; onPress: () => void; sheen?: number; live?: 'scan' | 'stars' }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <View style={{ borderRadius: 26, shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.26, shadowRadius: 8, elevation: 5 }}>
         <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
           <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 160, padding: 14, justifyContent: 'space-between' }}>
             <Sheen delay={sheen} />
+            {live === 'scan' ? <ScanBeam /> : live === 'stars' ? <Twinkles /> : null}
             <LinearGradient colors={['rgba(255,255,255,.1)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44 }} />
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.12)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 }} />
             <Pat kind={pat} />
@@ -247,6 +289,7 @@ export function VehicleCard({ onPress, sheen = 0 }: { onPress: () => void; sheen
             <G fill="url(#rd)">
               <Circle cx={50} cy={20} r={2.5} /><Circle cx={110} cy={34} r={2.5} /><Circle cx={96} cy={68} r={2.5} /><Circle cx={72} cy={80} r={2.5} /><Circle cx={140} cy={56} r={2.5} /><Circle cx={80} cy={34} r={2.5} />
             </G>
+            <Run d="M0 20H50L64 34H110L124 20H160" len={175} dur={3600} delay={400} /><Run d="M0 56H40L52 68H96L108 56H160" len={175} dur={4200} delay={1800} /><Run d="M0 92H60L72 80H120L132 92H160" len={175} dur={3900} delay={3000} />
           </Svg>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, zIndex: 2, elevation: 2 }}>
             <GlassTile size={46} radius={16} rim="rgba(255,227,194,.55)">

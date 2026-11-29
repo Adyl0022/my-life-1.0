@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Animated, Easing } from 'react-native';
+import { PopCard } from './PopCard';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -99,13 +100,13 @@ export function PinDialog({ mode, onClose, onOk, bio }: { mode: 'new' | 'verify'
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.85)', justifyContent: 'center', padding: 20 }}>
-        <View style={{ padding: 20, borderRadius: 28, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+        <PopCard tone="info" sym="🔒">
           <PinPad key={String(first)} title={mode === 'verify' ? 'Enter your PIN' : first == null ? 'Create a PIN' : 'Repeat your PIN'}
             sub={mode === 'verify' ? 'Confirm it is you to continue.' : first == null ? 'Choose 4 to 6 digits.' : 'Enter the same PIN once more.'}
             err={err} shake={shake} onDone={done} onBio={mode === 'verify' && bio ? () => bioAuth('Confirm it is you').then((ok) => ok && onOk()) : undefined}
             extra={mode === 'new' && first == null ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6, textAlign: 'center', paddingHorizontal: 8 }}>If you forget the PIN and cannot use your fingerprint, the only way back in is to erase the app data. Save a copy with Export first.</Text> : null} />
           <Pressable onPress={onClose} style={{ alignSelf: 'center', marginTop: 14 }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 13.5, fontWeight: '700' }}>Cancel</Text></Pressable>
-        </View>
+        </PopCard>
       </View>
     </Modal>
   );

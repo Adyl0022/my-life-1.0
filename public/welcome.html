@@ -1,13 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>My Life 1.0 · Your life, all in one place</title><link rel="icon" href="icon.png">
 <meta name="description" content="My Life 1.0 is one private app for your day: planner, money, vehicle records, habits and family. Your data stays yours.">
+<link rel="preload" as="image" href="welcome/home.jpg"><link rel="preload" as="image" href="welcome/hologram.jpg">
 <meta name="theme-color" content="#0a0f2c">
 <style>
 :root{--bg:#070b24;--tx:#f3f4ff;--dim:#a7aed6;--mute:#7f87b8;--line:rgba(255,255,255,.1);--glass:rgba(255,255,255,.06);--v:#8b7bff;--b:#5b8cff;--t:#34d3b0;--o:#ffb45e;--p:#ff7fb0}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:76px}
 body{margin:0;font:16px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--tx);background:var(--bg);overflow-x:hidden;-webkit-font-smoothing:antialiased}
-body:before{content:"";position:fixed;inset:0;z-index:-3;background:radial-gradient(1200px 700px at 85% -10%,rgba(139,123,255,.28),transparent 60%),radial-gradient(900px 600px at -10% 30%,rgba(91,140,255,.2),transparent 60%),radial-gradient(900px 700px at 60% 110%,rgba(52,211,176,.14),transparent 60%),linear-gradient(180deg,#0a0f2c,#070b24)}
-.grain{position:fixed;inset:0;z-index:-2;opacity:.5;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 70%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%)}
+body:before{content:"";position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-3;background:radial-gradient(1200px 700px at 85% -10%,rgba(139,123,255,.28),transparent 60%),radial-gradient(900px 600px at -10% 30%,rgba(91,140,255,.2),transparent 60%),radial-gradient(900px 700px at 60% 110%,rgba(52,211,176,.14),transparent 60%),linear-gradient(180deg,#0a0f2c,#070b24)}
+.grain{position:fixed;left:0;top:0;width:100%;height:100vh;height:100lvh;z-index:-2;opacity:.5;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:26px 26px;mask-image:linear-gradient(180deg,#000,transparent 70%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%)}
 .orb{position:fixed;z-index:-1;border-radius:50%;filter:blur(90px);opacity:.4;animation:drift 18s ease-in-out infinite alternate}
 .o1{width:360px;height:360px;right:-120px;top:80px;background:#ff9a5c}.o2{width:420px;height:420px;left:-180px;top:640px;background:#5b6cff;animation-delay:-6s}
 @keyframes drift{to{transform:translate(40px,60px) scale(1.12)}}
@@ -37,8 +38,13 @@ h1{margin:18px 0 14px;font-size:clamp(38px,6.4vw,66px);letter-spacing:-2px;line-
 .ph img{display:block;width:100%}
 .p1{left:0;top:48px;transform:rotate(-7deg);animation:fl1 7s ease-in-out infinite}.p2{right:0;top:0;transform:rotate(6deg);animation:fl2 8s ease-in-out infinite}
 @keyframes fl1{50%{transform:rotate(-7deg) translateY(-12px)}}@keyframes fl2{50%{transform:rotate(6deg) translateY(12px)}}
-.band{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin:34px 0 0;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:var(--line)}
-.band div{background:rgba(10,15,44,.8);padding:20px;text-align:center}.band b{display:block;font-size:24px;letter-spacing:-.6px}.band span{font-size:12.5px;color:var(--mute)}
+.band{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:34px 0 0}
+.band div{position:relative;overflow:hidden;background:var(--glass);border:1px solid var(--line);border-radius:24px;padding:20px 18px 18px;text-align:left;transition:transform .3s,border-color .3s}
+.band div:hover{transform:translateY(-4px);border-color:rgba(255,255,255,.26)}
+.band div:before{content:"";position:absolute;width:130px;height:130px;right:-44px;top:-44px;border-radius:50%;background:var(--c);opacity:.32;filter:blur(30px)}
+.band i{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:15px;margin-bottom:16px;font-style:normal;font-size:22px;background:var(--c);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.band b{position:relative;display:block;font-size:36px;font-weight:800;letter-spacing:-1.2px;line-height:1.05;background:var(--c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.band span{position:relative;display:block;margin-top:4px;font-size:13.5px;color:var(--dim);line-height:1.4}
 .eyebrow{display:block;text-align:center;margin:84px 0 8px;font-size:12px;letter-spacing:2.2px;font-weight:800;color:var(--v)}
 h2{margin:0 0 10px;font-size:clamp(28px,4.4vw,42px);letter-spacing:-1.2px;line-height:1.1;text-align:center}
 .sub{margin:0 auto 34px;text-align:center;color:var(--dim);max-width:560px}
@@ -52,7 +58,7 @@ h2{margin:0 0 10px;font-size:clamp(28px,4.4vw,42px);letter-spacing:-1.2px;line-h
 .f ul{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}.f li{font-size:12px;color:#d6dafa;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08)}
 .shots{display:flex;gap:18px;overflow-x:auto;padding:10px 6px 26px;scroll-snap-type:x mandatory;scrollbar-width:none}.shots::-webkit-scrollbar{display:none}
 .shots figure{margin:0;flex:0 0 218px;scroll-snap-align:center}
-.shots img{width:218px;border-radius:30px;border:6px solid #0e1338;box-shadow:0 22px 50px rgba(0,0,0,.5);display:block}
+.shots img{width:218px;height:auto;border-radius:30px;border:6px solid #0e1338;box-shadow:0 22px 50px rgba(0,0,0,.5);display:block}
 .shots figcaption{text-align:center;font-size:13px;color:var(--dim);margin-top:12px}
 .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
 .how div{counter-increment:s;background:var(--glass);border:1px solid var(--line);border-radius:26px;padding:26px}
@@ -95,14 +101,79 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
 @media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.ph,.orb{animation:none}}
 @media(max-width:860px){.hero{grid-template-columns:1fr;padding-top:36px}.phones{height:470px;margin:0 auto;width:100%;max-width:420px}.ph{width:190px}.band{grid-template-columns:1fr 1fr}.bento{grid-template-columns:1fr 1fr}.f,.f.w{grid-column:span 1}.how,.sec,.docs,.tips{grid-template-columns:1fr}footer{grid-template-columns:1fr 1fr}footer>div:first-child{grid-column:1/-1}nav a.h{display:none}}
 @media(max-width:560px){.bento{grid-template-columns:1fr}.pl{grid-template-columns:1fr}.perm td:first-child{white-space:normal}.perm th:nth-child(2),.perm td:nth-child(2){display:none}h1{letter-spacing:-1.4px}}
-</style></head><body><div class="grain"></div><div class="orb o1"></div><div class="orb o2"></div>
-<nav><div><b><img src="icon.png" alt="">My Life 1.0</b><a class="h" href="#features">Features</a><a class="h" href="#privacy">Privacy</a><a class="h" href="#faq">FAQ</a><a class="h" href="#install">Install</a><a class="dl" href="https://github.com/Adyl0022/my-life-1.0/releases/tag/apk-latest">Download</a></div></nav>
+/* ===== Motion layer ===== */
+.bar{position:fixed;left:0;top:0;height:3px;width:100%;z-index:50;transform-origin:0 50%;transform:scaleX(0);will-change:transform;background:linear-gradient(90deg,#34d3b0,#5b8cff,#ff7fb0);box-shadow:0 0 14px rgba(91,140,255,.8)}
+.cursor{position:fixed;left:0;top:0;width:460px;height:460px;margin:-230px 0 0 -230px;border-radius:50%;pointer-events:none;z-index:-1;opacity:0;background:radial-gradient(circle,rgba(139,123,255,.22),rgba(52,211,176,.08) 45%,transparent 68%);transition:opacity .4s}
+.pt{position:absolute;bottom:-10px;border-radius:50%;background:#fff;opacity:0;pointer-events:none;box-shadow:0 0 10px rgba(180,170,255,.9)}
+.mqw{margin:46px -20px 6px;overflow:hidden;contain:layout paint;display:flex;flex-direction:column;gap:6px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.mq{display:flex;width:max-content;white-space:nowrap;font-weight:800;letter-spacing:-3px;line-height:1.02;font-size:clamp(54px,11vw,128px);color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.34)}
+.mq span{display:block;padding-right:.35em}
+.mq.b{-webkit-text-stroke:0;background:linear-gradient(100deg,#9fb6ff,#cdb6ff 40%,#ffc48a 75%,#34d3b0);-webkit-background-clip:text;background-clip:text}
+.mq .in{display:flex}
+.hero{position:relative}main{overflow-x:clip}.f.x{grid-column:1/-1}
+
+@media(prefers-reduced-motion:no-preference){
+@keyframes up{from{opacity:0;transform:translateY(34px);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes shine{to{background-position:200% center}}
+@keyframes phin{from{opacity:0;translate:0 90px}to{opacity:1;translate:0 0}}
+@keyframes slideL{to{transform:translateX(-50%)}}
+@keyframes slideR{from{transform:translateX(-50%)}to{transform:none}}
+@keyframes rise{0%{opacity:0;translate:0 0}15%{opacity:.9}100%{opacity:0;translate:var(--dx) -640px}}
+@keyframes bob{50%{translate:0 -9px}}
+@keyframes sheen{0%,55%{translate:-180% 0}100%{translate:520% 0}}
+@keyframes ring_unused{0%{box-shadow:0 14px 34px rgba(52,211,153,.32),0 0 0 0 rgba(52,211,153,.55)}100%{box-shadow:0 14px 34px rgba(52,211,153,.32),0 0 0 22px rgba(52,211,153,0)}}
+@keyframes glowmove{50%{background-position:100% 60%}}
+.hero .tag,.hero .ln,.hero .lead,.hero .cta,.hero .chips{animation:up .9s cubic-bezier(.2,.8,.2,1) both}
+.hero .tag{animation-delay:.05s}.hero .ln{animation-delay:.18s}.hero .lead{animation-delay:.5s}.hero .cta{animation-delay:.64s}.hero .chips{animation-delay:.78s}
+.ln,.grad{display:inline-block}
+.hero .grad{animation:up .9s cubic-bezier(.2,.8,.2,1) .34s both}
+.hero{--hp:0;--mx:0;--my:0}
+.hero>div:first-child{translate:0 calc(var(--hp)*-46px);opacity:calc(1 - var(--hp)*.55)}
+.phones{animation:phin 1.3s cubic-bezier(.2,.8,.2,1) .25s both;transform:perspective(1100px) rotateY(calc(var(--mx)*9deg)) rotateX(calc(var(--my)*-6deg));scale:calc(1 + var(--hp)*.12);transition:transform .25s ease-out}
+.p1{translate:calc(var(--hp)*-44px + var(--mx)*-16px) calc(var(--hp)*-70px + var(--my)*-8px)}
+.p2{translate:calc(var(--hp)*42px + var(--mx)*22px) calc(var(--hp)*34px + var(--my)*12px)}
+.pt{animation:rise var(--du) linear var(--de) infinite}
+nav{transition:background .3s,box-shadow .3s}nav div{transition:padding .3s}nav.sc{background:rgba(7,11,36,.86);box-shadow:0 10px 40px rgba(0,0,0,.35)}nav.sc div{padding-top:7px;padding-bottom:7px}
+.rv{transform:translateY(46px) scale(.96);filter:blur(8px);transition:opacity .8s ease,transform .9s cubic-bezier(.2,.8,.2,1),filter .8s ease}
+.rv.in{opacity:1;transform:none;filter:none}
+.st.rv{transform:translateX(-46px) scale(.97)}.st.rv:nth-child(even){transform:translateX(46px) scale(.97)}.st.rv.in{transform:none}
+.f.w.rv:nth-child(odd){transform:translateX(-40px) scale(.96)}.f.w.rv.in{transform:none}
+.mq.a .in{animation:slideL 46s linear infinite}.mq.b .in{animation:slideR 54s linear infinite}
+.mq.a,.mq.b{will-change:translate}
+.shots{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.shots img{transform:translateZ(0)}
+.f:after,.how div:after,.st:after,.pl>div:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;opacity:0;transition:opacity .3s;background:radial-gradient(280px circle at var(--cx,50%) var(--cy,-100%),rgba(255,255,255,.16),transparent 62%)}
+.how div,.st,.pl>div{position:relative;overflow:hidden}
+.f:hover:after,.how div:hover:after,.st:hover:after,.pl>div:hover:after{opacity:1}
+.how div:hover,.st:hover,.pl>div:hover{border-color:rgba(255,255,255,.24)}
+.btn{translate:var(--bx,0) var(--by,0)}
+.btn.p{position:relative;overflow:hidden}.btn.p:after{content:"";position:absolute;top:0;bottom:0;left:0;width:34%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);translate:-180% 0;animation:sheen 4.2s ease-in-out 1.6s infinite;pointer-events:none}
+.band b{font-variant-numeric:tabular-nums}
+.cursor{opacity:1}
+}
+@media(max-width:860px),(pointer:coarse){
+.rv{filter:none;transition:opacity .7s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.rv.in{filter:none}
+.shots figure{animation:none}
+.pt{display:none}
+.orb{animation:none}
+.mq{font-size:clamp(46px,13vw,90px);-webkit-text-stroke:0;color:rgba(255,255,255,.2)}.mq.b{background:none;color:#c9bcff}.bar{box-shadow:none}
+.phones{transition:none}
+nav,.f,.btn.s,.band div,.tag,.chips span{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+nav{background:rgba(7,11,36,.93)}
+.grain{display:none}
+.f:before{filter:blur(26px)}
+.hero>div:first-child,.phones,.p1,.p2{translate:none!important;scale:none!important;opacity:1!important}
+}
+@media(pointer:coarse){.cursor{display:none}}
+@media(prefers-reduced-motion:reduce){.bar,.cursor,.pt,.mqw{display:none}}
+</style></head><body><div class="grain"></div><div class="orb o1"></div><div class="orb o2"></div><div class="bar"></div><div class="cursor"></div>
+<nav><div><b><img src="data:image/webp;base64,UklGRlwFAABXRUJQVlA4IFAFAACwHwCdASpgAGAAPjEWiUOiISETKk40IAMEsYBcMZfD6k0XB/TcO8fe+q61B6EH7Aemf7OH+qcAyaXzan/h+bD6I/3nuE/yr+n+jN6yfQU/WsPWGC2eUASRgNvLWWVjaZO5t8TixpR0x0lY/erhdwwpPVyW7kVtXfjg95ciT5NqhTH8jU3vAgLC0oA2Tgz/fKtOuy+9VDJcQ5hWeScryn3oL4oppapZ6+mPrs/5uM4p7PhfDLc0TIPKpwIrIe432Vzi4gW4nXvd+fBa6uvFw4a7MKc6E4HMrVTKW1IwNRBqn2vObK6VLd/Q3iNQ/6Mp2lvudmxYAVSAPL5UzCrFHouiM+Jbk6cAAP7+J5kkCyxpnun/+hrPf9JWv/kSvq/L/SuOtn0vr6M3uC+27WFSg6TIA5cxuZI8jRIrsUgcQVS8IFpsbAVQvqEgq+kFm4x1vNAfpQtZFESYa32VHjSZ60mJdGOsIX3SKMG2mtEpuyRfm6Yw5hafkvdSxJLM2J7v5m1wsflsHINtuYQqOkHb06mEjPdvzd6RuPLkbMTe9bYfF1NABhNyMK2lsOOhk/KWce8ZDjORYlZ53Q0XBeVyk1X3F+c6+mJP9RXBVmZjibYa2Y+8dlLTpEoJA3T97vrhddnvuDD58L5J2xx5yTYFwaea1LkGYAELCb46GbcBaol9Oc3gKC51hTJwF9zjqqi1x5SZ5NNXZOR+EioibUg3T33T7blzQD87ZK8FUOxI8z630i4WTP7kSUlXi89P6X8YP/lmcf+k6ghI3tCUFPStpttCC426LQL1zYW5KoNdTBwUt7qCfutmhenwsRnY8viH4MOKhw+wDY1E42xKTBX4D5n6kT6h7sUbp1B0cfxoIV3+b4T7zG/LPzY+pUrXfI1hdJ5HMSSsf/1u/9/X2rOW6F22A4CBidr9t0htCdWSOwIPurWYnsOAd+VZmpKu/hPy+sGqo2gyXJOvrLODOfbwOSh/9DbyvzLz3C9X/ucwFIuQL/N5apXvOqmzGhZdc9x+fgpjkkO4clq+Mb/dY8BXKTcvpHupi9dEQjGinn7PbQ8F09YIdCnkv/lZ/uH+BxuWf6Ey+XwzvpbuqY//S8xDNVbA18HtaJfpnd3OJ2lzRE7uf/xpk9zP/uvoKEMWEQZRlY1g8tU5KeHoUCB+w9gTTzRkyzimKoLJ4pwQKOr3sHiuJr595v2e1xE00jNiuTQNJ16T8Q4BrtXrnVmtG3XNReU77bLkS8bcO2ucndXe/rQZCRmbwFRdtdp8qD4FKu1OPLTOXVNw7NvyHrzCQ4TvVCzi0ysgCR3C5+xpxXMEOJOyCpnFpQwbEi1h7J/i2TSOP80Q0BwkEdJ29Yz/zRpbNOghntzISE2EcAXGhxkLg8ghqgIXMv42RauL1cAsPSvOPncfvtV2kEltWb96p9TX2r24gkP4y0uD+fUWaZFyXgZB9UawM6EOqGX/Db9XzO8Kyly2LvMD7Tq74asxnDV7xhQW56tFrGAt0Gdm7Z2EFpMMRVgGCM2var4jJlFAVj1TkNit69uRrlVUt0l4CzlnF0K+2iEMj8CwX9c8CjU6liBgmJA7VAoErYTn06J3NKjrescL1sgKBNVG+7DMJmaypop8jluH/Ihi3u94sEebKPke53x/rzq8jJQ5r665VV9PdMqifOpIWxw3ULfkHiFM+jLJ/JivWP4/HYb1GftZhQxyJ01NxyM4+T/fWiFdMg8Vskcs4WM0vTPCjSGTTBq9UUk0nXh30hDgVxNeNwNOdxEdoJ36uokYGQDzZoQsmjp3oKiMJEIUkBkYJuL6iGp7POgA" width="30" height="30" alt="" decoding="sync">My Life 1.0</b><a class="h" href="#features">Features</a><a class="h" href="#privacy">Privacy</a><a class="h" href="#faq">FAQ</a><a class="h" href="#install">Install</a><a class="dl" href="https://github.com/Adyl0022/my-life-1.0/releases/tag/apk-latest">Download</a></div></nav>
 <main>
 
 <section class="hero">
   <div>
     <span class="tag"><i></i>YOUR LIFE, ALL IN ONE PLACE</span>
-    <h1>One app for<br><span class="grad">your whole day</span></h1>
+    <h1><span class="ln">One app for</span><br><span class="grad">your whole day</span></h1>
     <p class="lead">Plan your tasks, track your money, keep your vehicle records, build healthy habits and plan together with your family. One calm, private app that lives on your phone.</p>
     <div class="cta">
       <a class="btn p" href="https://github.com/Adyl0022/my-life-1.0/releases/tag/apk-latest">Download for Android</a>
@@ -114,44 +185,46 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
 </section>
 
 <div class="band rv">
-  <div><b>6</b><span>tools in one app</span></div>
-  <div><b>114</b><span>Quran surahs inside</span></div>
-  <div><b>0</b><span>ads, ever</span></div>
-  <div><b>100%</b><span>private to your account</span></div>
+  <div style="--c:linear-gradient(135deg,#34d3b0,#5b8cff)"><i>🌍</i><b>38</b><span>countries to choose from</span></div>
+  <div style="--c:linear-gradient(135deg,#b794ff,#ff8fb1)"><i>💬</i><b>24</b><span>languages for your Assistant</span></div>
+  <div style="--c:linear-gradient(135deg,#ffb45e,#ff7a5c)"><i>🚫</i><b>0</b><span>ads, ever</span></div>
+  <div style="--c:linear-gradient(135deg,#7c9cff,#34d3b0)"><i>🔒</i><b>100%</b><span>private to your account</span></div>
 </div>
+<div class="mqw" aria-hidden="true"><div class="mq a"><div class="in"><span>PLAN · SAVE · TRACK · GROW · TOGETHER ·</span><span>PLAN · SAVE · TRACK · GROW · TOGETHER ·</span><span>PLAN · SAVE · TRACK · GROW · TOGETHER ·</span><span>PLAN · SAVE · TRACK · GROW · TOGETHER ·</span><span>PLAN · SAVE · TRACK · GROW · TOGETHER ·</span><span>PLAN · SAVE · TRACK · GROW · TOGETHER ·</span></div></div><div class="mq b"><div class="in"><span>REMEMBER · BUILD · BALANCE · RELAX · REPEAT ·</span><span>REMEMBER · BUILD · BALANCE · RELAX · REPEAT ·</span><span>REMEMBER · BUILD · BALANCE · RELAX · REPEAT ·</span><span>REMEMBER · BUILD · BALANCE · RELAX · REPEAT ·</span><span>REMEMBER · BUILD · BALANCE · RELAX · REPEAT ·</span><span>REMEMBER · BUILD · BALANCE · RELAX · REPEAT ·</span></div></div></div>
 
 <section id="features">
   <span class="eyebrow rv">FEATURES</span><h2 class="rv">Everything you need, together</h2><p class="sub rv">Stop switching between five apps. Everything for your day is here, and it all talks to each other.</p>
   <div class="bento">
-    <div class="f w rv" style="--c:linear-gradient(135deg,#b794ff,#ffb45e)"><i>📖</i><b>Your Memories</b><span>Every moment matters. Every journey tells a story. A personal memory book built only from what you saved: days together, milestones, a timeline, On This Day, badges you really earn and a year in review. Hide anything you like.</span><ul><li>Timeline</li><li>On This Day</li><li>Badges</li><li>Year in review</li></ul></div>
-    <div class="f w rv" style="--c:linear-gradient(135deg,#ffb45e,#ff7a5c)"><i>🗓</i><b>Daily Planner</b><span>Tasks with priorities and due dates, events with reminders and a coloured days-left count, and colourful notes with checklists. Big Malaysian holidays such as Hari Raya and Deepavali appear by themselves and update over time.</span><ul><li>Tasks</li><li>Events</li><li>Notes</li><li>Overdue alerts</li><li>Malaysia holidays</li></ul></div>
-    <div class="f w rv" style="--c:linear-gradient(135deg,#34d399,#22b8d8)"><i>🕌</i><b>Islamic Hub</b><span>Prayer times that follow your location with official Malaysian (JAKIM) zones, accurate in Malaysia only, a live qibla compass, the full Quran with audio by four reciters (stream it or save it for offline listening), Hafazan Check that listens to your recitation on your phone and shows which words need work (Learn, Test or Find), a Today card with upcoming Islamic events and your week, daily zikir, Al-Ma'thurat, Tahlil, tasbih and a fasting log for Ramadan and sunnah fasts.</span><ul><li>Prayer times</li><li>Qibla</li><li>Quran</li><li>Quran Audio</li><li>Hafazan Check</li><li>Islamic events</li><li>Zikir</li><li>Fasting</li></ul></div>
-    <div class="f rv" style="--c:linear-gradient(135deg,#7c9cff,#5b7cff)"><i>💰</i><b>My Finance</b><span>My Accounts for your cash, banks, wallets and cards, each with your own logo and the minimum balance your bank wants kept (so you see what is really available to spend), with your total money and what you owe, and a net worth that adds what your things are worth. Spending, income and monthly commitments can come off or go into an account. Savings goals that can take money off or put it back into an account when you choose, subscriptions you can pay from an account (it asks you first), and how much money is left this month and each day, with a warning when it is more than you can really spend. Currency follows the country you choose.</span></div>
-    <div class="f rv" style="--c:linear-gradient(135deg,#3df0ff,#ff6ad5)"><i>🗂️</i><b>Personal Collection</b><span>A new life lesson shows on the Dashboard card every day. Keep your gadgets with their warranty, lifestyle items, vehicles and property, write down money and things you lent or borrowed with a due-date reminder, and save life lessons you never want to forget. Details are saved to your account; photos stay on your phone. You can lock Documents with your fingerprint, face or phone lock (this choice stays on the phone), copy a number, share a picture with a bar that says why you share it (you can turn it off), and export several pages as one PDF. All of that is made on your phone and nothing is uploaded. Steps for renewing a paper are built into My Life 1.0 and are not sent anywhere. Gadgets show what they are worth now: the number you type, or a guess worked out on your phone from the price, age, kind, brand and condition. A reminder for something you lent is only a ready message: WhatsApp or the app you pick opens, you choose the person and you press send yourself. Photos (up to 5 for each item) stay on your phone. Part payments of money you lent are saved to your account with the rest of your details. The My things as a PDF button makes the file on your phone and shares it only when you choose.</span></div>
-    <div class="f rv" style="--c:linear-gradient(135deg,#7c9cff,#b794ff)"><i>🪪</i><b>Documents</b><span>Keep your passport, MyKad, CIDB card, permits, bank and member cards, warranties and insurance in one place. Scan a document with the camera and it is found, straightened and cleaned up like a scanner app, then its details are filled in on your phone, and choose when to be reminded before it expires. Details are saved to your account; photos stay on your phone.</span></div>
-    <div class="f rv" style="--c:linear-gradient(135deg,#ff8fb1,#ff5d8f)"><i>🧾</i><b>My Record</b><span>Mileage, service, fuel, spare parts, repeat jobs like spraying the chain or checking tyre pressure with a days-since counter and reminders, road tax and insurance dates, receipts, and a PDF report for your motorcycle, car or any other vehicle.</span></div>
-    <div class="f rv" style="--c:linear-gradient(135deg,#b794ff,#7c5cff)"><i>🌿</i><b>Habit and Health</b><span>Steps counted all day from Health Connect or your phone's step sensor, plus sleep (tap Going to sleep from the Dashboard Quick log, the bottom of the Sleep card or a Quick Settings tile, then I'm awake in the notification and your hours are saved), mood, water and fasting streaks, rolled into one daily score, with an Energy card that shows a score, a tip and a weekly or monthly trend. Medicine reminders that mark missed doses and can be edited, breathing and meditation, optional cycle tracking, Experiments with your own target, notes, reminders and a History, a Time Machine with a body hologram you can turn in 3D to look back or see an estimate ahead, and a Heart log for your own pulse and blood pressure notes.</span></div>
-    <div class="f w rv" style="--c:linear-gradient(135deg,#6d7bd8,#5ee7df)"><i>🏠</i><b>Family Planner</b><span>A shared space for your family: tasks, chores and rewards, a shopping list, a weekly menu, wishes, and a calendar with holidays and birthdays. Children without a phone can be added as profiles. Turn it on from Daily Planner or as a Dashboard module.</span><ul><li>Shared tasks</li><li>Shopping list</li><li>Menu</li><li>Calendar</li><li>Rewards</li></ul></div>
-    <div class="f w rv" style="--c:linear-gradient(135deg,#5ee7df,#34d399)"><i>📊</i><b>Stats and Insights</b><span>See how your week compares with last week, including relax, energy and medicine, where your money goes, and gentle suggestions based on your own data.</span></div>
-    <div class="f w rv" style="--c:linear-gradient(135deg,#ffd27d,#ffb45e)"><i>✨</i><b>Assistant and Search</b><span>Type things like “I spent RM10 on lunch” or “pulse 72” and the Assistant saves it after you confirm. Ask about your week, your medicines for today or your running experiment. Search jumps to any feature or setting. Both answer from your own data on your phone. For any other question, turn on AI: Online AI, or Smart chat that runs on your phone with no internet.</span></div>
+    <div class="f x rv" style="--c:linear-gradient(135deg,#34d3b0,#8b7bff)"><i>🌍</i><b>Make it yours</b><span>Pick your country and currency, show only the modules you use, and chat with the Assistant in your own language.</span><ul><li>Country</li><li>Currency</li><li>Holidays</li><li>Modules</li><li>Language</li></ul></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#b794ff,#ffb45e)"><i>📖</i><b>Your Memories</b><span>A memory book built only from what you save, with a timeline, badges and a year in review. Hide anything you like.</span><ul><li>Timeline</li><li>On This Day</li><li>Badges</li><li>Year in review</li></ul></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#ffb45e,#ff7a5c)"><i>🗓</i><b>Daily Planner</b><span>Your day at a glance. Right Now tells you what to do next, tasks tick themselves from your habits, and steps and repeats keep chores moving. Make your own categories with any name. A month calendar shows your events and public holidays. Daily tips follow your wake-up time, and your month comes as a report with a PDF.</span><ul><li>Right Now</li><li>Quick add</li><li>Day ring</li><li>Events</li><li>Notes</li><li>Holidays</li></ul></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#34d399,#22b8d8)"><i>🕌</i><b>Islamic Hub</b><span>Prayer times by JAKIM zone (Malaysia), qibla, the Quran with audio, Hafazan Check, zikir and a fasting log.</span><ul><li>Prayer times</li><li>Qibla</li><li>Quran</li><li>Quran Audio</li><li>Hafazan Check</li><li>Islamic events</li><li>Zikir</li><li>Fasting</li></ul></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#7c9cff,#5b7cff)"><i>💰</i><b>My Finance</b><span>Keep track of your accounts, spending and subscriptions, and see how much money is left this month and each day.</span></div>
+    <div class="f rv" style="--c:linear-gradient(135deg,#3df0ff,#ff6ad5)"><i>🗂️</i><b>Personal Collection</b><span>Daily life lessons, gadget warranties, lent and borrowed items, and vehicle and property records. Photos stay on your phone.</span></div>
+    <div class="f rv" style="--c:linear-gradient(135deg,#7c9cff,#b794ff)"><i>🪪</i><b>Documents</b><span>Keep your IDs, cards, warranties and insurance in one place. Scan with the camera and get expiry reminders. Photos stay on your phone.</span></div>
+    <div class="f rv" style="--c:linear-gradient(135deg,#ff8fb1,#ff5d8f)"><i>🧾</i><b>My Record</b><span>Mileage, services, fuel, parts, road tax and insurance dates, with reminders and PDF reports for any vehicle.</span></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#b794ff,#7c5cff)"><i>🌿</i><b>Habit and Health</b><span>Steps, sleep, mood, water and fasting in one daily score, plus medicine reminders, an optional private cycle tracker and a Time Machine.</span></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#6d7bd8,#5ee7df)"><i>🏠</i><b>Family Planner</b><span>A shared space for tasks, chores, shopping, a weekly menu and a calendar. Children without a phone can have profiles.</span><ul><li>Shared tasks</li><li>Shopping list</li><li>Menu</li><li>Calendar</li><li>Rewards</li></ul></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#5ee7df,#34d399)"><i>📊</i><b>Stats and Insights</b><span>See how your week compares, get gentle tips, and read a report of your whole month on the 1st and save it as a PDF.</span></div>
+    <div class="f w rv" style="--c:linear-gradient(135deg,#ffd27d,#ffb45e)"><i>✨</i><b>Assistant and Search</b><span>Type “I spent 10 on lunch” and it saves after you confirm. Chat in your own language, ask about your week, or turn on AI for other questions.</span><ul><li>Your language</li><li>Quick logging</li><li>Search</li></ul></div>
   </div>
 </section>
 
 <section>
-  <span class="eyebrow rv">A LOOK INSIDE</span><h2 class="rv">Calm, glassy and made for your phone</h2><p class="sub rv">The look changes softly with the time of day. Pick your own country and currency, so My Life 1.0 fits wherever you live. Swipe to see more.</p>
+  <span class="eyebrow rv">A LOOK INSIDE</span><h2 class="rv">Calm, glassy and made for your phone</h2><p class="sub rv">The look changes softly with the time of day. Pick your country and currency. Swipe to see more.</p>
   <div class="shots rv">
-    <figure><img src="welcome/home.jpg" alt="" loading="lazy"><figcaption>Home</figcaption></figure>
-    <figure><img src="welcome/planner.jpg" alt="" loading="lazy"><figcaption>Planner</figcaption></figure>
-    <figure><img src="welcome/islamic.jpg" alt="" loading="lazy"><figcaption>Islamic Hub</figcaption></figure>
-    <figure><img src="welcome/finance.jpg" alt="" loading="lazy"><figcaption>My Finance</figcaption></figure>
-    <figure><img src="welcome/accounts.jpg" alt="" loading="lazy"><figcaption>My Accounts</figcaption></figure>
-    <figure><img src="welcome/region.jpg" alt="" loading="lazy"><figcaption>Your country and currency</figcaption></figure>
-    <figure><img src="welcome/habit.jpg" alt="" loading="lazy"><figcaption>Habit and Health</figcaption></figure>
-    <figure><img src="welcome/energy.jpg" alt="" loading="lazy"><figcaption>Energy</figcaption></figure>
-    <figure><img src="welcome/hologram.jpg" alt="" loading="lazy"><figcaption>Body hologram</figcaption></figure>
-    <figure><img src="welcome/heart.jpg" alt="" loading="lazy"><figcaption>Heart log</figcaption></figure>
-    <figure><img src="welcome/family.jpg" alt="" loading="lazy"><figcaption>Family Planner</figcaption></figure>
-    <figure><img src="welcome/assistant.jpg" alt="" loading="lazy"><figcaption>Assistant</figcaption></figure>
+    <figure><img src="welcome/home.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Home</figcaption></figure>
+    <figure><img src="welcome/planner.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Planner</figcaption></figure>
+    <figure><img src="welcome/islamic.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Islamic Hub</figcaption></figure>
+    <figure><img src="welcome/finance.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>My Finance</figcaption></figure>
+    <figure><img src="welcome/accounts.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>My Accounts</figcaption></figure>
+    <figure><img src="welcome/region.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Your country and currency</figcaption></figure>
+    <figure><img src="welcome/habit.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Habit and Health</figcaption></figure>
+    <figure><img src="welcome/energy.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Energy</figcaption></figure>
+    <figure><img src="welcome/hologram.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Body hologram</figcaption></figure>
+    <figure><img src="welcome/heart.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Heart log</figcaption></figure>
+    <figure><img src="welcome/family.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Family Planner</figcaption></figure>
+    <figure><img src="welcome/assistant.jpg" alt="" width="780" height="1600" loading="lazy"><figcaption>Assistant</figcaption></figure>
   </div>
 </section>
 
@@ -167,14 +240,14 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
 <section id="privacy">
   <span class="eyebrow rv">PRIVACY AND SECURITY</span><h2 class="rv">Your life is yours alone</h2><p class="sub rv">My Life 1.0 is built so your information stays with you. Here is the plain version.</p>
   <div class="sec">
-    <div class="shield rv"><div class="lock">🔐</div><h3>On your phone first, backed up to your account.</h3><p>Your data is encrypted on your phone. When you are signed in, a private copy is saved to your account so you can use it on another phone. Each account can only read its own data, apart from the Family Planner space you share with your family, and you can delete your account and everything in it at any time.</p></div>
+    <div class="shield rv"><div class="lock">🔐</div><h3>On your phone first, backed up to your account.</h3><p>Your data is encrypted on your phone. When you are signed in, a private copy is saved to your account so you can use it on another phone. Each account can only read its own data (apart from the Family Planner space you share), and you can delete your account and everything in it at any time.</p></div>
     <div class="pl">
       <div class="rv"><b>What we store</b><span>Only what you enter: notes, events, finance entries, records, habits and, if you use Family Planner, the family space you share. App-use stats stay on your device for 30 days.</span></div>
       <div class="rv"><b>What we never do</b><span>No ads, no tracking across other apps, no selling your data. Location is only used for prayer times.</span></div>
-      <div class="rv"><b>Location</b><span>Used only to work out prayer times. It is not saved or sent anywhere, except to the prayer-time service to look up your zone.</span></div>
+      <div class="rv"><b>Location</b><span>Used only to find your prayer zone. It is not saved; it is sent to the prayer-time service only to look up your zone.</span></div>
       <div class="rv"><b>App lock</b><span>Optional PIN or fingerprint. Your PIN is kept on your phone in scrambled form. Nobody can see it or reset it for you.</span></div>
-      <div class="rv"><b>Subscriptions</b><span>Your subscription list is saved to your account like your other data, including each one's status (active, paused or cancelled) and the type of payment you note, such as debit card or e-wallet. No card numbers are ever asked for or kept. The logo images you pick stay on your phone only. Bills you scan are read on your phone and the picture is not kept. Text from a bill is sent to the online assistant only if you turn on Online AI and tap Read again, more carefully. The How to cancel guides are built into My Life 1.0 and work without internet. Nothing you do there is sent anywhere, and My Life 1.0 cannot cancel anything for you. When a charge day comes and you tap Add to my spending, a normal spending entry is saved to your account, like one you type yourself. The Summary is one card that turns by itself: Costliest, Per day, By payment, Save and Next 5 months. Press and hold to pause it, or swipe to turn it. It is worked out on your phone from what you already saved.</span></div>
-      <div class="rv"><b>My Accounts</b><span>The names and balances you type for your cash, banks, wallets and cards are saved to your account like your other finance entries, along with the account you choose for a spending. My Life 1.0 never connects to your bank and never asks for a login or card number.</span></div>
+      <div class="rv"><b>Subscriptions</b><span>Your subscription list is saved to your account, including each one's status and the payment type you note. No card numbers are ever asked for or kept. Logo images stay on your phone, and bills you scan are read on your phone and not kept. Bill text goes to the online assistant only if you turn on Online AI and ask it to read again. My Life 1.0 cannot cancel anything for you.</span></div>
+      <div class="rv"><b>My Accounts</b><span>The account names and balances you type are saved to your account like your other finance entries. My Life 1.0 never connects to your bank and never asks for a login or card number.</span></div>
       <div class="rv"><b>Your control</b><span>Export everything, including Documents and Personal Collection, to Excel, PDF, CSV or a backup file, reset all your data, or delete your account, any time from Settings.</span></div>
       <div class="rv"><b>Delete anytime</b><span>Delete your account in the app and everything saved online is removed too.</span></div>
     </div>
@@ -185,7 +258,7 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
     <tr><td>Fingerprint or face</td><td>Only if you turn on App lock.</td></tr>
     <tr><td>Photos or files</td><td>Only when you attach a receipt or document to a record, or choose a backup file to restore.</td></tr>
     <tr><td>Physical activity and Steps (Health Connect)</td><td>Optional. Lets My Life 1.0 count your daily steps from your phone's step sensor or read them from your health app.</td></tr>
-    <tr><td>Heart rate (Health Connect)</td><td>Optional. If you turn on Pulse from my smart watch, My Life 1.0 reads your heart rate from Health Connect, which your watch app fills. It never talks to the watch itself.</td></tr>
+    <tr><td>Heart rate (Health Connect)</td><td>Optional. If you turn on Pulse from my smart watch, My Life 1.0 reads your heart rate from Health Connect. It never talks to the watch itself.</td></tr>
   </tbody></table>
 </section>
 
@@ -194,7 +267,7 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
   <div class="docs">
     <details class="rv"><summary>Using My Life 1.0</summary><p>My Life 1.0 is a personal organiser for your own use. Keep your phone and your PIN private. You are responsible for what is done on your device.</p></details>
     <details class="rv"><summary>Your content</summary><p>Everything you add belongs to you. The app only stores it and shows it back to you.</p></details>
-    <details class="rv"><summary>Religious content</summary><p>Quran text, zikir and prayer times are provided as a convenience. Quran recitations are streamed from alquran.cloud (Islamic Network) and remain the work of their reciters. Prayer times follow JAKIM and are only accurate in Malaysia. Hafazan Check checks words only, not tajwid or madd, so please confirm your recitation with a teacher. Islamic event dates are estimates until the moon sighting is announced. Please confirm with your local authority where it matters.</p></details>
+    <details class="rv"><summary>Religious content</summary><p>Quran text, zikir and prayer times are a convenience. Recitations stream from alquran.cloud (Islamic Network) and remain the work of their reciters. Prayer times follow JAKIM and are accurate in Malaysia only. Hafazan Check checks words only, not tajwid, so confirm your recitation with a teacher. Event dates are estimates until the moon sighting is announced.</p></details>
     <details class="rv"><summary>The Assistant</summary><p>My Life Assistant answers from your own data. It is not a financial, medical or religious adviser.</p></details>
     <details class="rv"><summary>No warranty</summary><p>The app is provided as is. Keep a backup with Export. We are not liable for loss of data.</p></details>
     <details class="rv"><summary>Changes</summary><p>These terms may change as the app grows. The latest version is always in the app under Settings, About.</p></details>
@@ -206,13 +279,14 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
   <span class="eyebrow rv">FAQ</span><h2 class="rv">Questions people ask</h2><p class="sub rv">Quick answers before you install.</p>
   <div class="faq">
     <details class="rv"><summary>Does My Life 1.0 have ads?</summary><p>No. There are no ads and we do not sell your data.</p></details>
-    <details class="rv"><summary>Do I need an account?</summary><p>Yes. You register once in the app with your name, email and a password. It lets your data follow you to a new phone. After registering, you unlock the app with an activation code from the developer.</p></details>
-    <details class="rv"><summary>Can my family use it together?</summary><p>Yes. Family Planner lets you share tasks, chores, a shopping list, a menu and a calendar. The owner creates the family and shares an invite code. Each person who joins needs their own account, and children without a phone can be added as profiles. Only your family can see what you share.</p></details>
-    <details class="rv"><summary>Does it work without internet?</summary><p>Yes, almost everything works offline. Changes are saved on your phone first and synced to your account automatically when you are online. Internet is also used for things like looking up your prayer zone or refreshing the list of Malaysian holidays.</p></details>
-    <details class="rv"><summary>What if I change or lose my phone?</summary><p>Install My Life 1.0 on the new phone and sign in with the same email and password. Your data comes back, including the details in Documents and Personal Collection. Receipt photos and the photos in Documents and Personal Collection stay on your phone and are not sent to any server, so keep a Backup (JSON) file from Settings, Export to carry them to a new phone.</p></details>
+    <details class="rv"><summary>Do I need an account?</summary><p>Yes. Register once with your name, email and a password so your data follows you to a new phone. Then unlock the app with an activation code from the developer.</p></details>
+    <details class="rv"><summary>Can my family use it together?</summary><p>Yes. Family Planner shares tasks, chores, a shopping list, a menu and a calendar. The owner shares an invite code and each person needs their own account. Children without a phone can be added as profiles.</p></details>
+    <details class="rv"><summary>Can I use it outside Malaysia?</summary><p>Yes. Pick your country and currency in Settings, and your public holidays and money symbol follow it. Prayer times follow JAKIM zones, so they are accurate in Malaysia only.</p></details>
+    <details class="rv"><summary>Does it work without internet?</summary><p>Yes, almost everything. Changes are saved on your phone first and synced when you are online. Internet is used for things like your prayer zone and the holiday list.</p></details>
+    <details class="rv"><summary>What if I change or lose my phone?</summary><p>Install My Life 1.0 on the new phone and sign in with the same email and password, and your data comes back. Photos (receipts, Documents, Personal Collection) stay on your phone, so keep a Backup (JSON) from Settings, Export to move them.</p></details>
     <details class="rv"><summary>Why does Android say it is an unknown app?</summary><p>The app is installed from a file instead of the Play Store, so Android asks you to allow it once. Download only from the official link on this page.</p></details>
     <details class="rv"><summary>Are the prayer times accurate?</summary><p>They follow JAKIM zones, so they are only accurate in Malaysia. Outside Malaysia the times may be wrong. Please confirm with your local authority where it matters.</p></details>
-    <details class="rv"><summary>Is the Assistant real AI?</summary><p>It starts as a built-in helper that answers from your own data on your phone, and those questions are not sent anywhere. For other questions you can turn on AI. Smart chat is an AI model that you download once and that runs on your phone with no internet. Online AI is optional, off by default and needs sign-in: it sends your question through our server to an AI service. AI answers can be wrong, so check important facts.</p></details>
+    <details class="rv"><summary>Is the Assistant real AI?</summary><p>It starts as a built-in helper that answers from your data on your phone, and nothing is sent anywhere. For other questions, turn on AI. Smart chat runs on your phone with no internet. Online AI is optional, off by default, and sends your question through our server to an AI service. AI can be wrong, so check important facts.</p></details>
     <details class="rv"><summary>How do I delete my data?</summary><p>Go to Settings and reset your data, or remove the app from your phone.</p></details>
     <details class="rv"><summary>How do I report a problem or share an idea?</summary><p>Use “Report a problem” in Settings, or write to the contact address below.</p></details>
   </div>
@@ -222,15 +296,15 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
   <span class="eyebrow rv">GET THE APP</span><h2 class="rv">Install on your Android phone</h2><p class="sub rv">It takes about a minute. Follow the steps one by one.</p>
   <div class="steps">
     <div class="st rv"><i>1</i><div><b>Open the download page</b><p>Tap the green “Download for Android” button. It opens the My Life 1.0 release page on GitHub.</p><a class="btn p sm" href="https://github.com/Adyl0022/my-life-1.0/releases/tag/apk-latest">Download for Android</a></div></div>
-    <div class="st rv"><i>2</i><div><b>Download the APK file</b><p>Scroll to “Assets” on that page and tap the file that ends with <code>.apk</code>. Your phone downloads it. If your browser warns that this type of file can harm your device, tap “Download anyway”, as long as you came from this page.</p></div></div>
-    <div class="st rv"><i>3</i><div><b>Open the file</b><p>When the download finishes, tap “Open” in the notification, or open the file from the Downloads folder in your Files app.</p></div></div>
-    <div class="st rv"><i>4</i><div><b>Allow the install</b><p>If Android says it cannot install apps from this source, tap “Settings”, switch on “Allow from this source”, then go back and tap “Install”. If Google Play Protect shows a warning, tap “More details”, then “Install anyway”.</p></div></div>
-    <div class="st rv"><i>5</i><div><b>Open My Life 1.0</b><p>Tap “Open”. When asked, allow notifications so reminders can work. You can change these later in Settings.</p></div></div>
-    <div class="st rv"><i>6</i><div><b>Create your account</b><p>On first open you will see the sign-in page. Tap register, enter your name, email and a password, then you land on Home. Your name is shown on your Home screen, and you can change it later in Settings.</p></div></div>
+    <div class="st rv"><i>2</i><div><b>Download the APK file</b><p>Scroll to “Assets” and tap the file ending in <code>.apk</code>. If your browser warns about this file type, tap “Download anyway”.</p></div></div>
+    <div class="st rv"><i>3</i><div><b>Open the file</b><p>Tap “Open” in the download notification, or open the file from your Files app.</p></div></div>
+    <div class="st rv"><i>4</i><div><b>Allow the install</b><p>If Android blocks the install, tap “Settings”, switch on “Allow from this source”, then tap “Install”. If Play Protect warns, tap “More details”, then “Install anyway”.</p></div></div>
+    <div class="st rv"><i>5</i><div><b>Open My Life 1.0</b><p>Tap “Open” and allow notifications so reminders work. You can change this later in Settings.</p></div></div>
+    <div class="st rv"><i>6</i><div><b>Create your account</b><p>Tap register, enter your name, email and a password, and you land on Home. You can change your name later in Settings.</p></div></div>
   </div>
   <div class="tips rv">
-    <div><b>Updating the app</b><span>First save a backup from Settings, Export. Then come back to this page, download the newest APK and open it. If Android will not install it over the old one, remove the old app, install the new one and restore your backup.</span></div>
-    <div><b>Install does not start?</b><span>Make sure the APK finished downloading, there is enough free space, and “Allow from this source” is on for the browser or Files app you used.</span></div>
+    <div><b>Updating the app</b><span>Save a backup from Settings, Export first. Then download the newest APK from this page and open it. If Android will not install it over the old one, remove the old app, install the new one and restore your backup.</span></div>
+    <div><b>Install does not start?</b><span>Check that the APK finished downloading, you have free space, and “Allow from this source” is on.</span></div>
     <div><b>Safe to install?</b><span>Only download from the link on this page. Android shows the same warning for any app installed outside the Play Store.</span></div>
   </div>
 </section>
@@ -252,5 +326,51 @@ footer b{display:block;color:#dfe2ff;margin-bottom:8px;font-size:14px}footer a{d
 if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in')});return}
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12,rootMargin:'0px 0px -40px 0px'});
 els.forEach(function(e,i){e.style.transitionDelay=(i%3)*70+'ms';io.observe(e)})})();
+</script>
+<script>
+(function(){
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+var d=document,root=d.documentElement,fine=matchMedia('(pointer:fine)').matches;
+var bar=d.querySelector('.bar'),nav=d.querySelector('nav'),hero=d.querySelector('.hero'),shots=d.querySelector('.shots'),
+    figs=[].slice.call(d.querySelectorAll('.shots figure')),cur=d.querySelector('.cursor');
+/* floating particles in hero */
+if(hero&&fine&&innerWidth>860){for(var i=0;i<10;i++){var p=d.createElement('i');p.className='pt';var s=2+Math.random()*4;
+p.style.cssText='left:'+(Math.random()*100)+'%;width:'+s+'px;height:'+s+'px;--dx:'+((Math.random()-.5)*160)+'px;--du:'+(9+Math.random()*10)+'s;--de:'+(-Math.random()*14)+'s';hero.appendChild(p)}}
+/* count-up numbers */
+var cs=[].slice.call(d.querySelectorAll('.band b'));
+if('IntersectionObserver' in window){var co=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;co.unobserve(e.target);
+var t=e.target,m=(t.dataset.n||'').match(/^(\d+)(.*)$/);if(!m)return;var n=+m[1],suf=m[2],t0=performance.now();
+(function st(now){var k=Math.min(1,(now-t0)/1500),v=Math.round(n*(1-Math.pow(1-k,3)));t.textContent=v+suf;if(k<1)requestAnimationFrame(st)})(t0)})},{threshold:.6});
+cs.forEach(function(c){c.dataset.n=c.textContent;c.textContent=c.textContent.replace(/^\d+/,'0');co.observe(c)});
+/* restore real numbers if observer never fires */}
+var lite=matchMedia('(max-width:860px),(pointer:coarse)').matches;
+var ticking=false,navOn=false,lastHp=-1,mqw=d.querySelector('.mqw'),mqa=d.querySelector('.mq.a'),mqb=d.querySelector('.mq.b'),vis={mq:false,sh:false,hero:true};
+if('IntersectionObserver' in window){var vo=new IntersectionObserver(function(es){es.forEach(function(e){var k=e.target===mqw?'mq':e.target===shots?'sh':'hero';vis[k]=e.isIntersecting});req()},{rootMargin:'120px'});
+[mqw,shots,hero].forEach(function(e){if(e)vo.observe(e)})}else{vis.mq=vis.sh=vis.hero=true}
+function frame(){ticking=false;var y=window.pageYOffset,h=Math.max(1,root.scrollHeight-innerHeight);
+if(bar)bar.style.transform='scaleX('+(y/h).toFixed(4)+')';
+var on=y>20;if(nav&&on!==navOn){navOn=on;nav.classList.toggle('sc',on)}
+if(hero&&vis.hero&&!lite){var hp=+Math.min(1,Math.max(0,y/Math.max(1,hero.offsetHeight))).toFixed(2);if(hp!==lastHp){lastHp=hp;hero.style.setProperty('--hp',hp)}}
+if(vis.mq&&mqw&&!lite){var t=mqw.getBoundingClientRect().top*.45;mqa.style.translate=t.toFixed(0)+'px 0';mqb.style.translate=(-t).toFixed(0)+'px 0'}
+}
+function req(){if(!ticking){ticking=true;requestAnimationFrame(frame)}}
+addEventListener('scroll',req,{passive:true});addEventListener('resize',req);
+frame();
+if(fine){
+/* hero tilt */
+if(hero){hero.addEventListener('pointermove',function(e){var r=hero.getBoundingClientRect();hero.style.setProperty('--mx',(((e.clientX-r.left)/r.width-.5)*2).toFixed(3));hero.style.setProperty('--my',(((e.clientY-r.top)/r.height-.5)*2).toFixed(3))});
+hero.addEventListener('pointerleave',function(){hero.style.setProperty('--mx',0);hero.style.setProperty('--my',0)})}
+/* cursor glow */
+if(cur){var tx=innerWidth/2,ty=innerHeight/3,x=tx,y=ty;addEventListener('pointermove',function(e){tx=e.clientX;ty=e.clientY},{passive:true});
+(function mv(){x+=(tx-x)*.12;y+=(ty-y)*.12;cur.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';requestAnimationFrame(mv)})()}
+/* card spotlight */
+d.addEventListener('pointermove',function(e){var el=e.target.closest&&e.target.closest('.f,.how div,.st,.pl>div');if(!el)return;var r=el.getBoundingClientRect();el.style.setProperty('--cx',(e.clientX-r.left)+'px');el.style.setProperty('--cy',(e.clientY-r.top)+'px')},{passive:true});
+/* magnetic buttons */
+[].forEach.call(d.querySelectorAll('.btn'),function(b){b.addEventListener('pointermove',function(e){var r=b.getBoundingClientRect();b.style.setProperty('--bx',((e.clientX-r.left-r.width/2)*.22).toFixed(1)+'px');b.style.setProperty('--by',((e.clientY-r.top-r.height/2)*.32).toFixed(1)+'px')});
+b.addEventListener('pointerleave',function(){b.style.setProperty('--bx','0px');b.style.setProperty('--by','0px')})})}
+})();
+/* warm the gallery after the page is ready so the first swipe is smooth */
+(function(){function go(){[].forEach.call(document.querySelectorAll('.shots img'),function(i,n){setTimeout(function(){i.loading='eager';if(i.decode)i.decode().catch(function(){})},n*140)})}
+if(document.readyState==='complete')setTimeout(go,300);else addEventListener('load',function(){setTimeout(go,300)})})();
 </script>
 </body></html>

@@ -62,7 +62,7 @@ export function StatsBg() {
   );
 }
 
-export function InsightsBg() {
+export function InsightsBg({ noStars }: { noStars?: boolean } = {}) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
       <Drift style={{ left: -110, top: 60 }} dx={22} dy={20} ms={8000}><Blob size={320} color="rgba(255,143,171,.26)" style={{ position: 'relative' }} /></Drift>
@@ -72,18 +72,18 @@ export function InsightsBg() {
           <Circle cx={190} cy={190} r={176} fill="none" stroke="#fff" strokeWidth={1} opacity={0.12} strokeDasharray="4 10" />
           <Circle cx={190} cy={190} r={132} fill="none" stroke="#b794ff" strokeWidth={1} opacity={0.18} />
           <Circle cx={190} cy={190} r={88} fill="none" stroke="#fff" strokeWidth={1} opacity={0.1} strokeDasharray="2 8" />
-          <Circle cx={366} cy={190} r={4} fill="#8fe9e2" opacity={0.8} />
-          <Circle cx={190} cy={58} r={3} fill="#ff8fab" opacity={0.8} />
+          {noStars ? null : <Circle cx={366} cy={190} r={4} fill="#8fe9e2" opacity={0.8} />}
+          {noStars ? null : <Circle cx={190} cy={58} r={3} fill="#ff8fab" opacity={0.8} />}
         </Svg>
       </Spin>
       <Spin style={{ left: -160, bottom: -150 }} ms={120000}>
         <Svg width={380} height={380} viewBox="0 0 380 380">
           <Circle cx={190} cy={190} r={176} fill="none" stroke="#fff" strokeWidth={1} opacity={0.1} strokeDasharray="3 9" />
           <Circle cx={190} cy={190} r={120} fill="none" stroke="#8fe9e2" strokeWidth={1} opacity={0.14} />
-          <Circle cx={14} cy={190} r={4} fill="#ffc46b" opacity={0.8} />
+          {noStars ? null : <Circle cx={14} cy={190} r={4} fill="#ffc46b" opacity={0.8} />}
         </Svg>
       </Spin>
-      <Star x={10} y={12} s={2} i={0} /><Star x={44} y={6} s={1} i={3} /><Star x={90} y={34} s={2} i={5} c="#8fe9e2" /><Star x={18} y={48} s={1} i={2} /><Star x={78} y={60} s={1} i={4} c="#ff8fab" /><Star x={52} y={86} s={2} i={6} /><Star x={92} y={90} s={1} i={1} />
+      {noStars ? null : <><Star x={10} y={12} s={2} i={0} /><Star x={44} y={6} s={1} i={3} /><Star x={90} y={34} s={2} i={5} c="#8fe9e2" /><Star x={18} y={48} s={1} i={2} /><Star x={78} y={60} s={1} i={4} c="#ff8fab" /><Star x={52} y={86} s={2} i={6} /><Star x={92} y={90} s={1} i={1} /></>}
     </View>
   );
 }

@@ -309,7 +309,7 @@ export default function Documents() {
   if (mode === 1) {
     return (
       <RecordPage title="Documents" sub="Scans" bg={<DocArt />}>
-        <Intro title="Your scans" text="Letters and other papers, kept apart from your documents" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+        <Intro plain title="Your scans" text="Letters and other papers, kept apart from your documents" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
         {modeSwitch}
         <View style={{ marginTop: 8 }}><DocScans /></View>
       </RecordPage>
@@ -318,7 +318,7 @@ export default function Documents() {
   const soon = docs.filter((d) => d.expiry && validDate(d.expiry)).map((d) => ({ d, s: statusOf(d) })).filter((x) => x.s.n != null && (x.s.n as number) <= 180 && (x.s.n as number) >= -90).sort((a, b) => (a.s.n as number) - (b.s.n as number)).slice(0, 3);
   return (
     <RecordPage title="Documents" sub={docs.length + ' saved'} right={plus} bg={<DocArt />}>
-      <Animated.View style={slide}><Intro title={info.title} text={info.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} /></Animated.View>
+      <Animated.View style={slide}><Intro plain title={info.title} text={info.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} /></Animated.View>
       {modeSwitch}
       {soon.length ? (
         <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: soon[0].s.hot ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>

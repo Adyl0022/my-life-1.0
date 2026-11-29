@@ -62,21 +62,25 @@ function Chart({ vals, color, line, goal, max, est }: { vals: (number | null)[];
 }
 // A short line with a solid past and a dashed guess for the weeks ahead.
 function Guess({ hist, proj, color }: { hist: (number | null)[]; proj: number[]; color: string }) {
-  const [w, setW] = useState(280); const H = 110; const pad = 10; const all = [...hist, ...proj]; const n = all.length;
+  const [w, setW] = useState(280); const H = 120; const padX = 14; const padT = 12; const padB = 12; const all = [...hist, ...proj]; const n = all.length;
   const nums = all.filter((v) => v != null) as number[]; let lo = Math.min(...nums), hi = Math.max(...nums); if (hi - lo < 1e-6) { hi = hi + 1; lo = lo - 1; }
-  const x = (i: number) => pad + ((w - pad * 2) / (n - 1)) * i; const y = (v: number) => H - pad - ((v - lo) / (hi - lo)) * (H - pad * 2);
+  const room = (hi - lo) * 0.12; lo -= room; hi += room; // a little air above and below so no dot sits on the edge
+  const x = (i: number) => padX + ((w - padX * 2) / (n - 1)) * i; const y = (v: number) => H - padB - ((v - lo) / (hi - lo)) * (H - padT - padB);
   const hp = hist.map((v, i) => (v == null ? null : { x: x(i), y: y(v) })).filter(Boolean) as { x: number; y: number }[];
-  const last = hp[hp.length - 1]; const pp = [last, ...proj.map((v, i) => ({ x: x(hist.length + i), y: y(v) }))];
+  const nowI = hist.length - 1; const nowP = hist[nowI] == null ? hp[hp.length - 1] : { x: x(nowI), y: y(hist[nowI] as number) };
+  const pp = [nowP, ...proj.map((v, i) => ({ x: x(hist.length + i), y: y(v) }))];
+  const cap = (left: number, t: string, align: 'left' | 'center' | 'right') => <Text key={t} style={{ position: 'absolute', top: 0, left: align === 'center' ? left - 40 : align === 'right' ? left - 80 : left, width: 80, textAlign: align, color: DIM, fontSize: 10.5 }}>{t}</Text>;
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ marginTop: 10 }}>
       <Svg width={w} height={H}>
-        <Line x1={x(hist.length - 1)} x2={x(hist.length - 1)} y1={4} y2={H - 4} stroke="rgba(255,255,255,.2)" strokeDasharray="3 5" />
-        <Polyline points={hp.map((p) => p.x + ',' + p.y).join(' ')} fill="none" stroke={color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" />
-        <Polyline points={pp.map((p) => p.x + ',' + p.y).join(' ')} fill="none" stroke={color} strokeOpacity=".7" strokeWidth="2.2" strokeDasharray="5 6" strokeLinecap="round" />
+        <Rect x={x(nowI)} y={0} width={Math.max(0, w - x(nowI))} height={H} fill={color} opacity={0.07} />
+        <Line x1={x(nowI)} x2={x(nowI)} y1={4} y2={H - 4} stroke="rgba(255,255,255,.28)" strokeDasharray="3 5" />
+        {hp.length > 1 ? <Polyline points={hp.map((p) => p.x + ',' + p.y).join(' ')} fill="none" stroke={color} strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round" /> : null}
+        <Polyline points={pp.map((p) => p.x + ',' + p.y).join(' ')} fill="none" stroke={color} strokeOpacity=".75" strokeWidth="2.2" strokeDasharray="5 6" strokeLinecap="round" />
         {hp.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r="3.6" fill={color} />)}
         {pp.slice(1).map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r="3.2" fill="none" stroke={color} strokeWidth="1.6" />)}
       </Svg>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}><Text style={{ color: DIM, fontSize: 10.5 }}>4 weeks ago</Text><Text style={{ color: DIM, fontSize: 10.5 }}>Now</Text><Text style={{ color: DIM, fontSize: 10.5 }}>In 4 weeks</Text></View>
+      <View style={{ height: 16, marginTop: 2 }}>{cap(x(0) - padX + 2, '4 weeks ago', 'left')}{cap(x(nowI), 'Now', 'center')}{cap(w - 2, 'In 4 weeks', 'right')}</View>
     </View>
   );
 }
@@ -140,6 +144,7 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -4 }} contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
         <SlidePills tabs={TABS.map((x) => x[1])} index={Math.max(0, TABS.findIndex((x) => x[0] === tab))} onChange={(i) => setTab(TABS[i][0])} colors={['#7c9cff', '#b794ff']} fontSize={12.5} padX={14} />
       </ScrollView>
+      <Text style={{ color: DIM, fontSize: 11, marginTop: 6 }}>Swipe the tabs sideways to see them all: Calendar, Explore, Then vs Now, Future and Memories.</Text>
 
       {tab === 'cal' ? (<>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
@@ -251,7 +256,11 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
       </>) : null}
 
       {tab === 'future' ? (<>
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 14, flexWrap: 'wrap' }}>
+        <View style={{ marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
+          <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO READ THIS</Text>
+          <Text style={{ color: W, fontSize: 12.5, lineHeight: 19, marginTop: 6 }}>{'1. Choose Steps, Water, Sleep or Weight below.\n2. The solid line is your last 4 weeks.\n3. The dashed line is a guess for the next 4 weeks.\n4. It needs about 3 weeks of logs. For Weight, log twice, a week apart.'}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
           {([['steps', 'Steps'], ['water', 'Water'], ['sleep', 'Sleep'], ['weight', 'Weight']] as const).map(([k, l]) => <Chip key={k} on={fm === k} t={l} onPress={() => setFm(k)} />)}
         </View>
         {fut ? (<>

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, TextInput, Keyboard, Platform, BackHandler } from 'react-native';
+import { PopCard } from '../components/PopCard';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -232,13 +233,13 @@ export default function Notes() {
 
         {menuNote && (
           <Sheet onClose={() => setMenuId(0)}>
-            <View style={{ padding: 16, gap: 8, borderRadius: 24, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+            <PopCard tone="info" badge={false} inner={{ gap: 8 }}>
               <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginBottom: 4 }} numberOfLines={1}>{menuNote.t || 'Untitled'}</Text>
               <SBtn t={menuNote.pin ? 'Unpin' : 'Pin to top'} style={{ flex: 0 }} onPress={() => { const go = () => { setData({ ...data, notes: notes.map((x) => (x.id === menuNote.id ? { ...x, pin: !x.pin } : x)) }); setMenuId(0); say(menuNote.pin ? 'Unpinned' : 'Pinned to top'); }; if (menuNote.pin) confirmDelete('this pin', go, { title: 'Unpin this note?', message: 'It goes back to its normal place in the list.', yes: 'Unpin' }); else go(); }} />
               {menuNote.rm ? <SBtn t={menuNote.rd ? 'Remind me again' : 'Mark reminder done'} style={{ flex: 0 }} onPress={() => { const again = menuNote.rd && (menuNote.rm as number) <= Date.now(); setData({ ...data, notes: notes.map((x) => (x.id === menuNote.id ? { ...x, rd: !x.rd } : x)) }); setMenuId(0); say(again ? 'Reminder is in the past. Open the note to set a new time.' : menuNote.rd ? 'Reminder is on again' : 'Reminder done'); }} /> : null}
               {menuNote.rm ? <SBtn t="Remove reminder" style={{ flex: 0 }} onPress={() => { setData({ ...data, notes: notes.map((x) => { if (x.id !== menuNote.id) return x; const { rm, rd, ra, ...rest } = x; return rest as Note; }) }); setMenuId(0); say('Reminder removed'); }} /> : null}
               <SBtn t="Delete" kind="danger" style={{ flex: 0 }} onPress={() => confirmDelete('this note', () => { del(menuNote.id); setMenuId(0); say('Note deleted'); })} />
-            </View>
+            </PopCard>
           </Sheet>
         )}
 
@@ -288,7 +289,7 @@ export default function Notes() {
               </View>
               {rmOpen && (
                 <Sheet onClose={() => setRmOpen(false)}>
-                  <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                  <PopCard tone="info" sym="⏰">
                     <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Remind me</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
                       {([['In 1 hour', hourLater()], ...(tonight() > Date.now() + 600000 ? [['Tonight 8 PM', tonight()]] : []), ['Tomorrow 9 AM', at9(1)]] as [string, number][]).map(([l, v]) => (
@@ -308,16 +309,16 @@ export default function Notes() {
                     <AheadPicker when={rmAt} ra={rmRa} setRa={setRmRa} />
                     <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 14 }}>{'You will be reminded ' + remText(rmAt)}</Text>
                     <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}><SBtn t="Cancel" onPress={() => setRmOpen(false)} /><SBtn t="Set reminder" kind="primary" onPress={setRem} /></View>
-                  </View>
+                  </PopCard>
                 </Sheet>
               )}
               {confirmDel && (
                 <Sheet onClose={() => setConfirmDel(false)}>
-                  <View style={{ padding: 20, borderRadius: 26, backgroundColor: '#131845', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                  <PopCard tone="danger">
                     <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Delete this note?</Text>
                     <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 13, marginTop: 4 }}>This can't be undone.</Text>
                     <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><SBtn t="Cancel" onPress={() => setConfirmDel(false)} /><SBtn t="Delete" kind="danger" onPress={() => { del(draft.id); closeEd(); say('Note deleted'); }} /></View>
-                  </View>
+                  </PopCard>
                 </Sheet>
               )}
               <Toast t={toast} />

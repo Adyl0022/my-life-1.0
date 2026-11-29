@@ -6,6 +6,7 @@ import * as DB from './debts';
 import { think, fix } from './assistantBrain';
 import { cs, cu, curCode, regionCC, regionCountry } from './region';
 import { modOn } from './hidden';
+import { cycleInfo, nextDate, fmtD as cyFmt } from './cycle';
 import { getItem, setItem } from './store';
 import { chatReply } from './assistantChat';
 import { mathReply } from './assistantMath';
@@ -231,6 +232,7 @@ export class AssistantBase extends React.Component<any, any> {
       { id: 'health', k: ['kesihatan', 'health', 'sihat', 'healthy', 'keadaan', 'tahap', 'condition', 'fit', 'badan', 'body', 'wellbeing'] },
       { id: 'sleep', k: ['tidur', 'sleep', 'slept', 'mengantuk', 'bangun', 'sleeping'] },
       { id: 'water', k: ['air', 'water', 'minum', 'drink', 'hydrate', 'hydration', 'gelas', 'glass', 'glasses', 'dahaga'] },
+      { id: 'cycle', k: ['haid', 'datang bulan', 'kitaran haid', 'period tracker', 'my period', 'next period', 'period saya', 'menstrual', 'menstruation', 'cycle day', 'my cycle', 'kitaran saya'] },
       { id: 'mood', k: ['mood', 'perasaan', 'emosi', 'feel', 'feeling', 'rasa'] },
       { id: 'score', k: ['skor', 'score', 'life score', 'markah'] },
       { id: 'streak', k: ['streak', 'konsisten', 'berturut', 'consecutive'] },
@@ -258,6 +260,7 @@ export class AssistantBase extends React.Component<any, any> {
       { id: 'thanks', k: ['terima kasih', 'thanks', 'thank', 'tq', 'makasih', 'thx'] },
       { id: 'who', k: ['siapa awak', 'siapa kamu', 'awak siapa', 'who are you', 'kamu', 'nama awak', 'are you ai', 'adakah awak ai', 'chatgpt'] },
       { id: 'family', k: ['keluarga', 'family', 'family planner', 'household', 'chores', 'chore', 'rewards', 'wishes', 'wish list', 'ahli keluarga', 'family code', 'kod keluarga', 'pasangan'] },
+      { id: 'planfeat', k: ['right now', 'daily tips', 'daily tip', 'tip harian', 'tips harian', 'month in review', 'monthly report', 'laporan bulanan', 'report bulanan', 'your month', 'month so far', 'rumusan bulan', 'rumusan bulanan'] },
       { id: 'help', k: ['boleh tanya', 'help', 'bantuan', 'apa boleh', 'what can', 'tolong', 'can i ask', 'commands', 'awak boleh buat', 'boleh buat apa', 'apa awak boleh', 'what do you do', 'what can you do', 'apa fungsi'] },
       { id: 'puasa', k: ['puasa', 'fasting', 'fast', 'ramadan', 'ramadhan', 'qadha', 'qada', 'sunat', 'sunnah', 'berpuasa'] },
       { id: 'debt', k: ['hutang', 'debt', 'debts', 'komitmen', 'commitment', 'commitments', 'ansuran', 'installment', 'bayaran bulanan', 'monthly payment', 'bil bulanan'] },
@@ -294,7 +297,7 @@ export class AssistantBase extends React.Component<any, any> {
     const mk = (text, x) => Object.assign({ me: false, text: text, time: this.hm(), big: '', bigLbl: '', pct: -1, color: '#8fe9e2', label: '', href: '' }, x || {});
     let patch = {}; let m = null; let doAct = null;
     // A question about a module that is turned off gets a short answer asking to turn it on, never an error.
-    const MODQ = [['habit', 'Habit & Health', /steps|walk|water|sleep|slept|mood|habit|langkah|jalan kaki|air minum|tidur/i], ['planner', 'Daily Planner', /\btasks?\b|\bevents?\b|todo|tugas|acara/i], ['finance', 'My Finance', /spent|spend|petrol|income|overtime|money left|saving|budget|commit|bill|debt|belanja|gaji|pendapatan|simpan|hutang/i], ['record', 'My Record', /motorcycle|mileage|odometer|service|motor|milage|servis/i], ['islamic', 'Islamic Hub', /prayer|pray|fasting|quran|zikir|zikr|dhikr|tasbih|tahlil|mathurat|yasin|surah|kahfi|mulk|fatihah|qibla|kiblat|azan|adhan|ramadan|ramadhan|qadha|qada|wirid|solat|puasa|doa|waktu|islamic/i]];
+    const MODQ = [['habit', 'Habit & Health', /steps|walk|water|sleep|slept|mood|habit|langkah|jalan kaki|air minum|tidur|haid|datang bulan|my period|next period|menstrual/i], ['planner', 'Daily Planner', /\btasks?\b|\bevents?\b|todo|tugas|acara/i], ['finance', 'My Finance', /spent|spend|petrol|income|overtime|money left|saving|budget|commit|bill|debt|belanja|gaji|pendapatan|simpan|hutang/i], ['record', 'My Record', /motorcycle|mileage|odometer|service|motor|milage|servis/i], ['islamic', 'Islamic Hub', /prayer|pray|fasting|quran|zikir|zikr|dhikr|tasbih|tahlil|mathurat|yasin|surah|kahfi|mulk|fatihah|qibla|kiblat|azan|adhan|ramadan|ramadhan|qadha|qada|wirid|solat|puasa|doa|waktu|islamic/i]];
     const offHit = MODQ.find((x) => !modOn(x[0]) && x[2].test(q));
     if (offHit) return { m: mk(L('That needs the ' + offHit[1] + ' module, and it is turned off. Turn it on in Settings, Modules, then ask me again. Your data is still saved.', 'Itu memerlukan modul ' + offHit[1] + ', dan ia dimatikan. Hidupkan di Settings, Modules, kemudian tanya saya semula. Data awak masih tersimpan.')), patch: {}, act: null };
     const cmdTask = q.trim().match(/^(tambah|add|buat|create|new)\s+(tugasan|tugas|task|todo)\b\s*:?\s*(.*)$/i);
@@ -382,6 +385,15 @@ export class AssistantBase extends React.Component<any, any> {
           if (!D.sleep) { m = mk(L('You have not logged last night\'s sleep yet. Tell me, for example, "I slept 7 hours".', 'Awak belum rekod tidur semalam. Beritahu saya, contohnya "saya tidur 7 jam".'), { label: L('Open Habit & Health', 'Buka Habit & Health'), href: 'Habit.dc.html' }); break; }
           const gap = Math.round(Math.max(0, D.sleepGoal - D.sleep) * 10) / 10;
           m = mk(L('You slept ' + D.sleep + ' hours, ' + gap + ' hours short of your ' + D.sleepGoal + ' hour goal. ' + (gap > 1 ? 'Short sleep lowers focus and mood. Try to be in bed 1 to 2 hours earlier tonight.' : 'That is close to your goal. Keep it up.'), 'Awak tidur ' + D.sleep + ' jam, kurang ' + gap + ' jam daripada sasaran ' + D.sleepGoal + ' jam. ' + (gap > 1 ? 'Tidur kurang menjejaskan fokus dan mood. Cuba berbaring 1 hingga 2 jam lebih awal malam ini.' : 'Hampir capai sasaran. Teruskan.')), { big: D.sleep + 'h', bigLbl: L('of ' + D.sleepGoal + 'h goal', 'daripada ' + D.sleepGoal + 'j'), pct: Math.round(Math.min(D.sleep / D.sleepGoal, 1) * 100), color: '#b794ff', label: L('Open Sleep tracker', 'Buka penjejak tidur'), href: 'Habit.dc.html' });
+          break;
+        }
+        case 'cycle': {
+          const hdc: any = D.hd || {};
+          if (!hdc.cyOn) { m = mk(L('Cycle tracking is turned off. Turn it on in Settings, Cycle & Wellbeing, then ask me again.', 'Penjejak kitaran dimatikan. Hidupkan di Settings, Cycle & Wellbeing, kemudian tanya saya semula.')); break; }
+          const ci = cycleInfo(hdc); const nx = nextDate(ci);
+          if (ci.onPeriod) m = mk(L('Today is period day ' + (ci.cycleDay || 1) + '. Your average period is ' + ci.avgPeriod + ' days.', 'Hari ini hari haid ke-' + (ci.cycleDay || 1) + '. Purata haid awak ' + ci.avgPeriod + ' hari.'), { label: L('Open Cycle', 'Buka Cycle'), href: 'Cycle.dc.html' });
+          else if (!nx) m = mk(L('You have not marked a period yet. Open Cycle and mark the first day to begin.', 'Awak belum tanda haid lagi. Buka Cycle dan tanda hari pertama untuk mula.'), { label: L('Open Cycle', 'Buka Cycle'), href: 'Cycle.dc.html' });
+          else m = mk(L('Your next period is expected around ' + cyFmt(nx) + ' (estimate, about ' + ci.avgCycle + ' day cycle). This is not medical advice.', 'Haid seterusnya dijangka sekitar ' + cyFmt(nx) + ' (anggaran, kitaran lebih kurang ' + ci.avgCycle + ' hari). Ini bukan nasihat perubatan.'), { label: L('Open Cycle', 'Buka Cycle'), href: 'Cycle.dc.html' });
           break;
         }
         case 'water':
@@ -566,6 +578,9 @@ export class AssistantBase extends React.Component<any, any> {
           break;
         case 'privacy':
           m = mk(L('Your data is encrypted on this phone and backed up to your own account when you are signed in. I work offline, and nothing is sent to an AI service. You can also lock the app with a PIN or fingerprint in Settings, Security.', 'Data awak disulitkan dalam telefon ini dan disimpan ke akaun awak sendiri bila awak log masuk. Saya berfungsi tanpa internet, dan tiada apa dihantar ke perkhidmatan AI. Awak juga boleh kunci app dengan PIN atau cap jari di Settings, Security.'), { label: L('Open Security', 'Buka Security'), href: 'Settings.dc.html' });
+          break;
+        case 'planfeat':
+          m = mk(L('Two things in My Life 1.0 do this for you. In Daily Planner, the quick add bar understands a sentence like "call the bank tomorrow 3pm", Today has Right Now, which picks what to do next from your timed tasks, payments due, priorities, water, steps and bedtime, and Daily tips that follow when you wake up. In Insights, Your month in review shows a score, what went well, what to improve and next month goals, with a PDF report, and This month so far looks at the month up to today. All of it is worked out on your phone from what you logged.', 'Dua perkara dalam My Life 1.0 buat ini untuk awak. Di Daily Planner, bar tambah pantas faham ayat seperti "call the bank tomorrow 3pm", tab Today ada Right Now yang pilih apa nak buat seterusnya daripada tugasan berjam, bayaran hampir tarikh, keutamaan, air, langkah dan waktu tidur, serta Daily tips yang ikut waktu awak bangun. Di Insights, Your month in review tunjuk skor, apa yang baik, apa nak diperbaiki dan sasaran bulan depan, dengan laporan PDF, dan This month so far lihat bulan ini sehingga hari ini. Semuanya dikira dalam telefon awak daripada apa yang awak catat.'), { label: L('Open Daily Planner', 'Buka Daily Planner'), href: 'Planner.dc.html' });
           break;
         case 'family':
           m = mk(L('Family Planner is shared online with your family, so I cannot read it. Open it from the Family Planner button in Daily Planner, or turn it on as a Dashboard module in Settings, Modules. There you share Tasks (chores and rewards), Household (shopping, menu and wishes) and Activities (calendar with holidays and birthdays). The owner shares the invite code from the Members page.', 'Family Planner dikongsi dalam talian dengan keluarga awak, jadi saya tak boleh membacanya. Buka dari butang Family Planner di Daily Planner, atau hidupkan sebagai modul Dashboard di Settings, Modules. Di sana awak kongsi Tasks (tugas rumah dan ganjaran), Household (senarai belanja, menu dan wishes) dan Activities (kalendar dengan cuti dan hari lahir). Pemilik berkongsi kod jemputan dari halaman Members.'), { label: L('Open Family Planner', 'Buka Family Planner'), href: 'Family.dc.html' });

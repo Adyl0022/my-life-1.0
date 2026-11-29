@@ -25,6 +25,7 @@ export default function Cycle() {
   const [h, setH] = useStored<HData>('ml_habit', HEMPTY);
   const { setPeriod, patch } = useCycleSave(h, setH);
   const [mo, setMo] = useState(0);
+  const [sel, setSel] = useState(0);
   const hid = useHidden();
   const c = cycleInfo(h);
   const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + mo);
@@ -34,6 +35,9 @@ export default function Cycle() {
   const offOf = (d: number) => Math.round((new Date(y, m, d, 12).getTime() - dateOf(0).getTime()) / 86400000);
   const nd = nextDate(c);
   const today = getDay(h, 0);
+  const sd = getDay(h, sel);
+  const selDate = dateOf(sel);
+  const selLabel = sel === 0 ? 'Today' : sel === -1 ? 'Yesterday' : fmtD(selDate);
   const rem = h.cyRem !== false;
   return (
     <View style={{ flex: 1, backgroundColor: '#0d1030' }}>
@@ -55,20 +59,11 @@ export default function Cycle() {
             <Pressable onPress={() => setPeriod(0, !today.pd)} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
               <View style={{ paddingVertical: 10, paddingHorizontal: 20, borderRadius: 999, backgroundColor: today.pd ? PINK : 'rgba(255,255,255,.14)' }}><Text style={{ color: today.pd ? '#3a0f1c' : W, fontSize: 13.5, fontWeight: '800' }}>{today.pd ? 'Period today ✓' : 'Period started today'}</Text></View>
             </Pressable>
-            {today.pd ? (
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                {FLOW.map((f, i) => <Pressable key={f} onPress={() => patch(0, { fl: today.fl === i ? undefined : i })} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: today.fl === i ? PINK : 'rgba(255,255,255,.12)' }}><Text style={{ color: today.fl === i ? '#3a0f1c' : W, fontSize: 12.5, fontWeight: '800' }}>{f}</Text></Pressable>)}
-              </View>
-            ) : null}
-            <Text style={{ color: DIM, fontSize: 12, marginTop: 12 }}>How do you feel today?</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-              {SYMS.map((s) => { const on = (today.sy || []).includes(s); return <Pressable key={s} onPress={() => patch(0, { sy: on ? (today.sy || []).filter((x) => x !== s) : [...(today.sy || []), s] })} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: on ? T : 'rgba(255,255,255,.12)' }}><Text style={{ color: on ? '#06222a' : W, fontSize: 12.5, fontWeight: '800' }}>{s}</Text></Pressable>; })}
-            </View>
           </Glass>
 
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <View><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Calendar</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 4 }}>{MN[m] + ' ' + y + ' · tap a day to mark it'}</Text></View>
+              <View><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Calendar</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 4 }}>{MN[m] + ' ' + y + ' · tap a day to open it'}</Text></View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <Pressable accessibilityLabel="Previous month" onPress={() => { if (mo > -12) setMo(mo - 1); }} style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center', opacity: mo > -12 ? 1 : 0.4 }}><Text style={{ color: W, fontSize: 18, marginTop: -2 }}>‹</Text></Pressable>
                 <Pressable accessibilityLabel="Next month" onPress={() => { if (mo < 1) setMo(mo + 1); }} style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center', opacity: mo < 1 ? 1 : 0.4 }}><Text style={{ color: W, fontSize: 18, marginTop: -2 }}>›</Text></Pressable>
@@ -82,14 +77,30 @@ export default function Cycle() {
                   const o = offOf(d); const fut = o > 0; const pd = !fut && !!getDay(h, o).pd; const isT = o === 0;
                   let pred = false; if (c.nextOff != null && !pd) { const e = o - c.nextOff; pred = e >= 0 && e < c.avgPeriod && o >= 0; }
                   return (
-                    <Pressable key={i} disabled={fut} onPress={() => setPeriod(o, !pd)} style={{ flex: 1, aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: pd ? PINK : pred ? 'rgba(255,143,171,.22)' : 'rgba(255,255,255,.07)', borderWidth: isT ? 1.5 : pred ? 1 : 0, borderColor: isT ? 'rgba(255,255,255,.7)' : 'rgba(255,143,171,.6)', opacity: fut ? 0.35 : 1 }}>
+                    <Pressable key={i} disabled={fut} onPress={() => setSel(o)} style={{ flex: 1, aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: pd ? PINK : pred ? 'rgba(255,143,171,.22)' : 'rgba(255,255,255,.07)', borderWidth: o === sel ? 2 : isT ? 1.5 : pred ? 1 : 0, borderColor: o === sel ? T : isT ? 'rgba(255,255,255,.7)' : 'rgba(255,143,171,.6)', opacity: fut ? 0.35 : 1 }}>
                       <Text style={{ color: pd ? '#3a0f1c' : W, fontSize: 11.5, fontWeight: isT || pd ? '800' : '600' }}>{d}</Text>
                     </Pressable>
                   );
                 })}
               </View>
             ))}
-            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8 }}>Pink is a period day you marked. A pink outline is the estimate for the next one.</Text>
+            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8 }}>Pink is a period day you marked. A pink outline is the estimate for the next one. The teal ring is the day you opened.</Text>
+          </Glass>
+
+          <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+            <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{selLabel}</Text>
+            <Pressable onPress={() => setPeriod(sel, !sd.pd)} style={{ marginTop: 10, alignSelf: 'flex-start' }}>
+              <View style={{ paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, backgroundColor: sd.pd ? PINK : 'rgba(255,255,255,.14)' }}><Text style={{ color: sd.pd ? '#3a0f1c' : W, fontSize: 13, fontWeight: '800' }}>{sd.pd ? 'Period day ✓' : 'Mark as period day'}</Text></View>
+            </Pressable>
+            {sd.pd ? (
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                {FLOW.map((f, i) => <Pressable key={f} onPress={() => patch(sel, { fl: sd.fl === i ? undefined : i })} style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: sd.fl === i ? PINK : 'rgba(255,255,255,.12)' }}><Text style={{ color: sd.fl === i ? '#3a0f1c' : W, fontSize: 12.5, fontWeight: '800' }}>{f}</Text></Pressable>)}
+              </View>
+            ) : null}
+            <Text style={{ color: DIM, fontSize: 12, marginTop: 12 }}>{sel === 0 ? 'How do you feel today?' : 'How did you feel?'}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+              {SYMS.map((s) => { const on = (sd.sy || []).includes(s); return <Pressable key={s} onPress={() => patch(sel, { sy: on ? (sd.sy || []).filter((x) => x !== s) : [...(sd.sy || []), s] })} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: on ? T : 'rgba(255,255,255,.12)' }}><Text style={{ color: on ? '#06222a' : W, fontSize: 12.5, fontWeight: '800' }}>{s}</Text></Pressable>; })}
+            </View>
           </Glass>
 
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>

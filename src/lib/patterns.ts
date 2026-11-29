@@ -67,8 +67,9 @@ const med = (a: number[]) => { const s = a.slice().sort((p, q) => p - q); const 
 export const MIN_DAYS = 10;
 
 // Looks at the last 30 days. A pattern needs at least 10 days where both records exist, and 3 days on each side.
-export function findPatterns(h: HData): { list: Pat[]; best: number } {
-  const list: Pat[] = []; let best = 0;
+export function findPatterns(h: HData): { list: Pat[]; best: number; flat: Pat[] } {
+  // flat: pairs with enough days to compare, where the two sides came out about the same. Shown so the person can see why nothing is clear.
+  const list: Pat[] = []; const flat: Pat[] = []; let best = 0;
   for (const x of XS) for (const y of YS) {
     const rows: { xv: number; yv: number; o: number }[] = [];
     for (let o = -29; o <= 0; o++) { const d = getDay(h, o); const xv = x.get(d), yv = y.get(d); if (xv != null && yv != null) rows.push({ xv, yv, o }); }
@@ -79,9 +80,9 @@ export function findPatterns(h: HData): { list: Pat[]; best: number } {
     if (hi.length < 3 || lo.length < 3) continue;
     const av = (a: typeof rows) => a.reduce((t, r) => t + r.yv, 0) / a.length;
     const ah = av(hi), al = av(lo), diff = ah - al;
-    if (Math.abs(diff) < 0.5) continue;
-    const better = diff > 0;
     const first = dateOf(Math.min(...rows.map((r) => r.o))), last = dateOf(Math.max(...rows.map((r) => r.o)));
+    if (Math.abs(diff) < 0.5) { flat.push({ id: x.id + '-' + y.id, title: x.id, detail: hi.length + ' days with ' + x.hi(thr) + ': ' + y.name(ah) + '. ' + lo.length + ' days with ' + x.lo + ': ' + y.name(al) + '.', range: '', n: rows.length }); continue; }
+    const better = diff > 0;
     list.push({
       id: x.id + '-' + y.id,
       title: 'Your ' + y.label + ' was higher on days with ' + (better ? x.hi(thr) : x.lo),
@@ -89,7 +90,7 @@ export function findPatterns(h: HData): { list: Pat[]; best: number } {
       range: fmtD(first) + ' to ' + fmtD(last) + ' · ' + rows.length + ' days', n: rows.length,
     });
   }
-  return { list: list.sort((a, b) => b.n - a.n), best };
+  return { list: list.sort((a, b) => b.n - a.n), best, flat };
 }
 
 // Plain facts from the last 7 days, only when there is something to say.

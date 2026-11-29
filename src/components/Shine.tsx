@@ -52,7 +52,7 @@ export function Shine({ onPress, style, radius = 20, glow = '#7df0c6', pulse, di
 }
 
 // The search field: when it is touched it lights up with a soft glow and a shine runs across it.
-export function GlowField({ children, focused, radius = 16 }: { children: React.ReactNode; focused: boolean; radius?: number }) {
+export function GlowField({ children, focused, radius = 16, soft }: { children: React.ReactNode; focused: boolean; radius?: number; soft?: boolean }) {
   const f = useRef(new Animated.Value(0)).current;
   const sweep = useRef(new Animated.Value(0)).current;
   const [w, setW] = useState(300);
@@ -62,7 +62,12 @@ export function GlowField({ children, focused, radius = 16 }: { children: React.
   }, [focused, f, sweep]);
   return (
     <View>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -4, right: -4, top: -4, bottom: -4, borderRadius: radius + 4, backgroundColor: '#7df0c6', opacity: f.interpolate({ inputRange: [0, 1], outputRange: [0, 0.22] }) }} />
+      {soft ? (<>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -9, right: -9, top: -9, bottom: -9, borderRadius: radius + 9, backgroundColor: '#7df0c6', opacity: f.interpolate({ inputRange: [0, 1], outputRange: [0, 0.07] }) }} />
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -5, right: -5, top: -5, bottom: -5, borderRadius: radius + 5, backgroundColor: '#7df0c6', opacity: f.interpolate({ inputRange: [0, 1], outputRange: [0, 0.12] }) }} />
+      </>) : (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -4, right: -4, top: -4, bottom: -4, borderRadius: radius + 4, backgroundColor: '#7df0c6', opacity: f.interpolate({ inputRange: [0, 1], outputRange: [0, 0.22] }) }} />
+      )}
       <Animated.View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: radius, overflow: 'hidden', borderWidth: 1, backgroundColor: 'rgba(255,255,255,.08)', borderColor: f.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.14)', 'rgba(125,240,198,.95)'] }) }}>
         {children}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: w * 0.35, opacity: sweep.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [-w * 0.4, w * 1.1] }) }, { skewX: '-20deg' }] }}>

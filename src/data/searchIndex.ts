@@ -25,6 +25,30 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "malaysia events cuti umum public holiday hari raya aidilfitri aidiladha deepavali tahun baru cina chinese new year thaipusam merdeka maulidur rasul awal muharram ramadan krismas"
  },
  {
+  "t": "Right Now and Daily tips",
+  "s": "What to do next, and tips that follow your wake-up time",
+  "m": "Planner",
+  "c": "#7c9cff",
+  "h": "Planner.dc.html",
+  "k": "right now sekarang next seterusnya tips tip harian daily wake bangun sarapan breakfast water air stretch walk jalan sleep tidur timeline today"
+ },
+ {
+  "t": "Today Story",
+  "s": "From 8 pm to midnight: your day in one card, with a score",
+  "m": "Planner",
+  "c": "#7c9cff",
+  "h": "Planner.dc.html",
+  "k": "today story cerita hari ini malam night summary ringkasan score skor carried over late move all to tomorrow pindah esok tomorrow"
+ },
+ {
+  "t": "Quick add bar",
+  "s": "Type a sentence and the date, time and priority are set for you",
+  "m": "Planner",
+  "c": "#7c9cff",
+  "h": "Planner.dc.html",
+  "k": "quick add tambah pantas type sentence ayat tomorrow esok time masa priority penting task tugas other languages bahasa"
+ },
+ {
   "t": "Task List",
   "s": "In progress, not done yet and done",
   "m": "Planner",
@@ -465,6 +489,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "insights score skor life cadangan suggestion tips weekly mingguan relax energy tenaga medicine ubat cycle kitaran patterns corak tips akaun account subscription langganan pulse nadi heart"
  },
  {
+  "t": "Your month in review",
+  "s": "Monthly report with a score, money and a PDF",
+  "m": "System",
+  "c": "#5ee7df",
+  "h": "Insights.dc.html",
+  "k": "month bulan monthly bulanan report laporan review rumusan summary pdf so far setakat ini bills loans bil hutang score skor"
+ },
+ {
   "t": "Stats",
   "s": "App usage, health trends and money",
   "m": "System",
@@ -546,7 +578,7 @@ export const SEARCH_INDEX: SearchItem[] = [
  },
  {
   "t": "About",
-  "s": "Version 1.0.1 and licences",
+  "s": "Version 1.0.2 and licences",
   "m": "System",
   "c": "#5ee7df",
   "h": "Settings.dc.html",
