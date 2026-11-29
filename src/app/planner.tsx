@@ -100,6 +100,30 @@ const SwipeRow = ({ onDone, onMove, children }: { onDone: () => void; onMove: ()
     </View>
   );
 };
+// The Right Now card changes colour with the moment: red for a priority, gold near prayer, orange when something is late, green when all is clear, indigo at night.
+const MOODS: Record<string, { k: string; g: [string, string]; a: string; b: string }> = {
+  normal: { k: 'normal', g: ['rgba(45,212,191,.3)', 'rgba(142,168,255,.2)'], a: '#5eead4', b: 'rgba(143,233,226,.4)' },
+  urgent: { k: 'urgent', g: ['rgba(255,95,115,.45)', 'rgba(255,160,107,.22)'], a: '#ff9fb0', b: 'rgba(255,140,150,.65)' },
+  late: { k: 'late', g: ['rgba(255,179,107,.4)', 'rgba(255,107,129,.2)'], a: '#ffc48a', b: 'rgba(255,190,120,.6)' },
+  prayer: { k: 'prayer', g: ['rgba(255,210,125,.42)', 'rgba(94,231,181,.26)'], a: '#ffd27d', b: 'rgba(255,210,125,.65)' },
+  clear: { k: 'clear', g: ['rgba(52,211,153,.42)', 'rgba(45,212,191,.2)'], a: '#7df0a0', b: 'rgba(125,240,160,.55)' },
+  night: { k: 'night', g: ['rgba(124,156,255,.44)', 'rgba(183,148,255,.3)'], a: '#b8c6ff', b: 'rgba(160,170,255,.6)' },
+};
+const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: React.ReactNode }) => {
+  const [prev, setPrev] = useState(mood); const [cur, setCur] = useState(mood);
+  const f = useRef(new Animated.Value(1)).current; const br = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (mood.k === cur.k) return; setPrev(cur); setCur(mood); f.setValue(0); Animated.timing(f, { toValue: 1, duration: 700, useNativeDriver: true }).start(); }, [mood.k]);
+  useEffect(() => { const d2 = mood.k === 'urgent' ? 1300 : 2600; const l = Animated.loop(Animated.sequence([Animated.timing(br, { toValue: 1, duration: d2, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(br, { toValue: 0, duration: d2, easing: Easing.inOut(Easing.quad), useNativeDriver: true })])); l.start(); return () => l.stop(); }, [mood.k]);
+  const fill = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
+  return (
+    <View style={{ marginTop: 10, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: cur.b, backgroundColor: '#1b2360', padding: 16, shadowColor: cur.a, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+      <LinearGradient colors={prev.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={fill} />
+      <AC pointerEvents="none" style={[fill, { opacity: f }]}><LinearGradient colors={cur.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={fill} /></AC>
+      <AC pointerEvents="none" style={[fill, { backgroundColor: cur.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0, 0.14] }) }]} />
+      {children}
+    </View>
+  );
+};
 // One stop on the day line. The "now" stop pulses softly.
 const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) => {
   const p = useRef(new Animated.Value(0)).current;
@@ -425,6 +449,7 @@ export default function Planner() {
   if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.'), go: '/habit' });
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
   const soon = isToday && nextP && toNext <= 15;
+  const mood = soon ? MOODS.prayer : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : late.length ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : MOODS.normal;
   const bodyPct = hx.cups || hx.steps || hx.sleep ? Math.round(((Math.min(hx.cups / cg, 1) + Math.min(hx.steps / sg, 1) + Math.min(hx.sleep / 7, 1)) / 3) * 100) : null;
   const workPct = planned ? Math.round((dayDone / planned) * 100) : null;
   const parts = [bodyPct, workPct].filter((v) => v != null) as number[];
@@ -498,16 +523,15 @@ export default function Planner() {
             <View>
               <Text style={{ marginTop: 16, color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 }}>{DAYN[sd.getDay()].toUpperCase() + ' · ' + sd.getDate() + ' ' + MONN[sd.getMonth()].toUpperCase()}</Text>
               {isToday ? (
-                <View style={{ marginTop: 10, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: '#1b2360', padding: 16 }}>
-                  <LinearGradient colors={['rgba(45,212,191,.3)', 'rgba(142,168,255,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                <RightNow mood={mood}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#5eead4', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{'RIGHT NOW · ' + clock12}</Text>
+                      <Text style={{ color: mood.a, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{'RIGHT NOW · ' + clock12}</Text>
                       <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 5 }} numberOfLines={2}>{soon && nextP ? nextP.name + ' in ' + durTxt(toNext) : sug ? sug.title : 'You are all clear'}</Text>
                       <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{soon ? 'Time to get ready.' : sug ? sug.body : nextP ? nextP.name + ' in ' + durTxt(toNext) + '. Nothing else is waiting.' : 'Nothing is waiting. Enjoy the rest of your day.'}</Text>
                       {!soon && sug ? (
                         <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
-                          <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(45,212,191,.28)' }}><Text style={{ color: '#5eead4', fontSize: 12.5, fontWeight: '800' }}>{sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable>
+                          <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: mood.a + '3d' }}><Text style={{ color: mood.a, fontSize: 12.5, fontWeight: '800' }}>{sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable>
                           {cands.length > 1 ? <Pressable onPress={() => setSkip([...skip, sug.key])} accessibilityLabel="Not now"><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: '#b8c6ff', fontSize: 12.5, fontWeight: '800' }}>Not now</Text></View></Pressable> : null}
                         </View>
                       ) : null}
@@ -521,7 +545,7 @@ export default function Planner() {
                       <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{whyTxt}</Text>
                     </View>
                   ) : null}
-                </View>
+                </RightNow>
               ) : null}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}>
                 {wk.map((ds) => {
