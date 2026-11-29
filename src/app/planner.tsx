@@ -87,7 +87,7 @@ const DayRing = ({ body, work, score, onPress }: { body: number | null; work: nu
         </Svg>
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : score}</Text></View>
       </View>
-      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, marginTop: 4 }}>Tap for why ›</Text>
+      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, marginTop: 12 }}>Tap for why ›</Text>
     </Pressable>
   );
 };
@@ -377,7 +377,7 @@ export default function Planner() {
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string } };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
-  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📅', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind }) }; (x.done ? head : mid).push(it); });
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind }) }; (x.done ? head : mid).push(it); });
   dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit({ id: x.id, kind: 'task', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None' }) }; (dn ? head : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
   const line: TI[] = [...head, ...mid, ...tail];
