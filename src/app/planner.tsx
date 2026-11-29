@@ -836,7 +836,7 @@ export default function Planner() {
                       {!soon && sug ? (
                         <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
                           {sug.go || sug.task || sug.ev ? <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); else if (sug.ev) toggleEv(sug.ev); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: mood.a + '3d' }}><Text style={{ color: mood.a, fontSize: 12.5, fontWeight: '800' }}>{sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable> : null}
-                          {cands.length > 1 ? <Pressable onPress={() => setSkip([...skip, sug.key])} accessibilityLabel="Not now"><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: '#b8c6ff', fontSize: 12.5, fontWeight: '800' }}>Not now</Text></View></Pressable> : null}
+                          {cands.length > 1 ? <Pressable onPress={() => setSkip([...skip, sug.key])} accessibilityLabel="Not now"><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(16,21,62,.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>Not now</Text></View></Pressable> : null}
                         </View>
                       ) : null}
                     </View>
