@@ -503,18 +503,6 @@ export default function Planner() {
   const toNext = nextP ? nextP.h * 60 + nextP.m - nowM : 0;
   const isToday = sel === today;
   const pend = dayTk.filter((x) => x.status !== 'done');
-  type Sug = { key: string; title: string; body: string; task?: Tk; go?: string };
-  const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
-  const cands: Sug[] = [];
-  const todayC = (x: Tk) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(isP(x.prio) ? 'This is a priority.' : x.note), task: x });
-  pend.filter((x) => !x.auto && isP(x.prio)).forEach(todayC);
-  late.filter((x) => !x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx('Late since ' + dueText(x.due) + '.'), task: x }));
-  pend.filter((x) => !x.auto && !isP(x.prio)).forEach(todayC);
-  pend.filter((x) => x.auto).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx(autoProg(x.auto || '').t + '.'), go: autoGo(x.auto || ''), task: x }));
-  if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.'), go: '/habit' });
-  const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
-  const soon = isToday && nextP && toNext <= 15;
-  const mood = soon ? MOODS.prayer : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : MOODS.normal;
   const bodyPct = hx.cups || hx.steps || hx.sleep ? Math.round(((Math.min(hx.cups / cg, 1) + Math.min(hx.steps / sg, 1) + Math.min(hx.sleep / 7, 1)) / 3) * 100) : null;
   const workPct = planned ? Math.round((dayDone / planned) * 100) : null;
   const parts = [bodyPct, workPct].filter((v) => v != null) as number[];
@@ -533,6 +521,46 @@ export default function Planner() {
     ...docDue.map((x) => ({ key: 'd' + x.id, ic: '📄', name: x.title, sub: 'Document', days: aheadN(x.expiry as string), go: '/documents', tag: 'Expires' })),
   ];
   const dueToday = ahead.filter((a) => a.days === 0);
+  // Your daily rhythm, worked out from when you woke up (used by Right Now and the tips).
+  let wk0 = 7 * 60, bd0 = -1;
+  for (let k = 0; k >= -6; k--) { const z = getDay(hd, k); if (/^\d{1,2}:\d{2}$/.test(z.wake || '')) { wk0 = +(z.wake as string).split(':')[0] * 60 + +(z.wake as string).split(':')[1]; if (/^\d{1,2}:\d{2}$/.test(z.bed || '')) bd0 = +(z.bed as string).split(':')[0] * 60 + +(z.bed as string).split(':')[1]; break; } }
+  let bed = wk0 + 16 * 60;
+  if (bd0 >= 0) { let b = bd0; while (b < wk0 + 10 * 60) b += 1440; if (b <= wk0 + 20 * 60) bed = b; }
+  // Right Now: scores everything that could be done next and picks the best for this moment.
+  type Sug = { key: string; title: string; body: string; task?: Tk; ev?: Ev; go?: string; score: number; kind?: 'soon' | 'wind' };
+  const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
+  const tmin = (z: { time?: string }) => (z.time ? +z.time.slice(0, 2) * 60 + +z.time.slice(3) : null);
+  const tired = hx.sleep > 0 && hx.sleep < 6; const lateNight = nowM >= 21 * 60 + 30;
+  const gapShort = !!nextP && toNext < 30; const gapLong = !nextP || toNext >= 60;
+  const cands: Sug[] = [];
+  if (isToday) {
+    // 1. Something with a time that is about to start, or just started.
+    [...dayEv.filter((x) => !x.done), ...pend].forEach((x: any) => { const m = tmin(x); if (m == null) return; const df = m - nowM; if (df < -30 || df > 90) return; const ev = x.date !== undefined; cands.push({ key: (ev ? 'e' : 't') + x.id, title: x.name, body: (df > 0 ? 'Starts in ' + durTxt(df) + ' (' + time12(x.time) + ').' : df === 0 ? 'Starts now.' : 'Started ' + durTxt(-df) + ' ago.') + (nextP && toNext <= 120 ? ' ' + nextP.name + ' is in ' + durTxt(toNext) + '.' : ''), ...(ev ? { ev: x } : { task: x }), score: 100 - Math.abs(df) / 3, kind: 'soon' }); });
+    // 2. Payments and documents due today.
+    dueToday.forEach((a) => cands.push({ key: a.key, title: a.tag === 'Payment' ? 'Pay ' + a.name : a.name + ' expires today', body: a.sub + ' is due today.', go: a.go, score: 90 }));
+    // 3. Winding down before bed.
+    if (nowM >= bed - 60 && nowM <= bed + 120) cands.push({ key: 'wind', title: 'Wind down for sleep', body: 'Dim the lights and lower the screen brightness. Aim for 7 hours or more.', score: 88, kind: 'wind' });
+    // 4. Tasks, late ones, events with no time.
+    pend.filter((x) => !tmin(x)).forEach((x) => {
+      const pr = isP(x.prio); const od = !!x.due && x.due < today; const stp = (x.steps || []).length;
+      let sc = x.auto ? 40 : pr ? 80 : od ? 75 : 50;
+      if (!x.auto) { if (gapShort && stp >= 2) sc -= 15; if (gapLong && stp >= 2) sc += 8; if (tired && !pr && !od) sc -= 10; if (lateNight && !pr) sc -= 25; }
+      const why = x.auto ? autoProg(x.auto).t + '.' : od ? 'Late since ' + dueText(x.due) + '.' : pr ? 'This is a priority.' : x.note;
+      const tip = !x.auto && tired && sc < 60 ? ' You slept little, so keep it light.' : !x.auto && lateNight && !pr ? ' It is late. This can wait until tomorrow.' : !x.auto && gapShort && stp >= 2 ? ' A short gap: a quicker task may suit better.' : '';
+      cands.push({ key: 't' + x.id, title: x.name, body: ctx(why) + tip, go: x.auto ? autoGo(x.auto) : undefined, task: x, score: sc });
+    });
+    late.filter((x) => !x.auto && !pend.some((p) => p.id === x.id)).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx('Late since ' + dueText(x.due) + '.'), task: x, score: 75 }));
+    dayEv.filter((x) => !x.done && !x.time).forEach((x) => cands.push({ key: 'e' + x.id, title: x.name, body: ctx('This event is today.'), ev: x, score: 60 }));
+    // 5. Body: water on pace, steps behind, spending not logged.
+    const dayFrac = Math.max(0, Math.min(1, (nowM - wk0) / (bed - wk0 || 1)));
+    if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.') + (hx.cups < cg * dayFrac - 1 ? ' You are behind for this time of day.' : ''), go: '/habit', score: hx.cups < cg * dayFrac - 1 ? 66 : 38 });
+    if (!pend.some((x) => x.auto === 'steps') && sg - hx.steps > 500 && nowM >= wk0 + 480 && hx.steps < sg * dayFrac * 0.8) cands.push({ key: 'steps', title: 'Take a walk', body: ctx((sg - hx.steps).toLocaleString() + ' steps to your goal. A short walk helps.'), go: '/habit', score: 55 });
+    if (hid.on('finance') && spentToday.length === 0 && nowM >= 20 * 60) cands.push({ key: 'spend', title: 'Log today\'s spending', body: 'Nothing logged yet today. It takes under a minute.', go: '/finance', score: 52 });
+    cands.sort((a, b) => b.score - a.score);
+  }
+  const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
+  const soon = isToday && nextP && toNext <= 15;
+  const mood = soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : MOODS.normal;
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
@@ -545,10 +573,6 @@ export default function Planner() {
   const [tipSt, setTipSt] = useStored<{ off: boolean; hide: string[] }>('ml_plan_tips', { off: false, hide: [] });
   const tipsOn = isToday && !tipSt.off && hid.on('habit');
   if (tipsOn) {
-    let wk0 = 7 * 60, bd0 = -1;
-    for (let k = 0; k >= -6; k--) { const z = getDay(hd, k); if (/^\d{1,2}:\d{2}$/.test(z.wake || '')) { wk0 = +(z.wake as string).split(':')[0] * 60 + +(z.wake as string).split(':')[1]; if (/^\d{1,2}:\d{2}$/.test(z.bed || '')) bd0 = +(z.bed as string).split(':')[0] * 60 + +(z.bed as string).split(':')[1]; break; } }
-    let bed = wk0 + 16 * 60;
-    if (bd0 >= 0) { let b = bd0; while (b < wk0 + 10 * 60) b += 1440; if (b <= wk0 + 20 * 60) bed = b; }
     const left = sg - hx.steps;
     const tips: { id: string; at: number; ic: string; name: string; sub: string }[] = [
       { id: 'wake', at: wk0 + 15, ic: '☀️', name: 'Water and morning light', sub: 'A glass of water, then a few minutes outside in daylight.' },
@@ -640,7 +664,7 @@ export default function Planner() {
                       <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{soon ? 'Time to get ready.' : sug ? sug.body : nextP ? nextP.name + ' in ' + durTxt(toNext) + '. Nothing else is waiting.' : 'Nothing is waiting. Enjoy the rest of your day.'}</Text>
                       {!soon && sug ? (
                         <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
-                          <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: mood.a + '3d' }}><Text style={{ color: mood.a, fontSize: 12.5, fontWeight: '800' }}>{sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable>
+                          {sug.go || sug.task || sug.ev ? <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); else if (sug.ev) toggleEv(sug.ev); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: mood.a + '3d' }}><Text style={{ color: mood.a, fontSize: 12.5, fontWeight: '800' }}>{sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable> : null}
                           {cands.length > 1 ? <Pressable onPress={() => setSkip([...skip, sug.key])} accessibilityLabel="Not now"><View style={{ paddingVertical: 7, paddingHorizontal: 14, borderRadius: 99, backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: '#b8c6ff', fontSize: 12.5, fontWeight: '800' }}>Not now</Text></View></Pressable> : null}
                         </View>
                       ) : null}
