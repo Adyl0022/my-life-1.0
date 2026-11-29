@@ -722,7 +722,12 @@ export default function Planner() {
     ];
     const busy = [...dayEv, ...dayTk].filter((x: any) => x.time && !(x.done || x.status === 'done')).map((x: any) => +x.time.slice(0, 2) * 60 + +x.time.slice(3));
     const hidden = new Set(tipSt.hide.filter((h) => h.slice(0, 10) === today).map((h) => h.slice(11)));
-    tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowM && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25)).slice(0, 6).forEach((t) => {
+    const fut = tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowM && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
+    // The tips are spread over the day (blocks of 4 hours from when you wake up), at most two a block, the most useful first. The sleep tips are always kept.
+    const PR: Record<string, number> = { wnd: 100, phn: 100, slp: 100, stp: 80, pln: 75, wtr: 70, wt2: 70, spd: 60, exr: 55, wake: 50, din: 50, caf: 45, lun: 45, brk: 40, wlk: 40, mov: 35 };
+    const per: Record<number, number> = {}; const keepT = new Set<string>();
+    [...fut].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepT.size >= 9) return; if (sleepy || (per[sl] || 0) < 2) { keepT.add(t.id); if (!sleepy) per[sl] = (per[sl] || 0) + 1; } });
+    fut.filter((t) => keepT.has(t.id)).forEach((t) => {
       tail.push({ key: 'tip' + t.id, cap: time12((String(Math.floor((t.at % 1440) / 60)).padStart(2, '0')) + ':' + String(t.at % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.at, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
   }
