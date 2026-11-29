@@ -152,8 +152,9 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
 type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
-const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void }) => {
-  const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null);
+const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask, onMove }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void; onMove: (ids: number[]) => void }) => {
+  const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null); const [moved, setMoved] = useState('');
+  useEffect(() => { if (!moved) return; const t = setTimeout(() => setMoved(''), 3200); return () => clearTimeout(t); }, [moved]);
   const ins = useSafeAreaInsets(); const scrollMax = Math.max(150, Dimensions.get('window').height - ins.top - ins.bottom - 48 - 300);
   const a = useRef(new Animated.Value(0)).current; const [vis, setVis] = useState(open);
   // Opens slowly and softly: the dark backdrop fades in and the card rises from below (it is never see-through, so its glow does not flash black on Android), and it closes the same way back.
@@ -213,11 +214,17 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                             </View>
                           </Pressable>
                         )) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, paddingVertical: 6 }}>Nothing here. That is good.</Text>}
+                        {last && (last.t === 'Carried over' || last.t === 'Late') && (last.items || []).some((z) => !z.done) ? (
+                          <Pressable buzz onPress={() => { const ids = (last.items || []).filter((z) => !z.done).map((z) => z.task.id); onMove(ids); setMoved(ids.length + (ids.length === 1 ? ' task' : ' tasks') + ' moved to tomorrow'); setPick(null); }} accessibilityLabel="Move all to tomorrow" style={{ marginTop: 8 }}>
+                            <View style={{ paddingVertical: 11, borderRadius: 999, alignItems: 'center', backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#bff5ef', fontSize: 13, fontWeight: '800' }}>Move all to tomorrow</Text></View>
+                          </Pressable>
+                        ) : null}
                       </View>
                     </Expand>
                   ) : null}
                 </View>
               ) : null))}
+              {moved ? <Text style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 12 }}>{'✓  ' + moved}</Text> : null}
               <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TOMORROW</Text>
                 <Text style={{ color: W, fontSize: 13.5, fontWeight: '700', marginTop: 3 }}>{tomorrow}</Text>
@@ -783,7 +790,9 @@ export default function Planner() {
   ];
   const tmTk = d.tasks.filter((x) => x.due === tmr && x.status !== 'done').length; const tmEv = d.events.filter((e) => e.date === tmr && !e.done).length;
   const tmFirst = [...d.tasks.filter((x) => x.due === tmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === tmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
-  const storyTomorrow = tmTk || tmEv ? [tmTk ? tmTk + (tmTk === 1 ? ' task' : ' tasks') : '', tmEv ? tmEv + (tmEv === 1 ? ' event' : ' events') : ''].filter(Boolean).join(' and ') + ' planned.' + (tmFirst ? ' First: ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '.' : '') : 'Nothing planned yet. Add a few things so you can switch off.';
+  const subuhT = solat.find((t) => t.key === 'subuh');
+  const tmCount = [tmTk ? tmTk + (tmTk === 1 ? ' task' : ' tasks') : '', tmEv ? tmEv + (tmEv === 1 ? ' event' : ' events') : ''].filter(Boolean).join(' and ');
+  const storyTomorrow = (subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : '') + (tmFirst ? ' First: ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '.' : '') + (!subuhT && !tmCount ? 'Nothing planned yet. Add a few things so you can switch off.' : subuhT && !tmCount ? ' Nothing planned yet. Add a few things so you can switch off.' : '');
   // Tips for tomorrow come only from the planner: what is carried over, what is late, how heavy tomorrow looks and whether it has a plan.
   const tmList = d.tasks.filter((x) => x.due === tmr && x.status !== 'done');
   const carriedPr = dayLeft.filter((x) => isP(x.prio))[0];
@@ -961,7 +970,7 @@ export default function Planner() {
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
               {story ? <Pressable onPress={() => setStoryOpen(true)} accessibilityLabel="Open Today Story" style={{ marginTop: 10 }}><Glass radius={18} style={{ padding: 13, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Chevron dir="right" /></Glass></Pressable> : null}
-              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} /> : null}
+              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
               {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><Glass radius={18} style={{ padding: 13, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them</Text><Chevron dir="right" size={24} color="#8fe9e2" /></View></Glass></Pressable> : null}
               {shown.filter((x) => !x.leaving)[0] ? (() => { const e = shown.filter((x) => !x.leaving)[0].e; const pp = e.date.split('-'); const added = d.events.some((y) => y.date === e.date && y.name === e.name); return (
                 <><Sec t="Next public holiday" hint="" c="#ffd27d" />
