@@ -329,7 +329,11 @@ export default function Stats() {
               ) : null}
 
               {(() => {
-                const pats = findPatterns(hd).list.filter((x) => x.id.endsWith('-energy')).slice(0, 3);
+                const fp = findPatterns(hd);
+                const pats = fp.list.filter((x) => x.id.endsWith('-energy')).slice(0, 3);
+                // Days where the energy rating and at least one of sleep, water or steps are on the same day (the days a pattern is worked out from).
+                let both = 0;
+                for (let o = -29; o <= 0; o++) { const d = getDay(hd, o); if ((d.en ?? -1) >= 0 && (d.sleep > 0 || d.cups > 0 || d.steps > 0)) both++; }
                 if (!pats.length && en30 === 0) return null;
                 return (
                   <Rise i={4}>
@@ -341,7 +345,9 @@ export default function Stats() {
                         <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 4, lineHeight: 17 }}>{x.detail}</Text>
                         <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, marginTop: 4 }}>{x.range}</Text>
                       </View>
-                    )) : <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{'Nothing clear yet. You rated your energy on ' + en30 + (en30 === 1 ? ' day' : ' days') + '. Rate it on about 10 days, together with sleep, water or steps, and this card shows what lifts it for you.'}</Text>}
+                    )) : <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{both < 10
+                      ? 'Nothing clear yet. You rated your energy on ' + en30 + (en30 === 1 ? ' day' : ' days') + ', but only ' + both + (both === 1 ? ' day also has' : ' days also have') + ' sleep, water or steps on the same day. This card needs 10 such days.'
+                      : 'Nothing clear yet. ' + both + ' days were compared, and your energy looked about the same on days with more sleep, steps or water. A pattern shows here once the difference is clear.'}</Text>}
                     <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 10, lineHeight: 16 }}>Only the energy you rated yourself is counted, never the estimate. It shows what went together on your days, not what caused it.</Text>
                   </Glass>
                   </Rise>
