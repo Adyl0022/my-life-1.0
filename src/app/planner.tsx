@@ -5,7 +5,7 @@ import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, EqPills } from '../components/TabSlide';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -134,6 +134,7 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
 type STile = { t: string; v: string; sub: string; r: number | null; c: string };
 const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[] }) => {
+  const ins = useSafeAreaInsets(); const scrollMax = Math.max(150, Dimensions.get('window').height - ins.top - ins.bottom - 48 - 300);
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (open) { a.setValue(0); Animated.timing(a, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); } }, [open, a]);
   if (!open) return null;
@@ -141,14 +142,14 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips }: { open: 
   const note = score == null ? 'Nothing logged yet today.' : score >= 80 ? 'You looked after your body and got things done.' : score >= 55 ? 'A good base. A little more tomorrow adds up.' : 'Rest counts too. Start small tomorrow.';
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
         <Animated.View style={{ width: '100%', maxWidth: 400, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
           <Pressable onPress={() => {}}>
             <PopCard tone="info" icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
               <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 6 }}>{head + (score != null ? ' · ' + score + ' of 100' : '')}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 }}>{note}</Text>
-              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Dimensions.get('window').height * 0.68 }}>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: scrollMax }}>
               {[['YOUR PLAN', plan], ['YOUR BODY', body]].map((g: any) => (g[1].length ? (
                 <View key={g[0]}>
                   <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, marginTop: 16, marginBottom: 8, marginLeft: 2 }}>{g[0]}</Text>
