@@ -14,6 +14,7 @@ import { Blob } from '../components/Bg';
 import { PlannerArt } from '../components/PlannerArt';
 import { GlowField } from '../components/Shine';
 import { Inp, DateField, TimeField, time12, pickDate, Pill, SBtn, Sheet, Toast, todayStr, W, GP } from '../components/Ui';
+import { parseQuick } from '../lib/quickParse';
 import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
 import { useRegion, regionCountry, weekStart } from '../lib/region';
@@ -47,35 +48,6 @@ const MONN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'A
 const parseD = (s: string) => { const p = (s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
 const fmtD = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const addDays = (s: string, n: number) => { const d = parseD(s); d.setDate(d.getDate() + n); return fmtD(d); };
-// "Call the bank tomorrow at 3pm" becomes the task "Call the bank", due tomorrow at 3:00 PM. Understood: a time (3pm, 3:30 pm, 15:00), today, tomorrow, a weekday, "next week", "in 3 days", a date like 5 Dec, and "!" or "urgent" for Priority.
-const parseQuick = (text: string, today: string, fallbackDue: string) => {
-  let name = ' ' + text.trim() + ' '; let due = ''; let prio = 'Normal'; let time = '';
-  const cut = (re: RegExp) => { const m = name.match(re); if (m) { name = name.replace(re, ' ').replace(/\s+/g, ' '); return m; } return null; };
-  if (/!\s*$/.test(name.trim())) { prio = 'High'; name = name.trim().replace(/!+$/, '') + ' '; }
-  if (cut(/\b(high\s+priority|priority|urgent|important|penting)\b/i)) prio = 'High';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  let m = cut(/(?:\b(?:at|by|pada|pukul)\s+|@\s*)?\b(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?\s*([ap])\.?m\b\.?/i);
-  if (m) { let h = +m[1] % 12; if (m[3].toLowerCase() === 'p') h += 12; time = pad(h) + ':' + (m[2] || '00'); }
-  else if ((m = cut(/(?:\b(?:at|by|pada|pukul)\s+|@\s*)?\b([01]?\d|2[0-3]):([0-5]\d)\b/i))) time = pad(+m[1]) + ':' + m[2];
-  else if (cut(/\b(?:at\s+)?noon\b/i)) time = '12:00';
-  const MS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const t0 = parseD(today);
-  const place = (mo: number, d: number) => { const x = new Date(t0.getFullYear(), mo, d); if (fmtD(x) < today) x.setFullYear(x.getFullYear() + 1); return fmtD(x); };
-  if (cut(/\b(tomorrow|esok)\b/i)) due = addDays(today, 1);
-  else if (cut(/\blusa\b/i)) due = addDays(today, 2);
-  else if (cut(/\b(today|hari ini)\b/i)) due = today;
-  else if ((m = cut(/\bin\s+(\d{1,2})\s+days?\b/i))) due = addDays(today, +m[1]);
-  else if (cut(/\bnext\s+week\b/i)) due = addDays(today, 7);
-  else if ((m = cut(/\b(\d{4})-(\d{2})-(\d{2})\b/))) due = m[1] + '-' + m[2] + '-' + m[3];
-  else if ((m = cut(new RegExp('\\b(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(' + MS.join('|') + ')[a-z]*\\b', 'i')))) due = place(MS.indexOf(m[2].toLowerCase()), +m[1]);
-  else if ((m = cut(new RegExp('\\b(?:on\\s+)?(' + MS.join('|') + ')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b', 'i')))) due = place(MS.indexOf(m[1].toLowerCase()), +m[2]);
-  else {
-    for (let i = 0; i < 7; i++) { const w = DAYN[i].toLowerCase(); if (new RegExp('\\b' + w + '\\b', 'i').test(name)) { cut(new RegExp('\\b(?:on\\s+)?(?:next\\s+)?' + w + '\\b', 'i')); let diff = (i - t0.getDay() + 7) % 7; if (diff === 0) diff = 7; due = addDays(today, diff); break; }
-    }
-  }
-  const clean = name.replace(/\s+/g, ' ').trim().replace(/\b(on|by|at|for|pada)$/i, '').trim();
-  return { name: clean, due: due || (time ? today : fallbackDue), prio, time };
-};
 const AC = Animated.createAnimatedComponent(View);
 const RPT: any = { none: 'Never', day: 'Every day', week: 'Every week', month: 'Every month' };
 const RPT_KEYS = ['none', 'day', 'week', 'month'];
