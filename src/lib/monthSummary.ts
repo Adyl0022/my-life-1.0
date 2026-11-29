@@ -14,6 +14,12 @@ export type MIn = {
 };
 export type MRow = { l: string; v: string; d?: number | null; good?: boolean };
 export type MSec = { k: 'health' | 'money' | 'tasks' | 'faith' | 'vehicle'; title: string; c: string; pct?: number; rows: MRow[] };
+export type MTile = { l: string; v: string; u?: string; d?: number | null; good?: boolean };
+export type MCat = { l: string; v: string; p: number };
+export type MAward = { e: string; t: string; s: string };
+export type MDayCard = { d: string; p: number; line: string };
+export type MWeek = { l: string; p: number; spent: number };
+export type MTrend = { l: string; s: number | null };
 export type MSum = {
   ym: string; label: string; name: string; partial: boolean; daysIn: number; upto: number; logged: number;
   hasData: boolean; score: number | null; headline: string; story: string;
@@ -21,6 +27,9 @@ export type MSum = {
   daily: number[];
   stats: { l: string; v: string }[]; sections: MSec[];
   wins: string[]; improve: string[]; advice: string[]; focus: string[];
+  /** Extras for the report page. */
+  prevScore: number | null; prevName: string; tiles: MTile[]; best: MDayCard | null; worst: MDayCard | null; weeks: MWeek[]; cats: MCat[]; awards: MAward[]; trend: MTrend[];
+  money: { income: number; spent: number; kept: number; over: number } | null;
 };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -51,7 +60,7 @@ function calc(i: MIn, y: number, m0: number) {
   ((i.fin && i.fin.spends) || []).forEach((x) => { if (typeof x.date === 'string' && x.date.slice(0, 7) === ymKey(y, m0)) spendDay[x.date] = true; });
   const stepsL: number[] = [], waterL: number[] = [], sleepL: number[] = [], moodL: number[] = [], pcts: number[] = [];
   let stepDays = 0, waterDays = 0, sleepOk = 0, logged = 0, run = 0, streak = 0, relax = 0, goodMood = 0, lowMood = 0;
-  let best = { d: 0, p: -1 }, worst = { d: 0, p: 101 };
+  let best = { d: 0, p: -1 }, worst = { d: 0, p: 101 }, maxSteps = { d: 0, v: 0 }, maxCups = { d: 0, v: 0 };
   for (let d = 1; d <= upto; d++) {
     const x = day(d);
     const any = x.cups > 0 || x.sleep > 0 || x.steps > 0;
@@ -62,6 +71,7 @@ function calc(i: MIn, y: number, m0: number) {
       daily.push(p); pcts.push(p); if (p > best.p) best = { d, p }; if (p < worst.p) worst = { d, p };
       if (p >= 70) { run++; streak = Math.max(streak, run); } else run = 0;
     } else run = 0;
+    if (x.steps > maxSteps.v) maxSteps = { d, v: x.steps }; if (x.cups > maxCups.v) maxCups = { d, v: x.cups };
     if (x.steps > 0) { stepsL.push(x.steps); if (x.steps >= i.goal) stepDays++; }
     if (x.cups > 0) { waterL.push(x.cups); if (x.cups >= i.cg) waterDays++; }
     if (x.sleep > 0) { sleepL.push(x.sleep); if (x.sleep >= 7) sleepOk++; }
@@ -115,7 +125,7 @@ function calc(i: MIn, y: number, m0: number) {
     ym, y, m0, daysIn, upto, partial, logged, daily,
     steps: { avg: avg(stepsL), days: stepDays, n: stepsL.length }, water: { avg: avg(waterL), days: waterDays, n: waterL.length },
     sleep: { avg: avg(sleepL), ok: sleepOk, n: sleepL.length }, mood: { avg: avg(moodL), n: moodL.length, good: goodMood, low: lowMood },
-    healthPct: Math.round(avg(pcts)), streak, relax: Math.round(relax), best, worst,
+    healthPct: Math.round(avg(pcts)), streak, relax: Math.round(relax), best, worst, maxSteps, maxCups, byDay, dayAt: day,
     income, spent, saved, cats, spendDays, topDay, noSpend: spendDays > 0 ? upto - spendDays : 0, perDay: upto > 0 ? spent / upto : 0,
     cPaid, cDue, cCount, cDone, tasks: tasks.length, tasksDone, events: events.length, eventsDone, fast, km, fuel, litres,
   };
@@ -123,7 +133,7 @@ function calc(i: MIn, y: number, m0: number) {
 
 const MON_OF = (y: number, m0: number) => MONTHS[m0] + ' ' + y;
 
-export function buildMonth(i: MIn, y: number, m0: number): MSum {
+export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
   const c = calc(i, y, m0);
   const py = m0 === 0 ? y - 1 : y, pm = m0 === 0 ? 11 : m0 - 1;
   const p = calc(i, py, pm);
@@ -177,7 +187,6 @@ export function buildMonth(i: MIn, y: number, m0: number): MSum {
     if (c.income > 0 && c.spent > 0) { const left = c.income - c.spent; rows.push({ l: left >= 0 ? 'Left over' : 'Over income by', v: rm(Math.abs(left)) }); }
     if (c.saved > 0) rows.push({ l: 'Put into savings', v: rm(c.saved) });
     if (c.spent > 0) rows.push({ l: 'Average a day', v: rm(c.perDay) });
-    c.cats.slice(0, 3).forEach((k) => rows.push({ l: k[0], v: rm(k[1]) + ' · ' + sub(k[1], c.spent) + '%' }));
     if (c.topDay && c.spent > 0) rows.push({ l: 'Biggest day', v: c.topDay.d + ' ' + MONTHS[m0].slice(0, 3) + ' · ' + rm(c.topDay.a) });
     if (c.noSpend >= 3) rows.push({ l: 'Days with no spending', v: String(c.noSpend) });
     if (c.cCount > 0) rows.push({ l: 'Bills and loans paid', v: c.cDone + ' of ' + c.cCount });
@@ -266,9 +275,50 @@ export function buildMonth(i: MIn, y: number, m0: number): MSum {
   if (hasData && c.logged < c.upto * 0.5 && !improve.some((x) => x.indexOf('logged') >= 0)) improve.push('Habits were logged on only ' + c.logged + ' of ' + c.upto + ' days.');
   if (hasData && !c.partial) focus.push('Look at this page again on the 1st and see what changed.');
 
+  // ----- Extras for the report page -----
+  const dl = (d: number) => d + ' ' + MONTHS[m0].slice(0, 3);
+  const dayLine = (d: number) => { const x = c.dayAt(d); return [x.steps > 0 ? x.steps.toLocaleString() + ' steps' : '', x.cups > 0 ? x.cups + (x.cups === 1 ? ' cup of water' : ' cups of water') : '', x.sleep > 0 ? r1(x.sleep) + ' h sleep' : ''].filter(Boolean).join(' · '); };
+  const best = hasH && c.best.d > 0 ? { d: dl(c.best.d), p: c.best.p, line: dayLine(c.best.d) } : null;
+  const worst = hasH && c.worst.d > 0 && c.worst.d !== c.best.d && c.logged >= 4 ? { d: dl(c.worst.d), p: c.worst.p, line: dayLine(c.worst.d) } : null;
+  const tiles: MTile[] = [];
+  if (hasH) {
+    if (c.steps.n) tiles.push({ l: 'Steps a day', v: Math.round(c.steps.avg).toLocaleString(), d: p.steps.n ? pctChange(c.steps.avg, p.steps.avg) : null, good: c.steps.avg >= p.steps.avg });
+    if (c.water.n) tiles.push({ l: 'Water a day', v: r1(c.water.avg) + '', u: 'of ' + i.cg + ' cups', d: p.water.n ? pctChange(c.water.avg, p.water.avg) : null, good: c.water.avg >= p.water.avg });
+    if (c.sleep.n) tiles.push({ l: 'Sleep a night', v: r1(c.sleep.avg) + '', u: 'h', d: p.sleep.n ? pctChange(c.sleep.avg, p.sleep.avg) : null, good: c.sleep.avg >= p.sleep.avg });
+    if (c.mood.n) tiles.push({ l: 'Average mood', v: MOODN[clamp(Math.round(c.mood.avg), 0, 4)] });
+  }
+  const weeks: MWeek[] = [];
+  for (let w = 0; w < 4; w++) {
+    const a = w * 7 + 1, b = w === 3 ? c.upto : Math.min(c.upto, w * 7 + 7); if (a > c.upto) break;
+    const v = c.daily.slice(a - 1, b).filter((x) => x >= 0 && x !== 45); let sp = 0;
+    for (let d = a; d <= b; d++) sp += c.byDay[keyOf(y, m0, d)] || 0;
+    weeks.push({ l: 'Week ' + (w + 1), p: v.length ? Math.round(avg(v)) : -1, spent: sp });
+  }
+  const cats: MCat[] = hasM && c.spent > 0 ? c.cats.slice(0, 4).map((k) => ({ l: k[0], v: rm(k[1]), p: sub(k[1], c.spent) })) : [];
+  const awards: MAward[] = [];
+  if (hasH && c.streak >= 3) awards.push({ e: '🔥', t: 'Longest streak', s: c.streak + ' good days in a row' });
+  if (hasH && c.maxSteps.v > 0) awards.push({ e: '👟', t: 'Most steps in a day', s: c.maxSteps.v.toLocaleString() + ' on ' + dl(c.maxSteps.d) });
+  if (hasH && c.maxCups.v > 0) awards.push({ e: '💧', t: 'Most water in a day', s: c.maxCups.v + (c.maxCups.v === 1 ? ' cup' : ' cups') + ' on ' + dl(c.maxCups.d) });
+  if (hasM && c.noSpend >= 3) awards.push({ e: '🪙', t: 'No-spend days', s: c.noSpend + ' days' });
+  if (hasM && c.cCount > 0 && c.cDone === c.cCount) awards.push({ e: '✅', t: 'Every bill paid', s: c.cCount + ' of ' + c.cCount });
+  if (hasM && c.saved > 0) awards.push({ e: '🐷', t: 'Added to savings', s: rm(c.saved) });
+  if (hasT && c.tasks + c.events >= 5 && (c.tasksDone + c.eventsDone) / (c.tasks + c.events) >= 0.8) awards.push({ e: '🎯', t: 'Planner star', s: (c.tasksDone + c.eventsDone) + ' of ' + (c.tasks + c.events) + ' done' });
+  if (hasF && c.fast.s >= 4) awards.push({ e: '🌙', t: 'Sunnah fasts', s: c.fast.s + ' days' });
+  const money = hasM && (c.income > 0 || c.spent > 0) ? { income: c.income, spent: c.spent, kept: Math.max(0, c.income - c.spent), over: Math.max(0, c.spent - c.income) } : null;
+  // Score of this month and the two before, so the report can show a small trend.
+  const sc = (yy: number, mm: number) => { try { return buildMonth(i, yy, mm, false).score; } catch { return null; } };
+  let trend: MTrend[] = [];
+  if (deep) {
+    const m1 = m0 === 0 ? 11 : m0 - 1, y1 = m0 === 0 ? y - 1 : y, m2 = m1 === 0 ? 11 : m1 - 1, y2 = m1 === 0 ? y1 - 1 : y1;
+    trend = [{ l: MONTHS[m2].slice(0, 3), s: sc(y2, m2) }, { l: MONTHS[m1].slice(0, 3), s: sc(y1, m1) }, { l: MONTHS[m0].slice(0, 3), s: score }];
+    if (trend.filter((x) => x.s !== null).length < 2) trend = [];
+  }
+  const prevScore = trend.length === 3 ? trend[1].s : null;
+
   return {
     ym: ymKey(y, m0), label: MON_OF(y, m0), name, partial: c.partial, daysIn: c.daysIn, upto: c.upto, logged: c.logged, hasData, score, headline, story, daily: c.daily,
     stats: stats.slice(0, 3), sections, wins: wins.slice(0, 5), improve: improve.slice(0, 5), advice: advice.slice(0, 5), focus: focus.slice(0, 5),
+    prevScore, prevName: MONTHS[m0 === 0 ? 11 : m0 - 1], tiles, best, worst, weeks, cats, awards: awards.slice(0, 4), trend, money,
   };
 }
 

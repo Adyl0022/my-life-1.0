@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Alert } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Text } from '../components/Txt';
 import { Pressable } from '../components/Press';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,21 +12,96 @@ import { Rise, FillBar } from '../components/Anim';
 import { EqPills } from '../components/TabSlide';
 import { TOP } from '../lib/layout';
 import { useMonths, useMonthSeen } from '../lib/useMonth';
-import { MSum, MSec } from '../lib/monthSummary';
+import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend } from '../lib/monthSummary';
+import { monthPdf } from '../lib/monthPdf';
 
 const DIM = 'rgba(255,255,255,.72)';
-const Head = ({ t, c = '#fff' }: { t: string; c?: string }) => <Text style={{ color: c, fontSize: 15, fontWeight: '800', marginTop: 20, marginBottom: 9, marginHorizontal: 4 }}>{t}</Text>;
-const Bullets = ({ items, dot }: { items: string[]; dot: string }) => (
-  <Glass radius={22} style={{ paddingVertical: 12, paddingHorizontal: 15 }}>
-    {items.map((x, i) => (
-      <View key={i} style={{ flexDirection: 'row', gap: 10, marginTop: i ? 10 : 0 }}>
-        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: dot, marginTop: 6 }} />
-        <Text style={{ flex: 1, color: 'rgba(255,255,255,.92)', fontSize: 13, lineHeight: 19 }}>{x}</Text>
+const GOOD = '#7df0c6', BAD = '#ff8fab';
+const Head = ({ t, c = '#fff' }: { t: string; c?: string }) => <Text style={{ color: c, fontSize: 15, fontWeight: '800', marginTop: 24, marginBottom: 10, marginHorizontal: 4 }}>{t}</Text>;
+const Delta = ({ d, good }: { d?: number | null; good?: boolean }) => (d !== undefined && d !== null && d !== 0
+  ? <View style={{ alignSelf: 'flex-start', marginTop: 5, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 99, backgroundColor: good ? 'rgba(125,240,198,.16)' : 'rgba(255,143,171,.16)' }}><Text style={{ color: good ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + '%'}</Text></View> : null);
+// The score as a ring that fills up.
+const Ring = ({ score }: { score: number }) => {
+  const R = 44, C = 2 * Math.PI * R;
+  return (
+    <View style={{ width: 104, height: 104 }}>
+      <Svg width={104} height={104} viewBox="0 0 104 104">
+        <Defs><SvgGrad id="rg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8fe9e2" /><Stop offset="1" stopColor="#7c9cff" /></SvgGrad></Defs>
+        <Circle cx={52} cy={52} r={R} fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)" strokeWidth={9} />
+        <Circle cx={52} cy={52} r={R} fill="none" stroke="url(#rg)" strokeWidth={9} strokeLinecap="round" strokeDasharray={[(C * Math.max(0, Math.min(100, score))) / 100, C]} transform="rotate(-90 52 52)" />
+      </Svg>
+      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800', lineHeight: 36 }}>{score}</Text>
+        <Text style={{ color: DIM, fontSize: 10 }}>out of 100</Text>
       </View>
-    ))}
-  </Glass>
+    </View>
+  );
+};
+// One thin bar for every day of the month: tall = a busy day, a dot = nothing logged.
+const Strip = ({ daily }: { daily: number[] }) => (
+  <View>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 44, gap: 2.5, marginTop: 16 }}>
+      {daily.map((x, i) => x > 0 ? <View key={i} style={{ flex: 1, height: Math.max(5, x * 0.44), borderRadius: 2, backgroundColor: x === 45 ? 'rgba(255,196,107,.7)' : '#8fe9e2' }} /> : <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }} />)}
+    </View>
+  </View>
 );
-const Section = ({ s, i }: { s: MSec; i: number }) => (
+const Tile = ({ t }: { t: MTile }) => (
+  <View style={{ width: '48.5%', paddingVertical: 13, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+    <Text style={{ color: DIM, fontSize: 11, fontWeight: '600' }}>{t.l}</Text>
+    <Text style={{ color: '#fff', fontSize: 21, fontWeight: '800', marginTop: 4 }}>{t.v}{t.u ? <Text style={{ fontSize: 11, fontWeight: '600', color: DIM }}>{' ' + t.u}</Text> : null}</Text>
+    <Delta d={t.d} good={t.good} />
+  </View>
+);
+const Card = ({ children, style }: { children: React.ReactNode; style?: any }) => <Glass radius={24} style={{ paddingVertical: 15, paddingHorizontal: 16, ...style }}>{children}</Glass>;
+const Mini = ({ t }: { t: string }) => <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 }}>{t}</Text>;
+
+const Item = ({ x, c, ic }: { x: string; c: string; ic: string }) => (
+  <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 13, paddingHorizontal: 14, marginTop: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,.15)', alignItems: 'flex-start' }}>
+    <View style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '2e' }}>{ic === 'box' ? <View style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1.8, borderColor: c }} /> : <Text style={{ color: c, fontSize: 14, fontWeight: '800' }}>{ic}</Text>}</View>
+    <Text style={{ flex: 1, color: 'rgba(255,255,255,.92)', fontSize: 13, lineHeight: 19 }}>{x}</Text>
+  </View>
+);
+const Items = ({ items, c, ic }: { items: string[]; c: string; ic: string }) => <View style={{ marginTop: -9 }}>{items.map((x, i) => <Item key={i} x={x} c={c} ic={ic} />)}</View>;
+
+const DayCard = ({ title, d, c }: { title: string; d: MDayCard; c: string }) => (
+  <View style={{ flex: 1, padding: 13, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+    <Text style={{ color: c, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1 }}>{title}</Text>
+    <Text style={{ color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 5 }}>{d.d}</Text>
+    <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 4 }}>{d.line}</Text>
+  </View>
+);
+
+const Money = ({ m, cats, spent }: { m: NonNullable<MSum['money']>; cats: MCat[]; spent: number }) => {
+  const tot = m.spent + m.kept; const sp = tot > 0 ? Math.round((m.spent / tot) * 100) : 0;
+  return (
+    <View>
+      {m.income > 0 ? (
+        <View>
+          <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', marginTop: 12, gap: 2 }}>
+            <View style={{ flex: Math.max(1, sp), backgroundColor: BAD }} />{m.kept > 0 ? <View style={{ flex: Math.max(1, 100 - sp), backgroundColor: GOOD }} /> : null}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 14, marginTop: 7 }}>
+            <Text style={{ color: DIM, fontSize: 11 }}><Text style={{ color: BAD }}>● </Text>{m.over > 0 ? 'Spent more than income' : 'Spent ' + sp + '%'}</Text>
+            {m.kept > 0 ? <Text style={{ color: DIM, fontSize: 11 }}><Text style={{ color: GOOD }}>● </Text>Kept {100 - sp}%</Text> : null}
+          </View>
+        </View>
+      ) : null}
+      {cats.length ? (
+        <View style={{ marginTop: 14 }}>
+          <Mini t="WHERE THE MONEY WENT" />
+          {cats.map((c) => (
+            <View key={c.l} style={{ marginTop: 9 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5 }}>{c.l}</Text><Text style={{ color: DIM, fontSize: 12 }}>{c.v + ' · ' + c.p + '%'}</Text></View>
+              <View style={{ marginTop: 5 }}><FillBar p={c.p} color="#ffc46b" dep={c.l + c.p + spent} /></View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const Section = ({ s, i, sum }: { s: MSec; i: number; sum: MSum }) => (
   <Rise i={i}>
     <Glass radius={24} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -35,19 +111,76 @@ const Section = ({ s, i }: { s: MSec; i: number }) => (
         </View>
         {s.pct !== undefined ? <Text style={{ color: s.c, fontSize: 14, fontWeight: '800' }}>{s.pct}<Text style={{ fontSize: 11, color: DIM }}> / 100</Text></Text> : null}
       </View>
-      {s.pct !== undefined ? <View style={{ marginTop: 9 }}><FillBar p={s.pct} color={s.c} dep={s.title + s.pct} /></View> : null}
+      {s.pct !== undefined && s.k !== 'money' ? <View style={{ marginTop: 9 }}><FillBar p={s.pct} color={s.c} dep={s.title + s.pct} /></View> : null}
+      {s.k === 'money' && sum.money ? <Money m={sum.money} cats={sum.cats} spent={sum.money.spent} /> : null}
+      <View style={{ marginTop: s.k === 'money' ? 6 : 0 }}>
       {s.rows.map((r, k) => (
-        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 ? 8 : 0 }}>
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
           <Text style={{ flex: 1, color: DIM, fontSize: 12.5 }}>{r.l}</Text>
           <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{r.v}</Text>
-          {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? '#7df0c6' : '#ff8fab', fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : <View style={{ width: 0 }} />}
+          {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : <View style={{ minWidth: 50 }} />}
         </View>
       ))}
+      </View>
     </Glass>
   </Rise>
 );
 
+// Four weeks side by side: how busy you were with habits, and what you spent.
+const Weeks = ({ w, rm }: { w: MWeek[]; rm: boolean }) => {
+  const mx = Math.max(1, ...w.map((x) => x.spent));
+  return (
+    <View style={{ marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {w.map((x) => (
+          <View key={x.l} style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ height: 70, width: '100%', justifyContent: 'flex-end', alignItems: 'center' }}>
+              <View style={{ width: '70%', height: x.p >= 0 ? Math.max(6, x.p * 0.7) : 4, borderRadius: 6, backgroundColor: x.p >= 0 ? '#8fe9e2' : 'rgba(255,255,255,.14)' }} />
+            </View>
+            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800', marginTop: 5 }}>{x.p >= 0 ? x.p : '-'}</Text>
+            <Text style={{ color: DIM, fontSize: 10.5, marginTop: 1 }}>{x.l}</Text>
+          </View>
+        ))}
+      </View>
+      {rm && w.some((x) => x.spent > 0) ? (
+        <View style={{ marginTop: 12, flexDirection: 'row', gap: 10 }}>
+          {w.map((x) => (
+            <View key={x.l} style={{ flex: 1, alignItems: 'center' }}>
+              <View style={{ width: '100%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.1)' }}><View style={{ width: Math.round((x.spent / mx) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#ffc46b' }} /></View>
+              <Text style={{ color: DIM, fontSize: 10, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>{Math.round(x.spent).toLocaleString()}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Text style={{ color: DIM, fontSize: 10.5, marginTop: 8 }}>{rm ? 'Bars: habit score a week. Amounts below: what you spent.' : 'Bars: habit score a week.'}</Text>
+    </View>
+  );
+};
+
+// Score of the last three months as three bars.
+const Trend = ({ t }: { t: MTrend[] }) => (
+  <View style={{ flexDirection: 'row', gap: 12, marginTop: 10, alignItems: 'flex-end' }}>
+    {t.map((x, i) => (
+      <View key={x.l} style={{ flex: 1, alignItems: 'center' }}>
+        <Text style={{ color: i === 2 ? '#fff' : DIM, fontSize: 14, fontWeight: '800' }}>{x.s === null ? '-' : x.s}</Text>
+        <View style={{ width: '100%', height: 60, justifyContent: 'flex-end', marginTop: 4 }}>
+          <View style={{ height: x.s === null ? 4 : Math.max(6, x.s * 0.6), borderRadius: 8, backgroundColor: i === 2 ? '#8fe9e2' : 'rgba(143,233,226,.4)' }} />
+        </View>
+        <Text style={{ color: DIM, fontSize: 11, marginTop: 5 }}>{x.l}</Text>
+      </View>
+    ))}
+  </View>
+);
+
 function Body({ s }: { s: MSum }) {
+  const [busy, setBusy] = useState(false);
+  const hasMoney = !!s.money;
+  const grade = s.score === null ? '' : s.score >= 80 ? 'A strong month' : s.score >= 60 ? 'A steady, solid month' : 'A building month';
+  const share = async () => {
+    if (busy) return; setBusy(true);
+    try { const ok = await monthPdf(s); if (!ok) Alert.alert('Could not share', 'This phone cannot share files right now.'); } catch (e) { Alert.alert('Could not make the PDF', 'Please try again.'); }
+    setBusy(false);
+  };
   if (!s.hasData) {
     return (
       <Glass radius={26} style={{ marginTop: 16, padding: 20 }}>
@@ -57,52 +190,80 @@ function Body({ s }: { s: MSum }) {
     );
   }
   let n = 1;
+  const diff = s.score !== null && s.prevScore !== null ? s.score - s.prevScore : null;
   return (
     <>
       <Rise i={0}>
         <Glass radius={28} style={{ marginTop: 16, padding: 18 }}>
-          <LinearGradient colors={['rgba(124,156,255,.32)', 'rgba(183,148,255,.18)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-          <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>{s.label.toUpperCase()}{s.partial ? ' · SO FAR' : ''}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
-            {s.score !== null ? (
-              <View style={{ width: 74, height: 74, borderRadius: 37, borderWidth: 6, borderColor: 'rgba(143,233,226,.85)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)' }}>
-                <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', lineHeight: 30 }}>{s.score}</Text>
-              </View>
-            ) : null}
+          <LinearGradient colors={['rgba(124,156,255,.42)', 'rgba(183,148,255,.26)', 'rgba(94,231,223,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
+          <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5 }}>{s.label.toUpperCase()} · MONTHLY REPORT{s.partial ? ' · SO FAR' : ''}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
+            {s.score !== null ? <Ring score={s.score} /> : null}
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 25 }}>{s.headline}</Text>
-              <Text style={{ color: DIM, fontSize: 12, marginTop: 3 }}>{s.score !== null ? 'Life score out of 100' : 'Logged on ' + s.logged + ' of ' + s.upto + ' days'}</Text>
+              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', lineHeight: 24 }}>{grade || s.headline}</Text>
+              {diff !== null && diff !== 0 ? (
+                <View style={{ alignSelf: 'flex-start', marginTop: 7, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: diff > 0 ? 'rgba(125,240,198,.18)' : 'rgba(255,143,171,.18)' }}>
+                  <Text style={{ color: diff > 0 ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(diff > 0 ? '▲ ' : '▼ ') + Math.abs(diff) + (Math.abs(diff) === 1 ? ' point' : ' points') + ' vs ' + s.prevName}</Text>
+                </View>
+              ) : null}
             </View>
           </View>
-          <Text style={{ color: 'rgba(255,255,255,.92)', fontSize: 13.5, lineHeight: 21, marginTop: 14 }}>{s.story}</Text>
-          {s.stats.length ? (
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-              {s.stats.map((x) => (
-                <View key={x.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.22)', alignItems: 'center' }}>
-                  <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{x.v}</Text>
-                  <Text numberOfLines={1} style={{ color: DIM, fontSize: 10.5, marginTop: 2 }}>{x.l}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
+          <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 13, lineHeight: 20, marginTop: 14 }}>{s.story}</Text>
+          {s.daily.length ? <Strip daily={s.daily} /> : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>1</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>Daily activity · logged on {s.logged} of {s.upto} days</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>{s.upto}</Text></View>
         </Glass>
       </Rise>
 
-      {s.sections.map((x) => <Section key={x.k} s={x} i={n++} />)}
+      {s.tiles.length ? <Rise i={n++}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 14 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View></Rise> : null}
 
-      <Rise i={n++}><Head t="What went well" c="#7df0c6" /><Bullets items={s.wins} dot="#7df0c6" /></Rise>
-      <Rise i={n++}><Head t="What you can improve" c="#ffc46b" /><Bullets items={s.improve} dot="#ffc46b" /></Rise>
-      <Rise i={n++}><Head t="Tips and advice" c="#c3b0ff" /><Bullets items={s.advice} dot="#c3b0ff" /></Rise>
+      {s.trend.length || s.weeks.length > 1 ? (
+        <Rise i={n++}>
+          <Head t="How the month moved" />
+          {s.weeks.length > 1 ? <Card><Mini t="WEEK BY WEEK" /><Weeks w={s.weeks} rm={hasMoney} /></Card> : null}
+          {s.trend.length ? <Card style={{ marginTop: 12 }}><Mini t="LIFE SCORE, LAST 3 MONTHS" /><Trend t={s.trend} /></Card> : null}
+        </Rise>
+      ) : null}
+
+      {s.awards.length ? (
+        <Rise i={n++}>
+          <Head t="Highlights of the month" c="#ffd27a" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+            {s.awards.map((a) => (
+              <View key={a.t} style={{ width: '48.5%', padding: 13, borderRadius: 20, backgroundColor: 'rgba(255,210,122,.1)', borderWidth: 1, borderColor: 'rgba(255,210,122,.28)' }}>
+                <Text style={{ fontSize: 22 }}>{a.e}</Text>
+                <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', marginTop: 6 }}>{a.t}</Text>
+                <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2, lineHeight: 15 }}>{a.s}</Text>
+              </View>
+            ))}
+          </View>
+        </Rise>
+      ) : null}
+
+      <Head t="Details" />
+      {s.sections.map((x) => <Section key={x.k} s={x} i={n++} sum={s} />)}
+
+      {s.best || s.worst ? (
+        <Rise i={n++}>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+            {s.best ? <DayCard title="BEST DAY" d={s.best} c={GOOD} /> : null}
+            {s.worst ? <DayCard title="QUIETEST DAY" d={s.worst} c="#ffc46b" /> : null}
+          </View>
+        </Rise>
+      ) : null}
+
+      <Rise i={n++}><Head t="What went well" c={GOOD} /><Items items={s.wins} c={GOOD} ic="✓" /></Rise>
+      <Rise i={n++}><Head t="What you can improve" c="#ffc46b" /><Items items={s.improve} c="#ffc46b" ic="!" /></Rise>
+      <Rise i={n++}><Head t="Tips and advice" c="#c3b0ff" /><Items items={s.advice} c="#c3b0ff" ic="💡" /></Rise>
       <Rise i={n++}>
         <Head t={s.partial ? 'Goals for the rest of the month' : 'Goals for next month'} c="#8fe9e2" />
-        <Glass radius={22} style={{ paddingVertical: 12, paddingHorizontal: 15 }}>
-          {s.focus.map((x, i) => (
-            <View key={i} style={{ flexDirection: 'row', gap: 10, marginTop: i ? 10 : 0, alignItems: 'flex-start' }}>
-              <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.6, borderColor: '#8fe9e2', marginTop: 1 }} />
-              <Text style={{ flex: 1, color: 'rgba(255,255,255,.92)', fontSize: 13, lineHeight: 19 }}>{x}</Text>
-            </View>
-          ))}
-        </Glass>
+        <Items items={s.focus} c="#8fe9e2" ic="box" />
+      </Rise>
+      <Rise i={n++}>
+        <Pressable onPress={share} accessibilityLabel="Save the report as a PDF" style={({ pressed }) => ({ marginTop: 24, borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], opacity: busy ? 0.6 : 1 })}>
+          <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 13, alignItems: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{busy ? 'Making your PDF...' : 'Save report as PDF'}</Text>
+          </LinearGradient>
+        </Pressable>
       </Rise>
     </>
   );
