@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { PopCard } from '../../components/PopCard';
+import { PopCard, BackupIcon } from '../../components/PopCard';
 import { Glass } from '../../components/Glass';
 import { MemoriesCard } from '../../components/MemoriesCard';
 import { DashCardPicks } from '../../components/DashCardPicks';
@@ -211,7 +211,7 @@ export default function Settings() {
   const [sto, setSto] = useState<{ data: number; temp: number } | null>(null); const [stoMsg, setStoMsg] = useState('');
   React.useEffect(() => { if (tab === 2) storageInfo().then(setSto); }, [tab]);
   const [doneMsg, setDoneMsg] = useState('');
-  const [typed, setTyped] = useState(''); const [pwv, setPwv] = useState('');
+  const [typed, setTyped] = useState(''); const [pwv, setPwv] = useState(''); const [goErr, setGoErr] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState(''); const [p3, setP3] = useState(''); const [pwErr, setPwErr] = useState('');
   const [toast, setToast] = useState('');
   const { cfg: lk } = useLock();
@@ -219,7 +219,7 @@ export default function Settings() {
   const [bioAv, setBioAv] = useState(false);
   React.useEffect(() => { bioReady().then(setBioAv); }, []);
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2200); };
-  const close = () => { setDlg(''); setTyped(''); setPwv(''); setP1(''); setP2(''); setP3(''); setPwErr(''); };
+  const close = () => { setDlg(''); setTyped(''); setPwv(''); setGoErr(''); setP1(''); setP2(''); setP3(''); setPwErr(''); };
 
   const TOG: [string, string, string][] = [['ev', 'Event reminders', 'Before each Planner event'], ['md', 'Medicine reminders', 'At the time you set, and again an hour later'], ['qh', 'Quiet hours', 'Mute alerts from 12 am to 5 am']];
   const hid = useHidden();
@@ -437,9 +437,9 @@ export default function Settings() {
           </PopCard></Overlay>
         )}
         {dlg === 'restore' && (
-          <Overlay onClose={close}><PopCard tone="info" sym="⇅" pad={0} style={{ maxHeight: '88%' }}><ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20 }}>
-            <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Backup and restore</Text>
-            <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6 }}>Save a copy of your data as a file, or bring it back from a file you saved before. This is how you move to a new phone until accounts arrive.</Text>
+          <Overlay onClose={close}><PopCard tone="info" icon={<BackupIcon />} pad={0} style={{ maxHeight: '88%' }}><ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20, paddingTop: 0 }}>
+            <Text style={{ color: W, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>Backup and restore</Text>
+            <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6, textAlign: 'center' }}>Save a copy of your data as a file, or bring it back from a file you saved before. This is how you move to a new phone until accounts arrive.</Text>
             <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(124,156,255,.12)', borderWidth: 1, borderColor: 'rgba(124,156,255,.28)' }}>
               <Text style={{ color: '#b9c8ff', fontSize: 12.5, fontWeight: '800', marginBottom: 6 }}>How to back up and restore</Text>
               {['Open Export all my data, choose Backup (JSON) and tap Export. The backup file is created and shared from your phone.', 'Save that file somewhere safe, such as Google Drive or Files. This is the file you upload later.', 'On the new phone, open Backup and restore, tap Restore from a file and choose the same Backup (JSON) file.', 'Check what is in the backup, then tap Restore to bring your data back.'].map((t, n) => (
@@ -523,7 +523,9 @@ export default function Settings() {
             {isDel && (<><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 10, marginBottom: 6 }}>Enter your password</Text><Inp secureTextEntry value={pwv} onChangeText={setPwv} /></>)}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <Btn t="Cancel" onPress={close} />
-              {canGo ? <Btn t={isDel ? 'Delete forever' : 'Reset everything'} kind="danger" onPress={async () => {
+              <Btn t={isDel ? 'Delete forever' : 'Reset everything'} kind="danger" style={canGo ? undefined : { opacity: 0.55 }} onPress={async () => {
+                if (!canGo) { setGoErr(isDel ? (typed.trim().toUpperCase() !== 'DELETE' ? 'Type DELETE in the first box.' : 'Enter your password in the second box.') : 'Type RESET in the box first.'); return; }
+                setGoErr('');
                 Keyboard.dismiss(); if (busy) return; setBusy(true);
                 if (isDel) {
                   if (!(await checkPassword(pwv))) { setBusy(false); say('Wrong password, or no internet.'); return; }
@@ -535,8 +537,8 @@ export default function Settings() {
                 }
                 setBusy(false); close(); setDoneMsg(isDel ? 'Your account and all its data have been deleted.' : 'All your data has been erased. The app is now like new.'); setDlg('done');
               }} />
-                : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 12.5 }}>{isDel ? 'Fill both fields' : 'Type RESET'}</Text></View>}
             </View>
+            {goErr && !canGo ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8, textAlign: 'center' }}>{goErr}</Text> : null}
           </PopCard></Overlay>
         )}
         {toast ? <View pointerEvents="none" style={{ position: 'absolute', bottom: 110, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.75)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '600' }}>{toast}</Text></View> : null}

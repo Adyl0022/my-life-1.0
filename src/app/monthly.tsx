@@ -97,9 +97,27 @@ const Tile = ({ t }: { t: MTile }) => (
 const Card = ({ children, style }: { children: React.ReactNode; style?: any }) => <View style={{ marginTop: 14, paddingVertical: 14, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,.1)', ...style }}>{children}</View>;
 const Mini = ({ t }: { t: string }) => <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 }}>{t}</Text>;
 
+// The empty goal box slowly breathes: it grows a little and glows, then settles, so the goals feel alive.
+const BreathBox = ({ c }: { c: string }) => {
+  const a = React.useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const l = Animated.loop(Animated.sequence([
+      Animated.timing(a, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(a, { toValue: 0, duration: 1900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    l.start(); return () => l.stop();
+  }, [a]);
+  return (
+    <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 22, height: 22, borderRadius: 8, backgroundColor: c, opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0.0, 0.32] }), transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1.25] }) }] }} />
+      <Animated.View style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1.8, borderColor: c, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.12] }) }] }} />
+    </View>
+  );
+};
+
 const Item = ({ x, c, ic }: { x: string; c: string; ic: string }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 13, paddingHorizontal: 14, marginTop: 9, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,.15)', alignItems: 'flex-start' }}>
-    <View style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '2e' }}>{ic === 'box' ? <View style={{ width: 16, height: 16, borderRadius: 5, borderWidth: 1.8, borderColor: c }} /> : <Text style={{ color: c, fontSize: 14, fontWeight: '800' }}>{ic}</Text>}</View>
+    <View style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '2e' }}>{ic === 'box' ? <BreathBox c={c} /> : <Text style={{ color: c, fontSize: 14, fontWeight: '800' }}>{ic}</Text>}</View>
     <Text style={{ flex: 1, color: 'rgba(255,255,255,.92)', fontSize: 13, lineHeight: 19 }}>{x}</Text>
   </View>
 );
@@ -160,7 +178,7 @@ const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
         <View key={k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
           <Text style={{ flex: 1, color: DIM, fontSize: 12.5 }}>{r.l}</Text>
           <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{r.v}</Text>
-          {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : <View style={{ minWidth: 50 }} />}
+          {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : s.rows.some((x) => x.d !== undefined && x.d !== null && x.d !== 0) ? <View style={{ minWidth: 50 }} /> : null}
         </View>
       ))}
       </View>
@@ -241,7 +259,13 @@ function Body({ s }: { s: MSum }) {
       <Rise i={0}>
         <Glass radius={28} style={{ marginTop: 16, padding: 18 }}>
           <LinearGradient colors={['rgba(124,156,255,.42)', 'rgba(183,148,255,.26)', 'rgba(94,231,223,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-          <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5 }}>{s.label.toUpperCase()} · MONTHLY REPORT{s.partial ? ' · SO FAR' : ''}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View>
+              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.5 }}>MONTHLY REPORT</Text>
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{s.label}</Text>
+            </View>
+            {s.partial ? <View style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)' }}><Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800' }}>So far</Text></View> : null}
+          </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
             {s.score !== null ? <Ring score={s.score} /> : null}
             <View style={{ flex: 1 }}>
