@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, Alert } from 'react-native';
+import { View, ScrollView, Alert, Animated, Easing } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Text } from '../components/Txt';
 import { Pressable } from '../components/Press';
@@ -19,20 +19,47 @@ import { useName } from '../lib/store';
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
 const Head = ({ t, c = '#fff' }: { t: string; c?: string }) => <Text style={{ color: c, fontSize: 14, fontWeight: '800', marginTop: 18, marginBottom: 10, marginHorizontal: 4 }}>{t}</Text>;
-// Every part of the report is one box: a small coloured bar, the title and one line saying what it shows, then the part's cards inside.
-const Part = ({ t, sub, children }: { t: string; sub: string; children: React.ReactNode }) => (
-  <Glass radius={28} style={{ marginTop: 16, padding: 16 }}>
-    <View style={{ flexDirection: 'row', gap: 12 }}>
-      <LinearGradient colors={['#8fe9e2', '#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ width: 4, borderRadius: 3 }} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
-        <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
+// One slow colour cycle shared by every part: teal, blue, purple, pink, gold, and back to teal. Several gradient layers fade into each other, so it can use the native driver.
+const PAL: [string, string][] = [['#8fe9e2', '#7c9cff'], ['#7c9cff', '#b794ff'], ['#b794ff', '#ff8fab'], ['#ff8fab', '#ffc46b'], ['#ffc46b', '#8fe9e2']];
+const accT = new Animated.Value(0); let accUsers = 0; let accLoop: Animated.CompositeAnimation | null = null;
+function useAccent() {
+  useEffect(() => {
+    if (accUsers++ === 0) { accT.setValue(0); accLoop = Animated.loop(Animated.timing(accT, { toValue: PAL.length, duration: 20000, easing: Easing.linear, useNativeDriver: true })); accLoop.start(); }
+    return () => { if (--accUsers === 0 && accLoop) { accLoop.stop(); accLoop = null; } };
+  }, []);
+}
+const AccentFill = ({ vertical }: { vertical?: boolean }) => {
+  const N = PAL.length;
+  return (
+    <>
+      {PAL.map((c, k) => (
+        <Animated.View key={k} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: accT.interpolate(k === 0 ? { inputRange: [0, 1, N - 1, N], outputRange: [1, 0, 0, 1] } : { inputRange: [k - 1, k, k + 1], outputRange: [0, 1, 0] }) }}>
+          <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={vertical ? { x: 0, y: 1 } : { x: 1, y: 0 }} style={{ flex: 1 }} />
+        </Animated.View>
+      ))}
+    </>
+  );
+};
+// Every part of the report is one box: a colour-changing bar, the title and one line saying what it shows, a fading divider with a short bright tab, then the part's cards inside.
+const Part = ({ t, sub, children }: { t: string; sub: string; children: React.ReactNode }) => {
+  useAccent();
+  return (
+    <Glass radius={28} style={{ marginTop: 16, padding: 16 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ width: 5, borderRadius: 3, overflow: 'hidden' }}><AccentFill vertical /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
+          <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
+        </View>
       </View>
-    </View>
-    <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.16)', marginTop: 14, marginBottom: 6 }} />
-    {children}
-  </Glass>
-);
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16, marginBottom: 8 }}>
+        <View style={{ width: 44, height: 4, borderRadius: 2, overflow: 'hidden' }}><AccentFill /></View>
+        <LinearGradient colors={['rgba(255,255,255,.22)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, height: 1, marginLeft: 6 }} />
+      </View>
+      {children}
+    </Glass>
+  );
+};
 const Bar = ({ l, left, p, c, over }: { l: string; left: string; p: number; c: string; over?: boolean }) => (
   <View style={{ marginTop: 11 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, flex: 1 }} numberOfLines={1}>{l}</Text><Text style={{ color: over ? BAD : DIM, fontSize: 12 }}>{left}</Text></View>
