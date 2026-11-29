@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, ScrollView, Platform } from 'react-native';
+import { PopCard } from '../components/PopCard';
 import { Pressable } from '../components/Press';
 import * as Location from 'expo-location';
 import { Text } from '../components/Txt';
@@ -97,7 +98,7 @@ export default function Prayer() {
           </Glass>
           <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 18, marginHorizontal: 4 }}>Prayer times use official Malaysian (JAKIM) zones and are only accurate in Malaysia. In Auto mode your location finds the zone; only the coordinates are sent, and they are not saved to your account. Data comes through the public Waktu Solat API, which republishes e-solat JAKIM and is not affiliated with JAKIM. Alerts are saved here; phone notifications arrive with the phone build.</Text>
         </ScrollView>
-        {pick && <Sheet onClose={() => setPick(false)}><View style={{ padding: 14, maxHeight: '75%', borderRadius: 24, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>Location</Text><ScrollView><Pressable onPress={() => { pr.setMode({ ...pr.mode, auto: true }); setPick(false); }} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: pr.mode.auto ? '#7df0c6' : W, fontSize: 14, fontWeight: '800' }}>Automatic (use my location)</Text></Pressable>{ZONES.map((x) => <Pressable key={x.code} onPress={() => { pr.setMode({ auto: false, zone: x.code }); setPick(false); }} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: !pr.mode.auto && x.code === pr.mode.zone ? '#7df0c6' : W, fontSize: 14, fontWeight: !pr.mode.auto && x.code === pr.mode.zone ? '800' : '600' }}>{x.name}</Text></Pressable>)}</ScrollView></View></Sheet>}
+        {pick && <Sheet onClose={() => setPick(false)}><PopCard tone="info" sym="📍" style={{ maxHeight: '75%' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>Location</Text><ScrollView><Pressable onPress={() => { pr.setMode({ ...pr.mode, auto: true }); setPick(false); }} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: pr.mode.auto ? '#7df0c6' : W, fontSize: 14, fontWeight: '800' }}>Automatic (use my location)</Text></Pressable>{ZONES.map((x) => <Pressable key={x.code} onPress={() => { pr.setMode({ auto: false, zone: x.code }); setPick(false); }} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: !pr.mode.auto && x.code === pr.mode.zone ? '#7df0c6' : W, fontSize: 14, fontWeight: !pr.mode.auto && x.code === pr.mode.zone ? '800' : '600' }}>{x.name}</Text></Pressable>)}</ScrollView></PopCard></Sheet>}
       </SafeAreaView>
     </View>
   );

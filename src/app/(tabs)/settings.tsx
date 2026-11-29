@@ -137,11 +137,11 @@ function Float({ children }: { children: React.ReactNode }) {
 function Doc({ title, secs, onClose }: { title: string; secs: Sec[]; onClose: () => void }) {
   return (
     <Overlay onClose={onClose}>
-      <View style={{ maxHeight: '82%', padding: 18, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
+      <PopCard tone="info" sym="i" style={{ maxHeight: '82%' }}>
         <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 18 }}>{title}</Text>
         <ScrollView>{secs.map((s) => (<View key={s.h} style={{ marginBottom: 16 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{s.h}</Text><Text style={{ color: '#fff', fontSize: 13.5, lineHeight: 20, marginTop: 3 }}>{s.p}</Text></View>))}</ScrollView>
         <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Close" onPress={onClose} /></View>
-      </View>
+      </PopCard>
     </Overlay>
   );
 }
@@ -429,15 +429,15 @@ export default function Settings() {
         {dlg === 'copy' && <Doc title="Copyright and licence" secs={COPYRIGHT} onClose={close} />}
         {dlg === 'new' && <Doc title="What's new in 1.0.1" secs={WHATS_NEW} onClose={close} />}
         {dlg === 'done' && (
-          <Overlay onClose={() => { close(); router.replace('/' as any); }}><View style={{ padding: 22, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10, alignItems: 'center' }}>
+          <Overlay onClose={() => { close(); router.replace('/' as any); }}><PopCard tone="ok" badge={false} inner={{ alignItems: 'center' }}>
             <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: 'rgba(94,231,181,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#5ee7b5', fontSize: 28, fontWeight: '800' }}>✓</Text></View>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 12 }}>Done</Text>
             <Text style={{ color: DIM, fontSize: 13.5, lineHeight: 20, marginTop: 6, textAlign: 'center' }}>{doneMsg}</Text>
             <View style={{ flexDirection: 'row', marginTop: 16, alignSelf: 'stretch' }}><Btn t="Back to Home" kind="primary" onPress={() => { close(); router.replace('/' as any); }} /></View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'restore' && (
-          <Overlay onClose={close}><ScrollView style={{ flexGrow: 0, maxHeight: '88%' }} contentContainerStyle={{ padding: 20, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="⇅" pad={0} style={{ maxHeight: '88%' }}><ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 20 }}>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Backup and restore</Text>
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6 }}>Save a copy of your data as a file, or bring it back from a file you saved before. This is how you move to a new phone until accounts arrive.</Text>
             <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(124,156,255,.12)', borderWidth: 1, borderColor: 'rgba(124,156,255,.28)' }}>
@@ -464,10 +464,10 @@ export default function Settings() {
               }} /></View>
               <View style={{ flexDirection: 'row' }}><Btn t="Cancel" onPress={close} /></View>
             </View>
-          </ScrollView></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {dlg === 'confirm' && bk && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="⟲">
             <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Restore this backup?</Text>
             {bk.created ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 4 }}>Saved {bk.created}</Text> : null}
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 8 }}>This backup holds:</Text>
@@ -477,7 +477,7 @@ export default function Settings() {
               <Btn t="Cancel" onPress={close} />
               <Btn t="Restore" kind="primary" onPress={async () => { const np = await applyBackup(bk); setDoneMsg('Your backup has been restored: ' + bk.parts.join(', ') + '.' + (np > 0 ? ' ' + np + (np === 1 ? ' receipt photo' : ' receipt photos') + ' restored.' : '')); setBk(null); setDlg('done'); }} />
             </View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'howto' && <Doc title="How to use My Life 1.0" secs={HOWTO} onClose={close} />}
         {dlg === 'faq' && <Doc title="Help and FAQ" secs={FAQ} onClose={close} />}
@@ -486,23 +486,23 @@ export default function Settings() {
         {dlg === 'log' && <Doc title="Security activity log" secs={[{ h: 'Last 30 days', p: 'Sign-ins, password changes and device removals will be listed here once your account is connected.' }]} onClose={close} />}
 
         {dlg === 'out' && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="↪">
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Log out of My Life 1.0?</Text>
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 6 }}>Your data is backed up first. You will need your email and password to sign back in on this device.</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}><Btn t="Cancel" onPress={close} /><Btn t="Log out" kind="danger" onPress={async () => { await syncNow(); close(); await signOut(); }} /></View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'fb' && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="💬">
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Send feedback</Text>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Found a problem, or have an idea? Tell us. Your email is sent with it so we can reply.</Text>
             <View style={{ marginTop: 12 }}><Inp multiline value={fbText} onChangeText={(v: string) => { setFbText(v.slice(0, 1000)); setFbMsg(''); }} placeholder="Your message" style={{ minHeight: 110, textAlignVertical: 'top' }} /></View>
             {fbMsg ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{fbMsg}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Btn t="Cancel" onPress={close} /><Btn t={busy ? 'Sending…' : 'Send'} kind="primary" onPress={sendFb} /></View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {dlg === 'pw' && (
-          <Overlay onClose={close}><View style={{ padding: 20, borderRadius: 26, backgroundColor: '#1b2160', borderWidth: 1, borderColor: 'rgba(143,233,226,.32)', shadowColor: '#8fe9e2', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10 }}>
+          <Overlay onClose={close}><PopCard tone="info" sym="🔑">
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Change password</Text>
             <View style={{ gap: 8, marginTop: 12 }}>
               <Inp secureTextEntry placeholder="Current password" value={p1} onChangeText={setP1} />
@@ -511,7 +511,7 @@ export default function Settings() {
             </View>
             {pwErr ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{pwErr}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Btn t="Cancel" onPress={close} /><Btn t="Update" kind="primary" onPress={savePw} /></View>
-          </View></Overlay>
+          </PopCard></Overlay>
         )}
         {(dlg === 'reset' || dlg === 'delete') && (
           <Overlay onClose={close}><PopCard tone="danger">
