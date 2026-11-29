@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { photoSyncOn } from '../lib/sync';
 import { View, Platform, ScrollView, Image } from 'react-native';
 import { Pressable } from '../components/Press';
