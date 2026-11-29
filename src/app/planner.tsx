@@ -7,10 +7,10 @@ import { Text } from '../components/Txt';
 import { useTabSlide, EqPills } from '../components/TabSlide';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path, Rect } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { photoSyncOn } from '../lib/sync';
-import { W_EMPTY, progressOf, type WStore } from '../lib/watch';
+import { W_EMPTY, progressOf, statsOf, ymd, type WStore, type WItem } from '../lib/watch';
 import { WIcon } from '../components/WatchViews';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
@@ -167,6 +167,72 @@ const StoryCard = ({ score, chips, onPress }: { score: number | null; chips: { l
               <Text style={{ color: W, fontSize: 19, fontWeight: '800' }}>{score}</Text>
             </View>
           ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+          {chips.map((c) => (
+            <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{c.v}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </Pressable>
+  );
+};
+// The Watchlist card on the Today tab (owner only): same size as the Today Story card, with its own cinema look: wine and violet colours, film strip holes along the edges, light beams, a few sparkles and a soft light that sweeps across.
+const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: string; v: string }[]; onPress: () => void }) => {
+  const [w, setW] = useState(360);
+  const d1 = useRef(new Animated.Value(0)).current; const d2 = useRef(new Animated.Value(0)).current; const tw = useRef(new Animated.Value(0)).current; const sw = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const ease = Easing.inOut(Easing.sin);
+    const loop = (v: Animated.Value, dur: number) => Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: ease, useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: dur, easing: ease, useNativeDriver: true })]));
+    const a = [loop(d1, 9500), loop(d2, 12500), loop(tw, 2800)];
+    const sweep = Animated.loop(Animated.sequence([Animated.delay(3200), Animated.timing(sw, { toValue: 1, duration: 3000, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(sw, { toValue: 0, duration: 0, useNativeDriver: true })]));
+    a.forEach((x) => x.start()); sweep.start();
+    return () => { a.forEach((x) => x.stop()); sweep.stop(); };
+  }, []);
+  const R = 27, C = 2 * Math.PI * R; const pc = it && it.kind === 'tv' && it.eps ? Math.max(0.03, Math.min(1, it.episode / it.eps)) : 0;
+  const holes = Math.max(0, Math.floor((w - 16) / 18));
+  const sparks = [[0.58, 22, 3], [0.7, 44, 2], [0.82, 18, 2.5], [0.9, 50, 2], [0.5, 56, 2]];
+  const GOLD = '#ffc83d';
+  return (
+    <Pressable onPress={onPress} accessibilityLabel="Open Watchlist" style={{ marginTop: 12 }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: 'rgba(255,200,61,.42)', backgroundColor: '#3a0f3f', padding: 16 }}>
+        <LinearGradient colors={['#4a0f2e', '#3b1257', '#1d1a5c']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <AC pointerEvents="none" style={{ position: 'absolute', left: -50, top: -70, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,61,87,.24)', transform: [{ translateX: d1.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }) }, { translateY: d1.interpolate({ inputRange: [0, 1], outputRange: [0, 18] }) }] }} />
+        <AC pointerEvents="none" style={{ position: 'absolute', right: -60, bottom: -90, width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,200,61,.17)', transform: [{ translateX: d2.interpolate({ inputRange: [0, 1], outputRange: [0, -40] }) }, { translateY: d2.interpolate({ inputRange: [0, 1], outputRange: [0, -20] }) }] }} />
+        {[0.12, 0.42, 0.7].map((x, i) => (
+          <LinearGradient key={i} colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.07)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={{ position: 'absolute', top: -20, bottom: -20, left: w * x, width: 46 + i * 14, transform: [{ skewX: '-20deg' }] }} />
+        ))}
+        <Svg pointerEvents="none" width={w} height={10} style={{ position: 'absolute', left: 0, top: 2 }}>
+          {Array.from({ length: holes }).map((_, i) => <Rect key={i} x={10 + i * 18} y={2} width={10} height={6} rx={2.2} fill="rgba(255,255,255,.2)" />)}
+        </Svg>
+        <Svg pointerEvents="none" width={w} height={10} style={{ position: 'absolute', left: 0, bottom: 2 }}>
+          {Array.from({ length: holes }).map((_, i) => <Rect key={i} x={10 + i * 18} y={2} width={10} height={6} rx={2.2} fill="rgba(255,255,255,.2)" />)}
+        </Svg>
+        {sparks.map((st, i) => (
+          <AC key={i} pointerEvents="none" style={{ position: 'absolute', left: w * st[0], top: st[1], width: st[2] * 2, height: st[2] * 2, borderRadius: st[2], backgroundColor: GOLD, opacity: i % 2 ? tw.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.9] }) : tw.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0.15] }) }} />
+        ))}
+        <AC pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 130, transform: [{ translateX: sw.interpolate({ inputRange: [0, 1], outputRange: [-150, w + 20] }) }, { skewX: '-18deg' }] }}>
+          <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.15)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+        </AC>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={{ color: GOLD, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>{it ? 'CONTINUE WATCHING' : 'WATCHLIST'}</Text>
+            <Text numberOfLines={1} style={{ color: W, fontSize: 24, fontWeight: '800', marginTop: 4 }}>{it ? it.title : 'Your watchlist'}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.78)', fontSize: 13, fontWeight: '700', flexShrink: 1 }}>{it ? (progressOf(it) || 'Open your list') : 'Movies and series you follow'}</Text><Chevron dir="right" size={20} /></View>
+          </View>
+          {it && pc > 0 ? (
+            <View style={{ width: 70, height: 70, alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={70} height={70} viewBox="0 0 70 70" style={{ position: 'absolute' }}>
+                <Defs><SvgGrad id="wcr" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ff3d57" /><Stop offset="1" stopColor="#ffc83d" /></SvgGrad></Defs>
+                <Circle cx={35} cy={35} r={R} stroke="rgba(255,255,255,.16)" strokeWidth={6} fill="none" />
+                <Circle cx={35} cy={35} r={R} stroke="url(#wcr)" strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={C + ' ' + C} strokeDashoffset={C * (1 - pc)} rotation={-90} origin="35,35" />
+              </Svg>
+              <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>{'E' + it.episode}</Text>
+            </View>
+          ) : <WIcon kind={it ? it.kind : 'movie'} size={62} />}
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
           {chips.map((c) => (
@@ -1050,17 +1116,8 @@ export default function Planner() {
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
               {story ? <StoryCard score={score} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }]} /> : null}
               {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
-              {isToday && photoSyncOn() ? (() => { const wi = ((wst && wst.items) || []).filter((x) => x.status === 'watching').sort((a, b) => (a.updated < b.updated ? 1 : -1)); const w1 = wi[0]; return (
-                <Pressable onPress={() => router.push('/watchlist' as any)} accessibilityLabel="Open Watchlist" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 22, backgroundColor: '#0b0b10', borderWidth: 1, borderColor: 'rgba(255,61,87,.45)' }}>
-                    <WIcon kind="movie" size={42} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text>
-                      <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, marginTop: 2 }}>{w1 ? 'Continue: ' + w1.title + (progressOf(w1) ? ' · ' + progressOf(w1) : '') : 'Movies and series you follow'}</Text>
-                    </View>
-                    <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
-                  </View>
-                </Pressable>
+              {isToday && photoSyncOn() ? (() => { const wl = (wst && wst.items) || []; const w1 = wl.filter((x) => x.status === 'watching').sort((x, y) => (x.updated < y.updated ? 1 : -1))[0]; const ws = statsOf(wl, (wst && wst.history) || [], ymd()); return (
+                <WatchCard it={w1} onPress={() => router.push('/watchlist' as any)} chips={[{ l: 'Watching', v: String(wl.filter((x) => x.status === 'watching').length) }, { l: 'Want', v: String(wl.filter((x) => x.status === 'want').length) }, { l: 'Done', v: String(ws.done) }, { l: 'This month', v: String(ws.thisMonth) }]} />
               ); })() : null}
             </View>
           ) : tab === 'tasks' ? (
