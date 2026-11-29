@@ -365,7 +365,8 @@ export default function Planner() {
     const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : dl + ' days left';
     return (
       <Pressable onPress={() => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' })} accessibilityLabel={'Open ' + x.name}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: late ? 'rgba(255,107,129,.45)' : 'rgba(255,255,255,.12)', opacity: x.done ? 0.65 : 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.5)', borderWidth: 1, borderColor: late ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.2)', opacity: x.done ? 0.65 : 1 }}>
+          <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           <Pressable buzz onPress={() => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) })} hitSlop={8} accessibilityLabel={x.done ? 'Bring back event' : 'Mark event done'}>
             <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : '#8fe9e2', backgroundColor: x.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
           </Pressable>
@@ -624,7 +625,8 @@ export default function Planner() {
     const rp = x.repeat && x.repeat !== 'none' ? 'Repeats ' + RPT[x.repeat].toLowerCase().replace('every ', 'every ') : '';
     const sub = [od ? 'Due ' + dueText(x.due) : '', rp, x.auto && !dn ? autoProg(x.auto).t + ' · auto' : '', x.note].filter(Boolean).join(' · ');
     const body = (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.45)' : 'rgba(255,255,255,.12)' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.5)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.2)' }}>
+        <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
         <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setEdit(editOf(x))} accessibilityLabel={'Open ' + x.name}>
           <Text style={{ color: W, fontSize: 14.5, fontWeight: '700', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
