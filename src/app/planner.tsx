@@ -131,6 +131,21 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
     </View>
   );
 };
+// A box in Today Story: glass like the other chips, and a soft teal glow around it while it is selected (the same soft glow as the input boxes).
+const TileBox = ({ on, children }: { on: boolean; children: React.ReactNode }) => {
+  const g = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(g, { toValue: on ? 1 : 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [on]);
+  return (
+    <View>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: -6, bottom: -6, borderRadius: 22, backgroundColor: '#8fe9e2', opacity: g.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] }) }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -3, right: -3, top: -3, bottom: -3, borderRadius: 19, backgroundColor: '#8fe9e2', opacity: g.interpolate({ inputRange: [0, 1], outputRange: [0, 0.18] }) }} />
+      <Animated.View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: g.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.2)', 'rgba(143,233,226,.85)'] }), backgroundColor: 'rgba(40,52,112,.5)', padding: 12 }}>
+        <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        {children}
+      </Animated.View>
+    </View>
+  );
+};
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
 type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
@@ -160,7 +175,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                       const tap = !!x.items; const on = pick === x.t;
                       return (
                         <Pressable key={x.t} disabled={!tap} onPress={() => { if (on) setPick(null); else { setPick(x.t); setLast(x); } }} accessibilityLabel={tap ? 'Show ' + x.t : x.t} style={{ width: g[1].length === 3 ? '31%' : '48%', flexGrow: 1 }}>
-                          <View style={{ padding: 12, borderRadius: 16, backgroundColor: on ? 'rgba(143,233,226,.14)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.14)' }}>
+                          <TileBox on={on}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                               <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>{x.t.toUpperCase()}</Text>
                               {tap ? <Chevron open={on} size={18} /> : null}
@@ -168,14 +183,14 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                             <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 6 }}>{x.v}</Text>
                             <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
                             {x.r != null ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}><View style={{ width: Math.max(4, Math.round(Math.min(x.r, 1) * 100)) + '%', height: 5, borderRadius: 3, backgroundColor: x.c }} /></View> : null}
-                          </View>
+                          </TileBox>
                         </Pressable>
                       );
                     })}
                   </View>
                   {g[0] === 'YOUR PLAN' ? (
                     <Expand open={!!pick} swap={pick || ''}>
-                      <View style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)', gap: 2 }}>
+                      <View style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(40,52,112,.5)', borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', gap: 2 }}>
                         <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', marginBottom: 4 }}>{last ? last.t + ' · ' + (last.items || []).length : ''}</Text>
                         {last && (last.items || []).length ? (last.items || []).map((it) => (
                           <Pressable key={String(it.id)} onPress={() => onOpenTask(it.task)} accessibilityLabel={'Open ' + it.name}>
