@@ -110,6 +110,8 @@ const MOODS: Record<string, { k: string; g: [string, string]; a: string; b: stri
   prayer: { k: 'prayer', g: ['rgba(255,210,125,.42)', 'rgba(94,231,181,.26)'], a: '#ffd27d', b: 'rgba(255,210,125,.65)' },
   clear: { k: 'clear', g: ['rgba(52,211,153,.42)', 'rgba(45,212,191,.2)'], a: '#7df0a0', b: 'rgba(125,240,160,.55)' },
   night: { k: 'night', g: ['rgba(124,156,255,.44)', 'rgba(183,148,255,.3)'], a: '#b8c6ff', b: 'rgba(160,170,255,.6)' },
+  morning: { k: 'morning', g: ['rgba(255,176,128,.56)', 'rgba(255,121,176,.4)'], a: '#fff0dc', b: 'rgba(255,205,160,.7)' },
+  health: { k: 'health', g: ['rgba(56,189,248,.44)', 'rgba(129,140,248,.26)'], a: '#9edcff', b: 'rgba(125,211,252,.62)' },
 };
 const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: React.ReactNode }) => {
   const [prev, setPrev] = useState(mood); const [cur, setCur] = useState(mood);
@@ -686,7 +688,7 @@ export default function Planner() {
   }
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
   const soon = isToday && nextP && toNext <= 15;
-  const mood = soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : MOODS.normal;
+  const mood = soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
