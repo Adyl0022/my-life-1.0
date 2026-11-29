@@ -168,13 +168,13 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                       const tap = !!x.items; const on = pick === x.t;
                       return (
                         <Pressable key={x.t} disabled={!tap} onPress={() => { if (on) setPick(null); else { setPick(x.t); setLast(x); } }} accessibilityLabel={tap ? 'Show ' + x.t : x.t} style={{ width: g[1].length === 3 ? '31%' : '48%', flexGrow: 1 }}>
-                          <View style={{ padding: 12, borderRadius: 16, backgroundColor: on ? 'rgba(143,233,226,.14)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.14)' }}>
+                          <View style={{ flex: 1, padding: 12, borderRadius: 16, backgroundColor: on ? 'rgba(143,233,226,.14)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.14)' }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>{x.t.toUpperCase()}</Text>
+                              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.2 }}>{x.t.toUpperCase()}</Text>
                               {tap ? <Chevron open={on} size={18} /> : null}
                             </View>
-                            <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 6 }}>{x.v}</Text>
-                            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
+                            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 6 }}>{x.v}</Text>
+                            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
                             {x.r != null ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}><View style={{ width: Math.max(4, Math.round(Math.min(x.r, 1) * 100)) + '%', height: 5, borderRadius: 3, backgroundColor: x.c }} /></View> : null}
                           </View>
                         </Pressable>
