@@ -875,33 +875,44 @@ export default function Planner() {
                 ))}
               </Glass>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 12, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
-                <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 58, height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 7 }}>
-                  <LinearGradient colors={['rgba(255,255,255,.32)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 26, borderRadius: 17 }} />
-                  <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>{MON[+calSel.slice(5, 7) - 1]}</Text>
-                  <Text style={{ color: W, fontSize: 25, fontWeight: '900', marginTop: -2 }}>{+calSel.slice(8)}</Text>
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginTop: 14, padding: 16, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 58, height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)' }}>
+                    <LinearGradient colors={['rgba(255,255,255,.32)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 26, borderRadius: 17 }} />
+                    <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>{MON[+calSel.slice(5, 7) - 1]}</Text>
+                    <Text style={{ color: W, fontSize: 25, fontWeight: '900', marginTop: -2 }}>{+calSel.slice(8)}</Text>
+                  </LinearGradient>
+                  <View style={{ flex: 1 }}>
                     <Text style={{ color: '#c4b8ff', fontSize: 21, fontWeight: '900' }}>{DAYN[parseD(calSel).getDay()]}</Text>
-                    <View style={{ paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{dayDiff(calSel) === 0 ? 'Today' : dayDiff(calSel) === 1 ? 'Tomorrow' : dayDiff(calSel) === -1 ? 'Yesterday' : dayDiff(calSel) > 0 ? 'In ' + dayDiff(calSel) + ' days' : -dayDiff(calSel) + ' days ago'}</Text></View>
+                    <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, marginTop: 2 }}>{+calSel.slice(8) + ' ' + MONN[+calSel.slice(5, 7) - 1] + ' ' + calSel.slice(0, 4)}</Text>
                   </View>
-                  <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 13, marginTop: 3 }}>{+calSel.slice(8) + ' ' + MONN[+calSel.slice(5, 7) - 1] + ' ' + calSel.slice(0, 4)}</Text>
+                  <View style={{ paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{dayDiff(calSel) === 0 ? 'Today' : dayDiff(calSel) === 1 ? 'Tomorrow' : dayDiff(calSel) === -1 ? 'Yesterday' : dayDiff(calSel) > 0 ? 'In ' + dayDiff(calSel) + ' days' : -dayDiff(calSel) + ' days ago'}</Text></View>
                 </View>
-                <Pressable onPress={openAdd} accessibilityLabel="Add event" hitSlop={6}><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }}><Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg></LinearGradient></Pressable>
-              </View>
-              {holOn(calSel).map((e) => {
-                const added = d.events.some((y) => y.date === e.date && y.name === e.name); const pp = e.date.split('-');
-                return (
-                  <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
-                    <LinearGradient colors={['#ffb45e', '#ff7a5c']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 50, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 10, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 19, fontWeight: '900' }}>{pp[2]}</Text></LinearGradient>
-                    <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{regionCountry().name + ' public holiday' + (e.moon ? ' · may shift 1 day' : '')}</Text></View>
-                    <Pressable disabled={added} onPress={() => addHol(e)}><View style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{added ? 'Added' : '+ Add'}</Text></View></Pressable>
-                  </View>
-                );
-              })}
-              {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <EventRow key={x.id} x={x} />)}
-              {evOn(calSel).length === 0 ? <Pressable onPress={openAdd} accessibilityLabel="Add event on this day"><View style={{ paddingVertical: 18, borderRadius: 22, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', gap: 4 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 14, fontWeight: '800' }}>{holOn(calSel).length ? 'Nothing else planned' : 'A free day'}</Text><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Tap to add an event</Text></View></Pressable> : null}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+                  <View style={{ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 99, backgroundColor: 'rgba(142,168,255,.22)' }}><Text style={{ color: '#b8c6ff', fontSize: 12, fontWeight: '800' }}>{evOn(calSel).length + (evOn(calSel).length === 1 ? ' event' : ' events')}</Text></View>
+                  {holOn(calSel).length ? <View style={{ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 99, backgroundColor: 'rgba(255,210,125,.2)' }}><Text style={{ color: '#ffd27d', fontSize: 12, fontWeight: '800' }}>{holOn(calSel).length + (holOn(calSel).length === 1 ? ' public holiday' : ' public holidays')}</Text></View> : null}
+                </View>
+                {holOn(calSel).map((e) => {
+                  const added = d.events.some((y) => y.date === e.date && y.name === e.name);
+                  return (
+                    <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.2)', marginTop: 10 }}>
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffd24a' }} />
+                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{regionCountry().name + ' public holiday' + (e.moon ? ' · may shift 1 day' : '')}</Text></View>
+                      <Pressable disabled={added} onPress={() => addHol(e)}><View style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{added ? 'Added' : '+ Add'}</Text></View></Pressable>
+                    </View>
+                  );
+                })}
+                <View style={{ gap: 0 }}>
+                  {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <View key={x.id} style={{ marginTop: 10 }}><EventRow x={x} /></View>)}
+                </View>
+                {evOn(calSel).length === 0 ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, textAlign: 'center', marginTop: 14 }}>{holOn(calSel).length ? 'Nothing else planned on this day.' : 'A free day. Nothing planned yet.'}</Text> : null}
+                <Pressable buzz onPress={openAdd} accessibilityLabel="Add event on this day" style={{ marginTop: 12 }}>
+                  <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 50, borderRadius: 20, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
+                    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
+                    <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add event on this day</Text>
+                  </LinearGradient>
+                </Pressable>
+              </LinearGradient>
 
             </View>
           )}
