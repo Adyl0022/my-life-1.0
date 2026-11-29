@@ -4,7 +4,7 @@ import type { MSum, MSec } from './monthSummary';
 // "Your month" as a formal one-file PDF report, built on this phone from the same summary shown on screen:
 // cover page, contents, introduction, executive summary, findings, review of goals, conclusion, recommendations and a method note.
 const CSS = '.cover{height:250mm;display:flex;flex-direction:column;justify-content:space-between;page-break-after:always}'
-  + '.cv-top{position:relative;overflow:hidden;background:linear-gradient(120deg,#26337a,#4b3bb8 60%,#2a8fb0);color:#fff;border-radius:18px;padding:34px 30px}.cv-top small,.cv-top h1,.cv-top .p{position:relative}.cv-top small{letter-spacing:3px;font-size:11px;opacity:.85}.cv-top h1{margin:26px 0 6px;font-size:36px;letter-spacing:-.6px}.cv-top .p{font-size:19px;opacity:.95}'
+  + '.cv-top{position:relative;overflow:hidden;background:linear-gradient(120deg,#26337a,#4b3bb8 60%,#2a8fb0);color:#fff;border-radius:18px;padding:34px 30px}.cv-top small,.cv-top h1,.cv-top .p{position:relative}.cv-top small{letter-spacing:3px;font-size:11px;opacity:.85}.cv-top h1{margin:26px 0 6px;font-size:36px;letter-spacing:-.6px}.cv-top .p{font-size:19px;opacity:.95}.cv-top .gl{position:relative;width:64px;height:2px;background:#ecd49a;margin:16px 0 0;border-radius:2px}'
   + '.cv-score{display:flex;align-items:center;gap:22px;margin:34px 0}.cv-score .b{box-sizing:border-box;width:112px;height:112px;border-radius:56px;border:9px solid #4fc7bd;text-align:center;font-size:40px;font-weight:700;line-height:94px;color:#1b2140}.cv-score .t{font-size:18px;font-weight:700}.cv-score .t span{display:block;font-size:12px;font-weight:400;color:#667;margin-top:4px}'
   + '.meta{width:100%;border-collapse:collapse;font-size:12.5px}.meta td{padding:9px 0;border-bottom:1px solid #e3e6f5}.meta td:first-child{color:#667;width:38%}'
   + '.toc{page-break-after:always}.toc h1{font-size:22px;color:#26337a;margin:0 0 14px}.toc div{display:flex;gap:10px;padding:9px 0;border-bottom:1px dotted #c8cde6;font-size:13.5px}.toc b{width:34px;color:#4b3bb8}.toc .s{padding-left:34px;font-size:12px;color:#556}'
@@ -40,6 +40,24 @@ function coverArt(): string {
   const spark = [[560, 38], [470, 112], [390, 20], [585, 150]].map((q) => '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="2.4" fill="#fff3d0"/><path d="M' + (q[0] - 8) + ' ' + q[1] + 'H' + (q[0] + 8) + 'M' + q[0] + ' ' + (q[1] - 8) + 'V' + (q[1] + 8) + '" stroke="#fff3d0" stroke-width=".8"/>').join('');
   return '<svg viewBox="0 0 600 190" preserveAspectRatio="xMaxYMid slice" style="position:absolute;left:0;top:0;width:100%;height:100%"><defs><linearGradient id="cf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c3590" stop-opacity="1"/><stop offset=".4" stop-color="#3a3aa6" stop-opacity=".92"/><stop offset=".75" stop-color="#4b3bb8" stop-opacity="0"/></linearGradient></defs><path d="' + d + '" fill="none" stroke="#ecd49a" stroke-opacity=".55" stroke-width=".7"/><rect width="600" height="190" fill="url(#cf)"/>' + spark + '</svg>';
 }
+
+// Cover pattern option: "seigaiha", layered waves made of neat concentric arcs, fading out toward the text.
+function coverWaves(): string {
+  const R = 30, n = (x: number) => x.toFixed(1);
+  let g = '';
+  for (let r = 0; r < 14; r++) for (let k = -1; k < 11; k++) {
+    const cx = k * 2 * R + (r % 2 ? R : 0), cy = 10 + r * R * 0.5;
+    const op = Math.max(0, Math.min(1, (cx - 150) / 250)) * 0.6;
+    if (op <= 0.02) continue;
+    for (const f of [1, 0.74, 0.48, 0.22]) g += '<circle cx="' + n(cx) + '" cy="' + n(cy) + '" r="' + n(R * f) + '" fill="url(#cb)" stroke="#fff" stroke-width=".8" stroke-opacity="' + n(op) + '"/>';
+  }
+  return '<svg viewBox="0 0 600 190" preserveAspectRatio="xMaxYMid slice" style="position:absolute;left:0;top:0;width:100%;height:100%"><defs><linearGradient id="cb" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="190"><stop offset="0" stop-color="#26337a"/><stop offset=".6" stop-color="#4b3bb8"/><stop offset="1" stop-color="#2a8fb0"/></linearGradient></defs><rect width="600" height="190" fill="url(#cb)"/>' + g + '</svg>';
+}
+
+// Cover pattern, formal style: a few large soft circles in the top right corner and one thin gold line under the title.
+function coverFormal(): string {
+  return '<svg viewBox="0 0 600 190" preserveAspectRatio="xMaxYMid slice" style="position:absolute;left:0;top:0;width:100%;height:100%"><circle cx="560" cy="20" r="170" fill="#fff" fill-opacity=".07"/><circle cx="560" cy="20" r="118" fill="#fff" fill-opacity=".07"/><circle cx="560" cy="20" r="68" fill="#fff" fill-opacity=".08"/><circle cx="560" cy="20" r="170" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="1"/><circle cx="560" cy="20" r="118" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1"/></svg>';
+}
 const bar = (l: string, right: string, p: number, c: string) => '<div class="rw"><div class="rt"><span>' + esc(l) + '</span><b>' + esc(right) + '</b></div><div class="bar"><div style="width:' + Math.max(2, Math.min(100, p)) + '%;background:' + c + '"></div></div></div>';
 const items = (a: string[], c: string, ic: string) => a.map((x) => '<div class="li"><span class="k" style="background:' + c + '26;color:' + c + '">' + ic + '</span><span>' + esc(x) + '</span></div>').join('');
 const table = (x: MSec) => '<table><tbody>' + x.rows.map((r) => '<tr><td>' + esc(r.l) + '</td><td style="text-align:right"><b>' + esc(r.v) + '</b></td><td style="text-align:right;width:54px;color:' + (r.good ? G : R) + '">' + (r.d ? (r.d > 0 ? '+' : '') + r.d + '%' : '') + '</td></tr>').join('') + '</tbody></table>';
@@ -69,7 +87,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   const num = (t: string) => find.findIndex((x) => x.t === t) + 1;
 
   // ----- Cover and contents -----
-  let body = '<div class="cover"><div><div class="cv-top">' + coverArt() + '<small>MY LIFE 1.0</small><h1>Monthly Life Report</h1><div class="p">' + esc(MON[m0] + ' ' + y) + (s.partial ? ' · month so far' : '') + '</div></div>'
+  let body = '<div class="cover"><div><div class="cv-top">' + coverFormal() + '<small>MY LIFE 1.0</small><h1>Monthly Life Report</h1><div class="p">' + esc(MON[m0] + ' ' + y) + (s.partial ? ' · month so far' : '') + '</div><div class="gl"></div></div>'
     + (s.score !== null ? '<div class="cv-score"><div class="b">' + s.score + '</div><div class="t">' + esc(grade) + '<span>Overall life score, out of 100' + (diff !== null && diff !== 0 ? '. ' + (diff > 0 ? 'Up ' : 'Down ') + Math.abs(diff) + ' on ' + esc(s.prevName) + '.' : '.') + '</span></div></div>' : '<div style="height:30px"></div>')
     + '<table class="meta"><tbody><tr><td>Prepared for</td><td>' + esc(name || 'Personal report') + '</td></tr><tr><td>Reporting period</td><td>' + esc(period) + '</td></tr><tr><td>Areas covered</td><td>' + esc(list(areas)) + '</td></tr><tr><td>Days with entries</td><td>' + s.logged + ' of ' + s.upto + '</td></tr><tr><td>Date prepared</td><td>' + esc(made) + '</td></tr><tr><td>Status</td><td>' + (s.partial ? 'Interim report (the month is not finished)' : 'Final report') + '</td></tr></tbody></table></div>'
     + '<div class="m" style="font-size:10.5px">Prepared privately on the phone from the entries you made in My Life 1.0. Nothing was sent anywhere. Keep this file safe, it may contain personal details.</div></div>';
