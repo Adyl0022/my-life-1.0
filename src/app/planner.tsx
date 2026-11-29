@@ -730,7 +730,7 @@ export default function Planner() {
   const real = line.filter((x) => !x.sug);
   // What is shown: finished and passed things fold into one row, and a long list shows the next few things plus the nearest tip.
   const [doneOpen, setDoneOpen] = useState(false); const [moreOpen, setMoreOpen] = useState(false);
-  const headShow: TI[] = head.length >= 2 && !doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: head.length + (head.length === 1 ? ' item' : ' items') + ' finished or passed', sub: 'Tap to show them', ic: '✓', done: true, tap: () => setDoneOpen(true) }] : head;
+  const headShow: TI[] = head.length >= 2 && !doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: head.length + (head.length === 1 ? ' item' : ' items') + ' finished or passed', sub: 'Tap to show them', ic: '✓', done: true, tap: () => setDoneOpen(true) }] : head.length >= 2 && doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: 'Hide earlier items', sub: 'Tap to fold them away', ic: '↑', done: true, tap: () => setDoneOpen(false) }, ...head] : head;
   const body: TI[] = [...mid, ...tail];
   let bodyShow = body;
   if (body.length > 5 && !moreOpen) { const pend = body.filter((x) => !x.sug).slice(0, 4); const tp = body.filter((x) => x.sug).slice(0, 5 - pend.length); const keep = new Set([...pend, ...tp].map((x) => x.key)); bodyShow = body.filter((x) => keep.has(x.key)); }
