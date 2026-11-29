@@ -681,19 +681,6 @@ export default function Planner() {
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
               {story ? <Pressable onPress={() => showAlert('Today in one line', story, [{ text: 'Close', style: 'cancel' }])} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ fontSize: 18 }}>🌙</Text><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Today Story</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{story}</Text></View><Chevron dir="right" /></View></Pressable> : null}
               {undated > 0 ? <Pressable onPress={() => setTab('tasks')} style={{ marginTop: 10 }}><View style={{ padding: 13, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{undated + (undated === 1 ? ' task has' : ' tasks have') + ' no date yet'}</Text><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See them</Text><Chevron dir="right" size={24} color="#8fe9e2" /></View></View></Pressable> : null}
-              {coming.length ? (<>
-                <Sec t="Coming up" hint="payments and documents" c="#ffd27d" />
-                <Glass radius={22} style={{ padding: 6 }}>
-                  {coming.map((a, k) => (
-                    <Pressable key={a.key} onPress={() => router.push(a.go as any)} accessibilityLabel={a.name}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
-                        <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,179,107,.18)' }}><Text style={{ fontSize: 17 }}>{a.ic}</Text></View>
-                        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{a.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 1 }}>{a.sub}</Text></View>
-                        <Text style={{ color: '#ffd27d', fontSize: 12, fontWeight: '800' }}>{a.days === 1 ? 'Tomorrow' : 'In ' + a.days + ' days'}</Text>
-                      </View>
-                    </Pressable>
-                  ))}
-                </Glass></>) : null}
               {shown.filter((x) => !x.leaving)[0] ? (() => { const e = shown.filter((x) => !x.leaving)[0].e; const pp = e.date.split('-'); const added = d.events.some((y) => y.date === e.date && y.name === e.name); return (
                 <><Sec t="Next public holiday" hint="" c="#ffd27d" />
                 <Glass radius={22} style={{ padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
