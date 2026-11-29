@@ -62,7 +62,7 @@ export function StatsBg() {
   );
 }
 
-export function InsightsBg() {
+export function InsightsBg({ noStars }: { noStars?: boolean } = {}) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
       <Drift style={{ left: -110, top: 60 }} dx={22} dy={20} ms={8000}><Blob size={320} color="rgba(255,143,171,.26)" style={{ position: 'relative' }} /></Drift>
@@ -83,7 +83,7 @@ export function InsightsBg() {
           <Circle cx={14} cy={190} r={4} fill="#ffc46b" opacity={0.8} />
         </Svg>
       </Spin>
-      <Star x={10} y={12} s={2} i={0} /><Star x={44} y={6} s={1} i={3} /><Star x={90} y={34} s={2} i={5} c="#8fe9e2" /><Star x={18} y={48} s={1} i={2} /><Star x={78} y={60} s={1} i={4} c="#ff8fab" /><Star x={52} y={86} s={2} i={6} /><Star x={92} y={90} s={1} i={1} />
+      {noStars ? null : <><Star x={10} y={12} s={2} i={0} /><Star x={44} y={6} s={1} i={3} /><Star x={90} y={34} s={2} i={5} c="#8fe9e2" /><Star x={18} y={48} s={1} i={2} /><Star x={78} y={60} s={1} i={4} c="#ff8fab" /><Star x={52} y={86} s={2} i={6} /><Star x={92} y={90} s={1} i={1} /></>}
     </View>
   );
 }

@@ -19,15 +19,14 @@ import { useName } from '../lib/store';
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
 const Head = ({ t, c = '#fff' }: { t: string; c?: string }) => <Text style={{ color: c, fontSize: 14, fontWeight: '800', marginTop: 18, marginBottom: 10, marginHorizontal: 4 }}>{t}</Text>;
-// Each part of the report starts with a number, a title and one line saying what it shows.
-const PartHead = ({ n, t, sub }: { n: number; t: string; sub: string }) => (
-  <View style={{ marginTop: 34, marginBottom: 12, marginHorizontal: 2 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-      <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)' }}><Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>{n}</Text></View>
-      <Text style={{ flex: 1, color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
+// Each part of the report starts with a small coloured bar, a title and one line saying what it shows.
+const PartHead = ({ t, sub }: { n?: number; t: string; sub: string }) => (
+  <View style={{ marginTop: 30, marginBottom: 12, marginHorizontal: 2, flexDirection: 'row', gap: 12 }}>
+    <LinearGradient colors={['#8fe9e2', '#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ width: 4, borderRadius: 3 }} />
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
+      <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
     </View>
-    <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 6, marginLeft: 41 }}>{sub}</Text>
-    <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.12)', marginTop: 12 }} />
   </View>
 );
 const Bar = ({ l, left, p, c, over }: { l: string; left: string; p: number; c: string; over?: boolean }) => (
@@ -342,7 +341,7 @@ export default function Monthly() {
   return (
     <View style={{ flex: 1, backgroundColor: '#0a0f2c' }}>
       <LinearGradient colors={['#0a0f2c', '#1a1048', '#0c2b4d']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <InsightsBg />
+      <InsightsBg noStars />
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 70 }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
