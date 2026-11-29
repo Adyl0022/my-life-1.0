@@ -27,8 +27,8 @@ export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task
     {right}
     {onClose ? (
       <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close">
-        <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
-          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round"><Path d="M6 6l12 12M18 6L6 18" /></Svg>
+        <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.55)' }}>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#8fe9e2" strokeWidth={2.8} strokeLinecap="round"><Path d="M6 6l12 12M18 6L6 18" /></Svg>
         </View>
       </Pressable>
     ) : null}
