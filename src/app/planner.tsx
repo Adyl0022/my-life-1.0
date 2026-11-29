@@ -300,13 +300,13 @@ export default function Planner() {
 
   const editBox = (kind: 'event' | 'task') => (
     <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-      <SheetHead kind="edit" title={kind === 'event' ? 'Edit event' : 'Edit task'} right={kind === 'task' ? (
-        <Pressable buzz onPress={() => confirmDelete('this task', () => { setD({ ...d, tasks: d.tasks.filter((y) => y.id !== edit.id) }); setEdit(null); })} accessibilityLabel="Delete task">
+      <SheetHead kind="edit" title={kind === 'event' ? 'Edit event' : 'Edit task'} right={(
+        <Pressable buzz onPress={() => (kind === 'task' ? confirmDelete('this task', () => { setD({ ...d, tasks: d.tasks.filter((y) => y.id !== edit.id) }); setEdit(null); }) : confirmDelete('this event', () => { setD({ ...d, events: d.events.filter((y) => y.id !== edit.id) }); setEdit(null); }))} accessibilityLabel={kind === 'task' ? 'Delete task' : 'Delete event'}>
           <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,95,115,.18)', borderWidth: 1, borderColor: 'rgba(255,120,140,.5)' }}>
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#ff8fa3" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" /></Svg>
           </View>
         </Pressable>
-      ) : undefined} />
+      )} />
       <Lbl t={kind === 'event' ? 'Event name' : 'Remind me to'} />
       <GInp value={edit.name} onChangeText={(v: string) => setEdit({ ...edit, name: v })} placeholder={kind === 'event' ? 'Event name' : 'What needs doing?'} />
       <Lbl t="on" />
@@ -348,20 +348,25 @@ export default function Planner() {
 
   const EventRow = ({ x }: { x: Ev }) => {
     const p = x.date.split('-'); const okd = p.length === 3;
-    const late = !x.done && okd && x.date < today;
     const dl = okd ? Math.round((new Date(+p[0], +p[1] - 1, +p[2]).getTime() - new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)).getTime()) / 86400000) : null;
+    const late = !x.done && dl != null && dl < 0;
     const dc = dl == null ? null : dl < 0 ? '#ff6b81' : dl <= 7 ? '#ffd24a' : '#5ee7b5';
-    const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? 'Today' : dl === 1 ? '1 day left' : dl + ' days left';
+    const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : dl + ' days left';
     return (
-      <Pressable onPress={() => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) })}>
-        <Raise c={x.done ? '#7df0a0' : '#8ea8ff'} dim={x.done}>
-          <LinearGradient colors={x.done ? ['#2fae7a', '#5ee7b5'] : GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 48, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 10, fontWeight: '700' }}>{okd ? MON[+p[1] - 1] : 'NEW'}</Text><Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>{okd ? p[2] : '--'}</Text>
-          </LinearGradient>
-          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '700', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text><Text style={{ color: late ? '#ffb3c0' : 'rgba(255,255,255,.72)', fontSize: 11.5, marginTop: 4 }}>{x.remind === 'None' ? 'No reminder' : 'Reminder: ' + x.remind}</Text>{!x.done && dc ? <View style={{ alignSelf: 'flex-start', marginTop: 6, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999, backgroundColor: dc + '33', borderWidth: 1, borderColor: dc + '88' }}><Text style={{ color: dc, fontSize: 11.5, fontWeight: '800' }}>{dt}</Text></View> : null}</View>
-          <Ic t="✎" label="Edit" onPress={() => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Medium', date: x.date, remind: x.remind })} />
-          <Ic t="✕" label="Delete" onPress={() => confirmDelete('this event', () => { setD({ ...d, events: d.events.filter((y) => y.id !== x.id) }); setEdit(null); })} />
-        </Raise>
+      <Pressable onPress={() => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind })} accessibilityLabel={'Open ' + x.name}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: late ? 'rgba(255,107,129,.45)' : 'rgba(255,255,255,.12)', opacity: x.done ? 0.65 : 1 }}>
+          <Pressable buzz onPress={() => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) })} hitSlop={8} accessibilityLabel={x.done ? 'Bring back event' : 'Mark event done'}>
+            <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : '#8fe9e2', backgroundColor: x.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: W, fontSize: 15.5, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5, flexWrap: 'wrap' }}>
+              {!x.done && dc ? <View style={{ paddingVertical: 2, paddingHorizontal: 9, borderRadius: 999, backgroundColor: dc + '33', borderWidth: 1, borderColor: dc + '88' }}><Text style={{ color: dc, fontSize: 11, fontWeight: '800' }}>{dt}</Text></View> : null}
+              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5 }}>{x.done ? 'Done' : x.remind === 'None' ? 'No reminder' : 'Reminder ' + x.remind.toLowerCase()}</Text>
+            </View>
+          </View>
+          <Chevron dir="right" size={26} />
+        </View>
       </Pressable>
     );
   };
