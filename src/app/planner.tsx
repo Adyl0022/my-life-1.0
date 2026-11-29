@@ -150,10 +150,11 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
   const note = score == null ? 'Nothing logged yet today.' : score >= 80 ? 'You looked after your body and got things done.' : score >= 55 ? 'A good base. A little more tomorrow adds up.' : 'Rest counts too. Start small tomorrow.';
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: ins.top + 16, paddingBottom: ins.bottom + 16 }}>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,8,24,.72)', opacity: a }} />
+        <Pressable onPress={onClose} accessibilityLabel="Close Today Story" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
         <Animated.View style={{ width: '100%', maxWidth: 400, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [Dimensions.get('window').height * 0.45, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
-          <View onStartShouldSetResponder={() => true}>
+          <View>
             <PopCard tone="info" icon={<Text style={{ fontSize: 26 }}>🌙</Text>}>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center' }}>Today Story</Text>
               <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800', textAlign: 'center', marginTop: 6 }}>{head + (score != null ? ' · ' + score + ' of 100' : '')}</Text>
@@ -218,7 +219,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
             </PopCard>
           </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
