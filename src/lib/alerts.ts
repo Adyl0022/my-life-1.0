@@ -330,6 +330,23 @@ export async function syncCycleAlert(daysTo: number | null, on: boolean): Promis
   } catch (e) { /* ignore */ }
 }
 
+// Health Insights: one gentle reminder, at 6 pm today (or tomorrow when it is already late), only while a warning marked Important is showing. The text is plain so nothing private shows on a lock screen.
+export const hwTarget = () => { const at = new Date(); at.setHours(18, 0, 0, 0); if (at.getTime() <= Date.now() + 60000) at.setDate(at.getDate() + 1); return at; };
+export async function syncHealthAlert(on: boolean): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await cancelPrefix('hw-');
+    if (!on) return;
+    if (!(await setup())) return;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health', { name: 'Health Insights', importance: Notifications.AndroidImportance.DEFAULT, lightColor: '#ff8fab' });
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'hw-important',
+      content: { title: 'Health check from My Life 1.0', body: 'Open My Life 1.0 to see your health check.', sound: false },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: hwTarget(), channelId: 'health' } as any,
+    });
+  } catch (e) { /* ignore */ }
+}
+
 // A reminder set inside a note (Notes & Reminders). It rings at the exact time the person chose, so quiet hours and the Planner switch do not hold it back.
 export type NoteRem = { id: number; t: string; s: string; rm?: number; rd?: boolean; ra?: number[] };
 const AHEAD = (m: number) => (m >= 1440 ? (m / 1440 === 1 ? 'tomorrow' : 'in ' + m / 1440 + ' days') : m >= 60 ? 'in ' + (m / 60 === 1 ? '1 hour' : m / 60 + ' hours') : 'in ' + m + ' minutes');

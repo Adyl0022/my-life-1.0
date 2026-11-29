@@ -14,6 +14,8 @@ import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg,
 
 import { useRouter } from 'expo-router';
 import { healthWatch, type Sev } from '../lib/healthWatch';
+import { Toggle } from './Toggle';
+import { setup as notifSetup } from '../lib/adhan';
 import { confirmDelete } from '../lib/dialog';
 import { Inp } from './Ui';
 import { tryForm } from '../lib/num';
@@ -154,6 +156,13 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
           </View> : <Text style={{ color: T, fontSize: 11.5, fontWeight: '700', marginTop: 6 }}>Tap for what you can do</Text>}
         </Pressable>
       ); })}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Remind me about Important warnings</Text>
+          <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 3 }}>One gentle notification at 6 pm while a warning marked Important is showing. It only says "Health check from My Life 1.0".</Text>
+        </View>
+        <Toggle on={!!h.hwRem} label="Remind me about Important warnings" onPress={() => { const on = !h.hwRem; setH({ ...h, hwRem: on }); if (on) notifSetup().catch(() => {}); }} />
+      </View>
       <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>A guide from your own records, not a diagnosis or medical advice. Worked out on your phone. If you feel unwell, see a doctor.</Text>
     </Glass>
 

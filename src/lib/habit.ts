@@ -9,7 +9,7 @@ export const medRepeat = (m: { days?: number[] }) => { const d = m.days || []; i
 /** An experiment. `goal` is the person's own target for the 'own target' kinds, `notes` are their short notes, `rem` is the daily reminder, `ok` is set when they pressed OK (kept in History, with the day in `okAt`). */
 export type Exp = { id: string; tpl: string; start: string; goal?: number; notes?: { d: string; t: string }[]; rem?: boolean; ok?: boolean; okAt?: string };
 export type HeartRead = { id: string; d: string; at: string; bpm?: number; sys?: number; dia?: number };
-export type HData = { heart?: HeartRead[]; hrAuto?: boolean; hrDel?: string[]; cyOn?: boolean; cyRem?: boolean; px?: string[]; rlGoal?: number; rlRem?: string; rlBell?: boolean; meds?: Med[]; exps?: Exp[]; goal: number; days: Record<string, HDay>; kg?: { d: string; v: number }[]; cm?: number; goalKg?: number; age?: number; sex?: 'm' | 'f'; auto?: boolean };
+export type HData = { heart?: HeartRead[]; hrAuto?: boolean; hrDel?: string[]; cyOn?: boolean; cyRem?: boolean; hwRem?: boolean; px?: string[]; rlGoal?: number; rlRem?: string; rlBell?: boolean; meds?: Med[]; exps?: Exp[]; goal: number; days: Record<string, HDay>; kg?: { d: string; v: number }[]; cm?: number; goalKg?: number; age?: number; sex?: 'm' | 'f'; auto?: boolean };
 export const HEMPTY: HData = { goal: 8000, days: {}, kg: [] };
 export const hasAnyDay = (x: HDay) => x.steps > 0 || x.cups > 0 || x.sleep > 0 || x.mood >= 0 || (x.en ?? -1) >= 0;
 export const BLANK: HDay = { mood: -1, cups: 0, sleep: 0, steps: 0 };
