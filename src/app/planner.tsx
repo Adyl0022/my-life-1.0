@@ -47,18 +47,34 @@ const MONN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'A
 const parseD = (s: string) => { const p = (s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
 const fmtD = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const addDays = (s: string, n: number) => { const d = parseD(s); d.setDate(d.getDate() + n); return fmtD(d); };
-// "Call the bank tomorrow" becomes the task "Call the bank" due tomorrow. Words understood: today, tomorrow, a weekday name, and "!" at the end for High priority.
+// "Call the bank tomorrow at 3pm" becomes the task "Call the bank", due tomorrow at 3:00 PM. Understood: a time (3pm, 3:30 pm, 15:00), today, tomorrow, a weekday, "next week", "in 3 days", a date like 5 Dec, and "!" or "urgent" for Priority.
 const parseQuick = (text: string, today: string, fallbackDue: string) => {
-  let name = text.trim(); let due = ''; let prio = 'Normal';
-  const cut = (re: RegExp) => { const m = name.match(re); if (m) { name = name.replace(re, ' ').replace(/\s+/g, ' ').trim(); return true; } return false; };
-  if (/!\s*$/.test(name)) { prio = 'High'; name = name.replace(/!+\s*$/, '').trim(); }
-  if (cut(/\btomorrow\b/i)) due = addDays(today, 1);
-  else if (cut(/\btoday\b/i)) due = today;
+  let name = ' ' + text.trim() + ' '; let due = ''; let prio = 'Normal'; let time = '';
+  const cut = (re: RegExp) => { const m = name.match(re); if (m) { name = name.replace(re, ' ').replace(/\s+/g, ' '); return m; } return null; };
+  if (/!\s*$/.test(name.trim())) { prio = 'High'; name = name.trim().replace(/!+$/, '') + ' '; }
+  if (cut(/\b(high\s+priority|priority|urgent|important|penting)\b/i)) prio = 'High';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  let m = cut(/(?:\b(?:at|by|pada|pukul)\s+|@\s*)?\b(1[0-2]|0?[1-9])(?:[:.]([0-5]\d))?\s*([ap])\.?m\b\.?/i);
+  if (m) { let h = +m[1] % 12; if (m[3].toLowerCase() === 'p') h += 12; time = pad(h) + ':' + (m[2] || '00'); }
+  else if ((m = cut(/(?:\b(?:at|by|pada|pukul)\s+|@\s*)?\b([01]?\d|2[0-3]):([0-5]\d)\b/i))) time = pad(+m[1]) + ':' + m[2];
+  else if (cut(/\b(?:at\s+)?noon\b/i)) time = '12:00';
+  const MS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const t0 = parseD(today);
+  const place = (mo: number, d: number) => { const x = new Date(t0.getFullYear(), mo, d); if (fmtD(x) < today) x.setFullYear(x.getFullYear() + 1); return fmtD(x); };
+  if (cut(/\b(tomorrow|esok)\b/i)) due = addDays(today, 1);
+  else if (cut(/\blusa\b/i)) due = addDays(today, 2);
+  else if (cut(/\b(today|hari ini)\b/i)) due = today;
+  else if ((m = cut(/\bin\s+(\d{1,2})\s+days?\b/i))) due = addDays(today, +m[1]);
+  else if (cut(/\bnext\s+week\b/i)) due = addDays(today, 7);
+  else if ((m = cut(/\b(\d{4})-(\d{2})-(\d{2})\b/))) due = m[1] + '-' + m[2] + '-' + m[3];
+  else if ((m = cut(new RegExp('\\b(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(' + MS.join('|') + ')[a-z]*\\b', 'i')))) due = place(MS.indexOf(m[2].toLowerCase()), +m[1]);
+  else if ((m = cut(new RegExp('\\b(?:on\\s+)?(' + MS.join('|') + ')[a-z]*\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b', 'i')))) due = place(MS.indexOf(m[1].toLowerCase()), +m[2]);
   else {
-    for (let i = 0; i < 7; i++) { const w = DAYN[i].toLowerCase(); if (new RegExp('\\b' + w + '\\b', 'i').test(name)) { cut(new RegExp('\\b(on\\s+)?' + w + '\\b', 'i')); const t = parseD(today); let diff = (i - t.getDay() + 7) % 7; if (diff === 0) diff = 7; due = addDays(today, diff); break; }
+    for (let i = 0; i < 7; i++) { const w = DAYN[i].toLowerCase(); if (new RegExp('\\b' + w + '\\b', 'i').test(name)) { cut(new RegExp('\\b(?:on\\s+)?(?:next\\s+)?' + w + '\\b', 'i')); let diff = (i - t0.getDay() + 7) % 7; if (diff === 0) diff = 7; due = addDays(today, diff); break; }
     }
   }
-  return { name: name.replace(/\b(on|by)\s*$/i, '').trim(), due: due || fallbackDue, prio };
+  const clean = name.replace(/\s+/g, ' ').trim().replace(/\b(on|by|at|for|pada)$/i, '').trim();
+  return { name: clean, due: due || (time ? today : fallbackDue), prio, time };
 };
 const AC = Animated.createAnimatedComponent(View);
 const RPT: any = { none: 'Never', day: 'Every day', week: 'Every week', month: 'Every month' };
@@ -169,11 +185,11 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                       return (
                         <Pressable key={x.t} disabled={!tap} onPress={() => { if (on) setPick(null); else { setPick(x.t); setLast(x); } }} accessibilityLabel={tap ? 'Show ' + x.t : x.t} style={{ width: g[1].length === 3 ? '31%' : '48%', flexGrow: 1 }}>
                           <View style={{ flex: 1, padding: 12, borderRadius: 16, backgroundColor: on ? 'rgba(143,233,226,.14)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.7)' : 'rgba(255,255,255,.14)' }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.2 }}>{x.t.toUpperCase()}</Text>
+                            <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>{x.t.toUpperCase()}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ flex: 1, color: W, fontSize: 18, fontWeight: '800' }}>{x.v}</Text>
                               {tap ? <Chevron open={on} size={18} /> : null}
                             </View>
-                            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 6 }}>{x.v}</Text>
                             <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text>
                             {x.r != null ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}><View style={{ width: Math.max(4, Math.round(Math.min(x.r, 1) * 100)) + '%', height: 5, borderRadius: 3, backgroundColor: x.c }} /></View> : null}
                           </View>
@@ -401,8 +417,8 @@ export default function Planner() {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
     if (!r.name) return;
-    setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
-    setQa(''); say(r.due ? 'Task added for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : 'Task added');
+    setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
+    setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : ''));
   };
   const saveAdd = () => {
     const name = (add.name || '').trim(); if (!name) return;
@@ -753,8 +769,8 @@ export default function Planner() {
   const lateTk = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today);
   const itm = (x: Tk): SItem => ({ id: x.id, name: x.name, done: x.status === 'done', sub: x.status === 'done' ? 'Done' : x.due && x.due < today ? 'Due ' + dueText(x.due) : x.time ? time12(x.time) : '', task: x });
   const storyPlan: STile[] = [
-    { t: 'Tasks', v: planned ? dayDone + ' of ' + planned : 'None planned', sub: planned ? (dayDone === planned ? 'All done' : planned - dayDone + ' left') : 'A free day', r: planned ? dayDone / planned : null, c: '#8ea8ff', items: dayTk.map(itm) },
-    { t: 'Priority', v: prTk.length ? prDone + ' of ' + prTk.length : 'None today', sub: prTk.length ? (prDone === prTk.length ? 'All done' : prTk.length - prDone + ' left') : 'No priority tasks', r: prTk.length ? prDone / prTk.length : null, c: '#ff8a6b', items: prTk.map(itm) },
+    { t: 'Tasks', v: planned ? dayDone + ' of ' + planned : 'Nothing', sub: planned ? (dayDone === planned ? 'All done' : planned - dayDone + ' left') : 'A free day', r: planned ? dayDone / planned : null, c: '#8ea8ff', items: dayTk.map(itm) },
+    { t: 'Priority', v: prTk.length ? prDone + ' of ' + prTk.length : 'None', sub: prTk.length ? (prDone === prTk.length ? 'All done' : prTk.length - prDone + ' left') : 'No priority tasks', r: prTk.length ? prDone / prTk.length : null, c: '#ff8a6b', items: prTk.map(itm) },
     { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d', items: dayLeft.map(itm) },
     { t: 'Late', v: lateN ? String(lateN) : 'Nothing', sub: lateN ? (lateN === 1 ? 'task past its date' : 'tasks past their date') : 'Nothing is late', r: null, c: '#ff6b81', items: lateTk.map(itm) },
   ];
@@ -804,7 +820,7 @@ export default function Planner() {
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
       <GlowField focused={qf} radius={999} soft>
-        <TextInput ref={qref} value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow"'} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
+        <TextInput ref={qref} value={qa} onChangeText={setQa} onFocus={() => setQf(true)} onBlur={() => setQf(false)} onSubmitEditing={quickAdd} returnKeyType="done" blurOnSubmit={false} placeholder={'Quick add, for example "Call the bank tomorrow 3pm"'} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel="Quick add" style={{ flex: 1, color: '#fff', fontSize: 14, paddingVertical: 12, paddingHorizontal: 4, outlineStyle: 'none' } as any} />
         {qa.trim() ? (
           <Pressable buzz onPress={quickAdd} accessibilityLabel="Add" hitSlop={6}>
             <LinearGradient colors={['#5eead4', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 32, paddingHorizontal: 14, borderRadius: 16, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5 }}>
