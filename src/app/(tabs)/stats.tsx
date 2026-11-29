@@ -348,6 +348,16 @@ export default function Stats() {
                     )) : <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{both < 10
                       ? 'Nothing clear yet. You rated your energy on ' + en30 + (en30 === 1 ? ' day' : ' days') + ', but only ' + both + (both === 1 ? ' day also has' : ' days also have') + ' sleep, water or steps on the same day. This card needs 10 such days.'
                       : 'Nothing clear yet. ' + both + ' days were compared, and your energy looked about the same on days with more sleep, steps or water. A pattern shows here once the difference is clear.'}</Text>}
+                    {!pats.length && both >= 10 && fp.flat.filter((x) => x.id.endsWith('-energy')).length ? (
+                      <View style={{ marginTop: 10, gap: 8 }}>
+                        {fp.flat.filter((x) => x.id.endsWith('-energy')).slice(0, 3).map((x) => (
+                          <View key={x.id} style={{ padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.5 }}>{(x.title === 'sleep' ? 'SLEEP' : x.title === 'steps' ? 'STEPS' : 'WATER') + ' AND YOUR ENERGY'}</Text>
+                            <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12, lineHeight: 17, marginTop: 3 }}>{x.detail}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
                     <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 10, lineHeight: 16 }}>Only the energy you rated yourself is counted, never the estimate. It shows what went together on your days, not what caused it.</Text>
                   </Glass>
                   </Rise>
