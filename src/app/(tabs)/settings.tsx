@@ -495,16 +495,16 @@ export default function Settings() {
           </PopCard></Overlay>
         )}
         {dlg === 'fb' && (
-          <Overlay onClose={close}><PopCard tone="info" sym="💬">
+          <Overlay onClose={close}><PopCard tone="info" sym="💬" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Send feedback</Text>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Found a problem, or have an idea? Tell us. Your email is sent with it so we can reply.</Text>
             <View style={{ marginTop: 12 }}><Inp multiline value={fbText} onChangeText={(v: string) => { setFbText(v.slice(0, 1000)); setFbMsg(''); }} placeholder="Your message" style={{ minHeight: 110, textAlignVertical: 'top' }} /></View>
             {fbMsg ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{fbMsg}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Btn t="Cancel" onPress={close} /><Btn t={busy ? 'Sending…' : 'Send'} kind="primary" onPress={sendFb} /></View>
-          </PopCard></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {dlg === 'pw' && (
-          <Overlay onClose={close}><PopCard tone="info" sym="🔑">
+          <Overlay onClose={close}><PopCard tone="info" sym="🔑" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Change password</Text>
             <View style={{ gap: 8, marginTop: 12 }}>
               <Inp secureTextEntry placeholder="Current password" value={p1} onChangeText={setP1} />
@@ -513,10 +513,10 @@ export default function Settings() {
             </View>
             {pwErr ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{pwErr}</Text> : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Btn t="Cancel" onPress={close} /><Btn t="Update" kind="primary" onPress={savePw} /></View>
-          </PopCard></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {(dlg === 'reset' || dlg === 'delete') && (
-          <Overlay onClose={close}><PopCard tone="danger">
+          <Overlay onClose={close}><PopCard tone="danger" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{isDel ? 'Delete your account?' : 'Reset all your data?'}</Text>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 19, marginTop: 8, textAlign: 'center' }}>{isDel ? 'This permanently deletes your account and everything in it: planner, notes, finance, records and habits, on all your devices. This cannot be undone. Export your data first if you want a copy.' : 'This erases ALL your data: planner, notes, finance, records and habits. Your account and login stay, and the saved copy online is erased too. This cannot be undone. Export your data first if you want a copy.'}</Text>
             {isDel && fam ? <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,213,147,.12)', borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}><Text style={{ color: '#ffe0ad', fontSize: 12.5, lineHeight: 18 }}>{fam.role === 'owner' ? 'You are the owner of the family "' + fam.name + '" (' + fam.n + (fam.n === 1 ? ' member' : ' members') + '). Deleting your account also deletes that family for everyone: its members, tasks, activities and shopping list. To keep the family, close this and make another member the owner first (Daily Planner, Family, Members).' : 'You are in the family "' + fam.name + '". Deleting your account also removes you from it.'}</Text></View> : null}
@@ -541,7 +541,7 @@ export default function Settings() {
               }} />
             </View>
             {goErr && !canGo ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8, textAlign: 'center' }}>{goErr}</Text> : null}
-          </PopCard></Overlay>
+          </ScrollView></PopCard></Overlay>
         )}
         {toast ? <View pointerEvents="none" style={{ position: 'absolute', bottom: 110, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.75)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '600' }}>{toast}</Text></View> : null}
       </SafeAreaView>
