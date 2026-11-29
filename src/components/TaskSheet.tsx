@@ -35,7 +35,7 @@ export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task
   </View>
 );
 
-export const Lbl = ({ t }: { t: string }) => <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>{t}</Text>;
+export const Lbl = ({ t }: { t: string }) => <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>;
 
 // A text box with the same glow and shine as the search boxes.
 export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number }) => {
@@ -60,27 +60,25 @@ export const Field = ({ t, onPress, teal, open, label }: { t: string; onPress: (
 // Priority: on or off, with a switch that slides.
 export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }) => {
   const a = useRef(new Animated.Value(on ? 1 : 0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 340, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: false }).start(); }, [on, a]);
-  const fill = { position: 'absolute' as const, left: 0, right: 0, top: 0, bottom: 0 };
+  const [w, setW] = useState(300);
+  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 520, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: false }).start(); }, [on, a]);
   return (
     <Pressable buzz onPress={onPress} accessibilityLabel={on ? 'Priority on' : 'Priority off'}>
-      <View style={{ height: 46 }}>
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -5, right: -5, top: -5, bottom: -5, borderRadius: 20, backgroundColor: '#ff6b81', opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 0.16] }) }} />
-        <Animated.View style={{ height: 46, borderRadius: 15, borderWidth: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.1)', borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,170,140,.95)'] }) }}>
-          <Animated.View pointerEvents="none" style={[fill, { opacity: a }]}>
-            <LinearGradient colors={['#ff5f7e', '#ff8a6b', '#ffb36b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
-          </Animated.View>
-          <View style={{ flex: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <View style={{ height: 22, justifyContent: 'center' }}>
-              <Animated.Text style={{ position: 'absolute', color: W, fontSize: 15, fontWeight: '800', opacity: a.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }) }] }}>Off</Animated.Text>
-              <Animated.Text style={{ color: W, fontSize: 15, fontWeight: '800', opacity: a.interpolate({ inputRange: [0.5, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>On</Animated.Text>
-            </View>
-            <Animated.View style={{ width: 50, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.26)', 'rgba(120,20,40,.32)'] }) }}>
-              <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }, { scaleX: a.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.22, 1] }) }] }} />
-            </Animated.View>
-          </View>
+      <Animated.View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 46, borderRadius: 15, borderWidth: 1, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.1)', borderColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.16)', 'rgba(255,170,140,.95)'] }) }}>
+        {/* The warm colour glides in from the left, soft at its leading edge, and stays inside the box. */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: w * 1.4, transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [-w * 1.4, 0] }) }] }}>
+          <LinearGradient colors={['#ff5f7e', '#ff8a6b', '#ffb36b', 'rgba(255,179,107,0)']} locations={[0, 0.4, 0.72, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
         </Animated.View>
-      </View>
+        <View style={{ flex: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View style={{ width: 44, height: 22, justifyContent: 'center' }}>
+            <Animated.Text numberOfLines={1} style={{ position: 'absolute', left: 0, width: 44, color: W, fontSize: 15, fontWeight: '800', opacity: a.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: 'clamp' }) }}>Off</Animated.Text>
+            <Animated.Text numberOfLines={1} style={{ position: 'absolute', left: 0, width: 44, color: W, fontSize: 15, fontWeight: '800', opacity: a.interpolate({ inputRange: [0.35, 0.8], outputRange: [0, 1], extrapolate: 'clamp' }) }}>On</Animated.Text>
+          </View>
+          <Animated.View style={{ width: 50, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: a.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,.26)', 'rgba(120,20,40,.32)'] }) }}>
+            <Animated.View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', transform: [{ translateX: a.interpolate({ inputRange: [0, 1], outputRange: [3, 25] }) }, { scaleX: a.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.22, 1] }) }] }} />
+          </Animated.View>
+        </View>
+      </Animated.View>
     </Pressable>
   );
 };

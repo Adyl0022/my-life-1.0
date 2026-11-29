@@ -131,6 +131,16 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
     </View>
   );
 };
+// Opens and closes downwards: the height and the fade are driven by one smooth animation.
+const Expand = ({ open, children }: { open: boolean; children: React.ReactNode }) => {
+  const a = useRef(new Animated.Value(open ? 1 : 0)).current; const [h, setH] = useState(0);
+  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: 420, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: false }).start(); }, [open, a]);
+  return (
+    <Animated.View style={{ height: a.interpolate({ inputRange: [0, 1], outputRange: [0, h] }), opacity: a.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 0.6, 1] }), overflow: 'hidden' }}>
+      <View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, top: 0 }}>{children}</View>
+    </Animated.View>
+  );
+};
 // One stop on the day line. The "now" stop pulses softly.
 const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) => {
   const p = useRef(new Animated.Value(0)).current;
@@ -688,7 +698,7 @@ export default function Planner() {
                     </View>
                     <DayRing body={bodyPct} work={workPct} score={score} onPress={() => setWhy(!why)} />
                   </View>
-                  {why ? (
+                  <Expand open={why}>
                     <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)', gap: 5 }}>
                       <Text style={{ color: '#2dd4bf', fontSize: 12.5, fontWeight: '800' }}>● Body</Text>
                       {bodyPct == null ? <Text style={{ color: W, fontSize: 12.5, marginLeft: 14 }}>Nothing logged yet today</Text> : (
@@ -702,7 +712,7 @@ export default function Planner() {
                       <Text style={{ color: W, fontSize: 12.5, marginLeft: 14 }}>{planned ? dayDone + ' of ' + planned + ' done' : 'No tasks planned today'}</Text>
                       <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{whyTxt}</Text>
                     </View>
-                  ) : null}
+                  </Expand>
                 </RightNow>
               ) : null}
               <View style={{ marginTop: 22, flexDirection: 'row', gap: 6 }}>
