@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Platform, ScrollView, Image, Modal, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KbScroll } from '../components/KbScroll';
@@ -17,6 +17,7 @@ import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError,
 import { HistoryView, StatsView, WIcon } from '../components/WatchViews';
 import { WatchPicker } from '../components/WatchPicker';
 import { SearchField } from '../components/Shine';
+import { searchTmdb, seasonsOf, posterOf, type TmdbHit } from '../lib/tmdb';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
 const BG = '#07070b', CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d';
@@ -54,12 +55,12 @@ function Frame({ title, sub, onClose, children }: { title: string; sub: string; 
 }
 
 // A poster: your own picture if you added one, otherwise a deep colour card with the first letters of the title.
-function Poster({ x, w = 58, big }: { x: Pick<WItem, 'title' | 'photo' | 'kind'>; w?: number; big?: boolean }) {
-  const [bad, setBad] = useState(false); useEffect(() => { setBad(false); }, [x.photo]);
+function Poster({ x, w = 58, big }: { x: Pick<WItem, 'title' | 'photo' | 'kind' | 'tmdb'>; w?: number; big?: boolean }) {
+  const src = posterOf(x); const [bad, setBad] = useState(false); useEffect(() => { setBad(false); }, [src]);
   const h = Math.round(w * 1.5); const pal = palOf(x.title);
   return (
     <View style={{ width: w, height: h, borderRadius: big ? 14 : 10, overflow: 'hidden', backgroundColor: CARD }}>
-      {x.photo && !bad ? <Image source={{ uri: x.photo }} onError={() => setBad(true)} style={{ width: w, height: h }} resizeMode="cover" /> : (
+      {src && !bad ? <Image source={{ uri: src }} onError={() => setBad(true)} style={{ width: w, height: h }} resizeMode="cover" /> : (
         <LinearGradient colors={pal} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: 'rgba(255,255,255,.92)', fontSize: w * 0.34, fontWeight: '800', letterSpacing: 1 }}>{initials(x.title)}</Text>
         </LinearGradient>
@@ -73,7 +74,19 @@ const toForm = (x: WItem): Form => ({ ...x, season: String(x.season), episode: S
 
 function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; onSave: (x: WItem) => void; onDelete?: () => void; onClose: () => void }) {
   const [tried, setTried] = useState(false); const [msg, setMsg] = useState('');
+  const [tq, setTq] = useState(''); const [hits, setHits] = useState<TmdbHit[] | null>(null); const [tmsg, setTmsg] = useState(''); const [busy, setBusy] = useState(false);
+  const fr = useRef(f); fr.current = f;
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
+  useEffect(() => {
+    const t = tq.trim(); if (t.length < 2) { setHits(null); setTmsg(''); setBusy(false); return; }
+    let alive = true; setBusy(true); setTmsg('');
+    const h = setTimeout(() => { searchTmdb(t).then((r) => { if (!alive) return; setBusy(false); if (r.ok) { setHits(r.results); setTmsg(r.results.length ? '' : 'Nothing found. Try another spelling, or type it yourself below.'); } else { setHits(null); setTmsg(r.msg); } }); }, 650);
+    return () => { alive = false; clearTimeout(h); };
+  }, [tq]);
+  const choose = (h: TmdbHit) => {
+    setF({ ...f, kind: h.kind, title: h.title, year: h.year, tmdb: { id: h.id, path: h.path }, sEps: [], eps: '' }); setTq(''); setHits(null); setTmsg('');
+    if (h.kind === 'tv') seasonsOf(h.id).then((a) => { if (!a.length) return; const c = fr.current; const sn = wholeNum(c.season) || 1; setF({ ...c, sEps: a, eps: a[sn - 1] ? String(a[sn - 1]) : c.eps }); });
+  };
   const tv = f.kind === 'tv';
   const se = wholeNum(f.season), ep = wholeNum(f.episode); const et = f.eps.trim() ? wholeNum(f.eps) : 0;
   const yErr = yearError(f.year);
@@ -85,6 +98,19 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
   const sync = photoSyncOn();
   return (
     <Frame title={f.id ? 'Edit title' : 'Add title'} sub="A movie or a series you follow" onClose={onClose}>
+      <Sec><L2 t="FIND IT ONLINE (OPTIONAL)" />
+        <SearchField value={tq} onChangeText={setTq} placeholder="Search a movie or series" />
+        {busy ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Searching…</Text> : null}
+        {tmsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{tmsg}</Text> : null}
+        {hits && hits.length ? <View style={{ marginTop: 10, gap: 8 }}>{hits.map((h) => (
+          <Pressable key={h.kind + h.id} onPress={() => choose(h)} accessibilityLabel={'Use ' + h.title}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.05)' }}>
+              <View style={{ width: 42, height: 63, borderRadius: 8, overflow: 'hidden', backgroundColor: CARD }}>{h.path ? <Image source={{ uri: 'https://image.tmdb.org/t/p/w92' + h.path }} style={{ width: 42, height: 63 }} resizeMode="cover" /> : null}</View>
+              <View style={{ flex: 1 }}><Text numberOfLines={2} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>{h.title}</Text><Text style={{ color: INK2, fontSize: 12, marginTop: 2 }}>{(h.kind === 'tv' ? 'Series' : 'Movie') + (h.year ? ' · ' + h.year : '')}</Text></View>
+            </View>
+          </Pressable>))}</View> : null}
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Fills in the title, year, poster and episodes for you. Only your account can use this search. This product uses the TMDB API but is not endorsed or certified by TMDB.</Text>
+      </Sec>
       <Sec><L2 t="TYPE" />
         <EqPills track="#1a1a24" tabs={['Series', 'Movie']} index={tv ? 0 : 1} onChange={(i) => set({ kind: i === 0 ? 'tv' : 'movie' })} colors={GP} fontSize={13.5} />
       </Sec>
@@ -166,8 +192,8 @@ function Hero({ x, top, onOpen, onPlus, onNext, onFinish }: { x: WItem; top: num
   const pal = palOf(x.title);
   return (
     <View style={{ height: 400 + top, marginHorizontal: -20, marginTop: -top - 4 }}>
-      {x.photo ? <Image source={{ uri: x.photo }} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} /> : <LinearGradient colors={[pal[0], pal[1]]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
-      {!x.photo ? <Text style={{ position: 'absolute', right: -10, top: top + 40, color: 'rgba(255,255,255,.1)', fontSize: 190, fontWeight: '900' }}>{initials(x.title)}</Text> : null}
+      {posterOf(x) ? <Image source={{ uri: posterOf(x) }} resizeMode="cover" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} /> : <LinearGradient colors={[pal[0], pal[1]]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
+      {!posterOf(x) ? <Text style={{ position: 'absolute', right: -10, top: top + 40, color: 'rgba(255,255,255,.1)', fontSize: 190, fontWeight: '900' }}>{initials(x.title)}</Text> : null}
       <LinearGradient colors={['rgba(7,7,11,.55)', 'rgba(7,7,11,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top + 90 }} />
       <LinearGradient colors={['rgba(7,7,11,0)', 'rgba(7,7,11,.85)', BG]} locations={[0, 0.62, 1]} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 270 }} />
       <Pressable onPress={onOpen} accessibilityLabel={'Open ' + x.title} style={{ position: 'absolute', left: 20, right: 20, bottom: 14 }}>
@@ -213,7 +239,7 @@ export default function Screen() {
     const it = items.find((y) => y.id === l.itemId); const back = l.kind === 'tv' && l.n > 0 && !!it && it.episode >= l.n && /^S(\d+)/.test(l.label) && it.season === Number((/^S(\d+)/.exec(l.label) || [])[1]);
     confirmDelete(l.title + ' · ' + l.label, () => setSt({ ...st, history: hist.filter((h) => h.id !== l.id), items: back && it ? items.map((y) => (y.id === it.id ? { ...y, episode: y.episode - l.n } : y)) : items }), { title: 'Remove from history?', message: back ? 'This line is removed and ' + it!.title + ' goes back ' + l.n + (l.n === 1 ? ' episode' : ' episodes') + '. This cannot be undone.' : 'This line is removed from your history. This cannot be undone.', yes: 'Remove' });
   };
-  const nextSeason = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, season: y.season + 1, episode: 0, eps: 0, updated: ymd() } : y)) }); };
+  const nextSeason = (x: WItem) => { buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, season: y.season + 1, episode: 0, eps: (y.sEps && y.sEps[y.season]) || 0, updated: ymd() } : y)) }); };
   const finish = (x: WItem) => { buzz(); const u = { ...x, status: 'done' as WStatus, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
   const watchedMovie = (x: WItem) => { buzz(); const u = { ...x, status: 'done' as WStatus, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
   const plus = (x: WItem) => { if (seasonDone(x)) return; buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
@@ -244,6 +270,7 @@ export default function Screen() {
         {q.trim() ? <Text style={{ color: INK2, fontSize: 12, marginTop: 8, marginLeft: 4 }}>{'Searching all your titles. ' + list.length + (list.length === 1 ? ' match.' : ' matches.')}</Text> : null}
         {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setF(toForm(x))} onDone={() => watchedMovie(x)} />)}</View> : null}
         {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{q.trim() ? 'No title matches "' + q.trim() + '".' : items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
+          {items.some((x) => x.tmdb) ? <Text style={{ color: 'rgba(255,255,255,.4)', fontSize: 10.5, textAlign: 'center', lineHeight: 15, marginTop: 24 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</Text> : null}
         </View>}
       </ScrollView>
       <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 24, marginTop: -2 }}>‹</Text></View></Pressable>

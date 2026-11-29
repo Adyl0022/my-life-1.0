@@ -3,7 +3,7 @@ export type WKind = 'movie' | 'tv';
 export type WStatus = 'want' | 'watching' | 'done' | 'hold' | 'drop';
 export type WItem = {
   id: number; kind: WKind; title: string; year: string; status: WStatus; platform: string;
-  season: number; episode: number; eps?: number; rating: number; note: string; photo?: string; fav?: boolean; added: string; updated: string;
+  season: number; episode: number; eps?: number; sEps?: number[]; tmdb?: { id: number; path: string }; rating: number; note: string; photo?: string; fav?: boolean; added: string; updated: string;
 };
 // One line in the watch history: an episode (or a few) of a series, or a finished movie, on a day.
 export type WLog = { id: number; itemId: number; title: string; kind: WKind; at: string; label: string; n: number };
