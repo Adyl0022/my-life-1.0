@@ -7,7 +7,7 @@ import { Text } from '../components/Txt';
 import { useTabSlide, EqPills } from '../components/TabSlide';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient as SvgGrad, RadialGradient, Stop, Path } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { photoSyncOn } from '../lib/sync';
 import { W_EMPTY, progressOf, statsOf, ymd, type WStore, type WItem } from '../lib/watch';
@@ -180,53 +180,63 @@ const StoryCard = ({ score, chips, onPress }: { score: number | null; chips: { l
     </Pressable>
   );
 };
-// The Watchlist card on the Today tab (owner only): same size as the Today Story card but its own look: wine and violet colours and a big film reel that turns very slowly behind the progress ring. Everything else stays clear so the words are easy to read.
+// The Watchlist card on the Today tab (owner only): same size as the Today Story card. Bold and colourful: a pink, orange and violet mix, a giant faint "E4" that follows the title you are on (the first letter for a movie), a play button with the progress ring around it, and glass tiles.
 const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: string; v: string }[]; onPress: () => void }) => {
   const [w, setW] = useState(360);
-  const spin = useRef(new Animated.Value(0)).current;
+  const dr = useRef(new Animated.Value(0)).current; const hl = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 40000, easing: Easing.linear, useNativeDriver: true }));
-    a.start();
-    return () => { a.stop(); };
+    const ease = Easing.inOut(Easing.sin);
+    const a = [
+      Animated.loop(Animated.sequence([Animated.timing(dr, { toValue: 1, duration: 10000, easing: ease, useNativeDriver: true }), Animated.timing(dr, { toValue: 0, duration: 10000, easing: ease, useNativeDriver: true })])),
+      Animated.loop(Animated.sequence([Animated.timing(hl, { toValue: 1, duration: 2800, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(hl, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(600)])),
+    ];
+    a.forEach((x) => x.start());
+    return () => { a.forEach((x) => x.stop()); };
   }, []);
-  const R = 27, C = 2 * Math.PI * R; const pc = it && it.kind === 'tv' && it.eps ? Math.max(0.03, Math.min(1, it.episode / it.eps)) : 0;
-  const GOLD = '#ffc83d';
-  const cx = w - 16 - 35;
+  const R = 32, C = 2 * Math.PI * R; const pc = it && it.kind === 'tv' && it.eps ? Math.max(0.03, Math.min(1, it.episode / it.eps)) : 0;
+  const mark = it ? (it.kind === 'tv' && it.episode > 0 ? 'E' + it.episode : ((it.title.match(/[A-Za-z0-9]/) || ['W'])[0]).toUpperCase()) : 'W';
+  const mfs = mark.length >= 3 ? 96 : 140;
   return (
     <Pressable onPress={onPress} accessibilityLabel="Open Watchlist" style={{ marginTop: 12 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: 'rgba(255,200,61,.42)', backgroundColor: '#3a0f3f', padding: 16 }}>
-        <LinearGradient colors={['#4d0f33', '#3a1258', '#1b1d63']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <AC pointerEvents="none" style={{ position: 'absolute', left: cx - 100, top: 51 - 100, width: 200, height: 200, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-          <Svg width={200} height={200} viewBox="0 0 200 200">
-            <Defs><SvgGrad id="wreel" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ff3d57" stopOpacity="0.30" /><Stop offset="1" stopColor="#ffc83d" stopOpacity="0.12" /></SvgGrad></Defs>
-            <Circle cx={100} cy={100} r={96} fill="url(#wreel)" stroke="rgba(255,255,255,.16)" strokeWidth={1.4} />
-            <Circle cx={100} cy={100} r={80} fill="none" stroke="rgba(255,255,255,.10)" strokeWidth={1} />
-            {[0, 1, 2, 3, 4, 5].map((i) => { const ang = (i * 60 * Math.PI) / 180; return <Circle key={i} cx={100 + 54 * Math.cos(ang)} cy={100 + 54 * Math.sin(ang)} r={17} fill="rgba(20,6,32,.38)" stroke="rgba(255,255,255,.12)" strokeWidth={1} />; })}
-            <Circle cx={100} cy={100} r={13} fill="rgba(20,6,32,.38)" stroke="rgba(255,255,255,.14)" strokeWidth={1} />
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: 'rgba(255,255,255,.28)', backgroundColor: '#ff4d6d', padding: 16 }}>
+        <LinearGradient colors={['#ff3d81', '#ff6a4d', '#ff9a3d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <AC pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: 175, transform: [{ translateX: dr.interpolate({ inputRange: [0, 1], outputRange: [0, 26] }) }] }}>
+          <Svg width={w + 26} height={175} style={{ position: 'absolute', left: -26, top: 0 }}>
+            <Defs>
+              <RadialGradient id="wb1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#7a3dff" stopOpacity="0.85" /><Stop offset="1" stopColor="#7a3dff" stopOpacity="0" /></RadialGradient>
+              <RadialGradient id="wb2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#2fd4ff" stopOpacity="0.55" /><Stop offset="1" stopColor="#2fd4ff" stopOpacity="0" /></RadialGradient>
+              <RadialGradient id="wb3" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#ffd23f" stopOpacity="0.55" /><Stop offset="1" stopColor="#ffd23f" stopOpacity="0" /></RadialGradient>
+            </Defs>
+            <Circle cx={w * 0.95} cy={175} r={150} fill="url(#wb1)" />
+            <Circle cx={w * 0.12} cy={190} r={120} fill="url(#wb2)" />
+            <Circle cx={w * 0.62} cy={-10} r={110} fill="url(#wb3)" />
           </Svg>
         </AC>
+        <Text pointerEvents="none" numberOfLines={1} style={{ position: 'absolute', right: 10, top: mark.length >= 3 ? 8 : -14, fontSize: mfs, lineHeight: mfs, fontWeight: '900', letterSpacing: -6, color: 'rgba(255,255,255,.17)' }}>{mark}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={{ color: GOLD, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>{it ? 'CONTINUE WATCHING' : 'WATCHLIST'}</Text>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={{ color: 'rgba(255,255,255,.88)', fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>{it ? 'CONTINUE WATCHING' : 'WATCHLIST'}</Text>
             <Text numberOfLines={1} style={{ color: W, fontSize: 24, fontWeight: '800', marginTop: 4 }}>{it ? it.title : 'Your watchlist'}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.78)', fontSize: 13, fontWeight: '700', flexShrink: 1 }}>{it ? (progressOf(it) || 'Open your list') : 'Movies and series you follow'}</Text><Chevron dir="right" size={20} /></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.9)', fontSize: 13, fontWeight: '700', flexShrink: 1 }}>{it ? (progressOf(it) || ('Movie' + (it.year ? ' · ' + it.year : ''))) : 'Movies and series you follow'}</Text><Chevron dir="right" size={20} /></View>
           </View>
-          {it && pc > 0 ? (
-            <View style={{ width: 70, height: 70, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 70, height: 70, alignItems: 'center', justifyContent: 'center' }}>
+            <AC pointerEvents="none" style={{ position: 'absolute', width: 54, height: 54, borderRadius: 27, borderWidth: 1.5, borderColor: '#fff', opacity: hl.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scale: hl.interpolate({ inputRange: [0, 1], outputRange: [1, 1.28] }) }] }} />
+            {pc > 0 ? (
               <Svg width={70} height={70} viewBox="0 0 70 70" style={{ position: 'absolute' }}>
-                <Defs><SvgGrad id="wcr" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ff3d57" /><Stop offset="1" stopColor="#ffc83d" /></SvgGrad></Defs>
-                <Circle cx={35} cy={35} r={R} stroke="rgba(255,255,255,.16)" strokeWidth={6} fill="none" />
-                <Circle cx={35} cy={35} r={R} stroke="url(#wcr)" strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={C + ' ' + C} strokeDashoffset={C * (1 - pc)} rotation={-90} origin="35,35" />
+                <Circle cx={35} cy={35} r={R} stroke="rgba(255,255,255,.32)" strokeWidth={4} fill="none" />
+                <Circle cx={35} cy={35} r={R} stroke="#fff" strokeWidth={4} fill="none" strokeLinecap="round" strokeDasharray={C + ' ' + C} strokeDashoffset={C * (1 - pc)} rotation={-90} origin="35,35" />
               </Svg>
-              <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>{'E' + it.episode}</Text>
+            ) : null}
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={22} height={22} viewBox="0 0 24 24"><Path d="M8 5v14l11-7z" fill="#ff3d6e" /></Svg>
             </View>
-          ) : <WIcon kind={it ? it.kind : 'movie'} size={62} />}
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
           {chips.map((c) => (
-            <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(20,6,32,.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+            <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.36)' }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{c.v}</Text>
-              <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
             </View>
           ))}
         </View>
