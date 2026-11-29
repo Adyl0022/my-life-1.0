@@ -301,7 +301,7 @@ export default function Planner() {
 
   const editBox = (kind: 'event' | 'task') => (
     <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-      <SheetHead kind="edit" title={kind === 'event' ? 'Edit event' : 'Edit task'} right={(
+      <SheetHead kind="edit" title={kind === 'event' ? 'Edit event' : 'Edit task'} onClose={() => setEdit(null)} right={(
         <Pressable buzz onPress={() => (kind === 'task' ? confirmDelete('this task', () => { setD({ ...d, tasks: d.tasks.filter((y) => y.id !== edit.id) }); setEdit(null); }) : confirmDelete('this event', () => { setD({ ...d, events: d.events.filter((y) => y.id !== edit.id) }); setEdit(null); }))} accessibilityLabel={kind === 'task' ? 'Delete task' : 'Delete event'}>
           <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,95,115,.18)', borderWidth: 1, borderColor: 'rgba(255,120,140,.5)' }}>
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#ff8fa3" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" /></Svg>
@@ -878,7 +878,7 @@ export default function Planner() {
         {add && (
           <Sheet onClose={() => setAdd(null)}>
             <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-              <SheetHead kind={add.kind === 'task' ? 'task' : 'event'} title={add.kind === 'task' ? 'New task' : 'New event'} />
+              <SheetHead kind={add.kind === 'task' ? 'task' : 'event'} title={add.kind === 'task' ? 'New task' : 'New event'} onClose={() => setAdd(null)} />
               <FormScroll>
               <View style={{ marginTop: 14 }}><EqPills tabs={['Task', 'Event']} index={add.kind === 'task' ? 0 : 1} onChange={(i) => setAdd({ ...add, kind: i === 0 ? 'task' : 'event' })} colors={GP} fontSize={13.5} /></View>
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 8, marginLeft: 4 }}>{add.kind === 'task' ? 'Something to do. You tick it off when it is done.' : 'Something on a date, like an appointment. It stays on your calendar.'}</Text>

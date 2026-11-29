@@ -15,7 +15,7 @@ const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStar
 const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
 
 // Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
-export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'task' | 'edit' | 'event'; title: string; right?: React.ReactNode }) => (
+export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
     <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
@@ -25,6 +25,13 @@ export const SheetHead = ({ kind, title, right }: { kind: 'add' | 'task' | 'edit
     </LinearGradient>
     <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>
     {right}
+    {onClose ? (
+      <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close">
+        <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round"><Path d="M6 6l12 12M18 6L6 18" /></Svg>
+        </View>
+      </Pressable>
+    ) : null}
   </View>
 );
 
