@@ -40,21 +40,15 @@ const AccentFill = ({ vertical }: { vertical?: boolean }) => {
     </>
   );
 };
-// Every part of the report is one box: a colour-changing bar, the title and one line saying what it shows, a fading divider with a short bright tab, then the part's cards inside.
+// Every part of the report is one box. Its head is a full-width band whose colour slowly changes (teal, blue, purple, pink, gold), then a fine line, then the part's cards inside.
 const Part = ({ t, sub, children }: { t: string; sub: string; children: React.ReactNode }) => {
   useAccent();
   return (
     <Glass radius={28} style={{ marginTop: 16, padding: 16 }}>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <View style={{ width: 5, borderRadius: 3, overflow: 'hidden' }}><AccentFill vertical /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
-          <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16, marginBottom: 8 }}>
-        <View style={{ width: 44, height: 4, borderRadius: 2, overflow: 'hidden' }}><AccentFill /></View>
-        <LinearGradient colors={['rgba(255,255,255,.22)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, height: 1, marginLeft: 6 }} />
+      <View style={{ marginHorizontal: -16, marginTop: -16, paddingHorizontal: 18, paddingVertical: 16, overflow: 'hidden', borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.16)' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0.3 }}><AccentFill /></View>
+        <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.2 }}>{t}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>{sub}</Text>
       </View>
       {children}
     </Glass>
