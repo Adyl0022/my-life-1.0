@@ -170,44 +170,20 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
 
 
 // A poster in the grid: rating on the corner, status colour at the bottom, title underneath.
-function GridItem({ x, w, onPress, onDone, onStatus }: { x: WItem; w: number; onPress: () => void; onDone?: () => void; onStatus?: () => void }) {
+function GridItem({ x, w, onPress, onDone }: { x: WItem; w: number; onPress: () => void; onDone?: () => void }) {
   const s = statusOf(x.status); const h = Math.round(w * 1.5);
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + x.title} style={({ pressed }) => ({ width: w, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
       <View>
         <Poster x={x} w={w} />
         <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.82)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.4, borderBottomLeftRadius: 10, borderBottomRightRadius: 10 }} />
-        <Pressable onPress={onStatus} disabled={!onStatus} accessibilityLabel={'Change status of ' + x.title} hitSlop={{ top: 10, bottom: 8, left: 6, right: 8 }} style={{ position: 'absolute', left: 8, bottom: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: s.c }} /><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>{x.kind === 'tv' ? (x.episode > 0 ? 'S' + x.season + ' · E' + x.episode : s.n) : s.n}</Text>{onStatus ? <Svg width={9} height={9} viewBox="0 0 24 24"><Path d="M5 9l7 7 7-7" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}</View></Pressable>
+        <View style={{ position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: s.c }} /><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>{x.kind === 'tv' ? (x.episode > 0 ? 'S' + x.season + ' · E' + x.episode : s.n) : s.n}</Text></View>
         {onDone && x.kind === 'movie' && x.status !== 'done' ? <Pressable onPress={onDone} accessibilityLabel={'Mark ' + x.title + ' as watched'} hitSlop={6} style={{ position: 'absolute', left: 6, top: 6 }}><View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>✓</Text></View></Pressable> : null}
         {x.rating ? <View style={{ position: 'absolute', right: 6, top: 6, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 7, backgroundColor: 'rgba(0,0,0,.72)' }}><Text style={{ color: GOLD, fontSize: 11, fontWeight: '800' }}>{'★ ' + x.rating}</Text></View> : null}
       </View>
       <Text numberOfLines={2} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', marginTop: 7 }}>{x.title}</Text>
       <Text numberOfLines={1} style={{ color: INK2, fontSize: 11, marginTop: 1 }}>{(x.kind === 'tv' ? 'Series' : 'Movie') + (x.year ? ' · ' + x.year : '')}</Text>
     </Pressable>
-  );
-}
-
-// Small menu to move a title to another status with two taps: tap the status on a poster, then pick.
-function StatusMenu({ x, onPick, onClose }: { x: WItem; onPick: (k: WStatus) => void; onClose: () => void }) {
-  return (
-    <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
-        <Pressable onPress={onClose} accessibilityLabel="Close" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}><View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.62)' }} /></Pressable>
-        <View style={{ width: '100%', maxWidth: 340, borderRadius: 22, backgroundColor: '#14141c', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', padding: 16 }}>
-          <Text style={{ color: RED, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>MOVE TO</Text>
-          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 3, marginBottom: 8 }}>{x.title}</Text>
-          {W_STATUS.map((o) => { const on = o.k === x.status; return (
-            <Pressable buzz key={o.k} onPress={() => onPick(o.k)} accessibilityLabel={'Move to ' + o.n} style={{ marginTop: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 48, paddingHorizontal: 14, borderRadius: 14, backgroundColor: on ? o.c + '22' : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: on ? o.c : 'rgba(255,255,255,.1)' }}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: o.c }} />
-                <Text style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700' }}>{o.n}</Text>
-                {on ? <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke={o.c} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
-              </View>
-            </Pressable>
-          ); })}
-        </View>
-      </View>
-    </Modal>
   );
 }
 
@@ -292,7 +268,7 @@ export default function Screen() {
   const router = useRouter(); const ins = useSafeAreaInsets();
   const [st, setSt] = useStored<WStore>('ml_watch', W_EMPTY);
   const items = (st && st.items) || []; const hist = (st && st.history) || [];
-  const [q, setQ] = useState(''); const [pickOpen, setPickOpen] = useState(false); const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null); const [qid, setQid] = useState(0); const [sid, setSid] = useState(0);
+  const [q, setQ] = useState(''); const [pickOpen, setPickOpen] = useState(false); const [page, setPage] = useState(0); const [tab, setTab] = useState(0); const [f, setF] = useState<Form | null>(null); const [qid, setQid] = useState(0);
   const mine = photoSyncOn(); const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 40 - 24) / 3);
   const count = (k: WStatus) => items.filter((x) => x.status === k).length;
   const list = useMemo(() => {
@@ -317,7 +293,7 @@ export default function Screen() {
   const watchedMovie = (x: WItem) => { buzz(); const u = { ...x, status: 'done' as WStatus, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
   const plus = (x: WItem) => { if (seasonDone(x)) return; buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
   const setStatus = (x: WItem, k: WStatus) => { buzz(); const u = { ...x, status: k, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
-  const qx = qid ? items.find((y) => y.id === qid) : undefined; const sx = sid ? items.find((y) => y.id === sid) : undefined;
+  const qx = qid ? items.find((y) => y.id === qid) : undefined;
   if (!mine) return <View style={{ flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>Not available</Text><Pressable onPress={() => router.back()} accessibilityLabel="Go back"><Text style={{ color: RED, marginTop: 12, fontSize: 14 }}>Go back</Text></Pressable></View>;
   const empty = ['Nothing here yet.', 'Nothing waiting. Add something you want to watch.', 'Nothing finished yet.', 'Nothing on hold or dropped.'][tab];
   const hero = cw[0]; const rest = cw.slice(1);
@@ -334,7 +310,7 @@ export default function Screen() {
         </View>
         {rest.length ? <><Text style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 24, marginBottom: 12 }}>Also watching</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-            {rest.map((x) => <View key={x.id} style={{ width: 118 }}><GridItem x={x} w={118} onPress={() => setQid(x.id)} onStatus={() => setSid(x.id)} /><Pressable onPress={() => (seasonDone(x) ? nextSeason(x) : plus(x))} accessibilityLabel={seasonDone(x) ? 'Start season ' + (x.season + 1) + ' of ' + x.title : 'Watched one more episode of ' + x.title} style={{ marginTop: 8 }}><View style={{ height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{seasonDone(x) ? 'Season ' + (x.season + 1) : '+1 episode'}</Text></View></Pressable></View>)}
+            {rest.map((x) => <View key={x.id} style={{ width: 118 }}><GridItem x={x} w={118} onPress={() => setQid(x.id)} /><Pressable onPress={() => (seasonDone(x) ? nextSeason(x) : plus(x))} accessibilityLabel={seasonDone(x) ? 'Start season ' + (x.season + 1) + ' of ' + x.title : 'Watched one more episode of ' + x.title} style={{ marginTop: 8 }}><View style={{ height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{seasonDone(x) ? 'Season ' + (x.season + 1) : '+1 episode'}</Text></View></Pressable></View>)}
           </ScrollView></> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12 }}>
           <Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>My library</Text>
@@ -343,7 +319,7 @@ export default function Screen() {
         <SearchField value={q} onChangeText={setQ} placeholder="Search your titles" />
         <View style={{ marginTop: 12 }}><EqPills track="#1a1a24" tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} /></View>
         {q.trim() ? <Text style={{ color: INK2, fontSize: 12, marginTop: 8, marginLeft: 4 }}>{'Searching all your titles. ' + list.length + (list.length === 1 ? ' match.' : ' matches.')}</Text> : null}
-        {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setQid(x.id)} onStatus={() => setSid(x.id)} onDone={() => watchedMovie(x)} />)}</View> : null}
+        {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setQid(x.id)} onDone={() => watchedMovie(x)} />)}</View> : null}
         {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{q.trim() ? 'No title matches "' + q.trim() + '".' : items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
           {items.some((x) => x.tmdb) ? <Text style={{ color: 'rgba(255,255,255,.4)', fontSize: 10.5, textAlign: 'center', lineHeight: 15, marginTop: 24 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</Text> : null}
         </View>}
@@ -355,7 +331,6 @@ export default function Screen() {
       </View>
       {pickOpen ? <WatchPicker items={items} poster={(x, w) => <Poster x={x} w={w} big />} onClose={() => setPickOpen(false)} onStart={(x) => { setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, status: 'watching', updated: ymd() } : y)) }); setPickOpen(false); }} /> : null}
       {qx ? <QuickSheet x={qx} onClose={() => setQid(0)} onStatus={(k) => { setStatus(qx, k); setQid(0); }} onPlus={() => plus(qx)} onNext={() => nextSeason(qx)} onFinish={() => { finish(qx); setQid(0); }} onDone={() => { watchedMovie(qx); setQid(0); }} onEdit={() => { setQid(0); setF(toForm(qx)); }} /> : null}
-      {sx ? <StatusMenu x={sx} onClose={() => setSid(0)} onPick={(k) => { setStatus(sx, k); setSid(0); }} /> : null}
       {f ? <Sheet f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </View>
   );
