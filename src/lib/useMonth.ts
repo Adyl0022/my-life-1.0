@@ -13,7 +13,7 @@ const rm = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString('en-
 export function useMonths() { return useMonthsFrom(useCore()); }
 /** Same, for a screen that already has the core data (the Dashboard card), so it is not read twice. */
 export function useMonthsFrom(c: Core): { last: MSum; cur: MSum; day: number } {
-  useRegion();
+  const [reg] = useRegion();
   const hid = useHidden();
   const today = new Date(); const dk = today.getFullYear() + '-' + today.getMonth() + '-' + today.getDate();
   const off = hid.off.join();
@@ -28,7 +28,7 @@ export function useMonthsFrom(c: Core): { last: MSum; cur: MSum; day: number } {
     const safe = (y: number, m0: number): MSum => { try { return buildMonth(i, y, m0); } catch { return EMPTY(y, m0); } };
     return { last: safe(ly, lm), cur: safe(t.getFullYear(), t.getMonth()), day: t.getDate() };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.hd, c.fin, c.pl, c.rec, c.debts, c.puasa, c.sav, off, dk]);
+  }, [c.hd, c.fin, c.pl, c.rec, c.debts, c.puasa, c.sav, off, dk, reg.cur, reg.cc]);
 }
 
 /** The Dashboard card shows from the 1st for a week, until the person opens the summary. The choice is kept on this phone only. */
