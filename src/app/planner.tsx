@@ -121,6 +121,62 @@ const RightNow = ({ mood, children }: { mood: typeof MOODS.normal; children: Rea
     </View>
   );
 };
+// The Today Story card on the Today tab: a slow drifting glow, a few twinkling stars and a soft light that sweeps across now and then. Everything moves on the native side, slowly, so it stays calm and light.
+const StoryCard = ({ score, chips, onPress }: { score: number | null; chips: { l: string; v: string }[]; onPress: () => void }) => {
+  const [w, setW] = useState(360);
+  const d1 = useRef(new Animated.Value(0)).current; const d2 = useRef(new Animated.Value(0)).current; const tw = useRef(new Animated.Value(0)).current; const sw = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const ease = Easing.inOut(Easing.sin);
+    const loop = (v: Animated.Value, dur: number) => Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: ease, useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: dur, easing: ease, useNativeDriver: true })]));
+    const a = [loop(d1, 9000), loop(d2, 12000), loop(tw, 2600)];
+    const sweep = Animated.loop(Animated.sequence([Animated.delay(2600), Animated.timing(sw, { toValue: 1, duration: 2800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(sw, { toValue: 0, duration: 0, useNativeDriver: true })]));
+    a.forEach((x) => x.start()); sweep.start();
+    return () => { a.forEach((x) => x.stop()); sweep.stop(); };
+  }, []);
+  const head = score == null ? 'A quiet day' : score >= 80 ? 'A strong day' : score >= 55 ? 'A steady day' : 'A gentle day';
+  const R = 27, C = 2 * Math.PI * R, pc = score == null ? 0 : Math.max(0.02, Math.min(1, score / 100));
+  const stars = [[0.62, 14, 3], [0.74, 30, 2], [0.86, 12, 2.5], [0.55, 40, 2], [0.93, 38, 2]];
+  return (
+    <Pressable onPress={onPress} accessibilityLabel="Open Today Story" style={{ marginTop: 12 }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1.2, borderColor: 'rgba(143,233,226,.38)', backgroundColor: '#1b2360', padding: 16 }}>
+        <LinearGradient colors={['#1c2766', '#2a2f80', '#1a3d6e']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <AC pointerEvents="none" style={{ position: 'absolute', left: -50, top: -70, width: 190, height: 190, borderRadius: 95, backgroundColor: 'rgba(94,234,212,.17)', transform: [{ translateX: d1.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }) }, { translateY: d1.interpolate({ inputRange: [0, 1], outputRange: [0, 18] }) }] }} />
+        <AC pointerEvents="none" style={{ position: 'absolute', right: -60, bottom: -90, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(183,148,255,.22)', transform: [{ translateX: d2.interpolate({ inputRange: [0, 1], outputRange: [0, -40] }) }, { translateY: d2.interpolate({ inputRange: [0, 1], outputRange: [0, -20] }) }] }} />
+        {stars.map((st, i) => (
+          <AC key={i} pointerEvents="none" style={{ position: 'absolute', left: w * st[0], top: st[1], width: st[2] * 2, height: st[2] * 2, borderRadius: st[2], backgroundColor: '#fff', opacity: i % 2 ? tw.interpolate({ inputRange: [0, 1], outputRange: [0.15, 0.85] }) : tw.interpolate({ inputRange: [0, 1], outputRange: [0.85, 0.15] }) }} />
+        ))}
+        <AC pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 130, transform: [{ translateX: sw.interpolate({ inputRange: [0, 1], outputRange: [-150, w + 20] }) }, { skewX: '-18deg' }] }}>
+          <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.14)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+        </AC>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>TODAY STORY</Text>
+            <Text style={{ color: W, fontSize: 24, fontWeight: '800', marginTop: 4 }}>{head}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 13, fontWeight: '700' }}>See how your day went</Text><Chevron dir="right" size={20} /></View>
+          </View>
+          {score != null ? (
+            <View style={{ width: 70, height: 70, alignItems: 'center', justifyContent: 'center' }}>
+              <Svg width={70} height={70} viewBox="0 0 70 70" style={{ position: 'absolute' }}>
+                <Defs><SvgGrad id="tsr" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#5eead4" /><Stop offset="1" stopColor="#9db4ff" /></SvgGrad></Defs>
+                <Circle cx={35} cy={35} r={R} stroke="rgba(255,255,255,.16)" strokeWidth={6} fill="none" />
+                <Circle cx={35} cy={35} r={R} stroke="url(#tsr)" strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={C + ' ' + C} strokeDashoffset={C * (1 - pc)} rotation={-90} origin="35,35" />
+              </Svg>
+              <Text style={{ color: W, fontSize: 19, fontWeight: '800' }}>{score}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+          {chips.map((c) => (
+            <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{c.v}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </Pressable>
+  );
+};
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
 type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
@@ -977,27 +1033,7 @@ export default function Planner() {
                 ) : null}
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              {story ? <Pressable onPress={() => setStoryOpen(true)} accessibilityLabel="Open Today Story" style={{ marginTop: 12 }}>
-                <Glass radius={24} style={{ padding: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <LinearGradient colors={['#3b4398', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ fontSize: 24 }}>🌙</Text></LinearGradient>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Today Story</Text>
-                      <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800', marginTop: 2 }}>{score == null ? 'A quiet day' : (score >= 80 ? 'A strong day' : score >= 55 ? 'A steady day' : 'A gentle day') + ' · ' + score + ' of 100'}</Text>
-                    </View>
-                    <Chevron dir="right" />
-                  </View>
-                  {score != null ? <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 14, overflow: 'hidden' }}><LinearGradient colors={['#5eead4', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ width: Math.max(3, Math.min(100, score)) + '%', height: 6, borderRadius: 3 }} /></View> : null}
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-                    {[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }].map((c) => (
-                      <View key={c.l} style={{ flex: 1, paddingVertical: 9, paddingHorizontal: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
-                        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{c.v}</Text>
-                        <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>{c.l}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </Glass>
-              </Pressable> : null}
+              {story ? <StoryCard score={score} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }]} /> : null}
               {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
             </View>
           ) : tab === 'tasks' ? (
