@@ -233,6 +233,16 @@ const Raise = ({ c, dim, children }: { c: string; dim?: boolean; children: React
     </LinearGradient>
   </View>
 );
+// One day in the month grid: the number, then little dots (blue for your events, yellow for a public holiday).
+const CalCell = ({ day, c, ne, nh, on }: { day: number; c: string; ne: number; nh: number; on?: boolean }) => (
+  <>
+    <Text style={{ color: c, fontSize: 14.5, fontWeight: '700' }}>{day}</Text>
+    <View style={{ flexDirection: 'row', gap: 3, height: 6 }}>
+      {Array.from({ length: Math.min(ne, 3) }, (_, i) => <View key={'e' + i} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: on ? '#fff' : '#8ea8ff' }} />)}
+      {nh ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#ffd24a' }} /> : null}
+    </View>
+  </>
+);
 const Ic = ({ t, onPress, label }: { t: string; onPress: () => void; label: string }) => <Pressable accessibilityLabel={label} onPress={onPress} hitSlop={6} style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 14 }}>{t}</Text></Pressable>;
 
 export default function Planner() {
@@ -250,13 +260,14 @@ export default function Planner() {
   const [addingCat, setAddingCat] = useState(false); const [catIn, setCatIn] = useState('');
   const [edit, setEdit] = useState<any>(null);
   const [add, setAdd] = useState<any>(null);
+  const [calM, setCalM] = useState(todayStr().slice(0, 7)); const [calSel, setCalSel] = useState(todayStr()); const [holMore, setHolMore] = useState(false);
   const [toast, setToast] = useState('');
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 1800); };
   const [today, setToday] = useState(todayStr());
   useEffect(() => { const i = setInterval(() => { const t = todayStr(); setToday((p) => (p === t ? p : t)); }, 15000); return () => clearInterval(i); }, []);
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
-  const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: sel, remind: '1 day before', repeat: 'none' }); };
+  const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', repeat: 'none' }); };
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
@@ -381,6 +392,20 @@ export default function Planner() {
   useEffect(() => { if (!mcOk) return; fetchMy(mc, today, false, rg.cc).then((n) => { if (n) setMc(n); }); }, [mcOk, today, rg.cc]);
   const my = upcomingMy(today, 5, mc, rg.cc);
   const mk = (e: any) => e.date + '|' + e.name;
+  // Calendar tab: the month in view, the day picked, the dots on each day, and what is coming in the next 30 days.
+  const cy = +calM.slice(0, 4), cmn = +calM.slice(5, 7);
+  const dim = new Date(cy, cmn, 0).getDate(); const lead = new Date(cy, cmn - 1, 1).getDay();
+  const monthHol = upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM);
+  const holOn = (dt: string) => monthHol.filter((e) => e.date === dt);
+  const evOn = (dt: string) => d.events.filter((x) => x.date === dt);
+  const goMonth = (n: number) => { const m = fmtD(new Date(cy, cmn - 1 + n, 1)).slice(0, 7); setCalM(m); setCalSel(m === today.slice(0, 7) ? today : m + '-01'); };
+  const goToday = () => { setCalM(today.slice(0, 7)); setCalSel(today); };
+  const dayDiff = (dt: string) => Math.round((parseD(dt).getTime() - parseD(today).getTime()) / 86400000);
+  const diffTxt = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? n + ' days' : n === -1 ? 'Yesterday' : -n + ' days ago');
+  const horizon = addDays(today, 30);
+  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, mc, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
+  const myMore = upcomingMy(today, 25, mc, rg.cc).slice(5);
+  const addHol = (e: any) => { setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name: e.name, date: e.date, remind: '1 day before', done: false }] }); say('Added to your events'); };
   const [shown, setShown] = useState<{ e: any; leaving: boolean; fresh: boolean }[]>(() => my.map((e) => ({ e, leaving: false, fresh: false })));
   const myKey = my.map(mk).join(',');
   useEffect(() => {
@@ -701,7 +726,71 @@ export default function Planner() {
           ) : (
             <View style={{ gap: 8 }}>
               <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 8, marginLeft: 6 }}>Things on a date. To-do items are in Tasks.</Text>
-              <Sec t={regionCountry().flag + ' ' + regionCountry().name + ' events'} hint="auto · official calendar" c="#ffd27d" n={my.length} />
+              <Glass radius={26} style={{ padding: 12, paddingBottom: 10 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                  <Pressable onPress={() => goMonth(-1)} accessibilityLabel="Previous month" hitSlop={8}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></View></Pressable>
+                  <Pressable onPress={goToday} accessibilityLabel="Go to today" style={{ alignItems: 'center' }}>
+                    <Text style={{ color: '#c4b8ff', fontSize: 19 }}><Text style={{ color: W, fontWeight: '900' }}>{MONN[cmn - 1]}</Text>{' ' + cy}</Text>
+                    {calM !== today.slice(0, 7) ? <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', marginTop: 1 }}>Back to today</Text> : null}
+                  </Pressable>
+                  <Pressable onPress={() => goMonth(1)} accessibilityLabel="Next month" hitSlop={8}><View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 5l7 7-7 7" /></Svg></View></Pressable>
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                  {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((h) => <View key={h} style={{ width: '14.2857%', alignItems: 'center', paddingVertical: 5 }}><Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 10.5, fontWeight: '800' }}>{h}</Text></View>)}
+                  {Array.from({ length: lead }, (_, i) => <View key={'l' + i} style={{ width: '14.2857%' }} />)}
+                  {Array.from({ length: dim }, (_, i) => {
+                    const day = i + 1; const dt = calM + '-' + String(day).padStart(2, '0');
+                    const ne = evOn(dt).length; const nh = holOn(dt).length; const isSel = dt === calSel; const isTd = dt === today;
+                    return (
+                      <Pressable key={dt} onPress={() => setCalSel(dt)} accessibilityLabel={'Day ' + day} style={{ width: '14.2857%', padding: 2 }}>
+                        {isSel ? <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 3 }}><CalCell day={day} c={W} ne={ne} nh={nh} on /></LinearGradient>
+                          : <View style={{ height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 3, borderWidth: isTd ? 1.5 : 0, borderColor: 'rgba(143,233,226,.7)' }}><CalCell day={day} c={isTd ? '#8fe9e2' : W} ne={ne} nh={nh} /></View>}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 8 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#8ea8ff' }} /><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Event</Text></View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ffd24a' }} /><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Public holiday</Text></View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1.5, borderColor: '#8fe9e2' }} /><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Today</Text></View>
+                </View>
+              </Glass>
+
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 12, marginHorizontal: 4 }}>
+                <View>
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>{DAYN[parseD(calSel).getDay()].toUpperCase() + ' · ' + (dayDiff(calSel) === 0 ? 'TODAY' : dayDiff(calSel) > 0 ? 'IN ' + dayDiff(calSel) + (dayDiff(calSel) === 1 ? ' DAY' : ' DAYS') : -dayDiff(calSel) + (dayDiff(calSel) === -1 ? ' DAY AGO' : ' DAYS AGO'))}</Text>
+                  <Text style={{ color: W, fontSize: 22, fontWeight: '900', marginTop: 2 }}>{+calSel.slice(8) + ' ' + MONN[+calSel.slice(5, 7) - 1]}</Text>
+                </View>
+                <Pressable onPress={openAdd} accessibilityLabel="Add event"><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 99 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>+ Add event</Text></LinearGradient></Pressable>
+              </View>
+              {holOn(calSel).map((e) => {
+                const added = d.events.some((y) => y.date === e.date && y.name === e.name); const pp = e.date.split('-');
+                return (
+                  <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                    <LinearGradient colors={['#ffb45e', '#ff7a5c']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 50, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 10, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 19, fontWeight: '900' }}>{pp[2]}</Text></LinearGradient>
+                    <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{regionCountry().name + ' public holiday' + (e.moon ? ' · may shift 1 day' : '')}</Text></View>
+                    <Pressable disabled={added} onPress={() => addHol(e)}><View style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{added ? 'Added' : '+ Add'}</Text></View></Pressable>
+                  </View>
+                );
+              })}
+              {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <EventRow key={x.id} x={x} />)}
+              {evOn(calSel).length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, marginLeft: 6, marginTop: 2 }}>{holOn(calSel).length ? 'Nothing else planned. A free day.' : 'Nothing planned. A free day.'}</Text> : null}
+
+              <Glass radius={22} style={{ padding: 14, marginTop: 10 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Coming up</Text><Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11.5 }}>next 30 days</Text></View>
+                {calSoon.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingTop: 6 }}>Nothing coming up in the next 30 days.</Text> : null}
+                {calSoon.map((x, k) => (
+                  <Pressable key={x.date + x.name} onPress={() => { setCalM(x.date.slice(0, 7)); setCalSel(x.date); }} accessibilityLabel={'Open ' + x.name}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
+                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x.c }} />
+                      <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{x.name}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12, fontWeight: '600' }}>{dueText(x.date) + ' · ' + diffTxt(dayDiff(x.date))}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </Glass>
+
+              <Sec t={'Public holidays · ' + regionCountry().name} hint="auto · official calendar" c="#ffd27d" n={my.length} />
               <Glass radius={22} style={{ padding: 12, paddingBottom: 4 }}>
                 {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays found for {regionCountry().name} yet. Connect to the internet once and they will appear here.</Text> : null}
                 {shown.map((sx) => {
@@ -718,21 +807,33 @@ export default function Planner() {
                         <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
                         <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{e.days === 0 ? 'Today' : e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}{e.moon ? ' · may shift 1 day' : ''}</Text>
                       </View>
-                      <Pressable disabled={added} onPress={() => { setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name: e.name, date: e.date, remind: '1 day before', done: false }] }); say('Added to your events'); }}>
+                      <Pressable disabled={added} onPress={() => addHol(e)}>
                         <View style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{added ? 'Added' : '+ Add'}</Text></View>
                       </Pressable>
                     </View></MyRow>
                   );
                 })}
+                {holMore ? myMore.map((e) => {
+                  const added = d.events.some((y) => y.date === e.date && y.name === e.name);
+                  const c = e.kind === 'islam' ? '#7df0a0' : e.kind === 'national' ? '#8ea8ff' : '#ffd27d';
+                  const pp = e.date.split('-');
+                  return (
+                    <View key={'m' + e.date + e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
+                        <Text style={{ color: c, fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'In ' + e.days + ' days'}{e.moon ? ' · may shift 1 day' : ''}</Text>
+                      </View>
+                      <Pressable disabled={added} onPress={() => addHol(e)}>
+                        <View style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{added ? 'Added' : '+ Add'}</Text></View>
+                      </Pressable>
+                    </View>
+                  );
+                }) : null}
+                {myMore.length ? <Pressable onPress={() => setHolMore(!holMore)} accessibilityLabel={holMore ? 'Show fewer holidays' : 'Show more holidays'} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{holMore ? 'Show less' : 'See more'}</Text><Chevron open={holMore} size={24} /></Pressable> : null}
               </Glass>
-
-              <Sec t="Upcoming" hint="tap an event to mark done" c="#8ea8ff" n={upcoming.length} />
-              {upcoming.map((x) => <EventRow key={x.id} x={x} />)}
-              {ok && upcoming.length === 0 && <Empty t="No upcoming events." c="#8ea8ff" />}
-              <Sec t="Completed" hint="tap to bring back" c="#7df0a0" n={completed.length} />
-              {completed.map((x) => <EventRow key={x.id} x={x} />)}
-              {ok && completed.length === 0 && <Empty t="Nothing completed yet." c="#7df0a0" />}
-              <Pressable onPress={openAdd} style={{ marginTop: 10 }}><View style={{ paddingVertical: 13, borderRadius: 18, alignItems: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.35)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>+ Add event</Text></View></Pressable>
             </View>
           )}
           </Animated.View>
