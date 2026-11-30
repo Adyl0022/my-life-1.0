@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
 import { remParse } from './taskRemind';
 
-export type PEvent = { id: number; name: string; date: string; remind: string; done: boolean };
+export type PEvent = { id: number; name: string; date: string; remind: string; done: boolean; time?: string };
 
 // One reminder per Planner event, at 9 am on the day it is due (On the day), the day before, or a week before.
 export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<void> {
@@ -16,10 +16,12 @@ export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<vo
     for (const e of events || []) {
       if (e.done || !e.date || !e.remind || e.remind === 'None') continue;
       const [y, m, d] = e.date.split('-').map(Number); if (!y || !m || !d) continue;
-      const back = e.remind === '1 week before' ? 7 : e.remind === '1 day before' ? 1 : 0;
-      const at = new Date(y, m - 1, d - back, 9, 0, 0);
+      const rp = remParse(e.remind); if (!rp) continue;
+      const tm = /^(\d{1,2}):(\d{2})$/.exec(e.time || '');
+      const at = new Date(y, m - 1, d, tm && !rp.nine ? +tm[1] : 9, tm && !rp.nine ? +tm[2] : 0, 0);
+      if (rp.day > 0) at.setDate(at.getDate() - rp.day); else if (tm && !rp.nine && rp.min > 0) at.setMinutes(at.getMinutes() - rp.min);
       if (at.getTime() <= now + 5000 || inQuiet(at, tg)) continue;
-      todo.push({ e, at, when: back === 7 ? 'in 1 week' : back === 1 ? 'tomorrow' : 'today' });
+      todo.push({ e, at, when: rp.day >= 7 ? 'in ' + (rp.day === 7 ? '1 week' : rp.day + ' days') : rp.day > 0 ? (rp.day === 1 ? 'tomorrow' : 'in ' + rp.day + ' days') : tm && !rp.nine && rp.min > 0 ? 'in ' + (rp.min % 60 === 0 ? (rp.min / 60) + (rp.min === 60 ? ' hour' : ' hours') : rp.min + ' minutes') : tm && !rp.nine ? 'now' : 'today' });
     }
     if (!todo.length) return;
     if (!(await setup())) return;

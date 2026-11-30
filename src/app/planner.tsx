@@ -635,7 +635,7 @@ export default function Planner() {
         </View>
       </>) : (<>
         <Lbl t="reminder" />
-        <Field t={edit.remind} label="Reminder" onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} />
+        <ReminderPicker event value={edit.remind} onChange={(v) => setEdit({ ...edit, remind: v })} hasTime={!!edit.time} />
         <Lbl t="priority" />
         <PrioToggle on={isP(edit.prio)} onPress={() => setEdit({ ...edit, prio: isP(edit.prio) ? 'Normal' : 'High' })} />
       </>)}
@@ -671,7 +671,7 @@ export default function Planner() {
             infoRow('d', 'Date', okd ? +p[2] + ' ' + MONN[+p[1] - 1] + ' ' + p[0] : x.date),
             ...(x.time ? [infoRow('t', 'Time', time12(x.time))] : []),
             ...(isP(x.prio || '') ? [infoRow('p', 'Priority', 'Yes', PC)] : []),
-            infoRow('r', 'Reminder', x.remind === 'None' ? 'None' : x.remind),
+            infoRow('r', 'Reminder', remText(x.remind)),
             ...(!x.done && dt ? [infoRow('s', 'Status', dt, dc || undefined)] : []),
           ], [actBtn('Edit', () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }), true)])}</Expand>
         </View>
@@ -875,7 +875,9 @@ export default function Planner() {
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
-  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  // Events that passed without being ticked in the last 14 days stay on Today as Missed, until you tick or move them.
+  if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => mid.push({ key: 'm' + x.id, cap: dueText(x.date).toUpperCase() + (x.time ? ' · ' + time12(x.time) : ''), name: x.name, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
   // Daily tips, worked out from when you woke up. They never sit within an hour of something you planned for a time.
@@ -1184,7 +1186,7 @@ export default function Planner() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: x.sug ? 'rgba(94,234,212,.07)' : st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: x.sug || st === 'now' ? 1 : 0, borderStyle: x.sug ? 'dashed' : 'solid', borderColor: x.sug ? 'rgba(94,234,212,.4)' : 'rgba(142,168,255,.5)' }}>
                               {x.check ? <Check on={x.done} onPress={x.check} /> : null}
                               <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') : x.cap}</Text>
+                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done && !String(x.key).startsWith('m') ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') : x.cap}</Text>
                                 <Text numberOfLines={2} style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 1, opacity: dim ? 0.55 : 1, textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
                                 {x.sub ? <Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text> : null}
                                 {x.prog ? <View style={{ marginTop: 6 }}><View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }}><View style={{ width: Math.round(x.prog.v * 100) + '%', height: 4, borderRadius: 2, backgroundColor: '#2dd4bf' }} /></View><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 3 }}>{x.prog.t}</Text></View> : null}
@@ -1497,7 +1499,7 @@ export default function Planner() {
                 {add.due ? <LoadHint planned={d.tasks.filter((x) => x.due === add.due && x.status !== 'done').length + 1} usual={usual} dayName={add.due === today ? 'Today' : add.due === addDays(today, 1) ? 'Tomorrow' : dueText(add.due)} btn={add.due === today ? 'Use tomorrow instead' : 'Use the next day instead'} onTomorrow={() => setAdd({ ...add, due: addDays(add.due, 1) })} /> : null}
               </>) : (<>
                 <Lbl t="reminder" />
-                <Field t={add.remind} label="Reminder" onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} />
+                <ReminderPicker event value={add.remind} onChange={(v) => setAdd({ ...add, remind: v })} hasTime={!!add.time} />
                 <Lbl t="priority" />
                 <PrioToggle on={isP(add.prio)} onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} />
               </>)}

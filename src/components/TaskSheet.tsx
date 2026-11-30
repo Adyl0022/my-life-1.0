@@ -118,11 +118,11 @@ export const RepeatPicker = ({ value, onChange }: { value?: string; onChange: (v
 };
 
 // Reminder for a task: a box that opens to None, at the time, a few quick choices, or your own number of minutes, hours or days before.
-export const ReminderPicker = ({ value, onChange, hasTime }: { value?: string; onChange: (v: string) => void; hasTime: boolean }) => {
+export const ReminderPicker = ({ value, onChange, hasTime, event }: { value?: string; onChange: (v: string) => void; hasTime: boolean; event?: boolean }) => {
   const v = value || 'None'; const [open, setOpen] = useState(false);
-  const p = remParse(v); const preset = ['None', 'At the time', 'm:10', 'm:30', 'h:1', 'd:1'];
-  const custom = !!p && !preset.includes(v) && !['10 minutes before', '1 hour before', '1 day before'].includes(v);
-  const norm = v === '10 minutes before' ? 'm:10' : v === '1 hour before' ? 'h:1' : v === '1 day before' ? 'd:1' : v;
+  const p = remParse(v); const preset = ['None', 'At the time', 'm:10', 'm:30', 'h:1', 'd:1', 'd:7', 'On the day'];
+  const custom = !!p && !preset.includes(v) && !['10 minutes before', '1 hour before', '1 day before', '1 week before'].includes(v);
+  const norm = v === '10 minutes before' ? 'm:10' : v === '1 hour before' ? 'h:1' : v === '1 day before' ? 'd:1' : v === '1 week before' ? 'd:7' : v;
   const cm = /^([mhd]):(\d+)$/.exec(v); const unit = cm ? cm[1] : 'h'; const n = cm ? +cm[2] : 2;
   const max = unit === 'm' ? 120 : unit === 'h' ? 72 : 30;
   const a = useRef(new Animated.Value(0)).current;
@@ -150,7 +150,7 @@ export const ReminderPicker = ({ value, onChange, hasTime }: { value?: string; o
       {open ? (
         <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }], marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {chip('None', 'None')}{chip('At the time', 'At the time')}{chip('m:10', '10 minutes')}{chip('m:30', '30 minutes')}{chip('h:1', '1 hour')}{chip('d:1', '1 day')}{chip('custom', 'Custom')}
+            {chip('None', 'None')}{chip('At the time', 'At the time')}{chip('m:10', '10 minutes')}{chip('m:30', '30 minutes')}{chip('h:1', '1 hour')}{chip('d:1', '1 day')}{event ? chip('d:7', '1 week') : null}{event ? chip('On the day', 'On the day') : null}{chip('custom', 'Custom')}
           </View>
           {custom ? (
             <View style={{ marginTop: 14 }}>
