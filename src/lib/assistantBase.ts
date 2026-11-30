@@ -266,6 +266,8 @@ export class AssistantBase extends React.Component<any, any> {
       { id: 'debt', k: ['hutang', 'debt', 'debts', 'komitmen', 'commitment', 'commitments', 'ansuran', 'installment', 'bayaran bulanan', 'monthly payment', 'bil bulanan'] },
       { id: 'lock', k: ['kunci', 'app lock', 'lock', 'pin', 'biometrik', 'biometric', 'fingerprint', 'cap jari'] },
       { id: 'remind', k: ['peringatan', 'reminder', 'reminders', 'notifikasi', 'notification', 'notifications', 'quiet hours', 'waktu senyap', 'alert', 'alerts'] },
+      { id: 'topup', k: ['top up', 'top-up', 'topup estimate', 'fill the tank', 'fill up the tank', 'isi penuh', 'penuh tangki', 'bar minyak', 'bars left', 'fuel gauge', 'tolok minyak', 'berapa nak isi', 'how much to fill'] },
+      { id: 'sleep2', k: ['second sleep', 'nap', 'tidur kedua', 'tidur dua kali', 'am or pm', 'am pm', '12 hour', '12-hour', '24 jam', '24 hour', 'format masa'] },
       { id: 'export', k: ['export', 'eksport', 'backup', 'sandaran', 'muat turun data'] },
       { id: 'privacy', k: ['selamat', 'safe', 'privasi', 'privacy', 'private', 'secure', 'keselamatan', 'security', 'data saya', 'my data'] }
     ];
@@ -469,6 +471,12 @@ export class AssistantBase extends React.Component<any, any> {
           m = mk(L('Reminders:\n' + rEn.join('\n'), 'Peringatan:\n' + rMs.join('\n')), { label: L('Open Settings', 'Buka Settings'), href: 'Settings.dc.html' });
           break;
         }
+        case 'topup':
+          m = mk(L('In My Record, open My Vehicle, then Fuel Log and tap the Top-up tab. Enter your tank size, check the price per litre (it comes from your last fill-up), then drag the ruler to the bars left on your car gauge. If your car has no bars, choose Percent. It shows about how much it costs to fill the tank, with a small range, because gauges are not exact.', 'Dalam My Record, buka My Vehicle, kemudian Fuel Log dan tekan tab Top-up. Isi saiz tangki, semak harga seliter (diambil daripada isian terakhir), kemudian seret pembaris ke bilangan bar minyak yang tinggal pada tolok kereta. Kalau kereta tiada bar, pilih Percent. Ia tunjuk anggaran kos untuk isi penuh tangki, dengan julat kecil kerana tolok tak tepat.'), { label: L('Open My Record', 'Buka My Record'), href: 'Record.dc.html' });
+          break;
+        case 'sleep2':
+          m = mk(L('Times now use 12-hour time: type 830, then pick AM or PM, and the 24-hour time shows next to it. If you sleep twice in one day, for example in the morning and again in the afternoon, tap Going to sleep and I\'m awake each time. The second sleep is added to the first, so your total for the day is right.', 'Masa kini guna format 12 jam: taip 830, kemudian pilih AM atau PM, dan masa 24 jam ditunjuk di sebelahnya. Kalau anda tidur dua kali sehari, contohnya pagi dan petang, tekan Going to sleep dan I\'m awake setiap kali. Tidur kedua ditambah pada yang pertama, jadi jumlah hari itu betul.'));
+          break;
         case 'export':
           m = mk(L('You can export all your data from Settings, Export all my data, as Excel, PDF, CSV or a full backup. It includes your savings goals, category limits and Money Left for each month. For a motorcycle PDF, open My Record and tap Export Report. Keep a backup before you change phones.', 'Awak boleh eksport semua data di Settings, Export all my data, dalam Excel, PDF, CSV atau backup penuh. Ia termasuk tabung, had kategori dan baki wang setiap bulan. Untuk PDF motosikal, buka My Record dan tekan Export Report. Simpan backup sebelum tukar telefon.'), { label: L('Open Export', 'Buka Export'), href: 'Export.dc.html' });
           break;

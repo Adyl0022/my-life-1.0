@@ -257,6 +257,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "fuel petrol minyak liter litre kos cost fuel economy"
  },
  {
+  "t": "Top-up estimate",
+  "s": "Bars left on the gauge and about how much to fill the tank",
+  "m": "Record",
+  "c": "#ff8fab",
+  "h": "Record.dc.html",
+  "k": "top up topup fuel minyak petrol tank full penuh bar gauge estimate anggaran rental sewa kereta car litre liter harga price"
+ },
+ {
   "t": "Parts and service countdown",
   "s": "Oil, tyres, chain and when they are due",
   "m": "Record",

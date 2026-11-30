@@ -1,7 +1,9 @@
 import { fileStamp } from '../lib/exporter';
 import { SafeImage } from './SafeImage';
-import React, { useState } from 'react';
-import { View, Image, Modal, Platform } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Image, Modal, Platform, Animated, Easing, PanResponder } from 'react-native';
+import Svg, { Path, Line, Polygon, Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
+import { EqPills } from './TabSlide';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -18,7 +20,7 @@ export type Pt = { id: number; name: string; date: string; odo: number; life: nu
 export type Dc = { id: number; title: string; date: string; uri: string };
 export type Ren = { roadtax?: string; insurance?: string; licence?: string };
 export type Tk = { id: number; name: string; kind?: 'check' | 'part'; days?: number; km?: number; last: string; odo?: number; hist?: string[] };
-export type Ext = { profile?: { model: string; plate: string }; renew?: Ren; fuel?: Fu[]; parts?: Pt[]; docs?: Dc[]; tasks?: Tk[]; trem?: boolean; oreadings?: { id: number; date: string; odo: number }[] };
+export type Ext = { profile?: { model: string; plate: string }; renew?: Ren; fuel?: Fu[]; parts?: Pt[]; docs?: Dc[]; tasks?: Tk[]; trem?: boolean; oreadings?: { id: number; date: string; odo: number }[]; topup?: { tank?: number; price?: number; bars?: number } };
 type P<T> = { d: T; upd: (fn: (x: any) => any) => void };
 
 const PG = ['#ff8fab', '#b794ff'] as [string, string];
@@ -110,8 +112,113 @@ export function RenewRows({ d, upd }: P<Ext>) {
 }
 export const RenewCard = (p: P<Ext>) => <Card title="Road Tax, Insurance and Licence" sub="Enter the expiry date and see how many days are left"><RenewRows {...p} /></Card>;
 
+// 3b. Top-up estimate: a fuel gauge with a moving needle. Tap the bars left, see about how much it costs to fill the tank. ---
+const polar = (cx: number, cy: number, r: number, a: number) => ({ x: cx + r * Math.cos(a), y: cy - r * Math.sin(a) });
+const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => { const p0 = polar(cx, cy, r, a0), p1 = polar(cx, cy, r, a1); return 'M' + p0.x.toFixed(2) + ' ' + p0.y.toFixed(2) + ' A ' + r + ' ' + r + ' 0 0 1 ' + p1.x.toFixed(2) + ' ' + p1.y.toFixed(2); };
+function Fade({ children, k }: { children: React.ReactNode; k: string }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 650, easing: Easing.out(Easing.ease), useNativeDriver: true }).start(); }, [k]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>{children}</Animated.View>;
+}
+function TopUpPanel({ d, upd, lastPrice }: { d: Ext; upd: (fn: (x: any) => any) => void; lastPrice: number | null }) {
+  const t = d.topup || {};
+  const [tank, setTank] = useState(t.tank ? String(t.tank) : ''); const [price, setPrice] = useState(t.price ? String(t.price) : (lastPrice ? dec(lastPrice) : '')); const [bars, setBars] = useState(String(t.bars || 8));
+  const [left, setLeft] = useState<number | null>(null); const [pm, setPm] = useState(0); const [pct, setPct] = useState<number | null>(null);
+  const tk = pn(tank, { min: 1, max: 300 }), pr = pn(price, { min: 0.1, max: 100 }), nb = pi(bars, { min: 2, max: 12 });
+  useEffect(() => {
+    const nt = tk > 0 ? tk : undefined, np = pr > 0 ? pr : undefined, nn = nb >= 2 ? nb : 8;
+    if (nt === t.tank && np === t.price && nn === (t.bars || 8)) return;
+    upd((x) => ({ ...x, topup: { tank: nt, price: np, bars: nn } }));
+  }, [tank, price, bars]);
+  const n = nb >= 2 ? nb : 8; const lf = left == null ? null : Math.min(left, n);
+  const has = pm ? pct != null : lf != null; const frac = pm ? (pct == null ? 0 : pct / 100) : (lf == null ? 0 : lf / n); const full = has && frac >= 0.999; const ND = pm ? 10 : n;
+  const ready = has && tk > 0 && pr > 0;
+  const litres = ready ? tk * (1 - frac) : 0; const cost = litres * (pr > 0 ? pr : 0);
+  // Hairline gauge + ruler: drag the handle (or tap) on the ruler. The ticks light up, the needle-less arc glides, and the amount counts up.
+  const nd = useRef(new Animated.Value(0)).current; const amt = useRef(new Animated.Value(0)).current; const glow = useRef(new Animated.Value(0)).current;
+  const [shown, setShown] = useState(0); const [fr, setFr] = useState(0); const [rw, setRw] = useState(0);
+  const [how, setHow] = useState(false); const [hh, setHh] = useState(0); const hv = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(hv, { toValue: how ? 1 : 0, duration: 650, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(); }, [how]); const [wb, setWb] = useState(0); const wob = useRef(new Animated.Value(0)).current;
+  const mixC = (c1: number[], c2: number[], k: number) => 'rgb(' + c1.map((v, i) => Math.round(v + (c2[i] - v) * k)).join(',') + ')';
+  const RED = [255, 77, 94], AMB = [255, 162, 56], GRN = [63, 224, 138];
+  const col = !has ? 'rgba(255,255,255,.3)' : fr <= 0.25 ? mixC(RED, RED, 0) : fr < 0.31 ? mixC(RED, AMB, (fr - 0.25) / 0.06) : fr <= 0.5 ? mixC(AMB, AMB, 0) : fr < 0.56 ? mixC(AMB, GRN, (fr - 0.5) / 0.06) : mixC(GRN, GRN, 0);
+  useEffect(() => { Animated.timing(nd, { toValue: frac, duration: 2200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => { if (!finished || frac < 0.001) return; wob.setValue(0); const st: [number, number][] = [[1.8, 130], [-1.3, 150], [0.8, 140], [-0.4, 130], [0, 130]]; Animated.sequence(st.map(([v, d]) => Animated.timing(wob, { toValue: v, duration: d, easing: Easing.inOut(Easing.sin), useNativeDriver: false }))).start(); }); }, [frac]);
+  useEffect(() => { const a = amt.addListener(({ value }) => setShown(value)); const b = nd.addListener(({ value }) => setFr(value)); const c = wob.addListener(({ value }) => setWb(value)); return () => { amt.removeListener(a); nd.removeListener(b); wob.removeListener(c); }; }, []);
+  useEffect(() => { Animated.timing(amt, { toValue: ready ? cost : 0, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [ready, cost]);
+  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(glow, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(glow, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
+  const GW = 280, GH = 190, cx = 140, cy = 140, NT = ND * 6;
+  const lit = Math.round(fr * NT);
+  const tickEls = Array.from({ length: NT + 1 }, (_, i) => {
+    const a = ((200 - (220 * i) / NT) * Math.PI) / 180; const major = i % 6 === 0; const on = (i <= lit && fr > 0.001) || i === 0; const lead = on && i === lit && fr > 0.001;
+    const ra = major ? 94 : 106, rb = major ? 126 : 121;
+    const p1 = polar(cx, cy, ra, a), p2 = polar(cx, cy, rb, a);
+    return <Line key={i} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={on ? col : 'rgba(255,255,255,' + (major ? 0.34 : 0.18) + ')'} strokeOpacity={on && !lead ? 0.5 + 0.5 * (i / Math.max(1, lit)) : 1} strokeWidth={major ? 2.8 : 1.5} strokeLinecap="round" />;
+  });
+  const nR = useRef(n); nR.current = n; const pmR = useRef(0); pmR.current = pm; const rwR = useRef(0); rwR.current = rw; const x0 = useRef(0);
+  const setAt = (x: number) => { const w = rwR.current || 1; if (pmR.current) { setPct(Math.max(0, Math.min(100, Math.round((x / w) * 100)))); return; } const v = Math.max(0, Math.min(nR.current, Math.round((x / w) * nR.current))); setLeft(v); };
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (e) => { x0.current = e.nativeEvent.locationX; setAt(x0.current); },
+    onPanResponderMove: (_, g) => setAt(x0.current + g.dx),
+  })).current;
+  const whole = Math.floor(shown), cents = String(Math.round((shown - whole) * 100)).padStart(2, '0');
+  return (
+    <View>
+      <View style={{ alignItems: 'center', marginTop: 14 }}>
+        <View style={{ width: GW, height: GH }}>
+          <Svg width={GW} height={GH} viewBox={'0 0 ' + GW + ' ' + GH} style={{ position: 'absolute' }}>{tickEls}{has && fr > 0.001 ? (() => { const aa = ((200 - 220 * fr + wb) * Math.PI) / 180; const o = polar(cx, cy, 138, aa), tp = polar(cx, cy, 84, aa), l = polar(o.x, o.y, 2.2, aa + Math.PI / 2), r2 = polar(o.x, o.y, 2.2, aa - Math.PI / 2); return <><Polygon points={l.x + ',' + l.y + ' ' + r2.x + ',' + r2.y + ' ' + tp.x + ',' + tp.y} fill="#fff" fillOpacity={0.95} /><Circle cx={o.x} cy={o.y} r={3.2} fill="#fff" /></>; })() : null}</Svg>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center' }}>
+            {ready && !full ? <Text style={{ color: W, fontSize: 54, fontWeight: '200', letterSpacing: -2, lineHeight: 60 }}>{whole}<Text style={{ fontSize: 24 }}>{'.' + cents}</Text></Text> : <Text style={{ color: W, fontSize: full ? 20 : 54, fontWeight: full ? '600' : '200', lineHeight: 60 }}>{full ? 'Tank is full' : '-'}</Text>}
+            <Text style={{ color: dim, fontSize: 10.5, fontWeight: '700', letterSpacing: 2.2, marginTop: -2 }}>{ready && !full ? cu().toUpperCase() + ' TO FILL' : 'TOP-UP'}</Text>
+          </View>
+        </View>
+      </View>
+      <View style={{ marginTop: 8, height: 64, justifyContent: 'flex-end' }} onLayout={(e) => setRw(e.nativeEvent.layout.width)} {...pan.panHandlers}>
+        <View pointerEvents="none" style={{ height: 24 }}>
+          {Array.from({ length: ND * 5 + 1 }, (_, i) => <View key={i} style={{ position: 'absolute', left: (i * 100) / (ND * 5) + '%', bottom: 0, width: 1.5, marginLeft: i === ND * 5 ? -1.5 : 0, height: i % 5 === 0 ? 22 : 11, backgroundColor: 'rgba(255,255,255,' + (i % 5 === 0 ? 0.7 : 0.3) + ')' }} />)}
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(rw, fr * rw)) - 1, bottom: 0, width: 2, height: 40, backgroundColor: col }} />
+        <View pointerEvents="none" style={{ position: 'absolute', left: Math.max(0, Math.min(rw, fr * rw)) - 12, bottom: 34, width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', borderWidth: 3, borderColor: col }} />
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+        <Text style={{ color: dim, fontSize: 10.5, fontWeight: '700', letterSpacing: 2 }}>EMPTY</Text>
+        <Text style={{ color: dim, fontSize: 10.5, fontWeight: '700', letterSpacing: 2 }}>{!has ? (pm ? 'DRAG TO SET % LEFT' : 'DRAG TO SET BARS LEFT') : pm ? pct + '% LEFT' : lf + ' / ' + n + ' BARS LEFT'}</Text>
+        <Text style={{ color: dim, fontSize: 10.5, fontWeight: '700', letterSpacing: 2 }}>FULL</Text>
+      </View>
+      <View style={{ marginTop: 14 }}><EqPills tabs={['Bars on my gauge', 'Percent']} index={pm} onChange={setPm} colors={PG} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        <View style={{ flex: 1 }}><Lbl t="Tank size (L)" /><Inp form="topup" need="the tank size" keyboardType="decimal-pad" value={tank} onChangeText={setTank} placeholder="e.g. 36" /></View>
+        <View style={{ flex: 1 }}><Lbl t="Price per litre" /><Inp form="topup" need="the price" keyboardType="decimal-pad" value={price} onChangeText={setPrice} placeholder={cu()} /></View>
+        {!pm ? <View style={{ flex: 0.8 }}><Lbl t="Gauge bars" /><Inp form="topup" need="the bars" keyboardType="number-pad" value={bars} onChangeText={setBars} placeholder="8" /></View> : null}
+      </View>
+      {ready && !full ? <Text style={{ color: W, fontSize: 12.5, textAlign: 'center', marginTop: 12 }}>{dec(litres, 1) + ' L to add at ' + cs() + dec(pr) + ' per litre'}</Text> : null}
+      {ready && !full ? (() => { const hf = pm ? 0.05 : 0.5 / n; const lo = tk * Math.max(0, 1 - Math.min(1, frac + hf)) * pr, hi = tk * Math.min(1, 1 - Math.max(0, frac - hf)) * pr; return <View style={{ alignItems: 'center', marginTop: 4 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{'Likely between ' + cs() + dec(lo) + ' and ' + cs() + dec(hi)}</Text><Text style={{ color: dim, fontSize: 11, marginTop: 2 }}>{pm ? 'Allows for 5% either way' : 'Allows for half a bar either way'}</Text></View>; })() : null}
+      {lastPrice && !t.price ? <Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>{'Price filled from your last fill-up: ' + cs() + dec(lastPrice) + ' per litre.'}</Text> : null}
+      <View style={{ marginTop: 14, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
+        <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(183,148,255,.3)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+          <Pressable buzz accessibilityLabel="How to use" onPress={() => setHow(!how)} style={{ paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}>
+            <LinearGradient colors={PG} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>i</Text></LinearGradient>
+            <Text style={{ color: W, fontSize: 14, fontWeight: '800', marginLeft: 10, flex: 1 }}>How to use</Text>
+            <Animated.Text style={{ color: W, fontSize: 20, fontWeight: '700', transform: [{ rotate: hv.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] }) }] }}>{'›'}</Animated.Text>
+          </Pressable>
+          <Animated.View style={{ height: hv.interpolate({ inputRange: [0, 1], outputRange: [0, hh] }), opacity: hv, overflow: 'hidden' }}>
+            <View onLayout={(e) => setHh(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 14, paddingBottom: 14, gap: 8 }}>
+              <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.2)', marginBottom: 2 }} />
+              {['Enter your tank size in litres. You can find it in your car manual.', 'Check the price per litre. It comes from your last fill-up, and you can change it.', 'Look at the fuel gauge in the car, then drag the ruler to the same level. If your car has no bars, choose Percent.', 'Read the amount at the top. The range under it covers the small difference between the car gauge and the real fuel left.', 'For a closer estimate, use the exact tank size from your car manual, and compare the result with the real amount at the pump.'].map((s, i) => (
+                <View key={i} style={{ flexDirection: 'row' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800', width: 18, lineHeight: 17 }}>{i + 1}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 12, lineHeight: 17, flex: 1 }}>{s}</Text></View>
+              ))}
+            </View>
+          </Animated.View>
+        </LinearGradient>
+      </View>
+      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11, lineHeight: 15, marginTop: 8 }}>An estimate only. Gauge bars are not exact, so the pump may stop at a slightly different amount. Saved with your other vehicle details.</Text>
+    </View>
+  );
+}
+
 // 3. Fuel log ----------------------------------------------------------------
 export function FuelCard({ d, upd }: P<Ext>) {
+  const [tab, setTab] = useState(0);
   const [dt, setDt] = useState(todayStr()); const [li, setLi] = useState(''); const [rm, setRm] = useState(''); const [od, setOd] = useState('');
   const list = (d.fuel || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.odo - b.odo));
   // efficiency: distance since the previous fill, divided by litres of this fill (assumes you fill up each time)
@@ -120,12 +227,15 @@ export function FuelCard({ d, upd }: P<Ext>) {
   const avg = eff.length ? eff.reduce((s, x) => s + x.kml, 0) / eff.length : null;
   const avgR = eff.length ? eff.reduce((s, x) => s + x.rpk, 0) / eff.length : null;
   const last = eff.length ? eff[eff.length - 1].kml : null;
+  const lf0 = list.length ? list[list.length - 1] : null; const lastPrice = lf0 && lf0.liters > 0 && lf0.amt > 0 ? Math.round((lf0.amt / lf0.liters) * 100) / 100 : null;
   const nw = new Date(); const key = (x: Date) => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0');
   const cur = key(nw), prev = key(new Date(nw.getFullYear(), nw.getMonth() - 1, 1));
   const sp = (k: string) => list.filter((x) => x.date.slice(0, 7) === k).reduce((s, x) => s + x.amt, 0);
   const add = () => { const l = f(li), a = f(rm), o = pi(od, { max: 2000000 }); if (!(l > 0) || !(a > 0)) { tryForm('fuel'); return; } upd((x) => ({ ...x, fuel: [...(x.fuel || []), { id: Date.now(), date: dt || todayStr(), liters: l, amt: a, odo: o >= 0 ? o : 0 }] })); setLi(''); setRm(''); setOd(''); };
   return (
-    <Card title="Fuel Log" sub="Fuel economy and cost per km" right={<Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cs()}{dec(list.reduce((s, x) => s + x.amt, 0))}</Text>}>
+    <Card title="Fuel Log" sub={tab === 0 ? 'Fuel economy and cost per km' : 'Top-up estimate'} right={tab === 0 ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cs()}{dec(list.reduce((s, x) => s + x.amt, 0))}</Text> : undefined}>
+      <View style={{ marginTop: 12 }}><EqPills tabs={['Log', 'Top-up']} index={tab} onChange={setTab} colors={PG} /></View>
+      {tab === 1 ? <Fade k="tu"><TopUpPanel d={d} upd={upd} lastPrice={lastPrice} /></Fade> : <>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
         <Stat l="Average km/L" v={avg ? dec(avg, 1) : '-'} />
         <Stat l="Last fill km/L" v={last ? dec(last, 1) : '-'} />
@@ -151,6 +261,7 @@ export function FuelCard({ d, upd }: P<Ext>) {
           );
         })}
       </View>
+      </>}
     </Card>
   );
 }

@@ -25,6 +25,7 @@ import { useCycleSave } from '../lib/cycleHook';
 import { TOP } from '../lib/layout';
 import { WeightGoal, DailyNeeds, HealthSpend } from '../components/BodyCards';
 import { PUASA_EMPTY, PuasaData, ramadanState, qadhaOwed, keyD } from '../lib/fasting';
+import { TimeField } from '../components/TimeField';
 import { weekOffs, HData, HEMPTY, MOODS, WD, MON, GLASS, dateOf, getDay, keyOfDate, goalPctOf, HDay, BLANK as BLANKD, cupsGoal, latestKg, hoursBetween, fmtTime, bestStreakAll, avgOf } from '../lib/habit';
 import { withNavBar } from '../lib/permNav';
 import { sensorToday } from '../lib/stepSensor';
@@ -280,13 +281,13 @@ export default function Habit() {
                 <Step t="+" label="More sleep" onPress={() => put({ sleep: Math.min(14, t.sleep + 0.5) })} />
               </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><Lbl t="Went to bed" /><Inp value={bed ?? t.bed ?? ''} onChangeText={(x: string) => { setBed(fmtTime(x)); setTErr(''); }} keyboardType="number-pad" maxLength={5} placeholder="e.g. 08:30" bad={tErr ? tN : 0} style={{ marginTop: 4 }} /></View>
-              <View style={{ flex: 1 }}><Lbl t="Woke up" /><Inp value={wake ?? t.wake ?? ''} onChangeText={(x: string) => { setWake(fmtTime(x)); setTErr(''); }} keyboardType="number-pad" maxLength={5} placeholder="e.g. 15:30" bad={tErr ? tN : 0} style={{ marginTop: 4 }} /></View>
-              <Pressable onPress={() => { const b = bed ?? t.bed ?? '', w = wake ?? t.wake ?? ''; if (!b && !w) { put({ bed: '', wake: '' }); setBed(null); setWake(null); return; } const hr = hoursBetween(b, w); if (hr > 0 && hr <= 24) { put({ bed: b, wake: w, sleep: hr }); setBed(null); setWake(null); setTErr(''); } else { setTErr('Not a valid time. Use 24-hour time from 00:00 to 23:59, for example 08:30. Sleep cannot be more than 24 hours.'); setTN((n) => n + 1); } }} style={{ marginTop: 18, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#b794ff' }}><Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 13 }}>Set</Text></Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}><Lbl t="Went to bed" /><TimeField value={bed ?? t.bed ?? ''} onChange={(x: string) => { setBed(x); setTErr(''); }} placeholder="e.g. 8:30" bad={tErr ? tN : 0} /></View>
+              <View style={{ flex: 1 }}><Lbl t="Woke up" /><TimeField value={wake ?? t.wake ?? ''} onChange={(x: string) => { setWake(x); setTErr(''); }} placeholder="e.g. 3:30" bad={tErr ? tN : 0} /></View>
             </View>
+            <Pressable onPress={() => { const b = bed ?? t.bed ?? '', w = wake ?? t.wake ?? ''; if (!b && !w) { put({ bed: '', wake: '' }); setBed(null); setWake(null); return; } const hr = hoursBetween(b, w); if (hr > 0 && hr <= 24) { put({ bed: b, wake: w, sleep: hr }); setBed(null); setWake(null); setTErr(''); } else { setTErr('Not a valid time. Type the time, for example 8:30, then pick AM or PM. Sleep cannot be more than 24 hours.'); setTN((n) => n + 1); } }} accessibilityLabel="Set sleep" style={{ marginTop: 12 }}><LinearGradient colors={['#b794ff', '#8f9bff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 15 }}>{'Set sleep'}{(() => { const hh = hoursBetween(bed ?? t.bed ?? '', wake ?? t.wake ?? ''); if (!(hh > 0)) return null; const tm = Math.round(hh * 60), H = Math.floor(tm / 60), M = tm % 60; const s = [H > 0 ? H + (H === 1 ? ' hour' : ' hours') : '', M > 0 ? M + (M === 1 ? ' minute' : ' minutes') : ''].filter(Boolean).join(' '); return <Text style={{ fontWeight: '600', opacity: 0.75 }}>{'   ' + s}</Text>; })()}</Text></LinearGradient></Pressable>
             {tErr ? <Text style={{ color: '#ff8fa3', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{tErr}</Text> : null}
-            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Night shift? Sleep in the day counts too. Use 24-hour time: type 0830 for 08:30 and the hours fill in for you.</Text>
+            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Night shift? Sleep in the day counts too. Type the time like 830, then pick AM or PM. The 24-hour time shows next to it.</Text>
             <SoftShow show={!!(t.sleep > 0 || t.bed || t.wake)}>
               <Pressable onPress={() => confirmDelete('last night\'s sleep', () => { put({ sleep: 0, bed: '', wake: '' }); setBed(null); setWake(null); }, { title: 'Clear last night\'s sleep?', yes: 'Clear' })} accessibilityLabel="Clear last night's sleep" style={{ alignSelf: 'flex-start', marginTop: 10,  paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)' }}>
                 <Text style={{ color: '#ffb3c4', fontSize: 12.5, fontWeight: '800' }}>Clear last night's sleep</Text>

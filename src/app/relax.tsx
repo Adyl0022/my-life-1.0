@@ -16,6 +16,7 @@ import { CardArt } from '../components/CardArt';
 import { PageArt } from '../components/PageArt';
 import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
+import { TimeField } from '../components/TimeField';
 import { weekOffs, HData, HEMPTY, fmtTime, dateOf, getDay } from '../lib/habit';
 import { BREATH, STYLES, LOOK, mins, fmtMin, weekMins, relaxStreak, recentSess, addSess, delSess, nowHM } from '../lib/relax';
 import { dayKind } from '../lib/cycle';
@@ -157,7 +158,7 @@ export default function Relax() {
   );
   const setRemind = () => {
     const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(rem);
-    if (!m) { setRemErr('Type the time as 24-hour, for example 07:00.'); setRN((n) => n + 1); return; }
+    if (!m) { setRemErr('Not a valid time. Type the time, for example 7:00, then pick AM or PM.'); setRN((n) => n + 1); return; }
     setRemErr(''); setH({ ...h, rlRem: String(+m[1]).padStart(2, '0') + ':' + m[2] }); setRem('');
   };
   return (
@@ -240,7 +241,7 @@ export default function Relax() {
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{[5, 10, 15, 20].map((m) => <Chip key={m} on={goal === m} t={m + ' min'} onPress={() => setH({ ...h, rlGoal: m })} />)}</View>
                     <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 14 }}>{h.rlRem ? 'Reminder every day at ' + h.rlRem : 'Reminder: off'}</Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
-                      <View style={{ flex: 1 }}><Inp value={rem} onChangeText={(v: string) => { setRem(fmtTime(v)); setRemErr(''); }} placeholder="24-hour, e.g. 07:00" keyboardType="number-pad" maxLength={5} bad={remErr ? rN : 0} /></View>
+                      <View style={{ flex: 1 }}><TimeField accent={T} ink="#06222a" value={rem} onChange={(v: string) => { setRem(v); setRemErr(''); }} placeholder="e.g. 7:00" bad={remErr ? rN : 0} /></View>
                       <Chip on t="Set" onPress={setRemind} />
                       {h.rlRem ? <Chip on={false} t="Clear" onPress={() => { const n = { ...h }; delete n.rlRem; setH(n); }} /> : null}
                     </View>
