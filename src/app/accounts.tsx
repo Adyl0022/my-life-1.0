@@ -462,7 +462,7 @@ export default function Accounts() {
             const cats: [string, number, string][] = ([['Gadgets', tv.gadget, 'gets less valuable each year'], ['Lifestyle', tv.lifestyle, 'gets less valuable each year'], ['Vehicles', tv.vehicle, 'gets less valuable with age'], ['Property', tv.property, 'your own worth, or the price you paid']] as [string, number, string][]).filter((r) => r[1] > 0);
                 const mPay = cms.reduce((a, x) => a + (x.monthly > 0 ? Math.min(x.monthly, remaining(x)) : 0), 0);
                 const worstM = cms.reduce((a, x) => Math.max(a, monthsLeft(x)), 0);
-                const cover = mPay > 0 ? t.assets / mPay : null;
+                const cover = mPay > 0 ? Math.max(0, t.assets - resv) / mPay : null;
                 const big = [...cms].sort((x, y) => remaining(y) - remaining(x))[0];
                 const bigPct = big && owe > 0 ? Math.round((remaining(big) / owe) * 100) : 0;
                 const hist = nwH || {}; const prevK = Object.keys(hist).filter((k) => k < nwYm).sort().pop(); const diff = prevK !== undefined ? net - nwOf(hist[prevK]) : null;
@@ -470,9 +470,9 @@ export default function Accounts() {
                   : net >= 0 ? (cover !== null && cover < 3 ? 'You are ahead overall. Keep about 3 months of payments in your accounts before you pay extra on debts.' : 'You are ahead overall. Paying a little extra on your biggest debt saves you interest.')
                   : cover !== null && cover < 1 ? 'Your accounts do not cover one month of payments yet. Keep a small buffer first, then pay down debts.'
                   : big ? 'Put any extra money on ' + big.name + ' first. It is your biggest debt.' : 'Pay down what you owe a little each month.';
-                const rows: { l: string; v: string; c?: string; sub?: string }[] = [
+                const rows: { l: string; v: string; c?: string; sub?: string; calc?: [string, number, number][] }[] = [
                   { l: 'Since last month', v: diff === null ? 'Starts this month' : (diff >= 0 ? '+ ' : '- ') + cs() + money(Math.abs(diff)), c: diff === null ? 'rgba(255,255,255,.6)' : diff >= 0 ? '#5ee7b5' : PINK, sub: diff === null ? 'Check back next month' : undefined },
-                  ...(cover !== null ? [{ l: 'Money covers', v: cover >= 24 ? '2 years +' : (Math.round(cover * 10) / 10) + (Math.round(cover * 10) / 10 === 1 ? ' month' : ' months'), sub: 'of your monthly payments', c: cover < 1 ? PINK : cover < 3 ? '#ffd24a' : '#5ee7b5' }] : []),
+                  ...(cover !== null ? [{ l: 'Money covers', v: cover >= 24 ? '2 years +' : cover < 0.25 ? 'Under ½ month' : (() => { const h2 = Math.round(cover * 2) / 2; const w = Math.floor(h2); const txt = (w > 0 ? String(w) : '') + (h2 % 1 ? '½' : ''); return 'About ' + txt + (h2 === 1 ? ' month' : ' months'); })(), calc: ([[resv > 0 ? 'Money in accounts' : 'Money in your accounts', t.assets, 0]] as [string, number, number][]).concat(resv > 0 ? [['Kept by banks (taken off)', -resv, 0], ['Money you can count', Math.max(0, t.assets - resv), 1]] : []).concat([['Payments each month', mPay, 2]]), c: cover < 1 ? PINK : cover < 3 ? '#ffd24a' : '#5ee7b5' }] : []),
                   ...(mPay > 0 ? [{ l: 'Monthly payments', v: cs() + money(mPay), sub: worstM > 0 ? 'Debt free about ' + payoffLabel(worstM, false) : undefined }] : []),
                   ...(big && cms.length > 1 ? [{ l: 'Biggest debt', v: bigPct + '%', sub: big.name }] : []),
                 ];
@@ -591,11 +591,36 @@ export default function Accounts() {
                 {nwOpen ? (<>
                 <View style={{ marginTop: 10, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
                   {ins.rows.slice(1).map((r, k) => (
-                    <View key={r.l} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
-                      <View style={{ flex: 1, paddingRight: 8 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{r.l}</Text>{r.sub ? <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{r.sub}</Text> : null}</View>
+                    <View key={r.l} style={{ borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+                      <View style={{ flex: 1, paddingRight: 8 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{r.l}</Text>{r.sub ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{r.sub}</Text> : null}</View>
                       <Text style={{ color: r.c || W, fontSize: 14, fontWeight: '800' }}>{r.v}</Text>
                     </View>
+                    {r.calc ? (
+                      <View style={{ marginBottom: 10, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,.07)' }}>
+                        <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, marginTop: 6 }}>HOW IT IS WORKED OUT</Text>
+                        {(r.calc as [string, number, number][]).map((q, n) => (
+                          <View key={q[0]} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderTopWidth: n ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
+                            <Text style={{ flex: 1, color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '600' }}>{q[2] === 1 ? '' : q[0]}</Text>
+                            <Text style={{ color: q[2] === 1 ? W : 'rgba(255,255,255,.85)', fontSize: q[2] === 1 ? 14 : 12.5, fontWeight: '800' }}>{(q[2] === 2 ? '÷ ' : q[1] < 0 ? '− ' : q[2] === 1 ? '= ' : '') + cs() + money(Math.abs(q[1]))}</Text>
+                          </View>
+                        ))}
+                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates.</Text>
+                      </View>
+                    ) : null}
+                    </View>
                   ))}
+                  {ins.rows.some((r) => r.l === 'Money covers') ? (
+                    <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', paddingVertical: 10 }}>
+                      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, fontWeight: '700', marginBottom: 6 }}>What the colours of Money covers mean</Text>
+                      {([[PINK, 'Under 1 month', 'Not enough for 1 month'], ['#ffd24a', '1 to 3 months', 'A small buffer, not comfortable yet'], ['#5ee7b5', '3 months or more', 'A safe buffer']] as [string, string, string][]).map((x) => (
+                        <View key={x[1]} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
+                          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x[0] }} />
+                          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11, lineHeight: 15, flex: 1 }}><Text style={{ color: x[0], fontWeight: '800' }}>{x[1]}</Text>{'  ' + x[2]}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
                 <View style={{ marginTop: 12, borderRadius: 16, padding: 14, backgroundColor: 'rgba(255,255,255,.1)' }}>
                   <Row l="Physical assets" sub={withThings ? 'A guess, from Personal Collection' : 'Left out of the total'} v={'Est. ' + cs() + money(tv.total)} col={withThings ? undefined : 'rgba(255,255,255,.55)'} />
