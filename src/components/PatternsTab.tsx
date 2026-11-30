@@ -13,9 +13,9 @@ import { cyclePatterns } from '../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg, dayLevel, hasAny, MIN_DAYS, TPLS, CATS, expState, adviceOf } from '../lib/patterns';
 
 import { useRouter } from 'expo-router';
-import { healthWatch, type Sev } from '../lib/healthWatch';
+import { healthWatch } from '../lib/healthWatch';
 import { useHidden } from '../lib/hidden';
-import { Toggle } from './Toggle';
+import { HealthInsightsCard } from './HealthInsightsCard';
 import { setup as notifSetup } from '../lib/adhan';
 import { confirmDelete } from '../lib/dialog';
 import { Inp } from './Ui';
@@ -48,9 +48,6 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
   const mkey = keyOfDate(dateOf(0)).slice(0, 7);
   const income = hid.on('finance') && fn.inc && fn.inc[mkey] ? Object.values(fn.inc[mkey]).reduce((t, v) => t + (+v || 0), 0) : 0;
   const hw = healthWatch(h, hid.on('planner') ? pl.tasks || [] : [], { spends: hid.on('finance') ? fn.spends || [] : [], income });
-  const [hwOpen, setHwOpen] = useState('');
-  const SC: Record<Sev, string> = { important: '#ff8fab', care: '#ffc46b', info: '#8fe9e2' }; const SN: Record<Sev, string> = { important: 'IMPORTANT', care: 'WATCH', info: 'NOTE' };
-  const LC = ['#7df0c6', '#ffc46b', '#ff8fab'][hw.level];
   const pats = findPatterns(h);
   const cyP = h.cyOn ? cyclePatterns(h) : [];
   const shown = [...pats.list, ...cyP].filter((p) => !(off[p.id] && Date.now() - off[p.id] < 30 * 86400000)).slice(0, 3);
@@ -136,51 +133,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
       <Pressable onPress={onToday} style={{ marginTop: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>Log today  ›</Text></Pressable>
     </Glass>
 
-    <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <HeadIcon k="rheart" />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health Insights</Text>
-          <Text style={{ color: DIM, fontSize: 12 }}>Last 7 days · sleep, work, heart, money and habits</Text>
-        </View>
-      </View>
-      <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)', borderLeftWidth: 4, borderLeftColor: hw.enough ? LC : 'rgba(255,255,255,.3)' }}>
-        <Text style={{ color: hw.enough ? LC : W, fontSize: 15, fontWeight: '800' }}>{hw.head}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{hw.line}</Text>
-        {hw.enough && hw.modes ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 6 }}>{'This week: ' + hw.modes}</Text> : null}
-      </View>
-      {hw.enough && hw.outlook.length ? (
-        <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
-          <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>NEXT 3 DAYS · IF YOU CARRY ON</Text>
-          {hw.outlook.map((o) => (
-            <View key={o.id} style={{ marginTop: 9 }}>
-              <Text style={{ color: SC[o.sev], fontSize: 13.5, fontWeight: '800', lineHeight: 19 }}>{o.title}</Text>
-              <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{o.body}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      {hw.alerts.map((a) => { const open = hwOpen === a.id; return (
-        <Pressable key={a.id} onPress={() => setHwOpen(open ? '' : a.id)} accessibilityLabel={a.title} style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
-          <Text style={{ color: SC[a.sev], fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>{SN[a.sev]}</Text>
-          <Text style={{ color: W, fontSize: 13.5, fontWeight: '800', lineHeight: 19, marginTop: 2 }}>{a.title}</Text>
-          <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{a.body}</Text>
-          {open ? <View style={{ marginTop: 8, padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,.2)' }}>
-            <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>WHAT YOU CAN DO</Text>
-            <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{a.tip}</Text>
-            {a.go === 'today' || a.go === 'planner' ? <Pressable onPress={() => (a.go === 'planner' ? router.push('/planner') : onToday())} style={{ marginTop: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{a.go === 'planner' ? 'Open Daily Planner  ›' : 'Open Today  ›'}</Text></Pressable> : null}
-          </View> : <Text style={{ color: T, fontSize: 11.5, fontWeight: '700', marginTop: 6 }}>Tap for what you can do</Text>}
-        </Pressable>
-      ); })}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Remind me about Important warnings</Text>
-          <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 3 }}>One gentle notification at 6 pm while a warning marked Important is showing. It only says "Health check from My Life 1.0".</Text>
-        </View>
-        <Toggle on={!!h.hwRem} label="Remind me about Important warnings" onPress={() => { const on = !h.hwRem; setH({ ...h, hwRem: on }); if (on) notifSetup().catch(() => {}); }} />
-      </View>
-      <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>A guide from your own records, not a diagnosis or medical advice. The outlook only continues your recent pattern, it is not a medical prediction. Worked out on your phone. If you feel unwell, see a doctor.</Text>
-    </Glass>
+    <HealthInsightsCard hw={hw} remOn={!!h.hwRem} onRem={() => { const on = !h.hwRem; setH({ ...h, hwRem: on }); if (on) notifSetup().catch(() => {}); }} onToday={onToday} onPlanner={() => router.push('/planner')} />
 
     <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><HeadIcon k="link" /><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Patterns we noticed</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 4 }}>Last 30 days · possible links, not proof</Text></View></View>

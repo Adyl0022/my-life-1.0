@@ -4,7 +4,7 @@ import { HData, HDay, getDay, dateOf, keyOfDate, cupsGoal, hoursBetween, medDue,
 export type Sev = 'info' | 'care' | 'important';
 export type Alert = { id: string; sev: Sev; title: string; body: string; tip: string; go?: 'today' | 'planner' | 'meds' };
 export type Outlook = { id: string; sev: Sev; title: string; body: string };
-export type Watch = { enough: boolean; outlook: Outlook[]; steady: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
+export type Watch = { score: number | null; sub: { sleep: number | null; body: number | null; mind: number | null }; enough: boolean; outlook: Outlook[]; steady: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
 export type TaskLite = { status: string; doneAt?: string; due?: string };
 export type Ctx = { spends?: { date: string; amt: number; cat?: string }[]; income?: number };
 
@@ -104,8 +104,17 @@ export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Wa
   if (highDays >= 2) outlook.push({ id: 'o-bp', sev: 'care', title: 'Keep checking your blood pressure', body: 'Measure each day at rest for the next 3 days so you have clear numbers for a doctor.' });
   const steady = enough && outlook.length === 0 && level === 0;
   if (steady) outlook.push({ id: 'o-ok', sev: 'info', title: 'The next 3 days look steady', body: 'If you keep this rhythm and your plans stay as they are, nothing in your records points to strain.' });
+
+  // A simple 0 to 100 picture of the week. Start at 100 and take points off for each warning, so it moves when your habits move.
+  const pen = out.reduce((t, a) => t + (a.sev === 'important' ? 22 : a.sev === 'care' ? 10 : 3), 0);
+  const score = enough ? Math.max(8, 100 - pen) : null;
+  const cl = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+  const bodyRows = days.filter((d) => d.x.cups > 0 || d.x.steps > 0);
+  const bodyV = bodyRows.length ? bodyRows.reduce((t, d) => t + (d.x.steps > 0 ? (Math.min(d.x.cups / cg, 1) + Math.min(d.x.steps / (h.goal || 8000), 1)) / 2 : Math.min(d.x.cups / cg, 1)), 0) / bodyRows.length * 100 : null;
+  const mindRows = days.map((d) => { const a: number[] = []; if (d.x.mood >= 0) a.push(d.x.mood / 4); if (d.x.en != null && d.x.en >= 0) a.push((3 - d.x.en) / 3); return a.length ? a.reduce((t, v) => t + v, 0) / a.length : null; }).filter((v) => v != null) as number[];
+  const sub = { sleep: slept.length ? cl((Math.min(avg / need, 1)) * 100 - swings * 8) : null, body: bodyV == null ? null : cl(bodyV), mind: mindRows.length ? cl(mindRows.reduce((t, v) => t + v, 0) / mindRows.length * 100) : null };
   const head = !enough ? 'Not enough records yet' : level === 2 ? 'High load on your body' : level === 1 ? 'Moderate load' : 'Light load';
   const line = !enough ? 'Log sleep, water or mood on at least 3 of the last 7 days and this card starts to watch for you.' : level === 2 ? 'Your records show strain this week. Start with the first item below.' : level === 1 ? 'A few things to watch this week.' : 'Nothing worrying in your records this week. Keep your rhythm.';
   const modes = kinds.length ? kinds.map((k) => MODE_TXT[k]).join(' · ') : '';
-  return { enough, outlook: enough ? outlook : [], steady, days: logged.length, level: level as 0 | 1 | 2, head, line, alerts: enough ? out : [], modes };
+  return { score, sub, enough, outlook: enough ? outlook : [], steady, days: logged.length, level: level as 0 | 1 | 2, head, line, alerts: enough ? out : [], modes };
 }
