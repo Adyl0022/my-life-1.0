@@ -88,11 +88,12 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
   ); };
   return (
     <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <HeadIcon k="rheart" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <HeadIcon k="rheart" size={54} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health Insights</Text>
-          <Text style={{ color: DIM, fontSize: 12 }}>Last 7 days · sleep, work, heart, money and habits</Text>
+          <Text style={{ color: W, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 }}>Health Insights</Text>
+          <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.8, marginTop: 4 }}>LAST 7 DAYS</Text>
+          <Text numberOfLines={1} style={{ color: DIM, fontSize: 12.5, marginTop: 2 }}>Sleep, work, heart, money and habits</Text>
         </View>
       </View>
       <View style={{ marginTop: 18, paddingVertical: 20, paddingHorizontal: 14, borderRadius: 24, backgroundColor: 'rgba(0,0,0,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', alignItems: 'center' }}>
