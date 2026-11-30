@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path, Circle, Line, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
+import Svg, { Path, Rect, Circle, Line, Defs, RadialGradient, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Glass } from './Glass';
@@ -89,10 +88,21 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
   return (
     <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ borderRadius: 24, shadowColor: '#ff8fab', shadowOpacity: 0.55, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
-          <LinearGradient colors={['#ff8fab', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}>
-            <Svg width={28} height={28} viewBox="0 0 24 24"><Path d="M12 20.5s-8-5-8-11A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.5c0 6-8 11-8 11z" fill="none" stroke="#fff" strokeWidth={1.9} strokeLinejoin="round" /><Path d="M6.5 12.5h3l1.4-2.6 2.2 4.6 1.4-2h3" fill="none" stroke="#fff" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-          </LinearGradient>
+        <View style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 5 }, elevation: 6 }}>
+          <Svg width={56} height={56} viewBox="0 0 56 56">
+            <Defs>
+              <SvgGrad id="hib" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#3a2c80" /><Stop offset="1" stopColor="#1b1450" /></SvgGrad>
+              <SvgGrad id="hir" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ff9db6" /><Stop offset="1" stopColor="#b794ff" /></SvgGrad>
+              <SvgGrad id="hih" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ffb3c6" /><Stop offset="0.55" stopColor="#ff7fa1" /><Stop offset="1" stopColor="#a67bff" /></SvgGrad>
+              <RadialGradient id="hig" cx="0.5" cy="0.55" r="0.6"><Stop offset="0" stopColor="#ff8fab" stopOpacity="0.5" /><Stop offset="1" stopColor="#ff8fab" stopOpacity="0" /></RadialGradient>
+            </Defs>
+            <Rect x={1} y={1} width={54} height={54} rx={18} fill="url(#hib)" stroke="url(#hir)" strokeWidth={1.6} />
+            <Rect x={1} y={1} width={54} height={54} rx={18} fill="url(#hig)" />
+            <Path d="M10 17q6-8 18-8" fill="none" stroke="#fff" strokeOpacity={0.35} strokeWidth={2} strokeLinecap="round" />
+            <Path d="M28 44s-13-8.200-13-18.200A7 7 0 0 1 28 21.500a7 7 0 0 1 13 4.300C41 35.800 28 44 28 44z" fill="url(#hih)" />
+            <Path d="M16.500 30h6.500l2.600-5.500 4 9.500 2.600-4h7.300" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+            <Circle cx={44} cy={12} r={1.6} fill="#fff" opacity={0.8} /><Circle cx={48} cy={18} r={1} fill="#fff" opacity={0.5} />
+          </Svg>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: W, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 }}>Health Insights</Text>
