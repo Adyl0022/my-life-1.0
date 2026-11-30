@@ -544,10 +544,14 @@ export default function Planner() {
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
   const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', repeat: 'none', time: '' }); };
+  const lastQa = useRef({ k: '', t: 0 });
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
     if (!r.name) return;
+    const qk = 'q|' + r.name + '|' + (r.due || '') + '|' + (r.time || '');
+    if (lastQa.current.k === qk && Date.now() - lastQa.current.t < 6000) { setQa(''); say('Task already added'); return; }
+    lastQa.current = { k: qk, t: Date.now() };
     setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
     setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : ''));
   };
