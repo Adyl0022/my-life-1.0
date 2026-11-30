@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing } from 'react-native';
-import Svg, { Circle, Line, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Circle, Line, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Glass } from './Glass';
-import { HeadIcon } from './HabitIcons';
 import { Toggle } from './Toggle';
 import type { Watch, Sev } from '../lib/healthWatch';
 
@@ -88,15 +88,21 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
   ); };
   return (
     <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <HeadIcon k="rheart" size={54} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ borderRadius: 24, shadowColor: '#ff8fab', shadowOpacity: 0.55, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+          <LinearGradient colors={['#ff8fab', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={28} height={28} viewBox="0 0 24 24"><Path d="M12 20.5s-8-5-8-11A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.5c0 6-8 11-8 11z" fill="none" stroke="#fff" strokeWidth={1.9} strokeLinejoin="round" /><Path d="M6.5 12.5h3l1.4-2.6 2.2 4.6 1.4-2h3" fill="none" stroke="#fff" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+          </LinearGradient>
+        </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: W, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 }}>Health Insights</Text>
-          <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.8, marginTop: 4 }}>LAST 7 DAYS</Text>
-          <Text numberOfLines={1} style={{ color: DIM, fontSize: 12.5, marginTop: 2 }}>Sleep, work, heart, money and habits</Text>
+          <Text style={{ color: W, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 }}>Health Insights</Text>
+          <Text numberOfLines={1} style={{ color: DIM, fontSize: 12, marginTop: 2 }}>Your whole week at a glance</Text>
+        </View>
+        <View style={{ paddingVertical: 6, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(94,231,223,.55)', backgroundColor: 'rgba(94,231,223,.12)' }}>
+          <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>7 DAYS</Text>
         </View>
       </View>
-      <View style={{ marginTop: 18, paddingVertical: 20, paddingHorizontal: 14, borderRadius: 24, backgroundColor: 'rgba(0,0,0,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', alignItems: 'center' }}>
+      <View style={{ marginTop: 16, paddingVertical: 20, paddingHorizontal: 14, borderRadius: 24, backgroundColor: 'rgba(0,0,0,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', alignItems: 'center' }}>
         <Ring score={hw.score} color={hw.enough ? LC : 'rgba(255,255,255,.4)'} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}>
           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: hw.enough ? LC : 'rgba(255,255,255,.4)' }} />
