@@ -17,24 +17,35 @@ const SHOW = 3;
 const TICKS = 60;
 function Ring({ score, color }: { score: number | null; color: string }) {
   const v = useRef(new Animated.Value(0)).current; const pulse = useRef(new Animated.Value(0)).current;
+  const breathe = useRef(new Animated.Value(0)).current; const beat = useRef(new Animated.Value(0)).current; const rip = useRef(new Animated.Value(0)).current;
   const [n, setN] = useState(0);
   const SZ = 190, M = SZ / 2, R = 62, C = 2 * Math.PI * R;
   useEffect(() => {
     const id = v.addListener(({ value }) => setN(value * 100));
-    Animated.timing(v, { toValue: score == null ? 0 : score / 100, duration: 1800, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    Animated.timing(v, { toValue: score == null ? 0 : score / 100, duration: 3600, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
     return () => v.removeListener(id);
   }, [score]);
+  // Alive: the whole ring slowly breathes in and out, it gives a soft double heartbeat every couple of seconds, and a thin ripple spreads out from it.
   useEffect(() => {
-    const loop = Animated.loop(Animated.sequence([Animated.timing(pulse, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }), Animated.timing(pulse, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true })]));
-    loop.start(); return () => loop.stop();
+    const nd = { useNativeDriver: true } as const;
+    const b = Animated.loop(Animated.sequence([Animated.timing(breathe, { toValue: 1, duration: 3200, easing: Easing.inOut(Easing.sin), ...nd }), Animated.timing(breathe, { toValue: 0, duration: 3200, easing: Easing.inOut(Easing.sin), ...nd })]));
+    const h = Animated.loop(Animated.sequence([
+      Animated.timing(beat, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), ...nd }), Animated.timing(beat, { toValue: 0.25, duration: 130, ...nd }),
+      Animated.timing(beat, { toValue: 0.8, duration: 130, easing: Easing.out(Easing.quad), ...nd }), Animated.timing(beat, { toValue: 0, duration: 420, easing: Easing.inOut(Easing.ease), ...nd }),
+      Animated.delay(1300),
+    ]));
+    const r = Animated.loop(Animated.sequence([Animated.timing(rip, { toValue: 1, duration: 2800, easing: Easing.out(Easing.cubic), ...nd }), Animated.timing(rip, { toValue: 0, duration: 0, ...nd }), Animated.delay(400)]));
+    b.start(); h.start(); r.start(); return () => { b.stop(); h.stop(); r.stop(); };
   }, []);
   const lit = Math.round((n / 100) * TICKS);
   const ang = ((n / 100) * 360 - 90) * (Math.PI / 180);
   const ticks = Array.from({ length: TICKS }, (_, i) => { const a = (i / TICKS) * 2 * Math.PI - Math.PI / 2; const big = i % 5 === 0; const r1 = 78, r2 = big ? 88 : 84; return { i, x1: M + r1 * Math.cos(a), y1: M + r1 * Math.sin(a), x2: M + r2 * Math.cos(a), y2: M + r2 * Math.sin(a), on: i < lit, big }; });
   return (
     <View style={{ width: SZ, height: SZ, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 124, height: 124, borderRadius: 62, backgroundColor: color, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.06, 0.24] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.12] }) }] }} />
-      <Svg width={SZ} height={SZ} viewBox={'0 0 ' + SZ + ' ' + SZ} style={{ position: 'absolute' }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 124, height: 124, borderRadius: 62, backgroundColor: color, opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.08, 0.34] }), transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] }) }] }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 150, height: 150, borderRadius: 75, borderWidth: 1.5, borderColor: color, opacity: rip.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.5, 0] }), transform: [{ scale: rip.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1.38] }) }] }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: SZ, height: SZ, transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1.035] }) }] }}>
+      <Svg width={SZ} height={SZ} viewBox={'0 0 ' + SZ + ' ' + SZ}>
         <Defs><SvgGrad id="hwg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={color} /><Stop offset="1" stopColor="#b794ff" /></SvgGrad></Defs>
         {ticks.map((t) => <Line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.on ? color : 'rgba(255,255,255,.2)'} strokeWidth={t.big ? 2.6 : 1.8} strokeLinecap="round" opacity={t.on ? 1 : 0.9} />)}
         <Circle cx={M} cy={M} r={R} stroke="rgba(255,255,255,.12)" strokeWidth={13} fill="none" />
@@ -42,15 +53,18 @@ function Ring({ score, color }: { score: number | null; color: string }) {
         <AC cx={M} cy={M} r={R} stroke="url(#hwg)" strokeWidth={13} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [C, 0] })} transform={'rotate(-90 ' + M + ' ' + M + ')'} />
         {score != null && n > 1 ? <><Circle cx={M + R * Math.cos(ang)} cy={M + R * Math.sin(ang)} r={9} fill={color} opacity={0.35} /><Circle cx={M + R * Math.cos(ang)} cy={M + R * Math.sin(ang)} r={4.5} fill="#fff" /></> : null}
       </Svg>
+      </Animated.View>
+      <Animated.View style={{ alignItems: 'center', transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }] }}>
       <Text style={{ color: W, fontSize: score == null ? 16 : 46, fontWeight: '800', letterSpacing: -1 }}>{score == null ? 'No data' : Math.round(n)}</Text>
       {score == null ? null : <Text style={{ color: DIM, fontSize: 10.5, fontWeight: '800', letterSpacing: 2, marginTop: -3 }}>OUT OF 100</Text>}
+      </Animated.View>
     </View>
   );
 }
 
 function Bar({ label, v, color, delay }: { label: string; v: number | null; color: string; delay: number }) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 1500, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [v]);
+  useEffect(() => { Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 2800, delay, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(); }, [v]);
   return (
     <View style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
       <Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{label}</Text>
@@ -106,7 +120,7 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: W, fontSize: 19, fontWeight: '800', letterSpacing: -0.3 }}>Health Insights</Text>
-          <Text numberOfLines={1} style={{ color: DIM, fontSize: 12, marginTop: 2 }}>Your whole week at a glance</Text>
+          <Text style={{ color: DIM, fontSize: 12, marginTop: 2, lineHeight: 16 }}>Your week at a glance</Text>
         </View>
         <View style={{ paddingVertical: 6, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(94,231,223,.55)', backgroundColor: 'rgba(94,231,223,.12)' }}>
           <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>7 DAYS</Text>
