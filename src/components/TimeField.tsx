@@ -34,8 +34,8 @@ export function TimeField({ value, onChange, placeholder, bad, style, accent = '
   return (
     <View style={style}>
       <View>
-        <Inp value={txt} onChangeText={onText} keyboardType="number-pad" maxLength={5} placeholder={placeholder || 'e.g. 8:30'} bad={bad} style={{ marginTop: 4, paddingRight: 86 }} />
-        <View style={{ position: 'absolute', right: 7, top: 11, width: 74, height: 26, borderRadius: 13, backgroundColor: 'rgba(10,8,40,.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', flexDirection: 'row', overflow: 'hidden' }}>
+        <Inp value={txt} onChangeText={onText} keyboardType="number-pad" maxLength={5} placeholder={placeholder || 'e.g. 8:30'} bad={bad} style={{ marginTop: 4, paddingRight: 86, height: 44, paddingTop: 0, paddingBottom: 0, textAlignVertical: 'center' }} />
+        <View style={{ position: 'absolute', right: 7, top: 13, width: 74, height: 26, borderRadius: 13, backgroundColor: 'rgba(10,8,40,.5)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', flexDirection: 'row', overflow: 'hidden' }}>
           <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 2, top: 2, width: 34, height: 20, borderRadius: 10, overflow: 'hidden', transform: [{ translateX: sl.interpolate({ inputRange: [0, 1], outputRange: [0, 34] }) }] }}>
             <View style={{ flex: 1, backgroundColor: accent }} />
           </Animated.View>

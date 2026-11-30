@@ -275,10 +275,10 @@ export default function Relax() {
                     <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Daily goal</Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{[5, 10, 15, 20].map((m) => <Chip key={m} on={goal === m} t={m + ' min'} onPress={() => setH({ ...h, rlGoal: m })} />)}</View>
                     <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 14 }}>{h.rlRem ? 'Reminder every day at ' + h.rlRem : 'Reminder: off'}</Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'flex-start' }}>
                       <View style={{ flex: 1 }}><TimeField accent={T} ink="#06222a" value={rem} onChange={(v: string) => { setRem(v); setRemErr(''); }} placeholder="e.g. 7:00" bad={remErr ? rN : 0} /></View>
-                      <Chip on t="Set" onPress={setRemind} />
-                      {h.rlRem ? <Chip on={false} t="Clear" onPress={() => { const n = { ...h }; delete n.rlRem; setH(n); }} /> : null}
+                      <View style={{ marginTop: 9 }}><Chip on t="Set" onPress={setRemind} /></View>
+                      {h.rlRem ? <View style={{ marginTop: 9 }}><Chip on={false} t="Clear" onPress={() => { const n = { ...h }; delete n.rlRem; setH(n); }} /></View> : null}
                     </View>
                     {remErr ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{remErr}</Text> : null}
                   </Glass>

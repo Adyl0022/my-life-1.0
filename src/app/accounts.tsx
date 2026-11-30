@@ -613,7 +613,7 @@ export default function Accounts() {
                   {ins.rows.some((r) => r.l === 'Money covers') ? (
                     <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', paddingVertical: 10 }}>
                       <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, fontWeight: '700', marginBottom: 6 }}>What the colours of Money covers mean</Text>
-                      {([[PINK, 'Under 1 month', 'Not enough for 1 month'], ['#ffd24a', '1 to 3 months', 'A small buffer, not comfortable yet'], ['#5ee7b5', '3 months or more', 'A safe buffer']] as [string, string, string][]).map((x) => (
+                      {([[PINK, 'Under 1 month', 'Not enough'], ['#ffd24a', '1 to 3 months', 'A small buffer'], ['#5ee7b5', '3 months or more', 'A safe buffer']] as [string, string, string][]).map((x) => (
                         <View key={x[1]} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
                           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x[0] }} />
                           <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11, lineHeight: 15, flex: 1 }}><Text style={{ color: x[0], fontWeight: '800' }}>{x[1]}</Text>{'  ' + x[2]}</Text>
