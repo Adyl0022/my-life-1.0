@@ -29,7 +29,7 @@ import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
-import { SheetHead, Lbl, GInp, Field, RepeatPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
+import { SheetHead, Lbl, GInp, Field, RepeatPicker, ReminderPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
 type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
@@ -545,7 +545,7 @@ export default function Planner() {
   useEffect(() => { const i = setInterval(() => { const t = todayStr(); setToday((p) => (p === t ? p : t)); }, 15000); return () => clearInterval(i); }, []);
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
-  const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'None', repeat: 'none', time: '' }); };
+  const openAdd = () => { setEdit(null); setStepIn(''); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'None', steps: [], repeat: 'none', time: '' }); };
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
@@ -562,7 +562,7 @@ export default function Planner() {
     // The same thing on the same day and time must not be added twice.
     if (add.kind === 'event' ? hasEvent(name, add.date, add.time || '') : hasTask(name, add.due || '', add.time || '')) { setAdd(null); say(add.kind === 'event' ? 'This event is already on that day' : 'This task is already in your list'); return; }
     if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}), ...(isP(add.prio) ? { prio: 'High' } : {}) }] });
-    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.trem && add.trem !== 'None' ? { remind: add.trem } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
+    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.trem && add.trem !== 'None' ? { remind: add.trem } : {}), ...((add.steps || []).length ? { steps: add.steps } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
     if (add.kind === 'event' && add.date) { setCalM(add.date.slice(0, 7)); setCalSel(add.date); }
     setAdd(null); say(add.kind === 'event' ? 'Event added' + (add.date ? ' on ' + dueText(add.date) : '') : 'Task added' + (add.due ? ' for ' + dueText(add.due) : ''));
   };
@@ -581,6 +581,7 @@ export default function Planner() {
     if (edit && edit.cat === from) setEdit({ ...edit, cat: to });
   };
   const newCat = (n: string, set: (c: string) => void) => { setD({ ...d, cats: [...d.cats, n] }); set(n); };
+  const addStepNew = () => { const t = stepIn.trim(); if (!t) return; setAdd({ ...add, steps: [...(add.steps || []), { t, done: false }] }); setStepIn(''); };
   const addStep = () => { const t = stepIn.trim(); if (!t) return; setEdit({ ...edit, steps: [...(edit.steps || []), { t, done: false }] }); setStepIn(''); };
 
   const editBox = (kind: 'event' | 'task') => (
@@ -602,8 +603,7 @@ export default function Planner() {
       <TimeField value={edit.time || ''} onChange={(v) => setEdit({ ...edit, time: v })} />
       {kind === 'task' ? (<>
         <Lbl t="reminder" />
-        <Field t={edit.trem || 'None'} label="Reminder" onPress={() => setEdit({ ...edit, trem: cyc(TREM, edit.trem || 'None') })} />
-        {edit.trem && edit.trem !== 'None' && !edit.time ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 6, marginLeft: 4 }}>No time set, so you get the reminder at 9:00 AM.</Text> : null}
+        <ReminderPicker value={edit.trem} onChange={(v) => setEdit({ ...edit, trem: v })} hasTime={!!edit.time} />
         <Lbl t="repeat" />
         <RepeatPicker value={edit.repeat} onChange={(v) => setEdit({ ...edit, repeat: v })} />
         <Lbl t="in" />
@@ -1448,8 +1448,7 @@ export default function Planner() {
               <TimeField value={add.time || ''} onChange={(v) => setAdd({ ...add, time: v })} />
               {add.kind === 'task' ? (<>
                 <Lbl t="reminder" />
-                        <Field t={add.trem || 'None'} label="Reminder" onPress={() => setAdd({ ...add, trem: cyc(TREM, add.trem || 'None') })} />
-                {add.trem && add.trem !== 'None' && !add.time ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 6, marginLeft: 4 }}>No time set, so you get the reminder at 9:00 AM.</Text> : null}
+                <ReminderPicker value={add.trem} onChange={(v) => setAdd({ ...add, trem: v })} hasTime={!!add.time} />
                 <Lbl t="repeat" />
                 <RepeatPicker value={add.repeat} onChange={(v) => setAdd({ ...add, repeat: v })} />
                 <Lbl t="in" />
@@ -1458,6 +1457,20 @@ export default function Planner() {
                 <PrioToggle on={isP(add.prio)} onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} />
                 <Lbl t="note (optional)" />
                 <GInp value={add.note} onChangeText={(v: string) => setAdd({ ...add, note: v })} placeholder="Anything to remember" />
+                <Lbl t="checklist (optional)" />
+                <View style={{ gap: 10 }}>
+                  {(add.steps || []).map((z: any, i: number) => (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2' }} />
+                      <Text style={{ flex: 1, color: W, fontSize: 14.5 }}>{z.t}</Text>
+                      <Ic t="✕" label="Delete item" onPress={() => confirmDelete('this checklist item', () => setAdd({ ...add, steps: add.steps.filter((_: any, j: number) => j !== i) }))} />
+                    </View>
+                  ))}
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStepNew} /></View>
+                    <Ic t="+" label="Add checklist item" onPress={addStepNew} />
+                  </View>
+                </View>
                 {add.due ? <LoadHint planned={d.tasks.filter((x) => x.due === add.due && x.status !== 'done').length + 1} usual={usual} dayName={add.due === today ? 'Today' : add.due === addDays(today, 1) ? 'Tomorrow' : dueText(add.due)} btn={add.due === today ? 'Use tomorrow instead' : 'Use the next day instead'} onTomorrow={() => setAdd({ ...add, due: addDays(add.due, 1) })} /> : null}
               </>) : (<>
                 <Lbl t="reminder" />

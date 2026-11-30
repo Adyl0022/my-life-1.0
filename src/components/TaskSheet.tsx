@@ -8,6 +8,7 @@ import { Chevron } from './Chevron';
 import { GlowField } from './Shine';
 import { Pill, W, GP, pickDate } from './Ui';
 import { EqPills } from './TabSlide';
+import { remParse, remText } from '../lib/taskRemind';
 
 // The pieces of the Add task / Edit task popups in the Daily Planner.
 
@@ -112,6 +113,60 @@ export const RepeatPicker = ({ value, onChange }: { value?: string; onChange: (v
           ) : null}
         </Animated.View>
       ) : null}
+    </View>
+  );
+};
+
+// Reminder for a task: a box that opens to None, at the time, a few quick choices, or your own number of minutes, hours or days before.
+export const ReminderPicker = ({ value, onChange, hasTime }: { value?: string; onChange: (v: string) => void; hasTime: boolean }) => {
+  const v = value || 'None'; const [open, setOpen] = useState(false);
+  const p = remParse(v); const preset = ['None', 'At the time', 'm:10', 'm:30', 'h:1', 'd:1'];
+  const custom = !!p && !preset.includes(v) && !['10 minutes before', '1 hour before', '1 day before'].includes(v);
+  const norm = v === '10 minutes before' ? 'm:10' : v === '1 hour before' ? 'h:1' : v === '1 day before' ? 'd:1' : v;
+  const cm = /^([mhd]):(\d+)$/.exec(v); const unit = cm ? cm[1] : 'h'; const n = cm ? +cm[2] : 2;
+  const max = unit === 'm' ? 120 : unit === 'h' ? 72 : 30;
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: open ? 520 : 300, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: true }).start(); }, [open, a]);
+  const [txt, setTxt] = useState(String(n)); useEffect(() => { setTxt(String(n)); }, [n]);
+  const set = (u: string, k: number) => onChange(u + ':' + Math.max(1, Math.min(u === 'm' ? 120 : u === 'h' ? 72 : 30, k)));
+  const chip = (id: string, label: string) => {
+    const on = id === 'custom' ? custom : norm === id;
+    return (
+      <Pressable key={id} buzz onPress={() => { if (id === 'custom') { if (!custom) onChange('h:2'); } else onChange(id); }} accessibilityLabel={label}>
+        <View style={{ height: 38, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? 'rgba(45,212,191,.24)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.75)' : 'rgba(255,255,255,.16)' }}>
+          <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const stp = (t: string, d: number, label: string) => (
+    <Pressable buzz onPress={() => set(unit, n + d)} accessibilityLabel={label}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: -2 }}>{t}</Text></View>
+    </Pressable>
+  );
+  return (
+    <View>
+      <Field t={remText(v)} teal={v !== 'None'} open={open} label="Reminder" onPress={() => setOpen(!open)} />
+      {open ? (
+        <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }], marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {chip('None', 'None')}{chip('At the time', 'At the time')}{chip('m:10', '10 minutes')}{chip('m:30', '30 minutes')}{chip('h:1', '1 hour')}{chip('d:1', '1 day')}{chip('custom', 'Custom')}
+          </View>
+          {custom ? (
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                {stp('−', -1, 'Less')}
+                <TextInput value={txt} onChangeText={(t) => { const c = t.replace(/[^0-9]/g, '').slice(0, 3); setTxt(c); if (c) set(unit, parseInt(c, 10)); }} onBlur={() => setTxt(String(n))} keyboardType="number-pad" accessibilityLabel="Remind me before" style={{ width: 70, height: 44, borderRadius: 14, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '800', backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', outlineStyle: 'none' } as any} />
+                {stp('+', 1, 'More')}
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, fontWeight: '700' }}>before</Text>
+              </View>
+              <View style={{ marginTop: 12 }}><EqPills tabs={['Minutes', 'Hours', 'Days']} index={unit === 'm' ? 0 : unit === 'h' ? 1 : 2} onChange={(i) => set(i === 0 ? 'm' : i === 1 ? 'h' : 'd', n)} colors={GP} fontSize={13.5} /></View>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>{'Up to ' + max + ' ' + (unit === 'm' ? 'minutes' : unit === 'h' ? 'hours' : 'days') + ' before.'}</Text>
+            </View>
+          ) : null}
+        </Animated.View>
+      ) : null}
+      {p && !hasTime ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 6, marginLeft: 4 }}>{p.day > 0 ? 'No time set, so it comes at 9:00 AM.' : 'No time set, so it comes at 9:00 AM that day.'}</Text> : null}
     </View>
   );
 };

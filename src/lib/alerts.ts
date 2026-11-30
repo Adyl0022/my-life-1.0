@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { cs } from './region';
 import * as Notifications from 'expo-notifications';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
+import { remParse } from './taskRemind';
 
 export type PEvent = { id: number; name: string; date: string; remind: string; done: boolean };
 
@@ -47,11 +48,10 @@ export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promis
       const [y, m, d] = e.due.split('-').map(Number); if (!y || !m || !d) continue;
       const tm = /^(\d{1,2}):(\d{2})$/.exec(e.time || ''); const hh = tm ? +tm[1] : 9; const mm = tm ? +tm[2] : 0;
       const at = new Date(y, m - 1, d, hh, mm, 0);
-      if (e.remind === '10 minutes before' && tm) at.setMinutes(at.getMinutes() - 10);
-      else if (e.remind === '1 hour before' && tm) at.setHours(at.getHours() - 1);
-      else if (e.remind === '1 day before') at.setDate(at.getDate() - 1);
+      const rp = remParse(e.remind); if (!rp) continue;
+      if (rp.day > 0) at.setDate(at.getDate() - rp.day); else if (tm && rp.min > 0) at.setMinutes(at.getMinutes() - rp.min);
       if (at.getTime() <= now + 5000 || inQuiet(at, tg)) continue;
-      todo.push({ e, at, label: e.remind === '1 day before' ? 'Due tomorrow' : e.remind === '10 minutes before' && tm ? 'Due in 10 minutes' : e.remind === '1 hour before' && tm ? 'Due in 1 hour' : tm ? 'Due now' : 'Due today' });
+      todo.push({ e, at, label: rp.day > 0 ? (rp.day === 1 ? 'Due tomorrow' : 'Due in ' + rp.day + ' days') : tm && rp.min > 0 ? 'Due in ' + (rp.min % 60 === 0 ? (rp.min / 60) + (rp.min === 60 ? ' hour' : ' hours') : rp.min + (rp.min === 1 ? ' minute' : ' minutes')) : tm ? 'Due now' : 'Due today' });
     }
     if (!todo.length) return;
     if (!(await setup())) return;
