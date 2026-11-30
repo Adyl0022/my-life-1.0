@@ -1,3 +1,4 @@
+import { useTabSlide } from '../components/TabSlide';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, ScrollView, Platform, Keyboard, TextInput, Animated, Easing } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -80,14 +81,14 @@ export default function Habit() {
   const [h, setH] = useStored<HData>('ml_habit', HEMPTY);
   const [tab, setTab] = useState<'patterns' | 'today' | 'progress' | 'body'>('patterns');
   const tabOrder = ['patterns', 'today', 'progress', 'body'] as const; const [pw, setPw] = useState(0);
-  const pos = useRef(new Animated.Value(0)).current; const fx = useRef(new Animated.Value(1)).current; const dir = useRef(1);
+  const pos = useRef(new Animated.Value(0)).current; 
   useEffect(() => { Animated.spring(pos, { toValue: tabOrder.indexOf(tab), useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [tab]);
   const goTab = (k: typeof tabOrder[number]) => {
-    if (k === tab) return; dir.current = tabOrder.indexOf(k) > tabOrder.indexOf(tab) ? 1 : -1;
-    fx.setValue(0); setTab(k); Animated.timing(fx, { toValue: 1, duration: 280, useNativeDriver: true }).start();
+    if (k === tab) return; setTab(k);
   };
   const tw = pw ? (pw - 6) / 4 : 0;
-  const slide = { opacity: fx, transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 38, 0] }) }] };
+  // The slide starts only after the new tab is on screen, so the old tab does not vanish and the new one does not pop in late.
+  const slide = useTabSlide(tabOrder.indexOf(tab));
   const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
   useEffect(() => {
     const sh = Keyboard.addListener('keyboardDidShow', (e) => {

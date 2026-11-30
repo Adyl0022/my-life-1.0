@@ -42,7 +42,7 @@ const isP = (p: string) => p === 'High';
 const rk = (x: { prio: string }) => (isP(x.prio) ? 0 : 1);
 const PC = '#ffa06b'; const PB = 'rgba(255,160,107,.2)';
 // Small Priority pill shown beside the day and time chip on a priority task or event.
-const PrioFlag = ({ mt = 8 }: { mt?: number }) => (<View style={{ marginTop: mt, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB, borderWidth: 1, borderColor: PC + '88', alignSelf: 'flex-start' }}><Text style={{ color: PC, fontSize: 11, fontWeight: '800' }}>Priority</Text></View>);
+const PrioFlag = ({ mt = 8 }: { mt?: number }) => (<View style={{ marginTop: mt, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB, borderWidth: 1, borderColor: PC + '88', alignSelf: 'center' }}><Text style={{ color: PC, fontSize: 11, fontWeight: '800' }}>Priority</Text></View>);
 // A task named like these can tick itself from the matching module.
 const autoOf = (n: string) => { const t = (n || '').toLowerCase(); if (/\b(drink|water)\b/.test(t)) return 'water'; if (/\b(walk|steps?)\b/.test(t)) return 'steps'; if (/\b(log|record|add|enter)\b.*\b(spend|spending|expenses?)\b/.test(t)) return 'spend'; if (/\bsleep\b/.test(t)) return 'sleep'; return ''; };
 const AUTO_HINT: any = { water: 'Ticks itself when you reach your water goal in Habit & Health.', steps: 'Ticks itself when you reach your step goal in Habit & Health.', spend: 'Ticks itself when you log a spending today.', sleep: 'Ticks itself when you log your sleep in Habit & Health.' };
@@ -544,27 +544,25 @@ export default function Planner() {
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
   const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', repeat: 'none', time: '' }); };
-  const lastQa = useRef({ k: '', t: 0 });
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
     if (!r.name) return;
-    const qk = 'q|' + r.name + '|' + (r.due || '') + '|' + (r.time || '');
-    if (lastQa.current.k === qk && Date.now() - lastQa.current.t < 6000) { setQa(''); say('Task already added'); return; }
-    lastQa.current = { k: qk, t: Date.now() };
+    if (hasTask(r.name, r.due || '', r.time || '')) { setQa(''); say('This task is already in your list'); return; }
     setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
     setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : ''));
   };
-  const lastAdd = useRef({ k: '', t: 0 });
+  const same = (a: string, b: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+  const hasTask = (name: string, due: string, time: string) => d.tasks.some((t) => t.status !== 'done' && same(t.name, name) && (t.due || '') === due && (t.time || '') === time);
+  const hasEvent = (name: string, date: string, time: string) => d.events.some((e) => same(e.name, name) && e.date === date && (e.time || '') === time);
   const saveAdd = () => {
     const name = (add.name || '').trim(); if (!name) return;
-    // A second tap on Add a moment later (the screen can be slow to show the first one) must not add the same thing twice.
-    const ak = add.kind + '|' + name + '|' + (add.kind === 'event' ? add.date : add.due || '') + '|' + (add.time || '');
-    if (lastAdd.current.k === ak && Date.now() - lastAdd.current.t < 6000) { setAdd(null); say(add.kind === 'event' ? 'Event already added' : 'Task already added'); return; }
-    lastAdd.current = { k: ak, t: Date.now() };
+    // The same thing on the same day and time must not be added twice.
+    if (add.kind === 'event' ? hasEvent(name, add.date, add.time || '') : hasTask(name, add.due || '', add.time || '')) { setAdd(null); say(add.kind === 'event' ? 'This event is already on that day' : 'This task is already in your list'); return; }
     if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}), ...(isP(add.prio) ? { prio: 'High' } : {}) }] });
     else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
-    setAdd(null); say(add.kind === 'event' ? 'Event added' : 'Task added');
+    if (add.kind === 'event' && add.date) { setCalM(add.date.slice(0, 7)); setCalSel(add.date); }
+    setAdd(null); say(add.kind === 'event' ? 'Event added' + (add.date ? ' on ' + dueText(add.date) : '') : 'Task added' + (add.due ? ' for ' + dueText(add.due) : ''));
   };
   const setStatus = (id: number, status: Tk['status']) => { if (status === 'done') setD(finish(d, [id])); else setD({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, status, doneAt: undefined } : x)) }); setEdit(null); };
   const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
@@ -657,7 +655,7 @@ export default function Planner() {
             </Pressable>
             <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
               <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 16, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{whenTxt ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: cc + '33', borderWidth: 1, borderColor: cc + '88' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={cc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: cc, fontSize: 11, fontWeight: '800' }}>{whenTxt}</Text></View> : null}{isP(x.prio || '') && !x.done ? <PrioFlag /> : null}</View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 11 }}>{whenTxt ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 0, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: cc + '33', borderWidth: 1, borderColor: cc + '88' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={cc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: cc, fontSize: 11, fontWeight: '800' }}>{whenTxt}</Text></View> : null}{isP(x.prio || '') && !x.done ? <PrioFlag mt={0} /> : null}</View>
             </Pressable>
             <Pressable onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
           </View>
@@ -993,7 +991,7 @@ export default function Planner() {
     const dl = x.due ? (x.due === today ? 'Today' : x.due === addDays(today, 1) ? 'Tomorrow' : dueText(x.due)) : '';
     const when = [od ? (x.due < today ? 'Due ' + dueText(x.due) : 'Overdue') : dl, x.time ? time12(x.time) : ''].filter(Boolean).join(' at ');
     const isOpen = openId === 't' + x.id;
-    const chipW = when ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 7, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={od ? '#ffb3c0' : '#d4c8ff'} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: od ? '#ffb3c0' : '#d4c8ff', fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
+    const chipW = when ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={od ? '#ffb3c0' : '#d4c8ff'} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: od ? '#ffb3c0' : '#d4c8ff', fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
     const rows: any[] = [];
     if (when) rows.push(infoRow('w', 'When', when, od ? '#ffb3c0' : undefined));
     if (rp) rows.push(infoRow('r', 'Repeat', rp, '#8fe9e2'));
@@ -1010,7 +1008,7 @@ export default function Planner() {
           <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
           <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
             <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 15, fontWeight: '800', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={7} /> : null}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 11 }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={0} /> : null}</View>
           </Pressable>
           <Pressable onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
         </View>

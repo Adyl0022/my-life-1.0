@@ -32,20 +32,20 @@ const Go = ({ onPress, t }: { onPress: () => void; t: string }) => (
 );
 const buzz = (kind: 'l' | 'ok') => { if (Platform.OS === 'web') return; try { kind === 'ok' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch (e) {} };
 
-// Soft tones for each breathing phase: a rising tone to breathe in, a falling tone to breathe out, a quiet tick to hold.
-const SND: Record<string, any> = { hold: require('../../assets/sounds/breath-hold.wav'),
+// Soft tones for each breathing phase: a rising tone to breathe in, a falling tone to breathe out, .
+const SND: Record<string, any> = {
   in3: require('../../assets/sounds/breath-in-3.wav'), in4: require('../../assets/sounds/breath-in-4.wav'), in5: require('../../assets/sounds/breath-in-5.wav'), in5_5: require('../../assets/sounds/breath-in-5_5.wav'),
   out4: require('../../assets/sounds/breath-out-4.wav'), out5: require('../../assets/sounds/breath-out-5.wav'), out5_5: require('../../assets/sounds/breath-out-5_5.wav'), out6: require('../../assets/sounds/breath-out-6.wav'), out8: require('../../assets/sounds/breath-out-8.wav') };
 // Each tone is as long as its breath, so the sound follows the pace of the pattern.
-const sndKey = (name: string, sec: number) => name === 'Breathe in' ? 'in' + String(sec).replace('.', '_') : name === 'Breathe out' ? 'out' + String(sec).replace('.', '_') : 'hold';
+const sndKey = (name: string, sec: number) => name === 'Breathe in' ? 'in' + String(sec).replace('.', '_') : name === 'Breathe out' ? 'out' + String(sec).replace('.', '_') : '';
 async function loadBreath(): Promise<null | { play: (k: string) => void; stop: () => void }> {
   try {
     if (Platform.OS === 'web') {
-      const m: any = {}; Object.keys(SND).forEach((k) => { const v = SND[k]; const a = new (window as any).Audio(typeof v === 'string' ? v : (v && v.default) || v); a.volume = 0.7; a.preload = 'auto'; m[k] = a; });
+      const m: any = {}; Object.keys(SND).forEach((k) => { const v = SND[k]; const a = new (window as any).Audio(typeof v === 'string' ? v : (v && v.default) || v); a.volume = 0.5; a.preload = 'auto'; m[k] = a; });
       return { play: (k) => { try { const a = m[k]; a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }, stop: () => { Object.keys(m).forEach((k) => { try { m[k].pause(); } catch (e) {} }); } };
     }
     const A: any = await import('expo-audio');
-    const m: any = {}; Object.keys(SND).forEach((k) => { const p = A.createAudioPlayer(SND[k]); p.volume = 0.7; m[k] = p; });
+    const m: any = {}; Object.keys(SND).forEach((k) => { const p = A.createAudioPlayer(SND[k]); p.volume = 0.5; m[k] = p; });
     return { play: (k) => { try { const p = m[k]; p.seekTo(0); p.play(); } catch (e) {} }, stop: () => { Object.keys(m).forEach((k) => { try { m[k].remove(); } catch (e) {} }); } };
   } catch (e) { return null; }
 }
@@ -81,7 +81,7 @@ function Session({ run, bell, snd, hap, reduce, onSave, onClose }: { run: Run; b
   const sfx = useRef<null | { play: (k: string) => void; stop: () => void }>(null);
   useEffect(() => {
     let dead = false;
-    if (kind === 'b' && snd) loadBreath().then((x) => { if (dead) { if (x) x.stop(); } else { sfx.current = x; if (x && !pRef.current && elapsed() < 1.2 && steps[0]) x.play(sndKey(steps[0][0], steps[0][1])); } });
+    if (kind === 'b' && snd) loadBreath().then((x) => { if (dead) { if (x) x.stop(); } else { sfx.current = x; if (x && !pRef.current && elapsed() < 1.2 && steps[0]) { const k0 = sndKey(steps[0][0], steps[0][1]); if (k0) x.play(k0); }; } });
     return () => { dead = true; if (sfx.current) sfx.current.stop(); sfx.current = null; };
   }, []);
   useEffect(() => {
@@ -108,7 +108,7 @@ function Session({ run, bell, snd, hap, reduce, onSave, onClose }: { run: Run; b
     if (kind !== 'b') return;
     if (!pRef.current) {
       if (hap) buzz('l');
-      if (snd && sfx.current) sfx.current.play(sndKey(phase, steps[idx][1]));
+      const sk = sndKey(phase, steps[idx][1]); if (snd && sfx.current && sk) sfx.current.play(sk);
     }
   }, [key]);
   useEffect(() => {
