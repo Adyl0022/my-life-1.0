@@ -616,7 +616,7 @@ export default function Accounts() {
                       {([[PINK, 'Under 1 month', 'Not enough'], ['#ffd24a', '1 to 3 months', 'A small buffer'], ['#5ee7b5', '3 months or more', 'A safe buffer']] as [string, string, string][]).map((x) => (
                         <View key={x[1]} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
                           <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x[0] }} />
-                          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11, lineHeight: 15, flex: 1 }}><Text style={{ color: x[0], fontWeight: '800' }}>{x[1]}</Text>{'  ' + x[2]}</Text>
+                          <Text style={{ color: x[0], fontSize: 12, lineHeight: 16, fontWeight: '800', flex: 1 }}>{x[1] + ': ' + x[2]}</Text>
                         </View>
                       ))}
                     </View>
