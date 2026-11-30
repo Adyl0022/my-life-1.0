@@ -768,9 +768,9 @@ export default function Planner() {
   const sd = parseD(sel);
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
   const toggleEv = (x: Ev) => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) });
-  const Check = ({ on, onPress, warn }: { on: boolean; onPress: () => void; warn?: boolean }) => (
+  const Check = ({ on, onPress, warn, gold }: { on: boolean; onPress: () => void; warn?: boolean; gold?: boolean }) => (
     <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={on ? 'Mark not done' : 'Mark done'}>
-      <LinearGradient colors={on ? ['#34d399', '#5ee7df'] : ['transparent', 'transparent']} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? 'transparent' : warn ? '#ff9fb0' : '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>✓</Text> : null}</LinearGradient>
+      <LinearGradient colors={on ? ['#34d399', '#5ee7df'] : ['transparent', 'transparent']} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? 'transparent' : warn ? '#ff9fb0' : gold ? '#ffd24a' : '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>✓</Text> : null}</LinearGradient>
     </Pressable>
   );
 
@@ -1006,10 +1006,10 @@ export default function Planner() {
     if (st.length) rows.push(<View key="s" style={{ paddingVertical: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700' }}>Steps</Text><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{sdn + ' of ' + st.length}</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 6 }}><View style={{ width: Math.round((sdn / st.length) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#b794ff' }} /></View></View>);
     if (!rows.length) rows.push(<Text key="e" style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingVertical: 6 }}>Nothing else set for this task.</Text>);
     const body = (
-      <View style={{ paddingVertical: 12, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.22)' }}>
+      <View style={{ paddingVertical: 12, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : near ? 'rgba(255,210,74,.55)' : 'rgba(255,255,255,.22)' }}>
         <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
+          <Check on={dn} warn={od} gold={near} onPress={() => toggleTk(x)} />
           <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
             <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 15, fontWeight: '800', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 9 }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={0} /> : null}</View>
@@ -1386,14 +1386,14 @@ export default function Planner() {
                           <View style={{ position: 'absolute', width: 2, left: 13, top: first ? '50%' : 0, bottom: last ? '50%' : 0, backgroundColor: 'rgba(255,255,255,.14)' }} />
                           <View style={{ position: 'absolute', top: '50%', marginTop: on ? -8 : -6, width: on ? 16 : 12, height: on ? 16 : 12, borderRadius: 8, backgroundColor: on ? x.c : 'rgba(20,24,70,1)', borderWidth: 2.5, borderColor: x.c, shadowColor: x.c, shadowOpacity: on ? 0.9 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
                         </View>
-                        <View style={{ flex: 1, minWidth: 0, paddingVertical: 10 }}>
-                          <Text numberOfLines={1} style={{ color: on ? '#d8ceff' : W, fontSize: 15, fontWeight: '800' }}>{x.name}</Text>
+                        <View style={{ flex: 1, minWidth: 0, paddingVertical: 10, paddingRight: 10 }}>
+                          <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: on ? '#d8ceff' : W, fontSize: 15, fontWeight: '800' }}>{x.name}</Text>
                           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 1 }}>{DAYN[pd.getDay()]}</Text>
                         </View>
                         {nd === 0 ? (
-                          <LinearGradient colors={['#5ee7df', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99 }}><Text style={{ color: '#06222a', fontSize: 11.5, fontWeight: '900' }}>Today</Text></LinearGradient>
+                          <LinearGradient colors={['#5ee7df', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, flexShrink: 0 }}><Text style={{ color: '#06222a', fontSize: 11.5, fontWeight: '900' }}>Today</Text></LinearGradient>
                         ) : (
-                          <View style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, fontWeight: '800' }}>{diffTxt(nd)}</Text></View>
+                          <View style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', flexShrink: 0 }}><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, fontWeight: '800' }}>{diffTxt(nd)}</Text></View>
                         )}
                       </View>
                     </Pressable>
