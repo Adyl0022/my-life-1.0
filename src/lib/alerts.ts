@@ -33,6 +33,39 @@ export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<vo
   } catch (e) { /* ignore */ }
 }
 
+export type PTask = { id: number; name: string; due?: string; time?: string; remind?: string; status?: string };
+
+// One reminder per Planner task that has a date and a reminder: at the time, 10 minutes or 1 hour before, or the day before. Without a time it is 9 am.
+export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await cancelPrefix('ptask-');
+    if (!tg.ev) return;
+    const now = Date.now(); const todo: { e: PTask; at: Date; label: string }[] = [];
+    for (const e of tasks || []) {
+      if (e.status === 'done' || !e.due || !e.remind || e.remind === 'None') continue;
+      const [y, m, d] = e.due.split('-').map(Number); if (!y || !m || !d) continue;
+      const tm = /^(\d{1,2}):(\d{2})$/.exec(e.time || ''); const hh = tm ? +tm[1] : 9; const mm = tm ? +tm[2] : 0;
+      const at = new Date(y, m - 1, d, hh, mm, 0);
+      if (e.remind === '10 minutes before' && tm) at.setMinutes(at.getMinutes() - 10);
+      else if (e.remind === '1 hour before' && tm) at.setHours(at.getHours() - 1);
+      else if (e.remind === '1 day before') at.setDate(at.getDate() - 1);
+      if (at.getTime() <= now + 5000 || inQuiet(at, tg)) continue;
+      todo.push({ e, at, label: e.remind === '1 day before' ? 'Due tomorrow' : e.remind === '10 minutes before' && tm ? 'Due in 10 minutes' : e.remind === '1 hour before' && tm ? 'Due in 1 hour' : tm ? 'Due now' : 'Due today' });
+    }
+    if (!todo.length) return;
+    if (!(await setup())) return;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('ptasks', { name: 'Task reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#6a4df0' });
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 40)) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: 'ptask-' + t.e.id + '-' + t.at.getTime(),
+        content: { title: t.e.name, body: t.label + '. Open Planner to tick it off.', sound: true },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'ptasks', delivery: 'alarmClock' } as any,
+      });
+    }
+  } catch (e) { /* ignore */ }
+}
+
 // Al-Ma'thurat reminders, every morning and every evening. Only scheduled when notifications are already allowed.
 export async function syncZikirAlerts(tg: Toggles): Promise<void> {
   if (Platform.OS === 'web') return;

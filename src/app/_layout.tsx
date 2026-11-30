@@ -29,7 +29,7 @@ import { useSubsG } from '../lib/subs';
 import { expState } from '../lib/patterns';
 import { healthWatch } from '../lib/healthWatch';
 import type { Exp } from '../lib/habit';
-import { syncEventAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
+import { syncEventAlerts, syncPlannerTaskAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
 import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen } from '../lib/adhan';
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
@@ -53,11 +53,12 @@ function DebtSync() {
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
 function AlertSync() {
-  const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
+  const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { id: number; name: string; due?: string; time?: string; remind?: string; status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
   const [tg, , ok2] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
   // A module that is turned off also stops its reminders.
   const t = { ...TG_DEFAULT, ...tg }; t.ev = t.ev && hid.on('planner'); t.zk = t.zk && hid.on('islamic');
+  useEffect(() => { if (ok && ok2 && hid.ready && Platform.OS !== 'web') syncPlannerTaskAlerts(((pl && pl.tasks) || []).filter((x) => x.remind), t); }, [ok, ok2, hid.ready, JSON.stringify(((pl && pl.tasks) || []).filter((x) => x.remind).map((x) => [x.id, x.name, x.due, x.time, x.remind, x.status])), t.ev, t.qh]);
   useEffect(() => { if (ok && ok2 && hid.ready && Platform.OS !== 'web') syncEventAlerts(pl.events || [], t); }, [ok, ok2, hid.ready, JSON.stringify(pl.events || []), t.ev, t.qh]);
   useEffect(() => { if (ok2 && hid.ready && Platform.OS !== 'web') syncZikirAlerts(t); }, [ok2, hid.ready, t.zk, t.qh]);
   // Reminders written inside notes. Only the parts that matter for the alert are watched, so typing in a note does not re-plan them.

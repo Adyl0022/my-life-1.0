@@ -31,12 +31,13 @@ import { DocStore, EMPTY_DOCS } from '../lib/documents';
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { SheetHead, Lbl, GInp, Field, RepeatPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
-type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string };
+type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
 const EMPTY: Data = { events: [], tasks: [], cats: ['Tasks'], nextId: 1 };
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const Mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REM = ['None', 'On the day', '1 day before', '1 week before'];
+const TREM = ['None', 'At the time', '10 minutes before', '1 hour before', '1 day before'];
 // Two choices only: a task is a Priority or it is not. Older tasks marked High stay Priority, the rest are normal.
 const isP = (p: string) => p === 'High';
 const rk = (x: { prio: string }) => (isP(x.prio) ? 0 : 1);
@@ -544,7 +545,7 @@ export default function Planner() {
   useEffect(() => { const i = setInterval(() => { const t = todayStr(); setToday((p) => (p === t ? p : t)); }, 15000); return () => clearInterval(i); }, []);
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
-  const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', repeat: 'none', time: '' }); };
+  const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'None', repeat: 'none', time: '' }); };
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
@@ -561,16 +562,16 @@ export default function Planner() {
     // The same thing on the same day and time must not be added twice.
     if (add.kind === 'event' ? hasEvent(name, add.date, add.time || '') : hasTask(name, add.due || '', add.time || '')) { setAdd(null); say(add.kind === 'event' ? 'This event is already on that day' : 'This task is already in your list'); return; }
     if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}), ...(isP(add.prio) ? { prio: 'High' } : {}) }] });
-    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
+    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.trem && add.trem !== 'None' ? { remind: add.trem } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
     if (add.kind === 'event' && add.date) { setCalM(add.date.slice(0, 7)); setCalSel(add.date); }
     setAdd(null); say(add.kind === 'event' ? 'Event added' + (add.date ? ' on ' + dueText(add.date) : '') : 'Task added' + (add.due ? ' for ' + dueText(add.due) : ''));
   };
   const setStatus = (id: number, status: Tk['status']) => { if (status === 'done') setD(finish(d, [id])); else setD({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, status, doneAt: undefined } : x)) }); setEdit(null); };
-  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
+  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', trem: x.remind || 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
   const saveEdit = () => {
     const name = edit.name.trim() || 'Untitled';
     if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind, time: edit.time || undefined, prio: isP(edit.prio) ? 'High' : undefined } : x)) });
-    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
+    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, remind: edit.trem && edit.trem !== 'None' ? edit.trem : undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
     setEdit(null);
   };
 
@@ -600,6 +601,9 @@ export default function Planner() {
       <Lbl t="at (optional)" />
       <TimeField value={edit.time || ''} onChange={(v) => setEdit({ ...edit, time: v })} />
       {kind === 'task' ? (<>
+        <Lbl t="reminder" />
+        <Field t={edit.trem || 'None'} label="Reminder" onPress={() => setEdit({ ...edit, trem: cyc(TREM, edit.trem || 'None') })} />
+        {edit.trem && edit.trem !== 'None' && !edit.time ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 6, marginLeft: 4 }}>No time set, so you get the reminder at 9:00 AM.</Text> : null}
         <Lbl t="repeat" />
         <RepeatPicker value={edit.repeat} onChange={(v) => setEdit({ ...edit, repeat: v })} />
         <Lbl t="in" />
@@ -609,21 +613,21 @@ export default function Planner() {
         <Lbl t="note (optional)" />
         <GInp value={edit.note} onChangeText={(v: string) => setEdit({ ...edit, note: v })} placeholder="Anything to remember" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, marginHorizontal: 2 }}>
-          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.4 }}>STEPS</Text>
+          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.4 }}>CHECKLIST</Text>
           {(edit.steps || []).length ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{(edit.steps || []).filter((z: any) => z.done).length + ' of ' + (edit.steps || []).length}</Text> : null}
         </View>
         {(edit.steps || []).length ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><LinearGradient colors={['#8fe9e2', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3, width: Math.round(((edit.steps || []).filter((z: any) => z.done).length / (edit.steps || []).length) * 100) + '%' }} /></View> : null}
         <View style={{ gap: 10, marginTop: 10 }}>
           {(edit.steps || []).map((z: any, i: number) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable onPress={() => setEdit({ ...edit, steps: edit.steps.map((q: any, j: number) => (j === i ? { ...q, done: !q.done } : q)) })} hitSlop={8} accessibilityLabel="Tick step"><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View></Pressable>
+              <Pressable onPress={() => setEdit({ ...edit, steps: edit.steps.map((q: any, j: number) => (j === i ? { ...q, done: !q.done } : q)) })} hitSlop={8} accessibilityLabel="Tick item"><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View></Pressable>
               <Text style={{ flex: 1, color: W, fontSize: 14.5, opacity: z.done ? 0.55 : 1, textDecorationLine: z.done ? 'line-through' : 'none' }}>{z.t}</Text>
-              <Ic t="✕" label="Delete step" onPress={() => confirmDelete('this step', () => setEdit({ ...edit, steps: edit.steps.filter((_: any, j: number) => j !== i) }))} />
+              <Ic t="✕" label="Delete item" onPress={() => confirmDelete('this checklist item', () => setEdit({ ...edit, steps: edit.steps.filter((_: any, j: number) => j !== i) }))} />
             </View>
           ))}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a step" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStep} /></View>
-            <Ic t="+" label="Add step" onPress={addStep} />
+            <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStep} /></View>
+            <Ic t="+" label="Add checklist item" onPress={addStep} />
           </View>
         </View>
       </>) : (<>
@@ -1373,6 +1377,8 @@ export default function Planner() {
                   <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '600' }}>Next 30 days</Text>
                 </View>
                 {calSoon.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingTop: 8 }}>Nothing coming up in the next 30 days.</Text> : null}
+                <View>
+                {calSoon.length > 1 ? <View pointerEvents="none" style={{ position: 'absolute', width: 2, left: 53, top: 30, bottom: 30, backgroundColor: 'rgba(255,255,255,.14)' }} /> : null}
                 {calSoon.slice(0, 5).map((x, k, arr) => {
                   const on = x.date === calSel; const nd = dayDiff(x.date); const pd = parseD(x.date); const first = k === 0; const last = k === arr.length - 1;
                   return (
@@ -1383,7 +1389,6 @@ export default function Planner() {
                           <Text style={{ color: x.c, fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>{MON[pd.getMonth()]}</Text>
                         </View>
                         <View style={{ width: 28, alignSelf: 'stretch', alignItems: 'center' }}>
-                          <View style={{ position: 'absolute', width: 2, left: 13, top: first ? '50%' : 0, bottom: last ? '50%' : 0, backgroundColor: 'rgba(255,255,255,.14)' }} />
                           <View style={{ position: 'absolute', top: '50%', marginTop: on ? -8 : -6, width: on ? 16 : 12, height: on ? 16 : 12, borderRadius: 8, backgroundColor: on ? x.c : 'rgba(20,24,70,1)', borderWidth: 2.5, borderColor: x.c, shadowColor: x.c, shadowOpacity: on ? 0.9 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
                         </View>
                         <View style={{ flex: 1, minWidth: 0, paddingVertical: 10, paddingRight: 10 }}>
@@ -1399,6 +1404,7 @@ export default function Planner() {
                     </Pressable>
                   );
                 })}
+                </View>
                 {calSoon.length > 5 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 6 }}>{'+ ' + (calSoon.length - 5) + ' more in the next 30 days'}</Text> : null}
               </LinearGradient>
 
@@ -1441,6 +1447,9 @@ export default function Planner() {
               <Lbl t="at (optional)" />
               <TimeField value={add.time || ''} onChange={(v) => setAdd({ ...add, time: v })} />
               {add.kind === 'task' ? (<>
+                <Lbl t="reminder" />
+                        <Field t={add.trem || 'None'} label="Reminder" onPress={() => setAdd({ ...add, trem: cyc(TREM, add.trem || 'None') })} />
+                {add.trem && add.trem !== 'None' && !add.time ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 6, marginLeft: 4 }}>No time set, so you get the reminder at 9:00 AM.</Text> : null}
                 <Lbl t="repeat" />
                 <RepeatPicker value={add.repeat} onChange={(v) => setAdd({ ...add, repeat: v })} />
                 <Lbl t="in" />
