@@ -136,7 +136,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
         <HeadIcon k="rheart" />
         <View style={{ flex: 1 }}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health Insights</Text>
-          <Text style={{ color: DIM, fontSize: 12 }}>Watches your sleep, work and habits together</Text>
+          <Text style={{ color: DIM, fontSize: 12 }}>Last 7 days · sleep, work and habits together</Text>
         </View>
       </View>
       <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)', borderLeftWidth: 4, borderLeftColor: hw.enough ? LC : 'rgba(255,255,255,.3)' }}>
