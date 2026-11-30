@@ -36,3 +36,16 @@ export const hoursBetween = (bed: string, wake: string) => {
 export const curStreak = (h: HData) => { const cg = cupsGoal(h), g = h.goal || 8000; let n = 0; for (let o = goalPctOf(getDay(h, 0), g, cg) >= 70 ? 0 : -1; o > -400; o--) { if (goalPctOf(getDay(h, o), g, cg) >= 70) n++; else break; } return n; };
 export const bestStreakAll = (h: HData) => { const cg = cupsGoal(h); let best = 0, run = 0; for (let o = -400; o <= 0; o++) { if (goalPctOf(getDay(h, o), h.goal || 8000, cg) >= 70) { run++; best = Math.max(best, run); } else run = 0; } return best; };
 export const avgOf = (h: HData, from: number, to: number, f: (x: HDay) => number) => { const l = []; for (let o = from; o <= to; o++) { const x = getDay(h, o); if (x.cups > 0 || x.sleep > 0 || x.steps > 0) l.push(f(x)); } return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; };
+
+// My Habits helpers. A habit with no days picked is planned every day.
+export const habPlanned = (x: Hab, d: Date) => !x.dw || x.dw.length === 0 || x.dw.includes(d.getDay());
+export const habDone = (x: Hab, d: Date) => x.dn.includes(keyOfDate(d));
+// Days in a row a habit was done, counting only the days it was planned for. If today is not ticked yet, counting starts from yesterday.
+export const habStreak = (x: Hab) => {
+  let n = 0;
+  for (let o = 0; o > -400; o--) {
+    const d = dateOf(o); if (!habPlanned(x, d)) continue;
+    if (habDone(x, d)) n++; else if (o !== 0) break;
+  }
+  return n;
+};

@@ -8,7 +8,7 @@ import { calcLeft } from './moneyLeft';
 import { cs } from './region';
 import { modOn } from './hidden';
 import { expState } from './patterns';
-import { to12 } from './habit';
+import { to12, habStreak, habPlanned, habDone, WD as HWD } from './habit';
 
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -23,7 +23,7 @@ const SLANG = {
 Object.assign(SLANG, { scor: 'score', scre: 'score', spnt: 'spent', spnd: 'spend', blja: 'belanja', slpt: 'slept', wtr: 'water', stps: 'steps', tsk: 'task', tsks: 'tasks', mkn: 'makan', mnggu: 'minggu', hri: 'hari', tdr: 'tidur', lngkh: 'langkah', lngkah: 'langkah', gelaas: 'gelas', mnum: 'minum', mnm: 'minum', smlm: 'semalam', skrg: 'sekarang', skrang: 'sekarang', xpe: 'tak apa', tkpe: 'tak apa', brpe: 'berapa', brape: 'berapa' });
 const VOC = ('siapa berapa bulan minggu semalam kelmarin esok lusa belanja perbelanjaan pendapatan gaji tidur langkah tugasan acara solat puasa hutang servis motosikal odometer kesihatan makan petrol minyak elektrik kenapa bagaimana macam mana boleh tambah padam buang catat nota ingatkan jangan lupa tandakan selesai siap sudah belum kategori paling banyak jimat bajet baki simpan bandingkan banding ringkasan cadangan nasihat penting segera tolong terima kasih hari ini tahun lepas depan sikit tinggi rendah purata jumlah jumpa doktor temujanji bengkel '
   + 'spending spent income salary budget savings steps sleep water mood tasks events prayer fasting debts service mileage motorcycle summary weekly week month year yesterday tomorrow today average total biggest expensive cheaper higher lower compare comparison reminder remind note delete remove undo done finished complete mark afford priority progress review advice suggest why reduce cut fuel lunch dinner breakfast coffee groceries shopping bills health appointment doctor meeting birthday').split(' ');
-('hologram pulse pressure blood heart experiment experiments relax meditation breathing patterns progress nadi denyutan tekanan darah jantung eksperimen meditasi pernafasan corak kemajuan').split(' ').forEach((w) => { if (VOC.indexOf(w) < 0) VOC.push(w); });
+('workout exercise senaman habit habits tabiat streak hologram pulse pressure blood heart experiment experiments relax meditation breathing patterns progress nadi denyutan tekanan darah jantung eksperimen meditasi pernafasan corak kemajuan').split(' ').forEach((w) => { if (VOC.indexOf(w) < 0) VOC.push(w); });
 const VSET = {}; VOC.forEach((w) => { VSET[w] = 1; });
 
 function dist(a, b, max) {
@@ -385,6 +385,26 @@ export function think(A, q, lang) {
     // Cycle & Wellbeing: how to turn it on
     if (has(['haid', 'kitaran haid', 'cycle tracking', 'cycle card', 'cycle & wellbeing', 'period tracking', 'period tracker', 'datang bulan']) && has(['how', 'macam mana', 'cara', 'where', 'mana', 'turn on', 'hidupkan', 'on kan', 'ada', 'boleh']))
       return done(mk(L('Cycle & Wellbeing is private and off by default. Turn it on in Settings, Cycle & Wellbeing. Then open Habit & Health, Today tab, and tap the Cycle card to mark your period days and symptoms. My Life works out estimates on your phone, and Insights and Stats show them. It is not medical advice. Turn it off any time and it disappears everywhere.', 'Cycle & Wellbeing bersifat peribadi dan dimatikan secara lalai. Hidupkan di Settings, Cycle & Wellbeing. Kemudian buka Habit & Health, tab Today, dan ketuk kad Cycle untuk tanda hari haid dan simptom. My Life kira anggaran di telefon awak, dan Insights serta Stats menunjukkannya. Ia bukan nasihat perubatan. Matikan bila-bila masa dan ia hilang di semua tempat.'), open), {}, null, { intent: 'cycle-help' });
+    // Workout log: minutes today and this week, or how to log one
+    if (has(['workout', 'exercise', 'exercised', 'senaman', 'bersenam', 'gym']) && !has(['relax', 'relaks', 'meditat', 'meditasi', 'breathing', 'pernafasan'])) {
+      const wl = ((R.hd && R.hd.wk) || []) as any[]; const howW = has(['how to', 'macam mana', 'cara', 'where', 'mana', 'add', 'tambah', 'log', 'catat', 'rekod']) && !has(['berapa', 'how long', 'how many', 'how much']);
+      if (!wl.length || howW) return done(mk(L('Open Habit & Health, then the Today tab, and find the Workout card under Drink Water. Pick what you did (Walk, Run, Gym, Cycling, Swim, Yoga, Sports or Other), type the minutes and tap Save. It shows your week as bars. These are your own notes.', 'Buka Habit & Health, kemudian tab Today, dan cari kad Workout di bawah Drink Water. Pilih apa yang awak buat (Walk, Run, Gym, Cycling, Swim, Yoga, Sports atau Other), taip minit dan tekan Save. Ia tunjuk minggu awak dalam bentuk bar. Ini nota awak sendiri.'), open), {}, null, { intent: 'workout-help' });
+      const sum = (a, b) => { let t = 0, n = 0; for (let i = a; i < b; i++) { const k = iso(addDays(todayD, -i)); wl.filter((x) => x.d === k).forEach((x) => { t += x.m; n++; }); } return { t, n }; };
+      const t0 = sum(0, 1), w7 = sum(0, 7);
+      return done(mk(w7.n > 0 ? L('Today you worked out for ' + t0.t + ' minutes. In the last 7 days: ' + w7.t + ' minutes in ' + w7.n + (w7.n === 1 ? ' session.' : ' sessions.'), 'Hari ini awak bersenam ' + t0.t + ' minit. Dalam 7 hari lepas: ' + w7.t + ' minit dalam ' + w7.n + ' sesi.') : L('No workouts logged in the last 7 days. Open the Workout card in Habit & Health, Today, to add one.', 'Tiada senaman direkod dalam 7 hari lepas. Buka kad Workout di Habit & Health, Today, untuk tambah.'), Object.assign({ big: w7.n > 0 ? w7.t + ' min' : '', bigLbl: w7.n > 0 ? L('last 7 days', '7 hari lepas') : '', color: '#ffb86b' }, open)), {}, null, { intent: 'workout' });
+    }
+    // My Habits: today's list and streaks, or how to make one
+    if ((has(['my habits', 'my habit', 'habit saya', 'habit aku', 'tabiat saya', 'habit streak', 'streak habit']) || (has(['habit', 'habits', 'tabiat']) && has(['streak', 'tick', 'ticked', 'today', 'hari ini', 'berapa', 'how many', 'tambah', 'add', 'buat', 'cara', 'how']))) && !has(['experiment', 'eksperimen', 'health', 'kesihatan'])) {
+      const hb = ((R.hd && R.hd.habits) || []) as any[]; const howH = has(['how to', 'macam mana', 'cara', 'where', 'mana', 'add', 'tambah', 'make', 'buat']);
+      if (!hb.length || howH) return done(mk(L('Open Habit & Health, then the Today tab, and tap + Add habit in the My Habits card. Type a name, pick the days (leave all off for every day) and a colour, then Save. Tick it each day and watch the streak. You can test a habit in Experiments (Patterns tab), and Patterns can show if your mood or energy was higher on days you did it.', 'Buka Habit & Health, kemudian tab Today, dan tekan + Add habit dalam kad My Habits. Taip nama, pilih hari (biar kosong untuk setiap hari) dan warna, kemudian Save. Tick setiap hari dan tengok streak. Awak boleh uji habit dalam Experiments (tab Patterns), dan Patterns boleh tunjuk sama ada mood atau tenaga awak lebih tinggi pada hari awak buat.'), open), {}, null, { intent: 'habit-help' });
+      const tod = hb.filter((x) => habPlanned(x, todayD)); const dn = tod.filter((x) => habDone(x, todayD));
+      const best = hb.slice().sort((x, y) => habStreak(y) - habStreak(x))[0]; const bs = habStreak(best);
+      const left = tod.filter((x) => !habDone(x, todayD)).map((x) => x.n);
+      let t = tod.length ? L('Today you ticked ' + dn.length + ' of ' + tod.length + ' habits.', 'Hari ini awak tick ' + dn.length + ' daripada ' + tod.length + ' habit.') : L('None of your habits are planned for today.', 'Tiada habit dirancang untuk hari ini.');
+      if (left.length) t += L(' Still to do: ' + left.slice(0, 4).join(', ') + '.', ' Belum buat: ' + left.slice(0, 4).join(', ') + '.');
+      if (bs > 0) t += L(' Longest streak now: "' + best.n + '", ' + bs + (bs === 1 ? ' day.' : ' days.'), ' Streak terpanjang sekarang: "' + best.n + '", ' + bs + ' hari.');
+      return done(mk(t, Object.assign({ big: tod.length ? dn.length + '/' + tod.length : '', bigLbl: tod.length ? L('habits today', 'habit hari ini') : '', color: '#7df0c6' }, open)), {}, null, { intent: 'habit' });
+    }
     // Relax minutes
     if (has(['relax', 'relaks', 'meditat', 'meditasi', 'breathing', 'pernafasan']) && has(['berapa', 'how long', 'how many', 'how much', 'minit', 'minutes', 'minggu', 'week', 'today', 'hari ini', 'lama']) && !has(['how to', 'macam mana', 'cara', 'where'])) {
       const dz = (R.hd && R.hd.days) || {}; const mins = (k) => Math.round((((dz[k] || {}).rl || []).reduce((t, r) => t + r.s, 0) / 60) * 10) / 10;

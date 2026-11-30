@@ -4,7 +4,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { HeadIcon } from './HabitIcons';
-import { HData, Hab, dateOf, keyOfDate, WD } from '../lib/habit';
+import { HData, Hab, dateOf, keyOfDate, WD, habStreak } from '../lib/habit';
 import { confirmDelete } from '../lib/dialog';
 
 // Habits the person makes up themselves ("Read 10 minutes", "No sugar", "Gym"). A tick for today, the days it counts on, and a streak.
@@ -13,15 +13,6 @@ const ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const COLORS = ['#7df0c6', '#8fe9e2', '#7c9cff', '#b794ff', '#ff8fab', '#ffc46b'];
 const sched = (x: Hab, off: number) => !x.dw || x.dw.length === 0 || x.dw.includes(dateOf(off).getDay());
 const doneOn = (x: Hab, off: number) => x.dn.includes(keyOfDate(dateOf(off)));
-// Days in a row it was done, counting only the days it was planned for. If today is not ticked yet, counting starts from yesterday.
-export const habStreak = (x: Hab) => {
-  let n = 0;
-  for (let o = 0; o > -400; o--) {
-    if (!sched(x, o)) continue;
-    if (doneOn(x, o)) n++; else if (o !== 0) break;
-  }
-  return n;
-};
 export const habToday = (h: HData) => { const l = (h.habits || []).filter((x) => sched(x, 0)); return { total: l.length, done: l.filter((x) => doneOn(x, 0)).length }; };
 
 export function MyHabits({ h, setH }: { h: HData; setH: (v: HData) => void }) {
@@ -64,7 +55,7 @@ export function MyHabits({ h, setH }: { h: HData; setH: (v: HData) => void }) {
             </View>
           </View>
         </Pressable>
-        <Pressable onPress={() => confirmDelete('this habit', () => drop(x.id), { message: 'Its ticks and streak will be deleted too. This cannot be undone.' })} hitSlop={10} accessibilityLabel={'Delete ' + x.n}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 18, paddingHorizontal: 6 }}>×</Text></Pressable>
+        <Pressable onPress={() => confirmDelete('this habit', () => drop(x.id), { message: 'Its ticks, streak and any experiment that uses it will be deleted too. This cannot be undone.' })} hitSlop={10} accessibilityLabel={'Delete ' + x.n}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 18, paddingHorizontal: 6 }}>×</Text></Pressable>
       </View>
     );
   };
