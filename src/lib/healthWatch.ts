@@ -1,8 +1,8 @@
-import { HData, HDay, getDay, dateOf, keyOfDate, cupsGoal, hoursBetween, medDue, hasAnyDay } from './habit';
+import { HData, HDay, getDay, dateOf, keyOfDate, cupsGoal, hoursBetween, hasAnyDay } from './habit';
 
 // Health Insights. Everything here is worked out on the phone from what the person already logged. It points at patterns in their own records. It is not a diagnosis.
 export type Sev = 'info' | 'care' | 'important';
-export type Alert = { id: string; sev: Sev; title: string; body: string; tip: string; go?: 'today' | 'planner' | 'meds' };
+export type Alert = { id: string; sev: Sev; title: string; body: string; tip: string; go?: 'today' | 'planner' };
 export type Outlook = { id: string; sev: Sev; title: string; body: string };
 export type Watch = { score: number | null; sub: { sleep: number | null; body: number | null; mind: number | null }; enough: boolean; outlook: Outlook[]; steady: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
 export type TaskLite = { status: string; doneAt?: string; due?: string };
@@ -56,11 +56,6 @@ export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Wa
   if (st.length >= 4 && stAvg < 2500) add({ id: 'steps', sev: 'info', title: 'Very little movement', body: 'Your steps average ' + Math.round(stAvg).toLocaleString() + ' a day this week.', tip: 'A ten minute walk after a meal is enough to start. Add a few more minutes each day.', go: 'today' });
   const fastBad = days.filter((d) => d.x.fast && d.x.sleep > 0 && d.x.sleep < 5 && d.x.cups < cg / 2).length;
   if (fastBad >= 1) add({ id: 'fast', sev: 'care', title: 'Fasting on little sleep and water', body: 'On ' + (fastBad === 1 ? 'one fasting day' : fastBad + ' fasting days') + ' you slept under 5 hours and drank under half your water goal.', tip: 'Drink well between iftar and sahur and rest more. If you feel faint or unwell, stop and see a doctor.', go: 'today' });
-
-  // Medicines missed on days you logged something.
-  const meds = h.meds || []; let miss = 0, due = 0;
-  if (meds.length) days.filter((d) => d.o < 0 && hasAnyDay(d.x)).forEach((d) => { const dt = dateOf(d.o); meds.forEach((m) => { if (m.since && dt.getTime() < m.since) return; if (!medDue(m, dt)) return; due++; if (!(d.x.med || []).includes(m.id)) miss++; }); });
-  if (due >= 4 && miss >= 3) add({ id: 'meds', sev: 'care', title: 'Medicine doses missed', body: 'You marked ' + (due - miss) + ' of ' + due + ' doses on the days you logged this week.', tip: 'Set a reminder at the usual time. If you stopped on purpose, ask your doctor first.', go: 'meds' });
 
   // Work load: days with many finished tasks, together with short sleep.
   const per: Record<string, number> = {}; tasks.forEach((t) => { if (t.status === 'done' && t.doneAt) per[t.doneAt.slice(0, 10)] = (per[t.doneAt.slice(0, 10)] || 0) + 1; });

@@ -1,4 +1,4 @@
-import { HData, HDay, Exp, getDay, dateOf, keyOfDate, MOODS, MON, goalPctOf, cupsGoal, medDue } from './habit';
+import { HData, HDay, Exp, getDay, dateOf, keyOfDate, MOODS, MON, goalPctOf, cupsGoal } from './habit';
 
 // My Life Intelligence: simple rules that run on the phone, on the person's own records. No AI service.
 export const ENERGY: [string, string][] = [['Very energetic', '#7df0c6'], ['Normal', '#8fe9e2'], ['Tired', '#ffc46b'], ['Exhausted', '#ff8fab']];
@@ -116,7 +116,7 @@ export function avgRange(h: HData, from: number, to: number): Win {
 export const windowAvg = (h: HData, end: number): Win => avgRange(h, end - 6, end);
 
 // Experiments: small tests of the person's own habits. Only things the app already records can be counted.
-export type Ctx = { goal: number; cg: number; date: Date; meds: { id: string; days?: number[] }[]; t: number };
+export type Ctx = { goal: number; cg: number; date: Date; t: number };
 /** `own` kinds let the person choose the number: from `min` to `max` in steps of `step`, starting at `def`, and `mk` writes the title. */
 export type Tpl = { id: string; cat: string; title: string; days: number; note: string; ok: (x: HDay, c: Ctx) => boolean | null; own?: { min: number; max: number; step: number; def: number; unit: string; mk: (n: number) => string } };
 const hm = (s?: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
@@ -151,7 +151,6 @@ export const TPLS: Tpl[] = [
   { id: 'osleep', cat: 'Your own number', title: 'Sleep your own hours', days: 7, note: 'You choose the hours, counted from your sleep record', ok: (x, c) => (x.sleep > 0 ? x.sleep >= c.t : null), own: { min: 4, max: 11, step: 0.5, def: 7, unit: 'hours', mk: (n) => 'Sleep ' + n + ' hours or more' } },
   { id: 'owater', cat: 'Your own number', title: 'Drink your own glasses', days: 7, note: 'You choose the glasses, counted from your water', ok: (x, c) => (x.cups > 0 ? x.cups >= c.t : null), own: { min: 1, max: 20, step: 1, def: 6, unit: 'glasses', mk: (n) => 'Drink ' + n + ' glasses a day' } },
   { id: 'orelax', cat: 'Your own number', title: 'Relax your own minutes', days: 7, note: 'You choose the minutes, counted from Relax', ok: (x, c) => { const m = (x.rl || []).reduce((a, r) => a + r.s, 0) / 60; return m >= c.t ? true : (x.rl || []).length || x.mood >= 0 || x.cups > 0 || x.steps > 0 || x.sleep > 0 ? false : null; }, own: { min: 1, max: 60, step: 1, def: 5, unit: 'minutes', mk: (n) => 'Relax ' + n + ' minutes a day' } },
-  { id: 'meds', cat: 'Habits', title: 'Take every medicine on time', days: 7, note: 'Counted from your Medication ticks', ok: (x, c) => { const due = c.meds.filter((m) => medDue(m, c.date)); if (!due.length) return null; return due.every((m) => (x.med || []).includes(m.id)); } },
 ];
 export type ExpState = { tpl: Tpl; cells: ('hit' | 'miss' | 'none' | 'future')[]; hit: number; logged: number; dayNo: number; done: boolean; rows: { l: string; a: string; b: string }[] };
 export function expState(e: Exp, h: HData): ExpState | null {
@@ -161,7 +160,7 @@ export function expState(e: Exp, h: HData): ExpState | null {
   const cells: ExpState['cells'] = []; let hit = 0, logged = 0;
   for (let i = 0; i < tpl.days; i++) {
     const o = startOff + i; if (o > 0) { cells.push('future'); continue; }
-    const r = tpl.ok(getDay(h, o), { goal: h.goal || 8000, cg: cupsGoal(h), date: dateOf(o), meds: h.meds || [], t: tv }); if (r === null) cells.push('none'); else { logged++; if (r) hit++; cells.push(r ? 'hit' : 'miss'); }
+    const r = tpl.ok(getDay(h, o), { goal: h.goal || 8000, cg: cupsGoal(h), date: dateOf(o), t: tv }); if (r === null) cells.push('none'); else { logged++; if (r) hit++; cells.push(r ? 'hit' : 'miss'); }
   }
   const endOff = startOff + tpl.days - 1; const done = endOff < 0;
   const rows: ExpState['rows'] = [];

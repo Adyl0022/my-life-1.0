@@ -228,9 +228,9 @@ export default function Settings() {
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2200); };
   const close = () => { setDlg(''); setTyped(''); setPwv(''); setGoErr(''); setP1(''); setP2(''); setP3(''); setPwErr(''); };
 
-  const TOG: [string, string, string][] = [['ev', 'Event reminders', 'Before each Planner event'], ['md', 'Medicine reminders', 'At the time you set, and again an hour later'], ['qh', 'Quiet hours', 'Mute alerts from 12 am to 5 am']];
+  const TOG: [string, string, string][] = [['ev', 'Event reminders', 'Before each Planner event'], ['qh', 'Quiet hours', 'Mute alerts from 12 am to 5 am']];
   const hid = useHidden();
-  const TOGSHOW = TOG.filter(([k]) => (k === 'ev' ? hid.on('planner') : k === 'md' ? hid.on('habit') : k === 'pr' || k === 'zk' ? hid.on('islamic') : true));
+  const TOGSHOW = TOG.filter(([k]) => (k === 'ev' ? hid.on('planner') : k === 'pr' || k === 'zk' ? hid.on('islamic') : true));
   const isDel = dlg === 'delete';
   const [fam, setFam] = useState<{ name: string; role: string; n: number } | null>(null);
   const askDelete = () => {

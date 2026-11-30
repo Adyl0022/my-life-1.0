@@ -10,7 +10,6 @@ import { SAV_EMPTY, SavData, goalSaved, perMonth } from './savings';
 import { calcLeft, commitFor } from './moneyLeft';
 import { HEMPTY, HData, getDay, cupsGoal, goalPctOf, keyOfDate, dateOf, MOODS, WD, bestStreakAll } from './habit';
 import { cs } from './region';
-import { missedDoses, medAdherence } from './medMissed';
 import { cycleInfo, cyclePatterns } from './cycle';
 import { ENERGY } from './patterns';
 import { ACC_EMPTY, AccData, balanceOf, isLiab, incomeFeed, keepOf, reservedTotal } from './accounts';
@@ -95,9 +94,7 @@ export function scoreParts(c: Core, week: boolean): Part[] {
       if (any) parts.push({ k: 'relax', label: 'Relax', pct: Math.round((tot / 7) * 100), detail: weekMins(c.hd) + ' min this week, goal ' + rg + ' a day', c: '#8fe9e2' }); }
     else { const m = relaxMins(getDay(c.hd, 0)); if (m > 0) parts.push({ k: 'relax', label: 'Relax', pct: Math.min(100, Math.round((m / rg) * 100)), detail: (Math.round(m * 10) / 10) + ' of ' + rg + ' min today', c: '#8fe9e2' }); }
   }
-  // Medicine: doses ticked out of the doses that were due. Only counts when you have medicines saved.
-  if (c.hd && c.hd.meds && c.hd.meds.length) { const ad = medAdherence(c.hd, new Date(), week ? 7 : 1); if (ad.due > 0) parts.push({ k: 'meds', label: 'Medicine', pct: ad.pct, detail: ad.taken + ' of ' + ad.due + (ad.due === 1 ? ' dose' : ' doses') + ' taken ' + (week ? 'this week' : 'today'), c: '#5ee7df' }); }
-  const need: Record<string, Mod> = { habit: 'habit', relax: 'habit', meds: 'habit', tasks: 'planner', bills: 'finance', spend: 'finance', faith: 'islamic' };
+  const need: Record<string, Mod> = { habit: 'habit', relax: 'habit', tasks: 'planner', bills: 'finance', spend: 'finance', faith: 'islamic' };
   return parts.filter((p) => !need[p.k] || modOn(need[p.k]));
 }
 export const lifeScore = (p: Part[]) => (p.length ? Math.round(p.reduce((a, b) => a + b.pct, 0) / p.length) : 0);
@@ -115,12 +112,11 @@ export function weekly(c: Core) {
     mk('Sleep a night', avg(-6, 0, (x) => x.sleep, true), avg(-13, -7, (x) => x.sleep, true), (n) => (Math.round(n * 10) / 10) + ' h', true),
     mk('Daily score', dayAvg(-6, 0), dayAvg(-13, -7), (n) => Math.round(n) + '%', true),
   ];
-  // Relax, energy and medicine only appear once there is something logged in either week.
+  // Relax and energy only appear once there is something logged in either week.
   const eAvg = (a: number, b: number) => avg(a, b, (x) => ((x.en ?? -1) >= 0 ? 4 - x.en : 0), true);
   const rAvg = (a: number, b: number) => avg(a, b, (x) => relaxMins(x));
   if (rAvg(-6, 0) > 0 || rAvg(-13, -7) > 0) rows.push(mk('Relax a day', rAvg(-6, 0), rAvg(-13, -7), (n) => (Math.round(n * 10) / 10) + ' min', true));
   if (eAvg(-6, 0) > 0 || eAvg(-13, -7) > 0) rows.push(mk('Energy', eAvg(-6, 0), eAvg(-13, -7), (n) => (n > 0 ? ENERGY[Math.max(0, Math.min(3, 4 - Math.round(n)))][0] : 'None'), true));
-  if (c.hd && c.hd.meds && c.hd.meds.length) { const a1 = medAdherence(c.hd, new Date(), 7), a0 = medAdherence(c.hd, new Date(), 7, -7); if (a1.due > 0 || a0.due > 0) rows.push(mk('Medicine taken', a1.pct, a0.pct, (n) => Math.round(n) + '%', true)); }
   let best = -1, worst = -1, bp = -1, wp = 101;
   for (let o = -6; o <= 0; o++) if (hasData(c, o)) { const p = dayPct(c, o); if (p > bp) { bp = p; best = o; } if (p < wp) { wp = p; worst = o; } }
   const dn = (o: number) => WD[dateOf(o).getDay()];
@@ -190,21 +186,6 @@ export function tips(c: Core, week: boolean): Tip[] {
   // Shift worker: sleep debt over last 7 days
   let debt = 0, logged = 0; for (let o = -6; o <= 0; o++) { const s = getDay(c.hd, o).sleep; if (s > 0) { logged++; debt += Math.max(0, 7 - s); } }
   if (logged >= 3 && debt >= 5) add({ id: 'debt', title: 'Sleep debt: ' + (Math.round(debt * 10) / 10) + ' h this week', sub: 'Try an earlier bedtime or a short nap before your next shift.', why: 'Counted as hours below 7 h on the nights you logged. After night shifts, a 20 to 30 minute nap helps.', go: '/habit', k: 'sleep', pri: 75 });
-  // Missed medicine (from the Medicine screen): doses that were due in the last 7 days and not ticked
-  if (c.hd && c.hd.meds && c.hd.meds.length) {
-    const md = missedDoses(c.hd, now, 7).filter((x) => x.status === 'missed');
-    if (md.length) {
-      const by: Record<string, number> = {}; md.forEach((x) => { by[x.med.name] = (by[x.med.name] || 0) + 1; });
-      const top = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
-      add({ id: 'medmiss', title: md.length === 1 ? '1 missed dose in the last 7 days' : md.length + ' missed doses in the last 7 days', sub: (Object.keys(by).length > 1 ? 'Most often: ' + top + ' (' + by[top] + '). ' : top + '. ') + 'Open Medicine to see which ones.', why: 'Counted from medicines that were due and not ticked. Ticking a dose late still counts as taken. A personal record, not medical advice.', go: '/medicine', k: 'medicine', pri: 76 });
-    }
-  }
-  // Medicine due right now
-  if (!week && c.hd && c.hd.meds && c.hd.meds.length) {
-    const od = missedDoses(c.hd, now, 1).filter((x) => x.status === 'overdue' && x.off === 0)[0];
-    if (od) { const tm2 = /^(\d{1,2}):(\d{2})$/.exec(od.med.time); const late = tm2 ? Math.max(1, Math.round((now.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate(), +tm2[1], +tm2[2]).getTime()) / 60000)) : 0; add({ id: 'meddue', title: 'Time to take ' + od.med.name, sub: (late ? late + ' min past its time. ' : '') + 'Tick it in Medicine once you have taken it.', why: 'Your medicine time has passed and it is not ticked yet. A personal record, not medical advice.', go: '/medicine', k: 'medicine', pri: 84 }); }
-    else { const ad = medAdherence(c.hd, now, 7); if (ad.due >= 7 && ad.taken === ad.due) add({ id: 'medgood', title: 'Every dose taken this week', sub: ad.taken + ' of ' + ad.due + ' doses ticked. Well done.', why: 'Counted from the doses ticked in Medicine over the last 7 days.', go: '/medicine', k: 'medicine', pri: 28 }); }
-  }
   // Relax
   { const rg = c.hd.rlGoal || 10, m0 = relaxMins(ht), st = relaxStreak(c.hd), wm = weekMins(c.hd);
     if (!week) {
@@ -416,7 +397,7 @@ export const tipMods = (id: string): Mod[] => {
   return [cat === 'Health' ? 'habit' : cat === 'Faith' ? 'islamic' : cat === 'Tasks' ? 'planner' : cat === 'Vehicle' ? 'record' : 'finance'];
 };
 export const tipCat = (id: string): string => {
-  if (/^(water|steps|sleeplog|sleeplow|mood|wlog|debt|ramwater|ramsleep|hspend|medmiss|meddue|medgood|relax|relaxlow|relaxmore|relaxweek|energystreak|energylow|cyrest|cysoon|cylate|hrhigh)$/.test(id)) return 'Health';
+  if (/^(water|steps|sleeplog|sleeplow|mood|wlog|debt|ramwater|ramsleep|hspend|relax|relaxlow|relaxmore|relaxweek|energystreak|energylow|cyrest|cysoon|cylate|hrhigh)$/.test(id)) return 'Health';
   if (/^(fast|fastnext|kahfi|zikir|tasbih|ramtoday|qadha|ramsoon|sunat|ramgap)$/.test(id)) return 'Faith';
   if (/^(overdue|duetoday|event)$/.test(id)) return 'Tasks';
   if (/^(part-|ren-|cpk-|odo)/.test(id)) return 'Vehicle';

@@ -233,7 +233,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
                 </Pressable>); })}
             </View>
           ))}
-          <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 10 }}>Only things the app already records can be counted: sleep, steps, water, mood, relax and medicine. You can run 3 at a time.</Text>
+          <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 10 }}>Only things the app already records can be counted: sleep, steps, water, mood and relax. You can run 3 at a time.</Text>
         </View>
       ) : null}
       <Pressable onPress={() => setNewOpen(!newOpen)} style={{ marginTop: 12, alignSelf: 'flex-start', paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, backgroundColor: active.length >= 3 && !newOpen ? 'rgba(255,255,255,.12)' : 'rgba(124,156,255,.45)' }}>

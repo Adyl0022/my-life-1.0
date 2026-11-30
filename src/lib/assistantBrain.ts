@@ -8,8 +8,7 @@ import { calcLeft } from './moneyLeft';
 import { cs } from './region';
 import { modOn } from './hidden';
 import { expState } from './patterns';
-import { medDue, to12 } from './habit';
-import { missedDoses } from './medMissed';
+import { to12 } from './habit';
 
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -24,7 +23,7 @@ const SLANG = {
 Object.assign(SLANG, { scor: 'score', scre: 'score', spnt: 'spent', spnd: 'spend', blja: 'belanja', slpt: 'slept', wtr: 'water', stps: 'steps', tsk: 'task', tsks: 'tasks', mkn: 'makan', mnggu: 'minggu', hri: 'hari', tdr: 'tidur', lngkh: 'langkah', lngkah: 'langkah', gelaas: 'gelas', mnum: 'minum', mnm: 'minum', smlm: 'semalam', skrg: 'sekarang', skrang: 'sekarang', xpe: 'tak apa', tkpe: 'tak apa', brpe: 'berapa', brape: 'berapa' });
 const VOC = ('siapa berapa bulan minggu semalam kelmarin esok lusa belanja perbelanjaan pendapatan gaji tidur langkah tugasan acara solat puasa hutang servis motosikal odometer kesihatan makan petrol minyak elektrik kenapa bagaimana macam mana boleh tambah padam buang catat nota ingatkan jangan lupa tandakan selesai siap sudah belum kategori paling banyak jimat bajet baki simpan bandingkan banding ringkasan cadangan nasihat penting segera tolong terima kasih hari ini tahun lepas depan sikit tinggi rendah purata jumlah jumpa doktor temujanji bengkel '
   + 'spending spent income salary budget savings steps sleep water mood tasks events prayer fasting debts service mileage motorcycle summary weekly week month year yesterday tomorrow today average total biggest expensive cheaper higher lower compare comparison reminder remind note delete remove undo done finished complete mark afford priority progress review advice suggest why reduce cut fuel lunch dinner breakfast coffee groceries shopping bills health appointment doctor meeting birthday').split(' ');
-('hologram pulse pressure blood heart experiment experiments medicine medication relax meditation breathing patterns progress nadi denyutan tekanan darah jantung eksperimen ubat meditasi pernafasan corak kemajuan').split(' ').forEach((w) => { if (VOC.indexOf(w) < 0) VOC.push(w); });
+('hologram pulse pressure blood heart experiment experiments relax meditation breathing patterns progress nadi denyutan tekanan darah jantung eksperimen meditasi pernafasan corak kemajuan').split(' ').forEach((w) => { if (VOC.indexOf(w) < 0) VOC.push(w); });
 const VSET = {}; VOC.forEach((w) => { VSET[w] = 1; });
 
 function dist(a, b, max) {
@@ -353,8 +352,6 @@ export function think(A, q, lang) {
   // the newer Habit & Health tools: how to find and use them
   if (modOn('habit')) {
     const open = { label: L('Open Habit & Health', 'Buka Habit & Health'), href: 'Habit.dc.html' };
-    if (has(['ubat', 'medicine', 'medication', 'medicines', 'pil ']) && has(['reminder', 'peringatan', 'ingat', 'how', 'macam mana', 'set', 'tambah', 'add', 'where', 'mana', 'edit', 'ubah', 'tukar', 'kemaskini', 'change']) && !has(['terlepas', 'missed', 'lupa', 'miss']))
-      return done(mk(L('Open Habit & Health, then the Today tab, and tap the Medication card. Tap + to add a medicine with its dose, time and the days it repeats. You get a reminder at that time, and again an hour later if you have not ticked it. To change a medicine later, open Medicine, All medicines, and tap Edit. A dose not ticked an hour after its time is marked Missed. Type the dose from your doctor or the label. I cannot give dose advice.', 'Buka Habit & Health, kemudian tab Today, dan ketuk kad Medication. Ketuk + untuk tambah ubat dengan dos, masa dan hari ulang. Awak dapat peringatan pada masa itu, dan sekali lagi 1 jam kemudian kalau belum ditanda. Untuk ubah ubat kemudian, buka Medicine, All medicines, dan ketuk Edit. Dos yang tidak ditanda 1 jam selepas masanya ditanda Missed. Taip dos daripada doktor atau label. Saya tidak boleh bagi nasihat dos.'), open), {}, null, { intent: 'meds-help' });
     if (has(['meditat', 'meditasi', 'breathing', 'breathe', 'pernafasan', 'tarik nafas', 'relax', 'relaks', 'tenangkan']) && has(['how', 'macam mana', 'where', 'mana', 'app', 'ada', 'timer', 'exercise', 'latihan']))
       return done(mk(L('Open Habit & Health, then the Today tab, and tap the Relax card. Breathe has 5 breathing patterns (Box, Calm 4-7-8, Deep belly, Balance, Quick reset). Meditate has 5 styles and a timer from 5 minutes. Record shows your minutes, streak and a daily goal. It is for relaxing only, not medical treatment.', 'Buka Habit & Health, kemudian tab Today, dan ketuk kad Relax. Breathe ada 5 corak pernafasan (Box, Calm 4-7-8, Deep belly, Balance, Quick reset). Meditate ada 5 gaya dan pemasa dari 5 minit. Record tunjuk minit, streak dan sasaran harian. Ia untuk relaks sahaja, bukan rawatan.'), open), {}, null, { intent: 'relax-help' });
     if (has(['energy', 'tenaga']) && has(['how', 'macam mana', 'dikira', 'calculated', 'worked out', 'kira', 'estimate', 'anggar']))
@@ -385,28 +382,9 @@ export function think(A, q, lang) {
       out.push(L('These are the numbers you typed. I cannot say whether they are good or bad. Please ask a doctor or nurse.', 'Ini nombor yang awak taip. Saya tidak boleh kata sama ada ia baik atau tidak. Sila tanya doktor atau jururawat.'));
       return done(mk(out.join('\n'), Object.assign({ big: pu.length ? av(pu, (x) => x.bpm) + ' bpm' : (bp.length ? av(bp, (x) => x.sys) + '/' + av(bp, (x) => x.dia) : ''), bigLbl: pu.length ? L('average pulse', 'purata nadi') : (bp.length ? L('average blood pressure', 'purata tekanan darah') : ''), color: '#ff8fab' }, open)), {}, null, { intent: 'heart', pObj: p });
     }
-    // Missed medicine in the last 7 days (counted on the phone from what was ticked)
-    if ((R.hd && R.hd.meds && R.hd.meds.length) && has(['ubat', 'medicine', 'medication', 'medicines', 'pil ']) && has(['terlepas', 'missed', 'miss', 'lupa', 'tertinggal', 'skip', 'tak makan', 'tidak makan'])) {
-      const md = missedDoses(R.hd, new Date(), 7).filter((x) => x.status === 'missed');
-      const by = {}; md.forEach((x) => { by[x.med.name] = (by[x.med.name] || 0) + 1; });
-      const names = Object.keys(by).sort((x, y) => by[y] - by[x]);
-      const txt = !md.length ? L('No missed doses in the last 7 days. Doses not ticked an hour after their time count as missed.', 'Tiada dos terlepas dalam 7 hari lepas. Dos yang tidak ditanda 1 jam selepas masanya dikira terlepas.')
-        : L('You missed ' + md.length + (md.length === 1 ? ' dose' : ' doses') + ' in the last 7 days:\n', 'Awak terlepas ' + md.length + ' dos dalam 7 hari lepas:\n') + names.map((n) => '• ' + n + ' (' + by[n] + ')').join('\n') + L('\nOpen Medicine, Week tab, to see which ones. I cannot give medical advice.', '\nBuka Medicine, tab Week, untuk lihat yang mana. Saya tidak boleh bagi nasihat perubatan.');
-      return done(mk(txt, Object.assign({ big: md.length ? String(md.length) : '0', bigLbl: L('missed in 7 days', 'terlepas 7 hari'), pct: -1, color: md.length ? '#ff9db5' : '#7df0c6' }, open)), {}, null, { intent: 'medmiss' });
-    }
     // Cycle & Wellbeing: how to turn it on
     if (has(['haid', 'kitaran haid', 'cycle tracking', 'cycle card', 'cycle & wellbeing', 'period tracking', 'period tracker', 'datang bulan']) && has(['how', 'macam mana', 'cara', 'where', 'mana', 'turn on', 'hidupkan', 'on kan', 'ada', 'boleh']))
       return done(mk(L('Cycle & Wellbeing is private and off by default. Turn it on in Settings, Cycle & Wellbeing. Then open Habit & Health, Today tab, and tap the Cycle card to mark your period days and symptoms. My Life works out estimates on your phone, and Insights and Stats show them. It is not medical advice. Turn it off any time and it disappears everywhere.', 'Cycle & Wellbeing bersifat peribadi dan dimatikan secara lalai. Hidupkan di Settings, Cycle & Wellbeing. Kemudian buka Habit & Health, tab Today, dan ketuk kad Cycle untuk tanda hari haid dan simptom. My Life kira anggaran di telefon awak, dan Insights serta Stats menunjukkannya. Ia bukan nasihat perubatan. Matikan bila-bila masa dan ia hilang di semua tempat.'), open), {}, null, { intent: 'cycle-help' });
-    // Medicine today: what is ticked and what is left
-    const medList = (R.hd && R.hd.meds) || [];
-    if (medList.length && has(['ubat', 'medicine', 'medication', 'medicines', 'pil ']) && !has(['how', 'macam mana', 'add', 'tambah', 'set', 'reminder', 'peringatan', 'where', 'dose', 'dos'])) {
-      const due = medList.filter((m) => medDue(m, todayD)); const took = (((R.hd.days || {})[todayS] || {}).med) || [];
-      const left = due.filter((m) => took.indexOf(m.id) < 0); const doneN = due.length - left.length;
-      const txt = !due.length ? L('No medicine is set for today.', 'Tiada ubat ditetapkan untuk hari ini.')
-        : !left.length ? L('All ' + due.length + ' of today\'s medicines are ticked as taken. Well done.', 'Semua ' + due.length + ' ubat hari ini sudah ditanda diambil. Syabas.')
-          : L('Today ' + doneN + ' of ' + due.length + ' medicines are ticked as taken. Not ticked yet:\n', 'Hari ini ' + doneN + ' daripada ' + due.length + ' ubat sudah ditanda diambil. Belum ditanda:\n') + left.map((m) => '• ' + m.name + (m.time ? ' (' + to12(m.time) + ')' : '')).join('\n') + L('\nTick them in Habit & Health, Medication. I cannot give dose advice.', '\nTandakan di Habit & Health, Medication. Saya tidak boleh bagi nasihat dos.');
-      return done(mk(txt, Object.assign({ big: due.length ? doneN + '/' + due.length : '', bigLbl: due.length ? L('taken today', 'diambil hari ini') : '', pct: due.length ? Math.round(doneN / due.length * 100) : -1, color: '#5ee7df' }, open)), {}, null, { intent: 'meds' });
-    }
     // Relax minutes
     if (has(['relax', 'relaks', 'meditat', 'meditasi', 'breathing', 'pernafasan']) && has(['berapa', 'how long', 'how many', 'how much', 'minit', 'minutes', 'minggu', 'week', 'today', 'hari ini', 'lama']) && !has(['how to', 'macam mana', 'cara', 'where'])) {
       const dz = (R.hd && R.hd.days) || {}; const mins = (k) => Math.round((((dz[k] || {}).rl || []).reduce((t, r) => t + r.s, 0) / 60) * 10) / 10;

@@ -28,7 +28,7 @@ import { useMonthsFrom, useMonthSeen, showOnDash, PREVIEW_MONTH_CARD } from '../
 import { HeadIcon, Face } from './HabitIcons';
 import { energyEstimate, restSignal } from '../lib/patterns';
 import { EnergyRow } from './EnergyUi';
-import { weekOffs, curStreak, bestStreakAll, goalPctOf, getDay, cupsGoal, dateOf, keyOfDate, hoursBetween, medDue, to12, HData, HDay, HEMPTY } from '../lib/habit';
+import { weekOffs, curStreak, bestStreakAll, goalPctOf, getDay, cupsGoal, dateOf, keyOfDate, hoursBetween, to12, HData, HDay, HEMPTY } from '../lib/habit';
 
 // The card at the bottom of the Dashboard. Tap opens the page, tap a bar segment to jump, long-press for the next one. Quick log keeps its own buttons.
 let liveShown = false;
@@ -152,8 +152,8 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
   if (kind === 'log') {
     // Quick log: the next thing not filled in today, answered right here. When it is saved the next one takes its place.
     const td = getDay(hd, 0); const put = (p: Partial<HDay>) => setHd({ ...hd, days: { ...hd.days, [keyOfDate(dateOf(0))]: { ...td, ...p } } });
-    const cg = cupsGoal(hd); const due = (hd.meds || []).filter((m) => medDue(m, dateOf(0))); const took = td.med || []; const med = due.find((m) => !took.includes(m.id));
-    const todo: string[] = []; const hr = new Date().getHours(); const nightNow = hr >= 20 || hr < 9; const needSleep = !(td.sleep > 0); if (needSleep && nightNow) todo.push('sleep'); if (td.mood < 0) todo.push('mood'); if ((td.en ?? -1) < 0 && td.mood >= 0 && hr >= 9 && !(skip.d === keyOfDate(dateOf(0)) && skip.k.includes('energy'))) todo.push('energy'); if (med) todo.push('med'); if (td.cups < cg) todo.push('water');
+    const cg = cupsGoal(hd);
+    const todo: string[] = []; const hr = new Date().getHours(); const nightNow = hr >= 20 || hr < 9; const needSleep = !(td.sleep > 0); if (needSleep && nightNow) todo.push('sleep'); if (td.mood < 0) todo.push('mood'); if ((td.en ?? -1) < 0 && td.mood >= 0 && hr >= 9 && !(skip.d === keyOfDate(dateOf(0)) && skip.k.includes('energy'))) todo.push('energy'); if (td.cups < cg) todo.push('water');
     // Pulse and period are not daily, so they are asked only when they fit, and "Skip" hides them until tomorrow.
     const dk = keyOfDate(dateOf(0)); const sk = skip.d === dk ? skip.k : []; const later = (k: string) => setSkip({ d: dk, k: [...sk, k] });
     if ((hd.heart || []).length && !(hd.heart || []).some((x) => x.d === dk) && !sk.includes('heart')) todo.push('heart');
@@ -183,8 +183,6 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
       <View style={{ flexDirection: 'row', gap: 5 }}>{[0, 1, 2, 3, 4].map((i) => <Pressable key={i} onPress={() => put({ mood: i })} hitSlop={4} accessibilityLabel={'Mood ' + (i + 1) + ' of 5'}><Face i={i} size={31} /></Pressable>)}</View></>);
     else if (cur === 'energy') { const est = energyEstimate(td, cg, hd.goal || 8000, restSignal(hd, dk)); body = (<>{head('Energy today', 'Skip for now ›', () => later('energy'))}
       <EnergyRow suggest={est ? est.lvl : null} onPick={(i) => put({ en: i })} /></>); }
-    else if (cur === 'med' && med) body = (<>{head(med.name, [med.dose, med.time ? to12(med.time) : ''].filter(Boolean).join(' · ') || 'Medicine for today')}
-      <Btn t="Taken" onPress={() => put({ med: [...took, med.id] })} /></>);
     else if (cur === 'water') body = (<>{head('Water today', td.cups * 250 + ' / ' + cg * 250 + ' ml · ' + td.cups + ' of ' + cg + ' glasses')}
       <Btn t="+1 glass (250 ml)" onPress={() => put({ cups: Math.min(cg, td.cups + 1) })} /></>);
     else if (cur === 'heart') body = (<>{head('Pulse', 'In bpm')}

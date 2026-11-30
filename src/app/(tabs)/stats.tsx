@@ -23,7 +23,6 @@ import { useHidden } from '../../lib/hidden';
 import { weekOffs, HEMPTY, getDay, cupsGoal, dateOf, keyOfDate, MOODS } from '../../lib/habit';
 import { useCore, weekly, records, hasData as hasHab, dayPct, incomeOf } from '../../lib/insights';
 import { mins as relaxMins, fmtMin } from '../../lib/relax';
-import { medAdherence } from '../../lib/medMissed';
 import { cycleInfo, statusText, SYMS, fmtD } from '../../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns } from '../../lib/patterns';
 import { debtSummary, remainingAt, amountDue, yearsMonths, payoffLabel } from '../../lib/debts';
@@ -101,16 +100,14 @@ export default function Stats() {
   const last7 = weekOffs(); const el = last7.indexOf(0) + 1; // days of this week so far (Monday = 1)
   const wd = last7.map((o) => ['S', 'M', 'T', 'W', 'T', 'F', 'S'][dateOf(o).getDay()]);
   const spendOn = (o: number) => ((fin && fin.spends) || []).filter((x: any) => x.cat !== 'Savings' && x.date === keyOfDate(dateOf(o))).reduce((a, b) => a + (b.amt || 0), 0);
-  // Relax, energy and medicine join the list once there is something logged
+  // Relax and energy join the list once there is something logged
   const rl7 = last7.map((o) => relaxMins(getDay(hd, o)));
   const enEst7 = last7.map((o) => { const x = getDay(hd, o); if (x.en !== undefined && x.en >= 0) return false; return !!energyEstimate(x, cg, hd.goal || 8000, restSignal(hd, keyOfDate(dateOf(o)))); });
   const en7 = last7.map((o, i) => { const x = getDay(hd, o); if (x.en !== undefined && x.en >= 0) return 4 - x.en; if (!enEst7[i]) return 0; const e = energyEstimate(x, cg, hd.goal || 8000, restSignal(hd, keyOfDate(dateOf(o)))); return e ? 4 - e.lvl : 0; });
-  const ad7 = hd.meds && hd.meds.length ? medAdherence(hd, new Date(), el) : null;
   type Tr = { t: string; k: string; c: string; v: number[]; fmt: (n: number) => string; unit: string; sum?: boolean; est?: boolean[] };
   const extraTr: Tr[] = [];
   if (rl7.some((v) => v > 0)) extraTr.push({ t: 'Relax', k: 'relax', c: '#8fe9e2', v: rl7, fmt: (n: number) => fmtMin(n), unit: 'min a day' });
   if (en7.some((v) => v > 0)) extraTr.push({ t: 'Energy', k: 'energy', c: '#ffc46b', v: en7, fmt: () => { const l = en7.filter((v) => v > 0); return ENERGY[Math.max(0, Math.min(3, 4 - Math.round(l.reduce((a, b) => a + b, 0) / l.length)))][0]; }, unit: 'on average', est: enEst7 });
-  if (ad7 && ad7.due > 0) extraTr.push({ t: 'Medicine', k: 'medicine', c: '#5ee7df', v: [...ad7.daily, ...Array(7 - el).fill(0)], fmt: (n: number) => String(Math.round(n)), unit: 'of ' + ad7.due + ' doses taken', sum: true });
   const trends: Tr[] = [
     { t: 'Steps', k: 'steps', c: '#34d399', v: last7.map((o) => getDay(hd, o).steps), fmt: (n: number) => Math.round(n).toLocaleString(), unit: 'a day' },
     { t: 'Water', k: 'water', c: '#5ee7df', v: last7.map((o) => getDay(hd, o).cups), fmt: (n: number) => String(Math.round(n * 10) / 10), unit: 'of ' + cg + ' glasses' },
@@ -296,8 +293,6 @@ export default function Stats() {
 
           {(() => {
             const now = new Date();
-            const hasMeds = !!(hd.meds && hd.meds.length);
-            const a7 = hasMeds ? medAdherence(hd, now, 7) : null, a30 = hasMeds ? medAdherence(hd, now, 30) : null;
             const el: number[] = [0, 0, 0, 0]; let en30 = 0, enSum = 0;
             for (let o = -29; o <= 0; o++) { const e = getDay(hd, o).en; if (e !== undefined && e >= 0 && e <= 3) { el[e]++; en30++; enSum += 3 - e; } }
             const ci = hd.cyOn ? cycleInfo(hd) : null;
@@ -308,25 +303,6 @@ export default function Stats() {
               <View key={a} style={{ flex: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 10.5 }}>{a}</Text><Text style={{ color: c, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{b}</Text></View>
             );
             return (<>
-              {a7 && a30 && (a7.due > 0 || a30.due > 0) ? (
-                <Rise i={4}>
-                <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><HeadIcon k="medicine" size={24} /><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', flex: 1 }}>Medicine</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Doses ticked</Text></View>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                    {tile('Last 7 days', a7.due ? a7.pct + '%' : 'None', a7.pct >= 80 ? '#7df0c6' : '#ffd593')}
-                    {tile('Last 30 days', a30.due ? a30.pct + '%' : 'None', a30.pct >= 80 ? '#7df0c6' : '#ffd593')}
-                    {tile('Not ticked (7 d)', String(a7.due - a7.taken), a7.due - a7.taken > 0 ? '#ff9db5' : '#7df0c6')}
-                  </View>
-                  {a30.per.map((x, i) => { const pc = Math.round((x.taken / x.due) * 100); return (
-                    <View key={x.med.id} style={{ marginTop: 11 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{x.med.name}</Text><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12 }}>{x.taken} of {x.due}</Text></View>
-                      <View style={{ marginTop: 5 }}><FillBar p={pc} color={pc >= 80 ? '#5ee7df' : '#ffc46b'} delay={i * 80} dep={pc} /></View>
-                    </View>
-                  ); })}
-                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 10, lineHeight: 16 }}>Counted from the doses you ticked in Medicine over the last 30 days. A personal record, not medical advice.</Text>
-                </Glass>
-                </Rise>
-              ) : null}
 
               {(() => {
                 const fp = findPatterns(hd);
@@ -443,7 +419,7 @@ export default function Stats() {
                     {hm.map((m, i) => <View key={m.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: Math.max(4, Math.round((m.v / mx) * 56)), borderRadius: 5, backgroundColor: i === hm.length - 1 ? '#ff8fab' : 'rgba(255,255,255,.35)' }} /></View>)}
                   </View>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{hm.map((m) => <Text key={m.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{m.label}</Text>)}</View>
-                </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Add a clinic visit or medicine in Habit & Health, or log it in My Finance under Health.</Text>}
+                </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Add a clinic visit in Habit & Health, or log it in My Finance under Health.</Text>}
               </>);
             })()}
           </Glass>

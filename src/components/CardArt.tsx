@@ -6,7 +6,6 @@ import Svg, { Circle, Defs, G, Path, Rect, Line, RadialGradient, Stop } from 're
 // Soft decorative backgrounds that sit behind a card's content. Each one hints at what the card is about.
 const FILL = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
 const WASH: Record<string, [string, string]> = {
-  med: ['rgba(94,231,223,0)', 'rgba(94,231,223,.2)'],
   relax: ['rgba(124,156,255,0)', 'rgba(124,156,255,.24)'],
   cycle: ['rgba(255,143,171,0)', 'rgba(255,143,171,.22)'],
   intel: ['rgba(183,148,255,0)', 'rgba(183,148,255,.26)'],
@@ -37,7 +36,7 @@ function IntelNet() {
   );
 }
 
-export function CardArt({ kind }: { kind: 'med' | 'relax' | 'cycle' | 'intel' }) {
+export function CardArt({ kind }: { kind: 'relax' | 'cycle' | 'intel' }) {
   const w = WASH[kind];
   return (
     <View pointerEvents="none" style={FILL}>
@@ -46,17 +45,6 @@ export function CardArt({ kind }: { kind: 'med' | 'relax' | 'cycle' | 'intel' })
         <Defs>
           <RadialGradient id="g1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#fff" stopOpacity=".28" /><Stop offset="1" stopColor="#fff" stopOpacity="0" /></RadialGradient>
         </Defs>
-        {kind === 'med' ? (
-          <G>
-            {/* a dose timeline with four stops, and a few capsules and tablets drifting at the right */}
-            <Line x1="170" y1="118" x2="310" y2="118" stroke="#5ee7df" strokeOpacity=".35" strokeWidth="1.5" strokeDasharray="3 6" />
-            {[180, 220, 262, 300].map((x, i) => <Circle key={x} cx={x} cy="118" r={i === 1 ? 6 : 4} fill="#5ee7df" fillOpacity={i === 1 ? 0.7 : 0.35} />)}
-            <G rotation="-28" origin="262, 52"><Rect x="238" y="40" width="48" height="22" rx="11" fill="#fff" fillOpacity=".1" stroke="#5ee7df" strokeOpacity=".5" strokeWidth="1.4" /><Path d="M262 40v22" stroke="#5ee7df" strokeOpacity=".5" strokeWidth="1.4" /></G>
-            <G rotation="24" origin="206, 78"><Rect x="188" y="68" width="36" height="16" rx="8" fill="#ffc46b" fillOpacity=".16" stroke="#ffc46b" strokeOpacity=".55" strokeWidth="1.3" /></G>
-            <Circle cx="296" cy="84" r="13" fill="#fff" fillOpacity=".08" stroke="#8fe9e2" strokeOpacity=".5" strokeWidth="1.3" /><Path d="M288 92l16-16" stroke="#8fe9e2" strokeOpacity=".5" strokeWidth="1.3" />
-            <Circle cx="236" cy="16" r="2.5" fill="#fff" fillOpacity=".4" /><Circle cx="300" cy="22" r="1.8" fill="#fff" fillOpacity=".35" />
-          </G>
-        ) : null}
         {kind === 'relax' ? (
           <G>
             {/* breathing rings that widen, with a soft glow and a few stars */}
