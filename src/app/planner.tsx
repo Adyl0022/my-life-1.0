@@ -29,6 +29,7 @@ import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
+import { remText } from '../lib/taskRemind';
 import { SheetHead, Lbl, GInp, Field, RepeatPicker, ReminderPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
 type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
@@ -522,8 +523,9 @@ export default function Planner() {
   const [gs, setGs] = useStored<Record<string, boolean>>('ml_planner_groups', {});
   const [tab, setTab] = useState<'today' | 'tasks' | 'cal'>('today');
   const [cat, setCat] = useState(-1);
-  const [moveFor, setMoveFor] = useState<Tk | null>(null);
-  const [stepIn, setStepIn] = useState('');
+  const [moveFor, setMoveFor] = useState<Tk | null>(null); const [moveTime, setMoveTime] = useState('');
+  useEffect(() => { setMoveTime(moveFor ? moveFor.time || '' : ''); }, [moveFor ? moveFor.id : 0]);
+  const [stepIn, setStepIn] = useState(''); const [cardIn, setCardIn] = useState<Record<number, string>>({});
   const slide = useTabSlide(tab === 'today' ? 0 : tab === 'tasks' ? 2 + cat : 100);
   const [sel, setSel] = useState(todayStr());
   const [qa, setQa] = useState(''); const [qf, setQf] = useState(false);
@@ -581,6 +583,7 @@ export default function Planner() {
     if (edit && edit.cat === from) setEdit({ ...edit, cat: to });
   };
   const newCat = (n: string, set: (c: string) => void) => { setD({ ...d, cats: [...d.cats, n] }); set(n); };
+  const addCardStep = (id: number) => { const t = (cardIn[id] || '').trim(); if (!t) return; setD({ ...d, tasks: d.tasks.map((y) => (y.id === id ? { ...y, steps: [...(y.steps || []), { t, done: false }] } : y)) }); setCardIn({ ...cardIn, [id]: '' }); };
   const addStepNew = () => { const t = stepIn.trim(); if (!t) return; setAdd({ ...add, steps: [...(add.steps || []), { t, done: false }] }); setStepIn(''); };
   const addStep = () => { const t = stepIn.trim(); if (!t) return; setEdit({ ...edit, steps: [...(edit.steps || []), { t, done: false }] }); setStepIn(''); };
 
@@ -972,7 +975,7 @@ export default function Planner() {
   // A card shows only the title and when. Tap it to see everything that was set, with the buttons to edit.
   const infoRow = (k: string, label: string, val: string, col?: string) => (
     <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, paddingVertical: 6 }}>
-      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>{label}</Text>
       <Text style={{ flex: 1, textAlign: 'right', color: col || W, fontSize: 13, fontWeight: '700', lineHeight: 18 }}>{val}</Text>
     </View>
   );
@@ -1002,12 +1005,29 @@ export default function Planner() {
     const chipW = when ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : near ? 'rgba(255,210,74,.2)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={wc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: wc, fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
     const rows: any[] = [];
     if (when) rows.push(infoRow('w', 'When', when, od ? '#ffb3c0' : near ? '#ffd24a' : undefined));
+    if (x.remind && remText(x.remind) !== 'None') rows.push(infoRow('rm', 'Reminder', remText(x.remind), '#8fe9e2'));
     if (rp) rows.push(infoRow('r', 'Repeat', rp, '#8fe9e2'));
     if (isP(x.prio)) rows.push(infoRow('p', 'Priority', 'Yes', PC));
     if (d.cats.length > 1) rows.push(infoRow('c', 'In', x.cat || 'Tasks'));
     if (x.auto && !dn) rows.push(infoRow('a', 'Auto tick', autoProg(x.auto).t));
     if (x.note) rows.push(infoRow('n', 'Note', x.note));
-    if (st.length) rows.push(<View key="s" style={{ paddingVertical: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700' }}>Steps</Text><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{sdn + ' of ' + st.length}</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 6 }}><View style={{ width: Math.round((sdn / st.length) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#b794ff' }} /></View></View>);
+    rows.push(
+      <View key="s" style={{ paddingVertical: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>Checklist</Text>{st.length ? <Text style={{ color: W, fontSize: 13, fontWeight: '700', lineHeight: 18 }}>{sdn + ' of ' + st.length}</Text> : null}</View>
+        {st.length ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 6 }}><View style={{ width: Math.round((sdn / st.length) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#b794ff' }} /></View> : null}
+        <View style={{ gap: 4, marginTop: 6 }}>
+          {st.map((z, i) => (
+            <Pressable key={i} onPress={() => setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, steps: (y.steps || []).map((q, j) => (j === i ? { ...q, done: !q.done } : q)) } : y)) })} accessibilityLabel={(z.done ? 'Untick ' : 'Tick ') + z.t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '900' }}>✓</Text> : null}</View>
+              <Text style={{ flex: 1, color: W, fontSize: 14, opacity: z.done ? 0.55 : 1, textDecorationLine: z.done ? 'line-through' : 'none' }}>{z.t}</Text>
+            </Pressable>
+          ))}
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 2 }}>
+            <View style={{ flex: 1 }}><GInp value={cardIn[x.id] || ''} onChangeText={(v: string) => setCardIn({ ...cardIn, [x.id]: v })} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={() => addCardStep(x.id)} /></View>
+            <Ic t="+" label="Add checklist item" onPress={() => addCardStep(x.id)} />
+          </View>
+        </View>
+      </View>);
     if (!rows.length) rows.push(<Text key="e" style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingVertical: 6 }}>Nothing else set for this task.</Text>);
     const body = (
       <View style={{ paddingVertical: 12, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : near ? 'rgba(255,210,74,.55)' : 'rgba(255,255,255,.22)' }}>
@@ -1025,7 +1045,7 @@ export default function Planner() {
     );
     return swipe ? <SwipeRow key={x.id} onDone={() => toggleTk(x)} onMove={() => setMoveFor(x)}>{body}</SwipeRow> : <View key={x.id}>{body}</View>;
   };
-  const moveTo = (x: Tk, due: string) => { setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, due } : y)) }); setMoveFor(null); say('Moved to ' + (due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : dueText(due))); };
+  const moveTo = (x: Tk, due: string) => { setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, due, time: moveTime || undefined } : y)) }); setMoveFor(null); say('Moved to ' + (due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : dueText(due))); };
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
       <GlowField focused={qf} radius={999} soft>
@@ -1418,15 +1438,18 @@ export default function Planner() {
         </Pressable>
         {moveFor && (
           <Sheet onClose={() => setMoveFor(null)}>
-            <PopCard tone="info" sym="↷" inner={{ gap: 10 }}>
-              <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Move this task</Text>
-              <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5 }} numberOfLines={2}>{moveFor.name}</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <SBtn t="Today" onPress={() => moveTo(moveFor, today)} />
-                <SBtn t="Tomorrow" onPress={() => moveTo(moveFor, addDays(today, 1))} />
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="move" title="Move this task" onClose={() => setMoveFor(null)} />
+              <View style={{ marginTop: 14, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 15, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+                <Text style={{ color: W, fontSize: 15, fontWeight: '800' }} numberOfLines={2}>{moveFor.name}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, marginTop: 2 }}>{moveFor.due ? 'Now ' + (moveFor.due === today ? 'today' : moveFor.due === addDays(today, 1) ? 'tomorrow' : dueText(moveFor.due)) + (moveFor.time ? ' at ' + time12(moveFor.time) : '') : 'No date yet'}</Text>
               </View>
-              <SBtn t="Pick a date" onPress={() => { const x = moveFor; pickDate(x.due || today, (v) => moveTo(x, v)); }} />
-              <SBtn t="Cancel" onPress={() => setMoveFor(null)} />
+              <Lbl t="at (optional)" />
+              <TimeField value={moveTime} onChange={setMoveTime} />
+              <Lbl t="move to" />
+              <QuickDays today={today} value={moveFor.due || ''} skip={moveTime === (moveFor.time || '') ? moveFor.due || '' : ''} onPick={(v) => moveTo(moveFor, v)} />
+              <Lbl t="or pick a date" />
+              <DateField value={moveFor.due || today} onChange={(v) => moveTo(moveFor, v)} style={{ alignSelf: 'stretch' }} />
             </PopCard>
           </Sheet>
         )}

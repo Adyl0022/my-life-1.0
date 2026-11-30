@@ -17,12 +17,12 @@ const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStar
 const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
 
 // Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
-export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
+export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event' | 'move'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
     <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
       <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-        {kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
+        {kind === 'move' ? <Path d="M5 19v-5a5 5 0 015-5h10M16 4.5L20.5 9L16 13.5" /> : kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
       </Svg>
     </LinearGradient>
     <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>
@@ -198,7 +198,9 @@ export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }
 };
 
 // Four quick dates in a 2 x 2 grid.
-export const QuickDays = ({ today, value, onPick }: { today: string; value: string; onPick: (v: string) => void }) => {
+export const QuickDays = ({ today, value, onPick, skip }: { today: string; value: string; onPick: (v: string) => void; skip?: string }) => {
+  const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const sub = (v: string) => { const d = pd(v); return DN[d.getDay()] + ', ' + d.getDate() + ' ' + MN[d.getMonth()]; };
   const dow = pd(today).getDay();
   const weekend = plus(today, dow === 6 ? 1 : dow === 0 ? 6 : 6 - dow);
   const nextWeek = plus(today, ((8 - dow) % 7) || 7);
@@ -206,11 +208,12 @@ export const QuickDays = ({ today, value, onPick }: { today: string; value: stri
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
       {items.map((x) => {
-        const on = !!x.v && x.v === value;
+        const on = !!x.v && x.v === value; const off = !!skip && x.v === skip;
         return (
-          <Pressable key={x.t} onPress={() => (x.v ? onPick(x.v) : pickDate(value, onPick))} accessibilityLabel={x.t} style={{ flexBasis: '47%', flexGrow: 1 }}>
-            <View style={{ paddingVertical: 11, borderRadius: 14, alignItems: 'center', backgroundColor: on ? 'rgba(143,233,226,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.8)' : 'rgba(255,255,255,.12)' }}>
+          <Pressable key={x.t} onPress={() => { if (off) return; if (x.v) onPick(x.v); else pickDate(value, onPick); }} accessibilityLabel={x.t + (off ? ' (already here)' : '')} style={{ flexBasis: '47%', flexGrow: 1, opacity: off ? 0.4 : 1 }}>
+            <View style={{ paddingVertical: 9, borderRadius: 14, alignItems: 'center', backgroundColor: on ? 'rgba(143,233,226,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.8)' : 'rgba(255,255,255,.12)' }}>
               <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13, fontWeight: '700' }}>{x.t}</Text>
+              {x.v ? <Text style={{ color: on ? 'rgba(143,233,226,.85)' : 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{off ? 'Already here' : sub(x.v)}</Text> : null}
             </View>
           </Pressable>
         );
