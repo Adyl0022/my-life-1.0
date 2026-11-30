@@ -32,9 +32,33 @@ const Go = ({ onPress, t }: { onPress: () => void; t: string }) => (
 );
 const buzz = (kind: 'l' | 'ok') => { if (Platform.OS === 'web') return; try { kind === 'ok' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch (e) {} };
 
+// Soft tones for each breathing phase: a rising tone to breathe in, a falling tone to breathe out, a quiet tick to hold.
+const SND: Record<string, any> = { hold: require('../../assets/sounds/breath-hold.wav'),
+  in3: require('../../assets/sounds/breath-in-3.wav'), in4: require('../../assets/sounds/breath-in-4.wav'), in5: require('../../assets/sounds/breath-in-5.wav'), in5_5: require('../../assets/sounds/breath-in-5_5.wav'),
+  out4: require('../../assets/sounds/breath-out-4.wav'), out5: require('../../assets/sounds/breath-out-5.wav'), out5_5: require('../../assets/sounds/breath-out-5_5.wav'), out6: require('../../assets/sounds/breath-out-6.wav'), out8: require('../../assets/sounds/breath-out-8.wav') };
+// Each tone is as long as its breath, so the sound follows the pace of the pattern.
+const sndKey = (name: string, sec: number) => name === 'Breathe in' ? 'in' + String(sec).replace('.', '_') : name === 'Breathe out' ? 'out' + String(sec).replace('.', '_') : 'hold';
+async function loadBreath(): Promise<null | { play: (k: string) => void; stop: () => void }> {
+  try {
+    if (Platform.OS === 'web') {
+      const m: any = {}; Object.keys(SND).forEach((k) => { const v = SND[k]; const a = new (window as any).Audio(typeof v === 'string' ? v : (v && v.default) || v); a.volume = 0.7; a.preload = 'auto'; m[k] = a; });
+      return { play: (k) => { try { const a = m[k]; a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }, stop: () => { Object.keys(m).forEach((k) => { try { m[k].pause(); } catch (e) {} }); } };
+    }
+    const A: any = await import('expo-audio');
+    const m: any = {}; Object.keys(SND).forEach((k) => { const p = A.createAudioPlayer(SND[k]); p.volume = 0.7; m[k] = p; });
+    return { play: (k) => { try { const p = m[k]; p.seekTo(0); p.play(); } catch (e) {} }, stop: () => { Object.keys(m).forEach((k) => { try { m[k].remove(); } catch (e) {} }); } };
+  } catch (e) { return null; }
+}
+const Check = ({ on, t, onPress }: { on: boolean; t: string; onPress: () => void }) => (
+  <Pressable onPress={onPress} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: on ? T : 'rgba(255,255,255,.4)', backgroundColor: on ? T : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}</View>
+    <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{t}</Text>
+  </Pressable>
+);
+
 type Run = { kind: 'b' | 'm'; k: string; total: number };
 
-function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boolean; reduce: boolean; onSave: (sec: number) => void; onClose: () => void }) {
+function Session({ run, bell, snd, hap, reduce, onSave, onClose }: { run: Run; bell: boolean; snd: boolean; hap: boolean; reduce: boolean; onSave: (sec: number) => void; onClose: () => void }) {
   const { kind, k, total } = run;
   const pat = BREATH.find((b) => b.k === k); const sty = STYLES.find((b) => b.k === k);
   const steps = pat ? pat.steps.filter((s) => s[1] > 0) : [];
@@ -51,9 +75,15 @@ function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boole
     const e = full ? total : elapsed();
     cancelRelaxEnd();
     if (e >= 30) saveRef.current(Math.min(total, e));
-    if (full) { buzz('ok'); if (Platform.OS !== 'web') Vibration.vibrate([0, 250, 150, 250]); setDone(true); Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: true }).start(); }
+    if (full) { if (kind !== 'b' || hap) buzz('ok'); if (Platform.OS !== 'web' && (kind !== 'b' || hap)) Vibration.vibrate([0, 250, 150, 250]); setDone(true); Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: true }).start(); }
     else onClose();
   };
+  const sfx = useRef<null | { play: (k: string) => void; stop: () => void }>(null);
+  useEffect(() => {
+    let dead = false;
+    if (kind === 'b' && snd) loadBreath().then((x) => { if (dead) { if (x) x.stop(); } else { sfx.current = x; if (x && !pRef.current && elapsed() < 1.2 && steps[0]) x.play(sndKey(steps[0][0], steps[0][1])); } });
+    return () => { dead = true; if (sfx.current) sfx.current.stop(); sfx.current = null; };
+  }, []);
   useEffect(() => {
     if (kind === 'm' && bell) scheduleRelaxEnd(total);
     const id = setInterval(() => { if (dRef.current) return; const e = elapsed(); if (e >= total) { setEl(total); finish(true); } else setEl(e); }, 200);
@@ -76,7 +106,10 @@ function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boole
     if (done) return;
     fade.setValue(0); Animated.timing(fade, { toValue: 1, duration: 450, useNativeDriver: true }).start();
     if (kind !== 'b') return;
-    if (!pRef.current) buzz('l');
+    if (!pRef.current) {
+      if (hap) buzz('l');
+      if (snd && sfx.current) sfx.current.play(sndKey(phase, steps[idx][1]));
+    }
   }, [key]);
   useEffect(() => {
     if (kind !== 'b' || reduce || done) return;
@@ -143,7 +176,7 @@ export default function Relax() {
   const [run, setRun] = useState<Run | null>(null); const [reduce, setReduce] = useState(false);
   const [rem, setRem] = useState(''); const [remErr, setRemErr] = useState(''); const [rN, setRN] = useState(0); const [delKey, setDelKey] = useState<string | null>(null);
   useEffect(() => { try { AccessibilityInfo.isReduceMotionEnabled().then(setReduce); } catch (e) {} }, []);
-  const goal = h.rlGoal || 10; const bell = h.rlBell !== false;
+  const goal = h.rlGoal || 10; const bell = h.rlBell !== false; const snd = h.rlSnd !== false; const hap = h.rlHap !== false;
   const today = mins(getDay(h, 0));
   const start = (r: Run) => setRun(r);
   const startM = () => { const m = cust ? Math.round(+cm) : ml; if (!(m >= 1 && m <= 90)) return; start({ kind: 'm', k: mk, total: m * 60 }); };
@@ -169,7 +202,7 @@ export default function Relax() {
       <PageArt kind="relax" />
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!run} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
-          {run ? <Session run={run} bell={bell} reduce={reduce} onSave={save} onClose={() => setRun(null)} /> : (
+          {run ? <Session run={run} bell={bell} snd={snd} hap={hap} reduce={reduce} onSave={save} onClose={() => setRun(null)} /> : (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
@@ -186,6 +219,8 @@ export default function Relax() {
                   {BREATH.map((b) => <Row key={b.k} ic={b.ic} n={b.name} d={b.desc} sel={bk === b.k} onPress={() => setBk(b.k)} />)}
                   <Cap t="LENGTH" top={8} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>{[60, 180, 300].map((s) => <Chip key={s} on={bl === s} t={s / 60 + ' min'} onPress={() => setBl(s)} />)}</View>
+                  <Check on={snd} t="Soft sound for each breath" onPress={() => setH({ ...h, rlSnd: !snd })} />
+                  <Check on={hap} t="Gentle vibration for each breath" onPress={() => setH({ ...h, rlHap: !hap })} />
                   <Go onPress={() => start({ kind: 'b', k: bk, total: bl })} t="Start" />
                   <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 14 }}>For relaxing only, not medical treatment. Stop if you feel dizzy or uncomfortable.</Text>
                 </>

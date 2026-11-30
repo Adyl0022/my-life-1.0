@@ -30,7 +30,7 @@ import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { SheetHead, Lbl, GInp, Field, RepeatPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
-type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string };
+type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
 type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
 const EMPTY: Data = { events: [], tasks: [], cats: ['Tasks'], nextId: 1 };
@@ -41,6 +41,8 @@ const REM = ['None', 'On the day', '1 day before', '1 week before'];
 const isP = (p: string) => p === 'High';
 const rk = (x: { prio: string }) => (isP(x.prio) ? 0 : 1);
 const PC = '#ffa06b'; const PB = 'rgba(255,160,107,.2)';
+// Small Priority pill shown beside the day and time chip on a priority task or event.
+const PrioFlag = ({ mt = 8 }: { mt?: number }) => (<View style={{ marginTop: mt, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB, borderWidth: 1, borderColor: PC + '88', alignSelf: 'flex-start' }}><Text style={{ color: PC, fontSize: 11, fontWeight: '800' }}>Priority</Text></View>);
 // A task named like these can tick itself from the matching module.
 const autoOf = (n: string) => { const t = (n || '').toLowerCase(); if (/\b(drink|water)\b/.test(t)) return 'water'; if (/\b(walk|steps?)\b/.test(t)) return 'steps'; if (/\b(log|record|add|enter)\b.*\b(spend|spending|expenses?)\b/.test(t)) return 'spend'; if (/\bsleep\b/.test(t)) return 'sleep'; return ''; };
 const AUTO_HINT: any = { water: 'Ticks itself when you reach your water goal in Habit & Health.', steps: 'Ticks itself when you reach your step goal in Habit & Health.', spend: 'Ticks itself when you log a spending today.', sleep: 'Ticks itself when you log your sleep in Habit & Health.' };
@@ -549,9 +551,14 @@ export default function Planner() {
     setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
     setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : ''));
   };
+  const lastAdd = useRef({ k: '', t: 0 });
   const saveAdd = () => {
     const name = (add.name || '').trim(); if (!name) return;
-    if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}) }] });
+    // A second tap on Add a moment later (the screen can be slow to show the first one) must not add the same thing twice.
+    const ak = add.kind + '|' + name + '|' + (add.kind === 'event' ? add.date : add.due || '') + '|' + (add.time || '');
+    if (lastAdd.current.k === ak && Date.now() - lastAdd.current.t < 6000) { setAdd(null); say(add.kind === 'event' ? 'Event already added' : 'Task already added'); return; }
+    lastAdd.current = { k: ak, t: Date.now() };
+    if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}), ...(isP(add.prio) ? { prio: 'High' } : {}) }] });
     else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
     setAdd(null); say(add.kind === 'event' ? 'Event added' : 'Task added');
   };
@@ -559,7 +566,7 @@ export default function Planner() {
   const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
   const saveEdit = () => {
     const name = edit.name.trim() || 'Untitled';
-    if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind, time: edit.time || undefined } : x)) });
+    if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind, time: edit.time || undefined, prio: isP(edit.prio) ? 'High' : undefined } : x)) });
     else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
     setEdit(null);
   };
@@ -619,6 +626,8 @@ export default function Planner() {
       </>) : (<>
         <Lbl t="reminder" />
         <Field t={edit.remind} label="Reminder" onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} />
+        <Lbl t="priority" />
+        <PrioToggle on={isP(edit.prio)} onPress={() => setEdit({ ...edit, prio: isP(edit.prio) ? 'Normal' : 'High' })} />
       </>)}
       </FormScroll>
       <BigBtn t="Save" onPress={saveEdit} />
@@ -628,10 +637,10 @@ export default function Planner() {
   const EventRow = ({ x }: { x: Ev }) => {
     const p = x.date.split('-'); const okd = p.length === 3;
     const dl = okd ? Math.round((new Date(+p[0], +p[1] - 1, +p[2]).getTime() - new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)).getTime()) / 86400000) : null;
-    const late = !x.done && dl != null && dl < 0;
-    const dc = dl == null ? null : dl < 0 ? '#ff6b81' : dl <= 7 ? '#ffd24a' : '#5ee7b5';
+    const late = !x.done && dl != null && (dl < 0 || passedT(x.date, x.time));
+    const dc = dl == null ? null : late ? '#ff6b81' : dl <= 7 ? '#ffd24a' : '#5ee7b5';
     const isOpen = openId === 'e' + x.id;
-    const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : dl + ' days left';
+    const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? (late ? 'Overdue' : 'Today') : dl === 1 ? 'Tomorrow' : dl + ' days left';
     const cc = !x.done && dc ? dc : '#d4c8ff'; const whenTxt = [!x.done && dc ? dt : '', x.time ? time12(x.time) : ''].filter(Boolean).join(' · ');
     return (
       <View>
@@ -644,16 +653,17 @@ export default function Planner() {
             </Pressable>
             <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
               <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 16, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
-              {whenTxt ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: cc + '33', borderWidth: 1, borderColor: cc + '88' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={cc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: cc, fontSize: 11, fontWeight: '800' }}>{whenTxt}</Text></View> : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{whenTxt ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: cc + '33', borderWidth: 1, borderColor: cc + '88' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={cc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: cc, fontSize: 11, fontWeight: '800' }}>{whenTxt}</Text></View> : null}{isP(x.prio || '') && !x.done ? <PrioFlag /> : null}</View>
             </Pressable>
-            <Chevron open={isOpen} size={22} />
+            <Pressable onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
           </View>
           <Expand open={isOpen}>{panel([
             infoRow('d', 'Date', okd ? +p[2] + ' ' + MONN[+p[1] - 1] + ' ' + p[0] : x.date),
             ...(x.time ? [infoRow('t', 'Time', time12(x.time))] : []),
+            ...(isP(x.prio || '') ? [infoRow('p', 'Priority', 'Yes', PC)] : []),
             infoRow('r', 'Reminder', x.remind === 'None' ? 'None' : x.remind),
             ...(!x.done && dt ? [infoRow('s', 'Status', dt, dc || undefined)] : []),
-          ], [actBtn('Edit', () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' }), true)])}</Expand>
+          ], [actBtn('Edit', () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }), true)])}</Expand>
         </View>
       </View>
     );
@@ -713,14 +723,16 @@ export default function Planner() {
   }, [myKey]);
   // Tasks tab: what is in view (All or one category), grouped by when it is due.
   const inCat = cat < 0 ? d.tasks : d.tasks.filter((x) => (x.cat || 'Tasks') === curCat);
+  // Something planned for a time today is overdue once that time has passed and it is not done.
+  const passedT = (date: string, time?: string) => { const n = new Date(); return date === today && !!time && +time.slice(0, 2) * 60 + +time.slice(3) < n.getHours() * 60 + n.getMinutes(); };
   const pendAll = inCat.filter((x) => x.status !== 'done');
   const doneAll = inCat.filter((x) => x.status === 'done');
   const total = inCat.length, pct = total ? Math.round((doneAll.length / total) * 100) : 0;
   const tmr = addDays(today, 1), wk7 = addDays(today, 7);
   const byDue = (a2: Tk, b2: Tk) => (a2.due || '9999').localeCompare(b2.due || '9999') || rk(a2) - rk(b2);
   const groups = [
-    { k: 'late', t: 'LATE', c: '#ff9fb0', l: pendAll.filter((x) => x.due && x.due < today).sort(byDue) },
-    { k: 'today', t: 'TODAY', c: '#8fe9e2', l: pendAll.filter((x) => x.due === today).sort(byDue) },
+    { k: 'late', t: 'LATE', c: '#ff9fb0', l: pendAll.filter((x) => x.due && (x.due < today || passedT(x.due, x.time))).sort(byDue) },
+    { k: 'today', t: 'TODAY', c: '#8fe9e2', l: pendAll.filter((x) => x.due === today && !passedT(x.due, x.time)).sort(byDue) },
     { k: 'tmr', t: 'TOMORROW', c: '#b8c6ff', l: pendAll.filter((x) => x.due === tmr).sort(byDue) },
     { k: 'week', t: 'THIS WEEK', c: '#b8c6ff', l: pendAll.filter((x) => x.due > tmr && x.due <= wk7).sort(byDue) },
     { k: 'later', t: 'LATER', c: '#b8c6ff', l: pendAll.filter((x) => x.due > wk7).sort(byDue) },
@@ -819,7 +831,7 @@ export default function Planner() {
   const cands: Sug[] = [];
   if (isToday) {
     // 1. Something with a time that is about to start, or just started.
-    [...dayEv.filter((x) => !x.done), ...pend].forEach((x: any) => { const m = tmin(x); if (m == null) return; const df = m - nowM; if (df < -30 || df > 90) return; const ev = x.date !== undefined; cands.push({ key: (ev ? 'e' : 't') + x.id, title: x.name, body: (df > 0 ? 'Starts in ' + durTxt(df) + ' (' + time12(x.time) + ').' : df === 0 ? 'Starts now.' : 'Started ' + durTxt(-df) + ' ago.') + (nextP && toNext <= 120 ? ' ' + nextP.name + ' is in ' + durTxt(toNext) + '.' : ''), ...(ev ? { ev: x } : { task: x }), score: 100 - Math.abs(df) / 3, kind: 'soon' }); });
+    [...dayEv.filter((x) => !x.done), ...pend].forEach((x: any) => { const m = tmin(x); if (m == null) return; const df = m - nowM; if (df < -720 || df > 90) return; const ev = x.date !== undefined; cands.push({ key: (ev ? 'e' : 't') + x.id, title: x.name, body: (df > 0 ? 'Starts in ' + durTxt(df) + ' (' + time12(x.time) + ').' : df === 0 ? 'Starts now.' : 'Overdue by ' + durTxt(-df) + ' (' + time12(x.time) + ').') + (nextP && toNext <= 120 ? ' ' + nextP.name + ' is in ' + durTxt(toNext) + '.' : ''), ...(ev ? { ev: x } : { task: x }), score: df < 0 ? Math.max(85, 100 + df / 3) : 100 - df / 3, kind: 'soon' }); });
     // 2. Payments and documents due today.
     dueToday.forEach((a) => cands.push({ key: a.key, title: a.tag === 'Payment' ? 'Pay ' + a.name : a.name + ' expires today', body: a.sub + ' is due today.', go: a.go, score: 90 }));
     // 3. Winding down before bed.
@@ -844,14 +856,15 @@ export default function Planner() {
   }
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
   const soon = isToday && nextP && toNext <= 15;
-  const mood = soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
+  const overNow = !!sug && ((!!sug.task && (sug.task.due < today || passedT(sug.task.due, sug.task.time))) || (!!sug.ev && passedT(sug.ev.date, sug.ev.time)));
+  const mood = overNow ? MOODS.urgent : soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
-  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
-  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
   // Daily tips, worked out from when you woke up. They never sit within an hour of something you planned for a time.
   const [tipSt, setTipSt] = useStored<{ off: boolean; hide: string[] }>('ml_plan_tips', { off: false, hide: [] });
@@ -970,11 +983,11 @@ export default function Planner() {
     </View>
   );
   const tkRow = (x: Tk, k: number, swipe: boolean) => {
-    const dn = x.status === 'done'; const od = !dn && !!x.due && x.due < today;
+    const dn = x.status === 'done'; const od = !dn && !!x.due && (x.due < today || passedT(x.due, x.time));
     const st = x.steps || []; const sdn = st.filter((z) => z.done).length;
     const rp = x.repeat && x.repeat !== 'none' ? rptText(x.repeat) : '';
     const dl = x.due ? (x.due === today ? 'Today' : x.due === addDays(today, 1) ? 'Tomorrow' : dueText(x.due)) : '';
-    const when = [od ? 'Due ' + dueText(x.due) : dl, x.time ? time12(x.time) : ''].filter(Boolean).join(' at ');
+    const when = [od ? (x.due < today ? 'Due ' + dueText(x.due) : 'Overdue') : dl, x.time ? time12(x.time) : ''].filter(Boolean).join(' at ');
     const isOpen = openId === 't' + x.id;
     const chipW = when ? <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 7, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={od ? '#ffb3c0' : '#d4c8ff'} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: od ? '#ffb3c0' : '#d4c8ff', fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
     const rows: any[] = [];
@@ -993,9 +1006,9 @@ export default function Planner() {
           <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
           <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
             <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 15, fontWeight: '800', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
-            {chipW}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={7} /> : null}</View>
           </Pressable>
-          <Chevron open={isOpen} size={22} />
+          <Pressable onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
         </View>
         <Expand open={isOpen}>{panel(rows, [actBtn('Edit', () => setEdit(editOf(x)), true), actBtn('Move', () => setMoveFor(x))])}</Expand>
       </View>
@@ -1395,6 +1408,8 @@ export default function Planner() {
               </>) : (<>
                 <Lbl t="reminder" />
                 <Field t={add.remind} label="Reminder" onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} />
+                <Lbl t="priority" />
+                <PrioToggle on={isP(add.prio)} onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} />
               </>)}
               </FormScroll>
               <BigBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} dim={!add.name.trim()} onPress={saveAdd} />
