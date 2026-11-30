@@ -1,6 +1,6 @@
 import { SlidePills } from '../components/TabSlide';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Share, ActivityIndicator, RefreshControl, Alert } from 'react-native';
+import { View, ScrollView, Share, ActivityIndicator, RefreshControl, Alert, AppState } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -113,6 +113,14 @@ export default function Admin() {
     })();
   }, [pin]);
   const lockNow = async () => { await adminCall('admin_lock'); setGate('enter'); setOv(null); setUsers([]); setCodes([]); };
+  // Admin locks again as soon as the app goes to the background or is closed, so opening it later needs your fingerprint, face or code again.
+  const gateRef = React.useRef(gate); gateRef.current = gate;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background' && gateRef.current === 'open') { autoTried.current = false; adminCall('admin_lock'); setGate('enter'); setOv(null); setUsers([]); setCodes([]); }
+    });
+    return () => sub.remove();
+  }, []);
   const load = useCallback(async () => {
     setErr(''); setBusy(true);
     const [a, b, c] = await Promise.all([adminCall<Ov>('admin_overview'), adminCall<U[]>('admin_users'), adminCall<C[]>('admin_codes')]);

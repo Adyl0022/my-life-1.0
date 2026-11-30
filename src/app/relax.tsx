@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing, AccessibilityInfo, Vibration, Platform } from 'react-native';
+import { View, ScrollView, Animated, Easing, AccessibilityInfo, Vibration, Platform, Keyboard, TextInput } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, useTabPill } from '../components/TabSlide';
@@ -167,6 +167,19 @@ function Session({ run, bell, snd, hap, reduce, onSave, onClose }: { run: Run; b
 }
 
 export default function Relax() {
+  // When the keyboard opens, the page grows at the bottom and scrolls so the box you are typing in stays visible.
+  const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const sh = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKb(e.endCoordinates.height);
+      setTimeout(() => {
+        const f: any = (TextInput as any).State && (TextInput as any).State.currentlyFocusedInput ? (TextInput as any).State.currentlyFocusedInput() : null;
+        if (f && f.measure) f.measure((_x: number, _y: number, _w: number, hh: number, _px: number, py: number) => { const delta = py + hh - e.endCoordinates.screenY + 28; if (delta > 0 && svRef.current) svRef.current.scrollTo({ y: scrollY.current + delta, animated: true }); });
+      }, 160);
+    });
+    const hd = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { sh.remove(); hd.remove(); };
+  }, []);
   const router = useRouter();
   const [h, setH] = useStored<HData>('ml_habit', HEMPTY);
   const [tab, setTab] = useState<'b' | 'm' | 'r'>('b');
@@ -201,7 +214,7 @@ export default function Relax() {
       <Blob size={340} color="rgba(94,231,223,.3)" style={{ left: -120, bottom: 0 }} />
       <PageArt kind="relax" />
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!run} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
+        <ScrollView ref={svRef} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" scrollEnabled={!run} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 + kb }}>
           {run ? <Session run={run} bell={bell} snd={snd} hap={hap} reduce={reduce} onSave={save} onClose={() => setRun(null)} /> : (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
