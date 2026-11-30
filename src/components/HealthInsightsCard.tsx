@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
+import Svg, { Circle, Line, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Glass } from './Glass';
@@ -14,42 +14,50 @@ const SC: Record<Sev, string> = { important: '#ff8fab', care: '#ffc46b', info: '
 const SN: Record<Sev, string> = { important: 'IMPORTANT', care: 'WATCH', info: 'NOTE' };
 const SHOW = 3;
 
-// The score ring fills slowly and the number counts up. It runs again whenever the score changes.
+// The score ring: a ring of 60 small ticks that light up one by one, a glowing arc inside it and a bright dot at the tip. The arc fills slowly and the number counts up, again whenever the score changes.
+const TICKS = 60;
 function Ring({ score, color }: { score: number | null; color: string }) {
   const v = useRef(new Animated.Value(0)).current; const pulse = useRef(new Animated.Value(0)).current;
   const [n, setN] = useState(0);
-  const SZ = 118, R = 48, C = 2 * Math.PI * R;
+  const SZ = 190, M = SZ / 2, R = 62, C = 2 * Math.PI * R;
   useEffect(() => {
-    const id = v.addListener(({ value }) => setN(Math.round(value * 100)));
-    Animated.timing(v, { toValue: score == null ? 0 : score / 100, duration: 1600, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    const id = v.addListener(({ value }) => setN(value * 100));
+    Animated.timing(v, { toValue: score == null ? 0 : score / 100, duration: 1800, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
     return () => v.removeListener(id);
   }, [score]);
   useEffect(() => {
-    const loop = Animated.loop(Animated.sequence([Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true }), Animated.timing(pulse, { toValue: 0, duration: 2200, easing: Easing.inOut(Easing.ease), useNativeDriver: true })]));
+    const loop = Animated.loop(Animated.sequence([Animated.timing(pulse, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }), Animated.timing(pulse, { toValue: 0, duration: 2600, easing: Easing.inOut(Easing.ease), useNativeDriver: true })]));
     loop.start(); return () => loop.stop();
   }, []);
+  const lit = Math.round((n / 100) * TICKS);
+  const ang = ((n / 100) * 360 - 90) * (Math.PI / 180);
+  const ticks = Array.from({ length: TICKS }, (_, i) => { const a = (i / TICKS) * 2 * Math.PI - Math.PI / 2; const big = i % 5 === 0; const r1 = 78, r2 = big ? 88 : 84; return { i, x1: M + r1 * Math.cos(a), y1: M + r1 * Math.sin(a), x2: M + r2 * Math.cos(a), y2: M + r2 * Math.sin(a), on: i < lit, big }; });
   return (
     <View style={{ width: SZ, height: SZ, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: SZ - 8, height: SZ - 8, borderRadius: SZ, backgroundColor: color, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.05, 0.2] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1.04] }) }] }} />
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 124, height: 124, borderRadius: 62, backgroundColor: color, opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.06, 0.24] }), transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.12] }) }] }} />
       <Svg width={SZ} height={SZ} viewBox={'0 0 ' + SZ + ' ' + SZ} style={{ position: 'absolute' }}>
         <Defs><SvgGrad id="hwg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={color} /><Stop offset="1" stopColor="#b794ff" /></SvgGrad></Defs>
-        <Circle cx={SZ / 2} cy={SZ / 2} r={R} stroke="rgba(255,255,255,.14)" strokeWidth={10} fill="none" />
-        <AC cx={SZ / 2} cy={SZ / 2} r={R} stroke="url(#hwg)" strokeWidth={10} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [C, 0] })} transform={'rotate(-90 ' + SZ / 2 + ' ' + SZ / 2 + ')'} />
+        {ticks.map((t) => <Line key={t.i} x1={t.x1} y1={t.y1} x2={t.x2} y2={t.y2} stroke={t.on ? color : 'rgba(255,255,255,.2)'} strokeWidth={t.big ? 2.6 : 1.8} strokeLinecap="round" opacity={t.on ? 1 : 0.9} />)}
+        <Circle cx={M} cy={M} r={R} stroke="rgba(255,255,255,.12)" strokeWidth={13} fill="none" />
+        <AC cx={M} cy={M} r={R} stroke={color} strokeOpacity={0.22} strokeWidth={22} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [C, 0] })} transform={'rotate(-90 ' + M + ' ' + M + ')'} />
+        <AC cx={M} cy={M} r={R} stroke="url(#hwg)" strokeWidth={13} fill="none" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [C, 0] })} transform={'rotate(-90 ' + M + ' ' + M + ')'} />
+        {score != null && n > 1 ? <><Circle cx={M + R * Math.cos(ang)} cy={M + R * Math.sin(ang)} r={9} fill={color} opacity={0.35} /><Circle cx={M + R * Math.cos(ang)} cy={M + R * Math.sin(ang)} r={4.5} fill="#fff" /></> : null}
       </Svg>
-      <Text style={{ color: W, fontSize: score == null ? 15 : 30, fontWeight: '800' }}>{score == null ? 'No data' : n}</Text>
-      {score == null ? null : <Text style={{ color: DIM, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: -2 }}>OUT OF 100</Text>}
+      <Text style={{ color: W, fontSize: score == null ? 16 : 46, fontWeight: '800', letterSpacing: -1 }}>{score == null ? 'No data' : Math.round(n)}</Text>
+      {score == null ? null : <Text style={{ color: DIM, fontSize: 10.5, fontWeight: '800', letterSpacing: 2, marginTop: -3 }}>OUT OF 100</Text>}
     </View>
   );
 }
 
 function Bar({ label, v, color, delay }: { label: string; v: number | null; color: string; delay: number }) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 1300, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [v]);
+  useEffect(() => { Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 1500, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [v]);
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{label}</Text><Text style={{ color: W, fontSize: 11, fontWeight: '800' }}>{v == null ? '-' : v + '%'}</Text></View>
-      <View style={{ height: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 5, overflow: 'hidden' }}>
-        <Animated.View style={{ height: 7, borderRadius: 999, backgroundColor: color, width: a.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+    <View style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
+      <Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: W, fontSize: 19, fontWeight: '800', marginTop: 2 }}>{v == null ? '-' : v + '%'}</Text>
+      <View style={{ height: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}>
+        <Animated.View style={{ height: 6, borderRadius: 999, backgroundColor: color, width: a.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
       </View>
     </View>
   );
@@ -87,21 +95,24 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
           <Text style={{ color: DIM, fontSize: 12 }}>Last 7 days · sleep, work, heart, money and habits</Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14 }}>
+      <View style={{ marginTop: 18, paddingVertical: 20, paddingHorizontal: 14, borderRadius: 24, backgroundColor: 'rgba(0,0,0,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', alignItems: 'center' }}>
         <Ring score={hw.score} color={hw.enough ? LC : 'rgba(255,255,255,.4)'} />
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: hw.enough ? LC : W, fontSize: 16, fontWeight: '800' }}>{hw.head}</Text>
-          <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{hw.line}</Text>
-          {hw.enough && hw.modes ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 6 }}>{'This week: ' + hw.modes}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}>
+          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: hw.enough ? LC : 'rgba(255,255,255,.4)' }} />
+          <Text style={{ color: hw.enough ? LC : W, fontSize: 14.5, fontWeight: '800' }}>{hw.head}</Text>
         </View>
+        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 10, textAlign: 'center', paddingHorizontal: 6 }}>{hw.line}</Text>
+        {hw.enough && hw.modes ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 }}>
+          {hw.modes.split(' · ').map((m) => <View key={m} style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{m}</Text></View>)}
+        </View> : null}
       </View>
-      {hw.enough ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+      {hw.enough ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         <Bar label="Sleep" v={hw.sub.sleep} color="#b794ff" delay={0} />
         <Bar label="Body" v={hw.sub.body} color="#5ee7df" delay={150} />
         <Bar label="Mind" v={hw.sub.mind} color="#ffc46b" delay={300} />
       </View> : null}
       {hw.enough && hw.outlook.length ? (
-        <View style={{ marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+        <View style={{ marginTop: 12, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
           <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>NEXT 3 DAYS · IF YOU CARRY ON</Text>
           {hw.outlook.map((o) => (
             <View key={o.id} style={{ marginTop: 9 }}>
