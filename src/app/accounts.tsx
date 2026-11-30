@@ -7,6 +7,7 @@ import * as Haptics from '../lib/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
+import { AmountField } from '../components/AmountField';
 import { EqPills } from '../components/TabSlide';
 import { SheetFrame, Lab, Sections, BigBtn, chip, dim } from '../components/ColUi';
 import { ScrollView } from 'react-native';
@@ -104,12 +105,12 @@ function AccountForm({ ctx, edit, onClose }: { ctx: Ctx; edit?: Acc; onClose: ()
         {pmsg ? <Err t={pmsg} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Pick a picture and cut out the square you want, then tap CROP at the top right to finish (that button is your phone's own editor). {photoSyncOn() ? "The logo is saved to your account too." : "The logo stays on this phone only and is not saved to your account. The rest of the account is."}</Text>
         <Lab t={liab ? 'HOW MUCH YOU OWE' : 'HOW MUCH IS IN IT'} />
-        <Inp form="acc" need="an amount" zeroOk value={start} onChangeText={setStart} keyboardType="decimal-pad" placeholder={liab ? 'Amount owed in ' + cs() + ' (0 if none)' : 'Balance in ' + cs() + ' (0 if empty)'} />
+        <AmountField form="acc" zeroOk value={start} onChangeText={setStart} label={liab ? 'Amount owed (0 if none)' : 'Balance (0 if empty)'} />
         <Lab t="AS OF" />
         <DateField value={since} onChange={setSince} />
         {!liab ? (<>
           <Lab t="MINIMUM TO KEEP (OPTIONAL)" />
-          <Inp form="acc" need="an amount" zeroOk value={keep} onChangeText={setKeep} keyboardType="decimal-pad" placeholder={'Amount your bank wants left, in ' + cs() + ' (leave empty if none)'} />
+          <AmountField form="acc" zeroOk value={keep} onChangeText={setKeep} label="Amount your bank wants left (leave empty if none)" />
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Many banks need a small amount to stay in the account. It is kept out of the money you can spend, and you will see it as Reserved. Each bank is different, so type the amount your bank asks for. Saved with your account data and synced like your other finance entries.</Text>
         </>) : null}
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{'The balance above is how much it was on this date. Spending, money in and transfers after it change the balance by themselves. Saved with your account data and synced like your other finance entries.'}</Text>
@@ -164,7 +165,8 @@ function MoveSheet({ ctx, mv, onClose }: { ctx: Ctx; mv: MoveMode; onClose: () =
         {mv.mode === 'transfer' && tried && from === to ? <Err t="Pick two different accounts." /> : null}
         {mv.mode === 'transfer' && (() => { const fa = accs.find((a) => a.id === from); if (!fa || !(n > 0) || keepOf(fa) <= 0) return null; const left = balanceOf(fa, data, spends, feeds) - n; return left < keepOf(fa) ? <Text style={{ color: '#ffc46b', fontSize: 12.5, lineHeight: 18, marginTop: 8 }}>{'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.'}</Text> : null; })()}
         <Lab t={mv.mode === 'adjust' ? 'BALANCE NOW' : 'AMOUNT'} />
-        <Inp form="mov" need="an amount" zeroOk={mv.mode === 'adjust'} value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder={mv.mode === 'adjust' ? 'What it should be, in ' + cs() : 'Amount in ' + cs()} />
+        <AmountField form="mov" zeroOk={mv.mode === 'adjust'} value={amt} onChangeText={setAmt} label={mv.mode === 'adjust' ? 'What it should be' : undefined} />
+        {mv.mode === 'transfer' ? (() => { const fa = accs.find((a) => a.id === from); if (!fa) return null; const bal = balanceOf(fa, data, spends, feeds); const av = Math.max(0, bal - keepOf(fa)); const over = n > 0 && n > bal; return <Text style={{ color: over ? '#ffc46b' : dim, fontSize: 12.5, lineHeight: 18, marginTop: 8, textAlign: 'center' }}>{over ? 'Careful: ' + fa.name + ' only has ' + cs() + money(bal) + '.' : 'Available in ' + fa.name + ': ' + cs() + money(av)}</Text>; })() : null}
         {mv.mode === 'adjust' && target ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>{'My Life 1.0 shows ' + cs() + money(cur) + ' now.' + (amt && n >= 0 ? ' This ' + (n - cur >= 0 ? 'adds ' : 'takes off ') + cs() + money(Math.abs(n - cur)) + '.' : '')}</Text> : null}
         <Lab t="DATE" />
         <DateField value={date} onChange={setDate} />
@@ -330,12 +332,17 @@ export default function Accounts() {
             </View>); })() : null}
           </Glass>
 
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Tap onPress={() => setForm({})} label="Add account" style={{ flex: 1.2 }}>
-              <LinearGradient colors={['#ffc46b', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add account</Text></LinearGradient>
+          <View style={{ marginTop: 12 }}>
+            <Tap onPress={() => setForm({})} label="Add account" style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
+              <LinearGradient colors={['#ffc46b', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }}>
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(42,16,48,.16)', alignItems: 'center', justifyContent: 'center' }}><Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#2a1030" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg></View>
+                <Text style={{ color: '#2a1030', fontSize: 14.5, fontWeight: '800' }}>Add account</Text>
+              </LinearGradient>
             </Tap>
-            {data.accs.length > 1 ? <Tap onPress={() => setMv({ mode: 'transfer' })} label="Transfer" style={{ flex: 1, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Transfer</Text></Tap> : null}
-            {data.accs.some((a) => !isLiab(a)) ? <Tap onPress={() => setMv({ mode: 'deposit' })} label="Money in" style={{ flex: 1, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Money in</Text></Tap> : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 9 }}>
+              {data.accs.length > 1 ? <Tap onPress={() => setMv({ mode: 'transfer' })} label="Transfer" style={{ flex: 1, height: 44, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></Svg><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Transfer</Text></Tap> : null}
+              {data.accs.some((a) => !isLiab(a)) ? <Tap onPress={() => setMv({ mode: 'deposit' })} label="Money in" style={{ flex: 1, height: 44, borderRadius: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Path d="M12 4v11M7 11l5 5 5-5M5 20h14" /></Svg><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Money in</Text></Tap> : null}
+            </View>
           </View>
 
           {data.accs.length === 0 ? (

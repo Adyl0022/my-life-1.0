@@ -210,52 +210,10 @@ export async function syncWeekAlert(tg: Toggles): Promise<void> {
   } catch (e) { /* ignore */ }
 }
 
-type MedRow = { id: string; name: string; dose: string; time: string; days?: number[] };
-// Medicine reminders: every day at the time set, and again one hour later if it is not ticked yet. Quiet hours do not mute these.
-export async function syncMedAlerts(meds: MedRow[], takenToday: string[], on: boolean, ring = true): Promise<void> {
+// Older versions could schedule reminders that this version no longer has. Clear any that are still waiting on the phone.
+export async function clearOldAlerts(): Promise<void> {
   if (Platform.OS === 'web') return;
-  try {
-    await cancelPrefix('med-');
-    if (!on || !meds.length) return;
-    if (!(await setup())) return;
-    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('meds', { name: 'Medicine reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#5ee7df' });
-    const now = Date.now();
-    // Alarm-style delivery: the phone cannot hold the reminder back (needs exact timing to be allowed). The person can turn it off in Medicine.
-    const delivery = ring ? 'alarmClock' : 'bestEffort';
-    for (const m of meds.slice(0, 10)) {
-      const t = /^(\d{1,2}):(\d{2})$/.exec(m.time || ''); if (!t) continue;
-      const hh = +t[1], mm = +t[2];
-      const body = m.name + (m.dose ? ' · ' + m.dose : '');
-      const every = !m.days || m.days.length === 0 || m.days.length >= 7;
-      if (every) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: 'med-' + m.id + '-daily',
-          content: { title: 'Medicine reminder', body, sound: true },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hh, minute: mm, channelId: 'meds', delivery } as any,
-        });
-      } else {
-        for (const wd of m.days!) {
-          await Notifications.scheduleNotificationAsync({
-            identifier: 'med-' + m.id + '-wk' + wd,
-            content: { title: 'Medicine reminder', body, sound: true },
-            trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: wd + 1, hour: hh, minute: mm, channelId: 'meds', delivery } as any,
-          });
-        }
-      }
-      // One reminder an hour later for each of the next 7 days. Ticking the medicine in the app cancels that day's reminder.
-      for (let d = 0; d < 7; d++) {
-        if (d === 0 && takenToday.includes(m.id)) continue;
-        const at = new Date(); at.setDate(at.getDate() + d); at.setHours(hh + 1, mm, 0, 0);
-        if (!every && !m.days!.includes(at.getDay())) continue;
-        if (at.getTime() <= now + 5000) continue;
-        await Notifications.scheduleNotificationAsync({
-          identifier: 'med-' + m.id + '-fu-' + at.getFullYear() + (at.getMonth() + 1) + at.getDate(),
-          content: { title: 'Did you take your medicine?', body, sound: true },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'meds', delivery } as any,
-        });
-      }
-    }
-  } catch (e) { /* ignore */ }
+  try { await cancelPrefix('med-'); } catch (e) { /* ignore */ }
 }
 
 // Optional daily Relax reminder at a time the person sets.
@@ -302,7 +260,7 @@ export async function scheduleRelaxEnd(seconds: number): Promise<void> {
     await Notifications.scheduleNotificationAsync({
       identifier: 'rlx-end',
       content: { title: 'Session complete', body: 'Well done. Take a moment before you carry on.', sound: true },
-      // alarmClock delivery: the phone cannot hold the notification back while the screen is off (same as medicine reminders).
+      // alarmClock delivery: the phone cannot hold the notification back while the screen is off (same as the other reminders).
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(Date.now() + Math.max(5, Math.round(seconds)) * 1000), channelId: 'relax-end', delivery: 'alarmClock' } as any,
     });
   } catch (e) { /* ignore */ }
@@ -326,6 +284,23 @@ export async function syncCycleAlert(daysTo: number | null, on: boolean): Promis
       identifier: 'cyc-next',
       content: { title: 'Reminder from My Life 1.0', body: 'Open My Life 1.0 to see your reminder.', sound: false },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: 'cycle', delivery: 'alarmClock' } as any,
+    });
+  } catch (e) { /* ignore */ }
+}
+
+// Health Insights: one gentle reminder, at 6 pm today (or tomorrow when it is already late), only while a warning marked Important is showing. The text is plain so nothing private shows on a lock screen.
+export const hwTarget = () => { const at = new Date(); at.setHours(18, 0, 0, 0); if (at.getTime() <= Date.now() + 60000) at.setDate(at.getDate() + 1); return at; };
+export async function syncHealthAlert(on: boolean): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await cancelPrefix('hw-');
+    if (!on) return;
+    if (!(await setup())) return;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('health', { name: 'Health Insights', importance: Notifications.AndroidImportance.DEFAULT, lightColor: '#ff8fab' });
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'hw-important',
+      content: { title: 'Health check from My Life 1.0', body: 'Open My Life 1.0 to see your health check.', sound: false },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: hwTarget(), channelId: 'health' } as any,
     });
   } catch (e) { /* ignore */ }
 }

@@ -117,7 +117,6 @@ const ALIAS: [RegExp, string, string][] = [
   [/\b(subscriptions?|langganan)\b/, '/subscriptions', 'Subscriptions'],
   [/\b(accounts?|akaun)\b/, '/accounts', 'My Accounts'],
   [/\b(documents?|dokumen)\b/, '/documents', 'Documents'],
-  [/\b(medicine|medicines|ubat)\b/, '/medicine', 'Medicine'],
   [/\b(savings?|simpanan)\b/, '/savings', 'Savings Goals'],
   [/\b(collection|koleksi)\b/, '/collection', 'Personal Collection'],
   [/\b(spending|belanja|perbelanjaan|my finance|finance|kewangan|duit|wang)\b/, '/finance', 'My Finance'],

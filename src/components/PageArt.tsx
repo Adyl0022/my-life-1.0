@@ -3,7 +3,7 @@ import { View, Animated, Easing, AccessibilityInfo } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Ellipse, G, Path, Rect, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-// A full-screen decorative layer behind a feature page (Relax, Medicine, Cycle). It sits over the usual page gradient and under the content.
+// A full-screen decorative layer behind a feature page (Relax, Cycle). It sits over the usual page gradient and under the content.
 // Things drift gently. Everything stands still when the phone is set to reduce motion.
 const FILL = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
 const Vb = ({ children }: { children: React.ReactNode }) => <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">{children}</Svg>;
@@ -94,11 +94,11 @@ function Pill({ x, y, w, c, ms, delay, tilt, reduce }: { x: number; y: number; w
   );
 }
 
-export function PageArt({ kind }: { kind: 'med' | 'relax' | 'cycle' }) {
+export function PageArt({ kind }: { kind: 'relax' | 'cycle' }) {
   const [reduce, setReduce] = useState(false);
   useEffect(() => { try { AccessibilityInfo.isReduceMotionEnabled().then(setReduce); } catch (e) {} }, []);
   const breathe = useLoop(4200, 0, true, reduce); const twinkle = useLoop(2600, 0, true, reduce);
-  const wash: [string, string] = kind === 'med' ? ['rgba(94,231,223,0)', 'rgba(94,231,223,.16)'] : kind === 'relax' ? ['rgba(124,156,255,0)', 'rgba(124,156,255,.2)'] : ['rgba(255,143,171,0)', 'rgba(255,143,171,.2)'];
+  const wash: [string, string] = kind === 'relax' ? ['rgba(124,156,255,0)', 'rgba(124,156,255,.2)'] : ['rgba(255,143,171,0)', 'rgba(255,143,171,.2)'];
   return (
     <View pointerEvents="none" style={FILL}>
       <LinearGradient colors={wash} start={{ x: 0.5, y: 0.1 }} end={{ x: 0.5, y: 1 }} style={FILL} />
@@ -118,24 +118,6 @@ export function PageArt({ kind }: { kind: 'med' | 'relax' | 'cycle' }) {
               <Path d="M318 150a22 22 0 1 0 22 28a17 17 0 0 1-22-28z" fill="#e8dcff" fillOpacity=".18" stroke="#c9b0ff" strokeOpacity=".35" strokeWidth="1.2" />
             </Vb>
           </Animated.View>
-        </>
-      ) : null}
-      {kind === 'med' ? (
-        <>
-          <Vb>
-            <Path d="M-20 520C80 470 140 560 220 520S340 440 420 500" fill="none" stroke="#5ee7df" strokeOpacity=".3" strokeWidth="1.5" strokeDasharray="3 7" />
-            {[[40, 500], [120, 528], [220, 520], [300, 476], [372, 486]].map((p, i) => <Circle key={i} cx={p[0]} cy={p[1]} r={i === 2 ? 7 : 4.5} fill="#5ee7df" fillOpacity={i === 2 ? 0.55 : 0.3} />)}
-            {[[330, 700], [60, 600], [200, 560]].map((p, i) => <G key={i}><Line x1={p[0] - 8} y1={p[1]} x2={p[0] + 8} y2={p[1]} stroke="#5ee7df" strokeOpacity=".4" strokeWidth="2" /><Line x1={p[0]} y1={p[1] - 8} x2={p[0]} y2={p[1] + 8} stroke="#5ee7df" strokeOpacity=".4" strokeWidth="2" /></G>)}
-            {dots([[30, 300, 2], [360, 250, 1.6], [100, 360, 1.4], [290, 380, 2], [180, 790, 1.8]], '#fff', 0.4)}
-          </Vb>
-          <Animated.View style={[FILL, { opacity: twinkle.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }]}>
-            <Vb><Circle cx="296" cy="590" r="6" fill="#5ee7df" fillOpacity=".5" /></Vb>
-          </Animated.View>
-          <Pill x={285} y={630} w={84} c="#5ee7df" ms={3600} delay={0} tilt={-28} reduce={reduce} />
-          <Pill x={30} y={690} w={64} c="#ffc46b" ms={4200} delay={600} tilt={26} reduce={reduce} />
-          <Pill x={215} y={745} w={56} c="#8fe9e2" ms={3200} delay={1200} tilt={10} reduce={reduce} />
-          <Pill x={330} y={540} w={44} c="#7c9cff" ms={4800} delay={300} tilt={38} reduce={reduce} />
-          <Pill x={120} y={790} w={50} c="#ff8fab" ms={3900} delay={900} tilt={-18} reduce={reduce} />
         </>
       ) : null}
       {kind === 'cycle' ? (

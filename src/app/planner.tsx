@@ -26,7 +26,7 @@ import { useRegion, regionCountry, weekStart } from '../lib/region';
 import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
 import { usePrayer } from '../lib/prayer';
 import { useHidden } from '../lib/hidden';
-import { HData, HEMPTY, getDay, cupsGoal, medDue, keyOfDate, dateOf } from '../lib/habit';
+import { HData, HEMPTY, getDay, cupsGoal, keyOfDate, dateOf } from '../lib/habit';
 import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
@@ -769,11 +769,6 @@ export default function Planner() {
   const nextP = solat.find((t) => t.h * 60 + t.m > nowM);
   const toNext = nextP ? nextP.h * 60 + nextP.m - nowM : 0;
   const isToday = sel === today;
-  // Medicine doses from the Medication module: they sit on the day line at their time, and Right Now asks for the one that is due. One tap marks it taken (the same tick as in Medication).
-  const medsToday = hid.on('habit') && isToday ? (hd.meds || []).filter((m) => medDue(m, dateOf(0)) && /^\d{1,2}:\d{2}$/.test(m.time || '')) : [];
-  const medTaken: string[] = hx.med || [];
-  const toggleMed = (id: string) => { const tk = keyOfDate(dateOf(0)); const cur = getDay(hd, 0); const on = (cur.med || []).includes(id); setHd({ ...hd, days: { ...hd.days, [tk]: { ...cur, med: on ? (cur.med || []).filter((x) => x !== id) : [...(cur.med || []), id] } } }); };
-  const medMin = (m: { time: string }) => +m.time.split(':')[0] * 60 + +m.time.split(':')[1];
   const pend = dayTk.filter((x) => x.status !== 'done');
   const bodyPct = hx.cups || hx.steps || hx.sleep ? Math.round(((Math.min(hx.cups / cg, 1) + Math.min(hx.steps / sg, 1) + Math.min(hx.sleep / 7, 1)) / 3) * 100) : null;
   const workPct = planned ? Math.round((dayDone / planned) * 100) : null;
@@ -798,22 +793,22 @@ export default function Planner() {
   for (let k = 0; k >= -6; k--) { const z = getDay(hd, k); if (/^\d{1,2}:\d{2}$/.test(z.wake || '')) { wk0 = +(z.wake as string).split(':')[0] * 60 + +(z.wake as string).split(':')[1]; if (/^\d{1,2}:\d{2}$/.test(z.bed || '')) bd0 = +(z.bed as string).split(':')[0] * 60 + +(z.bed as string).split(':')[1]; break; } }
   let bed = wk0 + 16 * 60;
   if (bd0 >= 0) { let b = bd0; while (b < wk0 + 10 * 60) b += 1440; if (b <= wk0 + 20 * 60) bed = b; }
+  // Shift work: when your bedtime is after midnight (or you sleep in the morning), the early hours still belong to the day you woke up in. nowA counts on past midnight so wind down and the tips stay in order.
+  const nowA = nowM < wk0 && nowM + 1440 <= bed + 120 ? nowM + 1440 : nowM;
   // Right Now: scores everything that could be done next and picks the best for this moment.
   type Sug = { key: string; title: string; body: string; task?: Tk; ev?: Ev; go?: string; score: number; kind?: 'soon' | 'wind'; med?: { id: string; name: string; dose: string; time: string }; medLate?: boolean };
   const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
   const tmin = (z: { time?: string }) => (z.time ? +z.time.slice(0, 2) * 60 + +z.time.slice(3) : null);
-  const tired = hx.sleep > 0 && hx.sleep < 6; const lateNight = nowM >= 21 * 60 + 30;
+  const tired = hx.sleep > 0 && hx.sleep < 6; const lateNight = nowA >= bed - 90;
   const gapShort = !!nextP && toNext < 30; const gapLong = !nextP || toNext >= 60;
   const cands: Sug[] = [];
   if (isToday) {
     // 1. Something with a time that is about to start, or just started.
     [...dayEv.filter((x) => !x.done), ...pend].forEach((x: any) => { const m = tmin(x); if (m == null) return; const df = m - nowM; if (df < -30 || df > 90) return; const ev = x.date !== undefined; cands.push({ key: (ev ? 'e' : 't') + x.id, title: x.name, body: (df > 0 ? 'Starts in ' + durTxt(df) + ' (' + time12(x.time) + ').' : df === 0 ? 'Starts now.' : 'Started ' + durTxt(-df) + ' ago.') + (nextP && toNext <= 120 ? ' ' + nextP.name + ' is in ' + durTxt(toNext) + '.' : ''), ...(ev ? { ev: x } : { task: x }), score: 100 - Math.abs(df) / 3, kind: 'soon' }); });
-    // 1b. A medicine dose that is due (from 30 minutes before) or was missed earlier today.
-    medsToday.filter((m) => !medTaken.includes(m.id)).forEach((m) => { const df = medMin(m) - nowM; if (df > 30) return; cands.push({ key: 'm' + m.id, title: 'Take ' + m.name, body: (m.dose ? m.dose + '. ' : '') + (df > 0 ? 'Due in ' + durTxt(df) + ' (' + time12(m.time) + ').' : df === 0 ? 'Due now.' : 'Was due at ' + time12(m.time) + '.'), med: m, medLate: df < -15, score: df < -15 ? 97 : 94 }); });
     // 2. Payments and documents due today.
     dueToday.forEach((a) => cands.push({ key: a.key, title: a.tag === 'Payment' ? 'Pay ' + a.name : a.name + ' expires today', body: a.sub + ' is due today.', go: a.go, score: 90 }));
     // 3. Winding down before bed.
-    if (nowM >= bed - 60 && nowM <= bed + 120) cands.push({ key: 'wind', title: 'Wind down for sleep', body: 'Dim the lights and lower the screen brightness. Aim for 7 hours or more.', score: 88, kind: 'wind' });
+    if (nowA >= bed - 60 && nowA <= bed + 120) cands.push({ key: 'wind', title: 'Wind down for sleep', body: 'Dim the lights and lower the screen brightness. Aim for 7 hours or more.', score: 88, kind: 'wind' });
     // 4. Tasks, late ones, events with no time.
     pend.filter((x) => !tmin(x)).forEach((x) => {
       const pr = isP(x.prio); const od = !!x.due && x.due < today; const stp = (x.steps || []).length;
@@ -826,21 +821,20 @@ export default function Planner() {
     late.filter((x) => !x.auto && !pend.some((p) => p.id === x.id)).forEach((x) => cands.push({ key: 't' + x.id, title: x.name, body: ctx('Late since ' + dueText(x.due) + '.'), task: x, score: 75 }));
     dayEv.filter((x) => !x.done && !x.time).forEach((x) => cands.push({ key: 'e' + x.id, title: x.name, body: ctx('This event is today.'), ev: x, score: 60 }));
     // 5. Body: water on pace, steps behind, spending not logged.
-    const dayFrac = Math.max(0, Math.min(1, (nowM - wk0) / (bed - wk0 || 1)));
-    if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowD.getHours() >= 8 && nowD.getHours() < 22) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.') + (hx.cups < cg * dayFrac - 1 ? ' You are behind for this time of day.' : ''), go: '/habit', score: hx.cups < cg * dayFrac - 1 ? 66 : 38 });
-    if (!pend.some((x) => x.auto === 'steps') && sg - hx.steps > 500 && nowM >= wk0 + 480 && hx.steps < sg * dayFrac * 0.8) cands.push({ key: 'steps', title: 'Take a walk', body: ctx((sg - hx.steps).toLocaleString() + ' steps to your goal. A short walk helps.'), go: '/habit', score: 55 });
-    if (hid.on('finance') && spentToday.length === 0 && nowM >= 20 * 60) cands.push({ key: 'spend', title: 'Log today\'s spending', body: 'Nothing logged yet today. It takes under a minute.', go: '/finance', score: 52 });
+    const dayFrac = Math.max(0, Math.min(1, (nowA - wk0) / (bed - wk0 || 1)));
+    if (!pend.some((x) => x.auto === 'water') && hx.cups < cg && nowA >= wk0 + 60 && nowA < bed - 60) cands.push({ key: 'water', title: 'Drink some water', body: ctx(hx.cups + ' of ' + cg + ' glasses so far.') + (hx.cups < cg * dayFrac - 1 ? ' You are behind for this time of day.' : ''), go: '/habit', score: hx.cups < cg * dayFrac - 1 ? 66 : 38 });
+    if (!pend.some((x) => x.auto === 'steps') && sg - hx.steps > 500 && nowA >= wk0 + 480 && hx.steps < sg * dayFrac * 0.8) cands.push({ key: 'steps', title: 'Take a walk', body: ctx((sg - hx.steps).toLocaleString() + ' steps to your goal. A short walk helps.'), go: '/habit', score: 55 });
+    if (hid.on('finance') && spentToday.length === 0 && nowA >= bed - 180) cands.push({ key: 'spend', title: 'Log today\'s spending', body: 'Nothing logged yet today. It takes under a minute.', go: '/finance', score: 52 });
     cands.sort((a, b) => b.score - a.score);
   }
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
   const soon = isToday && nextP && toNext <= 15;
-  const mood = sug && sug.med ? (sug.medLate ? MOODS.late : MOODS.health) : soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
+  const mood = soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
-  medsToday.forEach((m) => { const dn = medTaken.includes(m.id); const mn = medMin(m); const it: TI = { key: 'm' + m.id, cap: dn ? 'TAKEN' : time12(m.time), name: m.name, sub: dn ? m.dose || undefined : mn <= nowM ? 'Not taken yet' + (m.dose ? ' · ' + m.dose : '') : m.dose || undefined, ic: '💊', tag: 'Medicine', tagc: '#ff9fb0', done: dn, check: () => toggleMed(m.id), min: mn }; (dn ? head : mn > nowM ? tail : mid).push(it); });
   dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
@@ -869,7 +863,7 @@ export default function Planner() {
     ];
     const busy = [...dayEv, ...dayTk].filter((x: any) => x.time && !(x.done || x.status === 'done')).map((x: any) => +x.time.slice(0, 2) * 60 + +x.time.slice(3));
     const hidden = new Set(tipSt.hide.filter((h) => h.slice(0, 10) === today).map((h) => h.slice(11)));
-    const fut = tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowM && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
+    const fut = tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowA && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
     // The tips are spread over the day (blocks of 4 hours from when you wake up), at most two a block, the most useful first. The sleep tips are always kept.
     const PR: Record<string, number> = { wnd: 100, phn: 100, slp: 100, stp: 80, pln: 75, wtr: 70, wt2: 70, spd: 60, exr: 55, wake: 50, din: 50, caf: 45, lun: 45, brk: 40, wlk: 40, mov: 35 };
     const per: Record<number, number> = {}; const keepT = new Set<string>();
@@ -892,33 +886,42 @@ export default function Planner() {
   const view: TI[] = [...headShow, ...bodyShow];
   const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
-  const story = isToday && nowD.getHours() >= 20 ? [dayDone + (dayDone === 1 ? ' task' : ' tasks') + ' done', spentToday.length ? rg.cur + ' ' + spentAmt.toFixed(2) + ' spent' : '', hx.steps ? hx.steps.toLocaleString() + ' steps' : '', hx.sleep ? 'slept ' + Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', hx.cups ? hx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
-  const prTk = dayTk.filter((x) => isP(x.prio)); const prDone = prTk.filter((x) => x.status === 'done').length;
-  const lateN = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today).length;
-  const carryN = dayLeft.length; const carryPr = dayLeft.filter((x) => isP(x.prio)).length;
-  const lateTk = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < today);
+  // Story day: after midnight on a late waking day it summarises the day that is still going on (yesterday's date), otherwise today.
+  const sOff = nowA >= 1440 ? -1 : 0; const sDate = sOff ? addDays(today, -1) : today; const sTmr = sOff ? today : tmr;
+  const sx = getDay(hd, sOff);
+  const sTk = sOff ? d.tasks.filter((x) => x.due === sDate) : dayTk; const sLeft = sTk.filter((x) => x.status !== 'done');
+  const sPlanned = sTk.length; const sDone = sPlanned - sLeft.length;
+  const sSpent = (fin.spends || []).filter((x) => x.date === sDate && x.cat !== 'Savings'); const sSpentAmt = sSpent.reduce((t, x) => t + (x.amt || 0), 0);
+  const sBody = sx.cups || sx.steps || sx.sleep ? Math.round(((Math.min(sx.cups / cg, 1) + Math.min(sx.steps / sg, 1) + Math.min(sx.sleep / 7, 1)) / 3) * 100) : null;
+  const sParts = [sBody, sPlanned ? Math.round((sDone / sPlanned) * 100) : null].filter((v) => v != null) as number[];
+  const sScore = sParts.length ? Math.round(sParts.reduce((a, b) => a + b, 0) / sParts.length) : null;
+  const story = isToday && (nowA >= 1440 ? nowA >= bed - 180 && nowA < bed : bed - 180 < 1440 && nowM >= bed - 180) ? [sDone + (sDone === 1 ? ' task' : ' tasks') + ' done', sSpent.length ? rg.cur + ' ' + sSpentAmt.toFixed(2) + ' spent' : '', sx.steps ? sx.steps.toLocaleString() + ' steps' : '', sx.sleep ? 'slept ' + Math.floor(sx.sleep) + 'h ' + String(Math.round((sx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '', sx.cups ? sx.cups + ' of ' + cg + ' glasses of water' : ''].filter(Boolean).join(' · ') : '';
+  const prTk = sTk.filter((x) => isP(x.prio)); const prDone = prTk.filter((x) => x.status === 'done').length;
+  const lateN = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < sDate).length;
+  const carryN = sLeft.length; const carryPr = sLeft.filter((x) => isP(x.prio)).length;
+  const lateTk = d.tasks.filter((x) => x.status !== 'done' && x.due && x.due < sDate);
   const itm = (x: Tk): SItem => ({ id: x.id, name: x.name, done: x.status === 'done', sub: x.status === 'done' ? 'Done' : x.due && x.due < today ? 'Due ' + dueText(x.due) : x.time ? time12(x.time) : '', task: x });
   const storyPlan: STile[] = [
-    { t: 'Tasks', v: planned ? dayDone + ' of ' + planned : 'Nothing', sub: planned ? (dayDone === planned ? 'All done' : planned - dayDone + ' left') : 'A free day', r: planned ? dayDone / planned : null, c: '#8ea8ff', items: dayTk.map(itm) },
+    { t: 'Tasks', v: sPlanned ? sDone + ' of ' + sPlanned : 'Nothing', sub: sPlanned ? (sDone === sPlanned ? 'All done' : sPlanned - sDone + ' left') : 'A free day', r: sPlanned ? sDone / sPlanned : null, c: '#8ea8ff', items: sTk.map(itm) },
     { t: 'Priority', v: prTk.length ? prDone + ' of ' + prTk.length : 'None', sub: prTk.length ? (prDone === prTk.length ? 'All done' : prTk.length - prDone + ' left') : 'No priority tasks', r: prTk.length ? prDone / prTk.length : null, c: '#ff8a6b', items: prTk.map(itm) },
-    { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d', items: dayLeft.map(itm) },
+    { t: 'Carried over', v: carryN ? String(carryN) : 'Nothing', sub: carryN ? (carryPr ? carryPr + ' of them priority' : (carryN === 1 ? 'task not finished' : 'tasks not finished')) : 'All clear', r: null, c: '#ffd27d', items: sLeft.map(itm) },
     { t: 'Late', v: lateN ? String(lateN) : 'Nothing', sub: lateN ? (lateN === 1 ? 'task past its date' : 'tasks past their date') : 'Nothing is late', r: null, c: '#ff6b81', items: lateTk.map(itm) },
   ];
-  const sleepTxt = hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'Not logged';
+  const sleepTxt = sx.sleep ? Math.floor(sx.sleep) + 'h ' + String(Math.round((sx.sleep % 1) * 60)).padStart(2, '0') + 'm' : 'Not logged';
   const storyBody: STile[] = [
-    { t: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0', sub: 'Goal ' + sg.toLocaleString(), r: hx.steps / sg, c: '#2dd4bf' },
-    { t: 'Sleep', v: sleepTxt, sub: 'Goal 7h', r: hx.sleep ? hx.sleep / 7 : null, c: '#b794ff' },
-    { t: 'Water', v: hx.cups + ' of ' + cg, sub: hx.cups === 1 ? 'glass' : 'glasses', r: hx.cups / cg, c: '#5eb8ff' },
-    ...(fin.spends && spentToday.length ? [{ t: 'Spent', v: rg.cur + ' ' + spentAmt.toFixed(2), sub: spentToday.length + (spentToday.length === 1 ? ' payment' : ' payments'), r: null, c: '#ffd27d' } as STile] : []),
+    { t: 'Steps', v: sx.steps ? sx.steps.toLocaleString() : '0', sub: 'Goal ' + sg.toLocaleString(), r: sx.steps / sg, c: '#2dd4bf' },
+    { t: 'Sleep', v: sleepTxt, sub: 'Goal 7h', r: sx.sleep ? sx.sleep / 7 : null, c: '#b794ff' },
+    { t: 'Water', v: sx.cups + ' of ' + cg, sub: sx.cups === 1 ? 'glass' : 'glasses', r: sx.cups / cg, c: '#5eb8ff' },
+    ...(fin.spends && sSpent.length ? [{ t: 'Spent', v: rg.cur + ' ' + sSpentAmt.toFixed(2), sub: sSpent.length + (sSpent.length === 1 ? ' payment' : ' payments'), r: null, c: '#ffd27d' } as STile] : []),
   ];
-  const tmTk = d.tasks.filter((x) => x.due === tmr && x.status !== 'done').length; const tmEv = d.events.filter((e) => e.date === tmr && !e.done).length;
-  const tmFirst = [...d.tasks.filter((x) => x.due === tmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === tmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
+  const tmTk = d.tasks.filter((x) => x.due === sTmr && x.status !== 'done').length; const tmEv = d.events.filter((e) => e.date === sTmr && !e.done).length;
+  const tmFirst = [...d.tasks.filter((x) => x.due === sTmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === sTmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
   const subuhT = solat.find((t) => t.key === 'subuh');
   const tmCount = [tmTk ? tmTk + (tmTk === 1 ? ' task' : ' tasks') : '', tmEv ? tmEv + (tmEv === 1 ? ' event' : ' events') : ''].filter(Boolean).join(' and ');
   const storyTomorrow = (subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : '') + (tmFirst ? ' First: ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '.' : '') + (!subuhT && !tmCount ? 'Nothing planned yet. Add a few things so you can switch off.' : subuhT && !tmCount ? ' Nothing planned yet. Add a few things so you can switch off.' : '');
   // Tips for tomorrow come only from the planner: what is carried over, what is late, how heavy tomorrow looks and whether it has a plan.
-  const tmList = d.tasks.filter((x) => x.due === tmr && x.status !== 'done');
-  const carriedPr = dayLeft.filter((x) => isP(x.prio))[0];
+  const tmList = d.tasks.filter((x) => x.due === sTmr && x.status !== 'done');
+  const carriedPr = sLeft.filter((x) => isP(x.prio))[0];
   const storyTips: string[] = [];
   if (!tmTk && !tmEv) storyTips.push('Plan two or three things tonight, so tomorrow starts with a clear first step.');
   if (carriedPr) storyTips.push('Start with "' + carriedPr.name + '". It is a priority you did not finish today.');
@@ -1000,7 +1003,7 @@ export default function Planner() {
                       <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{soon ? 'Time to get ready.' : sug ? sug.body : nextP ? nextP.name + ' in ' + durTxt(toNext) + '. Nothing else is waiting.' : 'Nothing is waiting. Enjoy the rest of your day.'}</Text>
                       {!soon && sug ? (
                         <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
-                          {sug.go || sug.task || sug.ev || sug.med ? <Pressable onPress={() => { if (sug.med) toggleMed(sug.med.id); else if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); else if (sug.ev) toggleEv(sug.ev); }} accessibilityLabel={sug.med ? 'Mark taken' : sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 99, overflow: 'hidden', backgroundColor: mood.a }}><LinearGradient colors={['rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} /><Text style={{ color: '#17123a', fontSize: 12.5, fontWeight: '800' }}>{sug.med ? 'Taken' : sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable> : null}
+                          {sug.go || sug.task || sug.ev ? <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); else if (sug.ev) toggleEv(sug.ev); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 99, overflow: 'hidden', backgroundColor: mood.a }}><LinearGradient colors={['rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} /><Text style={{ color: '#17123a', fontSize: 12.5, fontWeight: '800' }}>{sug.med ? 'Taken' : sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable> : null}
                           {cands.length > 1 ? <Pressable onPress={() => setSkip([...skip, sug.key])} accessibilityLabel="Not now"><View style={{ paddingVertical: 7, paddingHorizontal: 17, borderRadius: 99, borderWidth: 1.2, borderColor: mood.a + 'b3', backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: 'rgba(255,255,255,.94)', fontSize: 12.5, fontWeight: '700', letterSpacing: 0.2 }}>Not now</Text></View></Pressable> : null}
                         </View>
                       ) : null}
@@ -1115,8 +1118,8 @@ export default function Planner() {
                 ) : null}
               </Glass>
               {isToday && planned > 0 && planned > usual && moveList.length > 0 ? <LoadCard planned={planned} usual={usual} moveN={moveList.length} onMove={moveTomorrow} /> : null}
-              {story ? <StoryCard score={score} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: planned ? dayDone + ' of ' + planned : '0' }, { l: 'Steps', v: hx.steps ? hx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: hx.sleep ? Math.floor(hx.sleep) + 'h ' + String(Math.round((hx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: hx.cups + ' of ' + cg }]} /> : null}
-              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={score} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
+              {story ? <StoryCard score={sScore} onPress={() => setStoryOpen(true)} chips={[{ l: 'Tasks', v: sPlanned ? sDone + ' of ' + sPlanned : '0' }, { l: 'Steps', v: sx.steps ? sx.steps.toLocaleString() : '0' }, { l: 'Sleep', v: sx.sleep ? Math.floor(sx.sleep) + 'h ' + String(Math.round((sx.sleep % 1) * 60)).padStart(2, '0') + 'm' : '-' }, { l: 'Water', v: sx.cups + ' of ' + cg }]} /> : null}
+              {story ? <StoryPop open={storyOpen} onClose={() => setStoryOpen(false)} score={sScore} plan={storyPlan} body={storyBody} tomorrow={storyTomorrow} tips={storyTips} onOpenTask={(x) => { setStoryOpen(false); setEdit(editOf(x)); }} onMove={(ids) => setD({ ...d, tasks: d.tasks.map((x) => (ids.includes(x.id) ? { ...x, due: tmr } : x)) })} /> : null}
               {isToday && photoSyncOn() ? (() => { const wl = (wst && wst.items) || []; const w1 = wl.filter((x) => x.status === 'watching').sort((x, y) => (x.updated < y.updated ? 1 : -1))[0]; const ws = statsOf(wl, (wst && wst.history) || [], ymd()); return (
                 <WatchCard it={w1} onPress={() => router.push('/watchlist' as any)} chips={[{ l: 'Watching', v: String(wl.filter((x) => x.status === 'watching').length) }, { l: 'Want', v: String(wl.filter((x) => x.status === 'want').length) }, { l: 'Done', v: String(ws.done) }, { l: 'This month', v: String(ws.thisMonth) }]} />
               ); })() : null}

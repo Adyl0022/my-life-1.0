@@ -42,7 +42,7 @@ export const LESSON_LINES: LessonLine[] = [
   { tag: 'Work', title: 'Finish what you start', text: 'A half-done job drains you every time you remember it.' },
   { tag: 'Self', title: 'Silence is also an answer', text: 'You do not have to reply to everything straight away.' },
   { tag: 'Time', title: 'Habits beat motivation', text: 'Motivation comes and goes. A routine shows up every day.' },
-  { tag: 'Health', title: 'Take medicine on time', text: 'Small daily care keeps big problems away.' },
+  { tag: 'Health', title: 'Drink water through the day', text: 'Small daily care keeps big problems away.' },
   { tag: 'Money', title: 'Share your plan', text: 'Tell one trusted person your money goal. It becomes easier to keep.' },
   { tag: 'People', title: 'Be the one who checks in', text: 'A short message can mean a lot to someone who is struggling.' },
   { tag: 'Work', title: 'Fix the cause', text: 'If the same problem keeps coming back, look for what feeds it.' },

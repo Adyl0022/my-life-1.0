@@ -233,7 +233,7 @@ export function HealthSpend() {
     <Glass radius={24} style={{ paddingVertical: 16, paddingHorizontal: 16 }}>
       <LinearGradient colors={['rgba(255,143,171,.26)', 'rgba(94,231,181,.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health spending</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 4 }}>Clinic, medicine, vitamins and gym. Also counted in My Finance.</Text></View>
+        <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health spending</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 4 }}>Clinic, vitamins and gym. Also counted in My Finance.</Text></View>
         <Pressable onPress={() => setOpen(!open)}><View style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: open ? 'rgba(255,255,255,.14)' : '#ff8fab' }}><Text style={{ color: open ? W : '#2a1030', fontSize: 12.5, fontWeight: '800' }}>{open ? 'Close' : '+ Add'}</Text></View></Pressable>
       </View>
       {open ? (
@@ -264,7 +264,7 @@ export function HealthSpend() {
             </View>
           ))}
         </View>
-      ) : <Text style={{ color: dim, fontSize: 12, marginTop: 12 }}>No health spending yet. Add a clinic visit or medicine, or log it in My Finance under Health.</Text>}
+      ) : <Text style={{ color: dim, fontSize: 12, marginTop: 12 }}>No health spending yet. Add a clinic visit, or log it in My Finance under Health.</Text>}
     </Glass>
   );
 }

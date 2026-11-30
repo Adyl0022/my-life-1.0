@@ -29,8 +29,9 @@ import { cycleInfo } from '../lib/cycle';
 import { syncTaskAlerts } from '../lib/maintTasks';
 import { useSubsG } from '../lib/subs';
 import { expState } from '../lib/patterns';
+import { healthWatch } from '../lib/healthWatch';
 import type { Exp } from '../lib/habit';
-import { syncEventAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, syncMedAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, PEvent } from '../lib/alerts';
+import { syncEventAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
 import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen } from '../lib/adhan';
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
@@ -54,7 +55,7 @@ function DebtSync() {
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
 function AlertSync() {
-  const [pl, , ok] = useStored<{ events: PEvent[] }>('ml_planner', { events: [] });
+  const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
   const [tg, , ok2] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
   // A module that is turned off also stops its reminders.
@@ -66,16 +67,23 @@ function AlertSync() {
   const noteRems = ((nt && nt.notes) || []).filter((n) => n.rm).map((n) => ({ id: n.id, t: n.t, s: (n.s || '').slice(0, 300), rm: n.rm, rd: n.rd, ra: n.ra }));
   useEffect(() => { if (okn && hid.ready && Platform.OS !== 'web') syncNoteAlerts(noteRems, hid.on('planner')); }, [okn, hid.ready, JSON.stringify(noteRems)]);
   useEffect(() => { if (ok2 && Platform.OS !== 'web') syncWeekAlert({ ...t, ev: tg.ev !== false }); }, [ok2, tg.ev]);
-  const [hb, , okh] = useStored<{ meds?: { id: string; name: string; dose: string; time: string }[]; days?: Record<string, { med?: string[] }>; rlRem?: string; cyOn?: boolean; cyRem?: boolean; exps?: Exp[] }>('ml_habit', {});
+  const [hb, , okh] = useStored<{ days?: Record<string, any>; rlRem?: string; cyOn?: boolean; cyRem?: boolean; hwRem?: boolean; exps?: Exp[] }>('ml_habit', {});
   const todayK = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
-  const medsNow = (hb && hb.meds) || []; const medTaken = (hb && hb.days && hb.days[todayK] && hb.days[todayK].med) || [];
-  const [medRing] = useStored<boolean>('ml_med_ring', true);
-  useEffect(() => { if (okh && ok2 && hid.ready && Platform.OS !== 'web') syncMedAlerts(medsNow, medTaken, t.md !== false && hid.on('habit'), medRing !== false); }, [okh, ok2, hid.ready, JSON.stringify(medsNow), JSON.stringify(medTaken), t.md, todayK, medRing]);
+  useEffect(() => { clearOldAlerts(); }, []);
   useEffect(() => { if (okh && ok2 && hid.ready && Platform.OS !== 'web') syncRelaxAlert(hb && hb.rlRem, hid.on('habit')); }, [okh, ok2, hid.ready, hb && hb.rlRem]);
   const expRems = ((hb && hb.exps) || []).filter((e) => e.rem && !e.ok).map((e) => { const st = expState(e, hb as any); return st && !st.done ? { id: e.id, title: st.tpl.title, day: st.dayNo, days: st.tpl.days } : null; }).filter(Boolean) as { id: string; title: string; day: number; days: number }[];
   useEffect(() => { if (okh && ok2 && hid.ready && Platform.OS !== 'web') syncExpAlerts(expRems, hid.on('habit')); }, [okh, ok2, hid.ready, JSON.stringify(expRems), todayK]);
   const cyNext = hb && hb.cyOn && hb.days ? cycleInfo(hb as any).nextOff : null;
   useEffect(() => { if (okh && ok2 && hid.ready && Platform.OS !== 'web') syncCycleAlert(cyNext, !!(hb && hb.cyOn) && hb.cyRem !== false && hid.on('habit')); }, [okh, ok2, hid.ready, cyNext, hb && hb.cyOn, hb && hb.cyRem]);
+  // Health Insights reminder (off until the person turns it on in Habit and Health, Patterns). It is planned again only when the day changes or the warning appears or goes.
+  const [hwLast, setHwLast, okhw] = useStored<string>('ml_hw_last', '');
+  const hwImp = !!(hb && hb.hwRem && hb.days && healthWatch(hb as any, (pl && pl.tasks) || []).alerts.some((a) => a.sev === 'important'));
+  const hwKey = (() => { const d = hwTarget(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
+  useEffect(() => {
+    if (!(okh && ok && okhw && hid.ready) || Platform.OS === 'web') return;
+    if (hwImp && hid.on('habit')) { if (hwLast !== hwKey) { syncHealthAlert(true); setHwLast(hwKey); } }
+    else { syncHealthAlert(false); if (hwLast) setHwLast(''); }
+  }, [okh, ok, okhw, hid.ready, hwImp, hwKey, hwLast]);
   const [rc, , okr] = useStored<{ data?: Record<string, any> }>('ml_record', { data: {} });
   useEffect(() => { if (okr && ok2 && hid.ready && Platform.OS !== 'web') syncRenewAlerts(rc, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okr, ok2, hid.ready, JSON.stringify((rc && rc.data) || {}), tg.ev, t.qh]);
   const [dcs, , okd] = useStored<{ docs?: any[] }>('ml_documents', { docs: [] });

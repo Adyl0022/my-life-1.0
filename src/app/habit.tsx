@@ -25,7 +25,7 @@ import { useCycleSave } from '../lib/cycleHook';
 import { TOP } from '../lib/layout';
 import { WeightGoal, DailyNeeds, HealthSpend } from '../components/BodyCards';
 import { PUASA_EMPTY, PuasaData, ramadanState, qadhaOwed, keyD } from '../lib/fasting';
-import { weekOffs, HData, HEMPTY, MOODS, WD, MON, GLASS, dateOf, getDay, keyOfDate, goalPctOf, HDay, BLANK as BLANKD, cupsGoal, latestKg, hoursBetween, fmtTime, bestStreakAll, avgOf, medDue, to12 } from '../lib/habit';
+import { weekOffs, HData, HEMPTY, MOODS, WD, MON, GLASS, dateOf, getDay, keyOfDate, goalPctOf, HDay, BLANK as BLANKD, cupsGoal, latestKg, hoursBetween, fmtTime, bestStreakAll, avgOf } from '../lib/habit';
 import { withNavBar } from '../lib/permNav';
 import { sensorToday } from '../lib/stepSensor';
 import { stepWhy } from '../../modules/step-counter';
@@ -109,11 +109,8 @@ export default function Habit() {
   const t = getDay(h, 0);
   const enSeries = (n: number): EnergyPoint[] => { const out: EnergyPoint[] = []; for (let o = -(n - 1); o <= 0; o++) { const d = getDay(h, o); const k = keyOfDate(dateOf(o)); const ow = d.en != null && d.en >= 0; const e = ow ? null : energyEstimate(d, cg, goal, restSignal(h, k)); const lv = ow ? (d.en as number) : e ? e.lvl : -1; out.push({ d: k, own: ow, v: lv >= 0 ? PCT[lv] : null }); } return out; };
   const put = (p: Partial<HDay>) => setH({ ...h, days: { ...h.days, [keyOfDate(dateOf(0))]: { ...t, ...p } } });
-  const meds = h.meds || []; const taken = t.med || [];
   const relaxToday = mins(t);
   const { setPeriod } = useCycleSave(h, setH);
-  const medDue_ = meds.filter((m) => medDue(m, dateOf(0)));
-  const medNext = medDue_.filter((m) => !taken.includes(m.id)).sort((x, y) => (x.time < y.time ? -1 : 1))[0];
   const km = (t.steps * 0.00075).toFixed(1);
   const gp = goalPctOf(t, goal, cg);
   const stepPct = Math.min(t.steps / goal, 1);
@@ -373,18 +370,6 @@ export default function Habit() {
                 </Pressable>); })}
             </View>
           </Glass>
-          <Pressable onPress={() => router.push('/medicine' as any)} accessibilityLabel="Open Medicine">
-            <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
-              <CardArt kind="med" />
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                <Ttl nm k="medicine" t="Medication" />
-                <Text style={{ color: T, fontSize: 12.5, fontWeight: '800' }}>{meds.length ? 'Open ›' : '+ Add'}</Text>
-              </View>
-              <Lbl t={medDue_.length ? 'Today: ' + medDue_.filter((m) => taken.includes(m.id)).length + ' of ' + medDue_.length + ' taken' : meds.length ? 'No medicine due today' : 'Add a medicine to get reminders and tick it off each day'} />
-              {medDue_.length ? <View style={{ height: 10, borderRadius: 99, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 10, overflow: 'hidden' }}><View style={{ width: (medDue_.filter((m) => taken.includes(m.id)).length / medDue_.length) * 100 + '%', height: '100%', backgroundColor: T }} /></View> : null}
-              {medNext ? <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12, marginTop: 10 }}>{'Next: ' + medNext.name + ' · ' + to12(medNext.time)}</Text> : null}
-            </Glass>
-          </Pressable>
           <Pressable onPress={() => router.push('/relax' as any)} accessibilityLabel="Open Relax">
             <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
               <CardArt kind="relax" />

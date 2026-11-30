@@ -318,7 +318,15 @@ export const SEARCH_INDEX: SearchItem[] = [
   "m": "Habit",
   "c": "#b794ff",
   "h": "Habit.dc.html",
-  "k": "habit health kesihatan langkah steps water air sleep tidur mood goal sasaran cycle kitaran haid period relax medicine ubat energy tenaga"
+  "k": "habit health kesihatan langkah steps water air sleep tidur mood goal sasaran cycle kitaran haid period relax energy tenaga"
+ },
+ {
+  "t": "Health Insights",
+  "s": "Warnings when sleep, work and habits add up to a heavy week",
+  "m": "Habit",
+  "c": "#ff8fab",
+  "h": "Habit.dc.html",
+  "k": "health insights amaran warning sleep tidur shift syif kerja overwork tired penat debt hutang tidur kesihatan bahaya"
  },
  {
   "t": "Patterns",
@@ -327,14 +335,6 @@ export const SEARCH_INDEX: SearchItem[] = [
   "c": "#b794ff",
   "h": "Habit.dc.html",
   "k": "patterns pattern intelligence corak kalendar calendar time machine energy tenaga overview insight link hubungan"
- },
- {
-  "t": "Medicine reminder",
-  "s": "Reminders, missed doses and editing your medicine",
-  "m": "Habit",
-  "c": "#b794ff",
-  "h": "Habit.dc.html",
-  "k": "medicine medication ubat reminder peringatan dose dos pill capsule kapsul tablet syrup sirap injection suntikan drops titis inhaler cream krim vitamin ikon icon edit ubah kemaskini missed terlepas lupa never late exact alarm tepat masa overdue lewat"
  },
  {
   "t": "Cycle & Wellbeing",
@@ -486,7 +486,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   "m": "System",
   "c": "#5ee7df",
   "h": "Insights.dc.html",
-  "k": "insights score skor life cadangan suggestion tips weekly mingguan relax energy tenaga medicine ubat cycle kitaran patterns corak tips akaun account subscription langganan pulse nadi heart"
+  "k": "insights score skor life cadangan suggestion tips weekly mingguan relax energy tenaga cycle kitaran patterns corak tips akaun account subscription langganan pulse nadi heart"
  },
  {
   "t": "Your month in review",
@@ -502,7 +502,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   "m": "System",
   "c": "#5ee7df",
   "h": "Stats.dc.html",
-  "k": "stats statistik usage penggunaan spending chart graf relax energy tenaga medicine ubat cycle kitaran health kesihatan money wang total money akaun subscription langganan pulse nadi heart rate spending by account belanja ikut akaun savings pace goal berapa bulan energy estimate anggaran dashed"
+  "k": "stats statistik usage penggunaan spending chart graf relax energy tenaga cycle kitaran health kesihatan money wang total money akaun subscription langganan pulse nadi heart rate spending by account belanja ikut akaun savings pace goal berapa bulan energy estimate anggaran dashed"
  },
  {
   "t": "Settings",

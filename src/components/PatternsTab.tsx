@@ -14,6 +14,11 @@ import { TimeMachine } from './TimeMachine';
 import { cyclePatterns } from '../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg, dayLevel, hasAny, MIN_DAYS, TPLS, CATS, expState, adviceOf } from '../lib/patterns';
 
+import { useRouter } from 'expo-router';
+import { healthWatch } from '../lib/healthWatch';
+import { useHidden } from '../lib/hidden';
+import { HealthInsightsCard } from './HealthInsightsCard';
+import { setup as notifSetup } from '../lib/adhan';
 import { confirmDelete } from '../lib/dialog';
 import { Inp } from './Ui';
 import { tryForm } from '../lib/num';
@@ -39,6 +44,13 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
   const est = t.en != null && t.en >= 0 ? { lvl: t.en, own: true, why: 'Your own rating' } : (() => { const e = energyEstimate(t, cg, goal, restSignal(h, keyOfDate(dateOf(0)))); return e ? { lvl: e.lvl, own: false, why: e.why } : null; })();
   const [off, setOff] = useStored<Record<string, number>>('ml_pat_off', {});
   const [why, setWhy] = useState('');
+  const router = useRouter();
+  const hid = useHidden();
+  const [pl] = useStored<{ tasks?: { status: string; doneAt?: string; due?: string }[] }>('ml_planner', {});
+  const [fn] = useStored<{ inc?: Record<string, Record<string, number>>; spends?: { date: string; amt: number; cat?: string }[] }>('ml_finance', {});
+  const mkey = keyOfDate(dateOf(0)).slice(0, 7);
+  const income = hid.on('finance') && fn.inc && fn.inc[mkey] ? Object.values(fn.inc[mkey]).reduce((t, v) => t + (+v || 0), 0) : 0;
+  const hw = healthWatch(h, hid.on('planner') ? pl.tasks || [] : [], { spends: hid.on('finance') ? fn.spends || [] : [], income });
   const pats = findPatterns(h);
   const cyP = h.cyOn ? cyclePatterns(h) : [];
   const shown = [...pats.list, ...cyP].filter((p) => !(off[p.id] && Date.now() - off[p.id] < 30 * 86400000)).slice(0, 3);
@@ -123,6 +135,8 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
       {est ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 3 }}>{est.why}</Text> : <Text style={{ color: DIM, fontSize: 11.5, marginTop: 3 }}>Log two things in Today and an estimate appears here.</Text>}
       <Pressable onPress={onToday} style={{ marginTop: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>Log today  ›</Text></Pressable>
     </Glass>
+
+    <HealthInsightsCard hw={hw} remOn={!!h.hwRem} onRem={() => { const on = !h.hwRem; setH({ ...h, hwRem: on }); if (on) notifSetup().catch(() => {}); }} onToday={onToday} onPlanner={() => router.push('/planner')} />
 
     <Locked on={!pro} title="Patterns we noticed" mt={12}>
     <Glass radius={24} style={{ padding: 14 }}>
@@ -225,7 +239,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
                 </Pressable>); })}
             </View>
           ))}
-          <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 10 }}>Only things the app already records can be counted: sleep, steps, water, mood, relax and medicine. You can run 3 at a time.</Text>
+          <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 10 }}>Only things the app already records can be counted: sleep, steps, water, mood and relax. You can run 3 at a time.</Text>
         </View>
       ) : null}
       <Pressable onPress={() => setNewOpen(!newOpen)} style={{ marginTop: 12, alignSelf: 'flex-start', paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, backgroundColor: active.length >= 3 && !newOpen ? 'rgba(255,255,255,.12)' : 'rgba(124,156,255,.45)' }}>

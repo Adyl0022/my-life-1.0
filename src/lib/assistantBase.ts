@@ -588,7 +588,7 @@ export class AssistantBase extends React.Component<any, any> {
         case 'help': {
           const hb = modOn('habit'), isl = modOn('islamic'), fi = modOn('finance'), rc = modOn('record'), pl = modOn('planner');
           const hE = ['You can ask me about:'], hM = ['Awak boleh tanya saya tentang:'];
-          if (hb) { hE.push('• Health: steps, distance, sleep, water, mood', '• Sleep timer: tap Going to sleep on the Dashboard Quick log, then I\'m awake when you wake up', '• Medicine: what is left today, missed doses, how to edit one', '• Relax minutes, energy and Cycle & Wellbeing'); hM.push('• Kesihatan: langkah, jarak, tidur, air, mood', '• Sleep timer: tekan Going to sleep pada Quick log Dashboard, kemudian I\'m awake bila bangun', '• Ubat: apa yang belum diambil hari ini, dos terlepas, cara ubah ubat', '• Minit relax, tenaga dan Cycle & Wellbeing'); }
+          if (hb) { hE.push('• Health: steps, distance, sleep, water, mood', '• Sleep timer: tap Going to sleep on the Dashboard Quick log, then I\'m awake when you wake up', '• Relax minutes, energy and Cycle & Wellbeing'); hM.push('• Kesihatan: langkah, jarak, tidur, air, mood', '• Sleep timer: tekan Going to sleep pada Quick log Dashboard, kemudian I\'m awake bila bangun', '• Minit relax, tenaga dan Cycle & Wellbeing'); }
           if (isl) { hE.push('• Faith: next prayer, prayer times, Quran, zikir, fasting', '• Quran Audio: how to listen, download and continue'); hM.push('• Ibadah: solat seterusnya, waktu solat, Quran, zikir, puasa dan qadha', '• Quran Audio: cara dengar, muat turun dan sambung'); }
           if (fi) { hE.push('• Money: spending, income, money left, category limits, budget alerts, commitments and debts', '• Savings goals: how much saved, progress, what is left to reach a goal', '• How much you can spend today'); hM.push('• Wang: belanja, pendapatan, baki, had kategori, amaran bajet, komitmen dan hutang', '• Tabung: berapa simpanan, kemajuan, baki untuk capai sasaran', '• Berapa boleh dibelanjakan hari ini'); }
           if (rc) { hE.push('• Motorcycle: mileage, service, odometer'); hM.push('• Motosikal: jarak, servis, odometer'); }
@@ -840,8 +840,6 @@ export class AssistantBase extends React.Component<any, any> {
       const tk0 = this.todayStr(now0);
       if (now0.getDay() === 0 || now0.getDay() === 1) dyn.push(['Weekly review', 'Ulasan minggu ini']);
       if (modOn('habit')) {
-        const meds0 = (hd0.meds || []).filter((m) => !m.days || m.days.length === 0 || m.days.length >= 7 || m.days.indexOf(now0.getDay()) >= 0); const took0 = ((hd0.days || {})[tk0] || {}).med || [];
-        if (meds0.length && meds0.some((m) => took0.indexOf(m.id) < 0)) dyn.push(['Have I taken my medicine today?', 'Dah makan ubat ke belum hari ini?']);
         if ((hd0.exps || []).some((x: any) => !x.ok)) dyn.push(['How is my experiment going?', 'Macam mana eksperimen saya?']);
         if ((hd0.heart || []).length) dyn.push(['My pulse this week', 'Nadi saya minggu ini']);
         if (now0.getHours() >= 15 && (s.cups || 0) < (R0.cupGoal || 8)) dyn.push(['Add a glass of water', 'Tambah segelas air']);
