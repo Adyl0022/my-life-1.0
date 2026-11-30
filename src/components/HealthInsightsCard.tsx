@@ -54,9 +54,9 @@ function Ring({ score, color }: { score: number | null; color: string }) {
         {score != null && n > 1 ? <><Circle cx={M + R * Math.cos(ang)} cy={M + R * Math.sin(ang)} r={9} fill={color} opacity={0.35} /><Circle cx={M + R * Math.cos(ang)} cy={M + R * Math.sin(ang)} r={4.5} fill="#fff" /></> : null}
       </Svg>
       </Animated.View>
-      <Animated.View style={{ alignItems: 'center', transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }] }}>
-      <Text style={{ color: W, fontSize: score == null ? 16 : 46, fontWeight: '800', letterSpacing: -1 }}>{score == null ? 'No data' : Math.round(n)}</Text>
-      {score == null ? null : <Text style={{ color: DIM, fontSize: 10.5, fontWeight: '800', letterSpacing: 2, marginTop: -3 }}>OUT OF 100</Text>}
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] }) }] }}>
+      <Text style={{ color: W, fontSize: score == null ? 16 : 44, lineHeight: score == null ? 20 : 48, fontWeight: '800', letterSpacing: -1, includeFontPadding: false, textAlign: 'center' }}>{score == null ? 'No data' : Math.round(n)}</Text>
+      {score == null ? null : <Text style={{ color: DIM, fontSize: 9, lineHeight: 12, fontWeight: '800', letterSpacing: 1.4, marginTop: 1, includeFontPadding: false, textAlign: 'center' }}>OUT OF 100</Text>}
       </Animated.View>
     </View>
   );
