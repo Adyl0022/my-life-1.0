@@ -167,9 +167,9 @@ function TopUpPanel({ d, upd, lastPrice }: { d: Ext; upd: (fn: (x: any) => any) 
       <View style={{ alignItems: 'center', marginTop: 14 }}>
         <View style={{ width: GW, height: GH }}>
           <Svg width={GW} height={GH} viewBox={'0 0 ' + GW + ' ' + GH} style={{ position: 'absolute' }}>{tickEls}{has && fr > 0.001 ? (() => { const aa = ((200 - 220 * fr + wb) * Math.PI) / 180; const o = polar(cx, cy, 138, aa), tp = polar(cx, cy, 84, aa), l = polar(o.x, o.y, 2.2, aa + Math.PI / 2), r2 = polar(o.x, o.y, 2.2, aa - Math.PI / 2); return <><Polygon points={l.x + ',' + l.y + ' ' + r2.x + ',' + r2.y + ' ' + tp.x + ',' + tp.y} fill="#fff" fillOpacity={0.95} /><Circle cx={o.x} cy={o.y} r={3.2} fill="#fff" /></>; })() : null}</Svg>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 74, alignItems: 'center' }}>
-            {ready && !full ? <Text style={{ color: W, fontSize: 54, fontWeight: '200', letterSpacing: -2, lineHeight: 60 }}>{whole}<Text style={{ fontSize: 24 }}>{'.' + cents}</Text></Text> : <Text style={{ color: W, fontSize: full ? 20 : 54, fontWeight: full ? '600' : '200', lineHeight: 60 }}>{full ? 'Tank is full' : '-'}</Text>}
-            <Text style={{ color: dim, fontSize: 10.5, fontWeight: '700', letterSpacing: 2.2, marginTop: -2 }}>{ready && !full ? cu().toUpperCase() + ' TO FILL' : 'TOP-UP'}</Text>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 92, alignItems: 'center' }}>
+            {ready && !full ? <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 17, fontWeight: '700', marginTop: 13, marginRight: 5 }}>{cs()}</Text><Text style={{ color: W, fontSize: 60, fontWeight: '300', letterSpacing: -1.5, lineHeight: 66 }}>{whole}</Text><Text style={{ color: W, fontSize: 24, fontWeight: '700', marginTop: 14, marginLeft: 3 }}>{'.' + cents}</Text></View> : <Text style={{ color: W, fontSize: full ? 20 : 54, fontWeight: full ? '600' : '200', lineHeight: 60 }}>{full ? 'Tank is full' : '-'}</Text>}
+            <Text style={{ color: dim, fontSize: 10.5, fontWeight: '700', letterSpacing: 2.2, marginTop: -2 }}>{ready && !full ? 'TO FILL THE TANK' : 'TOP-UP'}</Text>
           </View>
         </View>
       </View>

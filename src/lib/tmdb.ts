@@ -1,6 +1,6 @@
 // Watchlist search on TMDB. The key never leaves the server: the app asks the "tmdb" function in Supabase, which only answers the owner's account.
 import { supabase } from './supabase';
-import type { WItem, WKind } from './watch';
+import type { WItem, WKind, WInfo } from './watch';
 
 export type TmdbHit = { id: number; kind: WKind; title: string; year: string; path: string };
 export const TMDB_IMG = 'https://image.tmdb.org/t/p/w500';
@@ -24,4 +24,13 @@ export async function seasonsOf(id: number): Promise<number[]> {
     const out: number[] = []; data.seasons.forEach((s: any) => { if (s && s.n > 0 && s.n < 100) out[s.n - 1] = Number(s.eps) || 0; });
     return out.map((v) => v || 0);
   } catch (e) { return []; }
+}
+/** The story, genres, cast and director of one title. Returns null when it cannot be reached. */
+export async function infoOf(id: number, kind: WKind): Promise<WInfo | null> {
+  try {
+    const { data } = await supabase.functions.invoke('tmdb', { body: { info: id, kind } });
+    if (!data || !data.ok) return null;
+    const arr = (v: any) => (Array.isArray(v) ? v.map((z: any) => String(z).slice(0, 60)).slice(0, 8) : []);
+    return { o: String(data.o || '').slice(0, 900), g: arr(data.g), c: arr(data.c), d: arr(data.d), rt: String(data.rt || '').slice(0, 30), tg: String(data.tg || '').slice(0, 140), v: Number(data.v) || 0 };
+  } catch (e) { return null; }
 }

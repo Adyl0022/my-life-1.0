@@ -7,6 +7,7 @@ import { Text } from './Txt';
 import { Chevron } from './Chevron';
 import { GlowField } from './Shine';
 import { Pill, W, GP, pickDate } from './Ui';
+import { EqPills } from './TabSlide';
 
 // The pieces of the Add task / Edit task popups in the Daily Planner.
 
@@ -56,6 +57,64 @@ export const Field = ({ t, onPress, teal, open, label }: { t: string; onPress: (
     </View>
   </Pressable>
 );
+
+
+// Repeat: a box that opens to Never, every day, week or month, or your own number of hours or days ("h:6", "d:3").
+export const rptText = (r?: string) => {
+  if (!r || r === 'none') return 'Never';
+  if (r === 'day') return 'Every day'; if (r === 'week') return 'Every week'; if (r === 'month') return 'Every month';
+  const m = /^([hd]):(\d+)$/.exec(r); if (!m) return 'Never';
+  const n = +m[2]; const u = m[1] === 'h' ? 'hour' : 'day';
+  return n === 1 ? 'Every ' + u : 'Every ' + n + ' ' + u + 's';
+};
+export const RepeatPicker = ({ value, onChange }: { value?: string; onChange: (v: string) => void }) => {
+  const v = value || 'none'; const [open, setOpen] = useState(false);
+  const cm = /^([hd]):(\d+)$/.exec(v); const custom = !!cm; const unit = cm ? cm[1] : 'd'; const n = cm ? +cm[2] : 2;
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: open ? 520 : 300, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: true }).start(); }, [open, a]);
+  const [txt, setTxt] = useState(String(n)); useEffect(() => { setTxt(String(n)); }, [n]);
+  const lim = unit === 'h' ? 72 : 60;
+  const set = (u: string, k: number) => onChange(u + ':' + Math.max(1, Math.min(u === 'h' ? 72 : 60, k)));
+  const chip = (id: string, label: string) => {
+    const on = id === 'custom' ? custom : v === id;
+    return (
+      <Pressable key={id} buzz onPress={() => { if (id === 'custom') { if (!custom) onChange('d:2'); } else onChange(id); }} accessibilityLabel={label}>
+        <View style={{ height: 38, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? 'rgba(45,212,191,.24)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.75)' : 'rgba(255,255,255,.16)' }}>
+          <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const stp = (t: string, d: number, label: string) => (
+    <Pressable buzz onPress={() => set(unit, n + d)} accessibilityLabel={label}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: -2 }}>{t}</Text></View>
+    </Pressable>
+  );
+  return (
+    <View>
+      <Field t={rptText(v)} teal={v !== 'none'} open={open} label="Repeat" onPress={() => setOpen(!open)} />
+      {open ? (
+        <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }], marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {chip('none', 'Never')}{chip('day', 'Every day')}{chip('week', 'Every week')}{chip('month', 'Every month')}{chip('custom', 'Custom')}
+          </View>
+          {custom ? (
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, fontWeight: '700' }}>Every</Text>
+                {stp('−', -1, 'Less')}
+                <TextInput value={txt} onChangeText={(t) => { const c = t.replace(/[^0-9]/g, '').slice(0, 2); setTxt(c); if (c) set(unit, parseInt(c, 10)); }} onBlur={() => setTxt(String(n))} keyboardType="number-pad" accessibilityLabel="Repeat every" style={{ width: 62, height: 44, borderRadius: 14, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '800', backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', outlineStyle: 'none' } as any} />
+                {stp('+', 1, 'More')}
+              </View>
+              <View style={{ marginTop: 12 }}><EqPills tabs={['Hours', 'Days']} index={unit === 'h' ? 0 : 1} onChange={(i) => set(i === 0 ? 'h' : 'd', n)} colors={GP} fontSize={13.5} /></View>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>{unit === 'h' ? 'Comes back ' + (n === 1 ? 'every hour' : 'every ' + n + ' hours') + ' after you tick it. Up to ' + lim + ' hours.' : 'Comes back ' + (n === 1 ? 'every day' : 'every ' + n + ' days') + ' after you tick it. Up to ' + lim + ' days.'}</Text>
+            </View>
+          ) : null}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+};
 
 // Priority: on or off, with a switch that slides.
 export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }) => {
