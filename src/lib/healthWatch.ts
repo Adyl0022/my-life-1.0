@@ -3,8 +3,10 @@ import { HData, HDay, getDay, dateOf, keyOfDate, cupsGoal, hoursBetween, medDue,
 // Health Insights. Everything here is worked out on the phone from what the person already logged. It points at patterns in their own records. It is not a diagnosis.
 export type Sev = 'info' | 'care' | 'important';
 export type Alert = { id: string; sev: Sev; title: string; body: string; tip: string; go?: 'today' | 'planner' | 'meds' };
-export type Watch = { enough: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
-export type TaskLite = { status: string; doneAt?: string };
+export type Outlook = { id: string; sev: Sev; title: string; body: string };
+export type Watch = { enough: boolean; outlook: Outlook[]; steady: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
+export type TaskLite = { status: string; doneAt?: string; due?: string };
+export type Ctx = { spends?: { date: string; amt: number; cat?: string }[]; income?: number };
 
 const mins = (s?: string) => { const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
 const circ = (a: number, b: number) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
@@ -13,7 +15,7 @@ const hm = (h: number) => Math.floor(h) + 'h ' + String(Math.round((h % 1) * 60)
 export const modeOf = (bed: string): 'night' | 'morning' | 'afternoon' | null => { const b = mins(bed); if (b == null) return null; if (b >= 1200 || b < 180) return 'night'; if (b < 780) return 'morning'; return 'afternoon'; };
 const MODE_TXT = { night: 'night sleep', morning: 'morning sleep after a shift', afternoon: 'afternoon sleep' };
 
-export function healthWatch(h: HData, tasks: TaskLite[] = []): Watch {
+export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Watch {
   const days: { o: number; x: HDay }[] = []; for (let o = -6; o <= 0; o++) days.push({ o, x: getDay(h, o) });
   const logged = days.filter((d) => hasAnyDay(d.x));
   const slept = days.filter((d) => d.x.sleep > 0);
@@ -65,12 +67,45 @@ export function healthWatch(h: HData, tasks: TaskLite[] = []): Watch {
   const heavy = days.filter((d) => (per[keyOfDate(dateOf(d.o))] || 0) >= 6).length;
   if (heavy >= 4) add({ id: 'load', sev: slept.length >= 3 && avg < 6.5 ? 'care' : 'info', title: 'A very full week', body: heavy + ' of the last 7 days had 6 or more tasks finished' + (slept.length >= 3 && avg < 6.5 ? ', and your sleep averaged ' + hm(avg) + '.' : '.'), tip: 'Pick one day to keep light. Move what can wait, and finish earlier on the day after a short night.', go: 'planner' });
 
+
+  // Blood pressure from the Heart log: repeated high readings in the last 14 days.
+  const since = keyOfDate(dateOf(-13)); const bp = (h.heart || []).filter((r) => r.sys && r.dia && r.d >= since);
+  const veryHigh = bp.filter((r) => (r.sys as number) >= 180 || (r.dia as number) >= 120);
+  const high = bp.filter((r) => (r.sys as number) >= 140 || (r.dia as number) >= 90); const highDays = new Set(high.map((r) => r.d)).size;
+  if (veryHigh.length) add({ id: 'bpvery', sev: 'important', title: 'A very high blood pressure reading', body: 'You logged ' + veryHigh[veryHigh.length - 1].sys + '/' + veryHigh[veryHigh.length - 1].dia + '. Readings this high need a doctor\'s advice.', tip: 'Rest and measure again after 5 minutes. If it stays this high, or you have chest pain, severe headache or trouble breathing, get medical help straight away.' });
+  else if (highDays >= 2) add({ id: 'bphigh', sev: 'care', title: 'Blood pressure above 140/90 on ' + highDays + ' days', body: 'Your Heart log has high readings on ' + highDays + ' of the last 14 days.', tip: 'Measure at rest, same time each day, for a week and show the numbers to a doctor. Less salt, more sleep and a short walk help.' });
+
+  // Weight moving a long way in 30 days.
+  const kgs = (h.kg || []).filter((k) => k.d >= keyOfDate(dateOf(-29))).sort((a, b) => (a.d < b.d ? -1 : 1));
+  if (kgs.length >= 2) { const dk = kgs[kgs.length - 1].v - kgs[0].v; if (Math.abs(dk) >= 3) add({ id: 'weight', sev: 'info', title: 'Weight ' + (dk > 0 ? 'up ' : 'down ') + Math.abs(Math.round(dk * 10) / 10) + ' kg in 30 days', body: 'From ' + kgs[0].v + ' kg to ' + kgs[kgs.length - 1].v + ' kg.', tip: 'If this is not what you planned, mention it to a doctor, especially with tiredness or a change in appetite.', go: 'today' }); }
+
+  // Rest: no Relax session for two weeks while the week is heavy.
+  let relaxed = 0; for (let o = -13; o <= 0; o++) relaxed += (getDay(h, o).rl || []).length;
+  const dueToday = keyOfDate(dateOf(0));
+  const lateN = tasks.filter((t) => t.status !== 'done' && t.due && t.due < dueToday).length;
+  if (lateN >= 8) add({ id: 'late', sev: lateN >= 15 ? 'care' : 'info', title: lateN + ' late tasks are piling up', body: 'A long list of things past their date keeps the mind busy, even at night.', tip: 'Pick three, finish or move the rest to a day you choose, and delete what no longer matters.', go: 'planner' });
+  // Money worry: spending above income this month.
+  if (ctx.income && ctx.income > 0) { const mk = dueToday.slice(0, 7); const sp = (ctx.spends || []).filter((x) => x.date && x.date.slice(0, 7) === mk && x.cat !== 'Savings').reduce((t, x) => t + (x.amt || 0), 0); if (sp > ctx.income) add({ id: 'money', sev: 'info', title: 'Spending is above income this month', body: 'Money worry is a common reason for poor sleep and low mood.', tip: 'Look at the biggest category in My Finance and set one small limit. A clear plan eases the worry.' }); }
+
+  const heavyNow = out.some((a) => a.sev !== 'info');
+  if (!relaxed && logged.length >= 3 && heavyNow) add({ id: 'norelax', sev: 'info', title: 'No Relax session in 2 weeks', body: 'Your week is heavy and you have not used breathing or meditation.', tip: 'Five minutes of slow breathing before bed is a gentle place to start.', go: 'today' });
+  const enough = logged.length >= 3;
   const rank = { important: 0, care: 1, info: 2 } as const; out.sort((a, b) => rank[a.sev] - rank[b.sev]);
   const pts = out.reduce((t, a) => t + (a.sev === 'important' ? 3 : a.sev === 'care' ? 1 : 0), 0);
   const level = pts >= 3 ? 2 : pts >= 1 ? 1 : 0;
-  const enough = logged.length >= 3;
+
+  // Outlook: what the next three days look like if you carry on as you are, and what is already planned.
+  const outlook: Outlook[] = []; let ahead = 0, hardDays = 0;
+  for (let o = 1; o <= 3; o++) { const k = keyOfDate(dateOf(o)); const n = tasks.filter((t) => t.status !== 'done' && t.due === k).length; ahead += n; if (n >= 6) hardDays++; }
+  const tired = slept.length >= 3 && (avg < 6.5 || debt >= 6);
+  if (slept.length >= 4 && avg < need - 0.4) { const proj = debt + 3 * (need - avg); outlook.push({ id: 'o-debt', sev: proj >= 16 ? 'important' : 'care', title: 'Sleep debt could reach about ' + Math.round(proj) + ' hours', body: 'If you keep sleeping about ' + hm(avg) + ' a night, you would be that far behind in 3 days. You are about ' + Math.round(debt) + ' hours behind now.' }); }
+  if (hardDays >= 1 && tired) outlook.push({ id: 'o-busy', sev: 'care', title: 'Busy days ahead while you are tired', body: ahead + ' tasks are due in the next 3 days' + (hardDays > 1 ? ', with ' + hardDays + ' heavy days.' : '.') + ' Tired and busy together is when mistakes and low mood show up.' });
+  if (swings >= 1 && tired) outlook.push({ id: 'o-shift', sev: 'care', title: 'Your body clock is still catching up', body: 'After a big change in sleep time it can take 2 to 3 days to settle. Expect low energy and keep the next sleep long.' });
+  if (highDays >= 2) outlook.push({ id: 'o-bp', sev: 'care', title: 'Keep checking your blood pressure', body: 'Measure each day at rest for the next 3 days so you have clear numbers for a doctor.' });
+  const steady = enough && outlook.length === 0 && level === 0;
+  if (steady) outlook.push({ id: 'o-ok', sev: 'info', title: 'The next 3 days look steady', body: 'If you keep this rhythm and your plans stay as they are, nothing in your records points to strain.' });
   const head = !enough ? 'Not enough records yet' : level === 2 ? 'High load on your body' : level === 1 ? 'Moderate load' : 'Light load';
   const line = !enough ? 'Log sleep, water or mood on at least 3 of the last 7 days and this card starts to watch for you.' : level === 2 ? 'Your records show strain this week. Start with the first item below.' : level === 1 ? 'A few things to watch this week.' : 'Nothing worrying in your records this week. Keep your rhythm.';
   const modes = kinds.length ? kinds.map((k) => MODE_TXT[k]).join(' · ') : '';
-  return { enough, days: logged.length, level: level as 0 | 1 | 2, head, line, alerts: enough ? out : [], modes };
+  return { enough, outlook: enough ? outlook : [], steady, days: logged.length, level: level as 0 | 1 | 2, head, line, alerts: enough ? out : [], modes };
 }

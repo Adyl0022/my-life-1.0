@@ -14,6 +14,7 @@ import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg,
 
 import { useRouter } from 'expo-router';
 import { healthWatch, type Sev } from '../lib/healthWatch';
+import { useHidden } from '../lib/hidden';
 import { Toggle } from './Toggle';
 import { setup as notifSetup } from '../lib/adhan';
 import { confirmDelete } from '../lib/dialog';
@@ -41,8 +42,12 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
   const [off, setOff] = useStored<Record<string, number>>('ml_pat_off', {});
   const [why, setWhy] = useState('');
   const router = useRouter();
-  const [pl] = useStored<{ tasks?: { status: string; doneAt?: string }[] }>('ml_planner', {});
-  const hw = healthWatch(h, pl.tasks || []);
+  const hid = useHidden();
+  const [pl] = useStored<{ tasks?: { status: string; doneAt?: string; due?: string }[] }>('ml_planner', {});
+  const [fn] = useStored<{ inc?: Record<string, Record<string, number>>; spends?: { date: string; amt: number; cat?: string }[] }>('ml_finance', {});
+  const mkey = keyOfDate(dateOf(0)).slice(0, 7);
+  const income = hid.on('finance') && fn.inc && fn.inc[mkey] ? Object.values(fn.inc[mkey]).reduce((t, v) => t + (+v || 0), 0) : 0;
+  const hw = healthWatch(h, hid.on('planner') ? pl.tasks || [] : [], { spends: hid.on('finance') ? fn.spends || [] : [], income });
   const [hwOpen, setHwOpen] = useState('');
   const SC: Record<Sev, string> = { important: '#ff8fab', care: '#ffc46b', info: '#8fe9e2' }; const SN: Record<Sev, string> = { important: 'IMPORTANT', care: 'WATCH', info: 'NOTE' };
   const LC = ['#7df0c6', '#ffc46b', '#ff8fab'][hw.level];
@@ -136,7 +141,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
         <HeadIcon k="rheart" />
         <View style={{ flex: 1 }}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Health Insights</Text>
-          <Text style={{ color: DIM, fontSize: 12 }}>Last 7 days · sleep, work and habits together</Text>
+          <Text style={{ color: DIM, fontSize: 12 }}>Last 7 days · sleep, work, heart, money and habits</Text>
         </View>
       </View>
       <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)', borderLeftWidth: 4, borderLeftColor: hw.enough ? LC : 'rgba(255,255,255,.3)' }}>
@@ -144,6 +149,17 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
         <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{hw.line}</Text>
         {hw.enough && hw.modes ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 6 }}>{'This week: ' + hw.modes}</Text> : null}
       </View>
+      {hw.enough && hw.outlook.length ? (
+        <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+          <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>NEXT 3 DAYS · IF YOU CARRY ON</Text>
+          {hw.outlook.map((o) => (
+            <View key={o.id} style={{ marginTop: 9 }}>
+              <Text style={{ color: SC[o.sev], fontSize: 13.5, fontWeight: '800', lineHeight: 19 }}>{o.title}</Text>
+              <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{o.body}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {hw.alerts.map((a) => { const open = hwOpen === a.id; return (
         <Pressable key={a.id} onPress={() => setHwOpen(open ? '' : a.id)} accessibilityLabel={a.title} style={{ marginTop: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
           <Text style={{ color: SC[a.sev], fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>{SN[a.sev]}</Text>
@@ -163,7 +179,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
         </View>
         <Toggle on={!!h.hwRem} label="Remind me about Important warnings" onPress={() => { const on = !h.hwRem; setH({ ...h, hwRem: on }); if (on) notifSetup().catch(() => {}); }} />
       </View>
-      <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>A guide from your own records, not a diagnosis or medical advice. Worked out on your phone. If you feel unwell, see a doctor.</Text>
+      <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>A guide from your own records, not a diagnosis or medical advice. The outlook only continues your recent pattern, it is not a medical prediction. Worked out on your phone. If you feel unwell, see a doctor.</Text>
     </Glass>
 
     <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
