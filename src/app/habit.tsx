@@ -12,6 +12,8 @@ import { Blob } from '../components/Bg';
 import { Inp, W } from '../components/Ui';
 import { Face, GlassIcon, HeadIcon } from '../components/HabitIcons';
 import { HeartLog } from '../components/HeartLog';
+import { MyHabits } from '../components/MyHabits';
+import { WorkoutLog } from '../components/WorkoutLog';
 import { PatternsTab } from '../components/PatternsTab';
 import { energyEstimate, restSignal } from '../lib/patterns';
 import { EnergyBig, PCT, type EnergyPoint } from '../components/EnergyUi';
@@ -88,7 +90,10 @@ export default function Habit() {
   };
   const tw = pw ? (pw - 6) / 4 : 0;
   // The slide starts only after the new tab is on screen, so the old tab does not vanish and the new one does not pop in late.
-  const slide = useTabSlide(tabOrder.indexOf(tab));
+  // The tab bar moves at once. The heavy content is put on screen a moment later, so the bar never waits for it and the move stays smooth.
+  const [view, setView] = useState(tab);
+  useEffect(() => { const id = setTimeout(() => setView(tab), 110); return () => clearTimeout(id); }, [tab]);
+  const slide = useTabSlide(tabOrder.indexOf(view));
   const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
   useEffect(() => {
     const sh = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -253,11 +258,11 @@ export default function Habit() {
               </Pressable>
             ))}
           </View>
-          {tab === 'patterns' || tab === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{tab === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
+          {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
 
           <Animated.View style={slide}>
-          {tab === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
-          {tab === 'today' && (<>
+          {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
+          {view === 'today' && (<>
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
             <Ttl k="goal" t="Goal Tracker" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
@@ -267,6 +272,9 @@ export default function Habit() {
                 <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 6 }}>Water, sleep and steps combined</Text>
               </View>
             </View>
+          </Glass>
+          <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+            <MyHabits h={h} setH={setH} />
           </Glass>
           <Glass radius={26} style={{ marginTop: 12, padding: 16 }}>
             <Ttl nm k="energy" t="Energy" />
@@ -314,6 +322,9 @@ export default function Habit() {
               {Array.from({ length: Math.max(cg, t.cups) }).map((_, i) => <Pressable key={i} accessibilityLabel={'Glass ' + (i + 1)} onPress={() => put({ cups: t.cups === i + 1 ? i : i + 1 })} style={{ width: '17.5%', flexGrow: 1, alignItems: 'center', paddingVertical: 2 }}><GlassIcon full={i < t.cups} size={50} /></Pressable>)}
             </View>
             <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 10 }}>{(t.cups * GLASS / 1000).toFixed(2)} of {(cg * GLASS / 1000).toFixed(1)} L{kg > 0 ? ' · based on ' + kg + ' kg' : ''}</Text>
+          </Glass>
+          <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+            <WorkoutLog h={h} setH={setH} days={weekOffs()} />
           </Glass>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -420,7 +431,7 @@ export default function Habit() {
           </Glass>
           {finOn ? <View style={{ marginTop: 12 }}><HealthSpend /></View> : null}
           </>)}
-          {tab === 'progress' && (<>
+          {view === 'progress' && (<>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View><Ttl k="streak" t="Habit Streak" /><Lbl t="Days reaching 70% of your goal" /></View>
@@ -481,7 +492,7 @@ export default function Habit() {
             </View>
           </Glass>
           </>)}
-          {tab === 'body' && (<>
+          {view === 'body' && (<>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Ttl k="weight" t="Weight & BMI" /><Lbl t={kg > 0 ? 'Your water goal follows your weight' : 'Add your weight to personalise your water goal'} />
             {kg > 0 && (

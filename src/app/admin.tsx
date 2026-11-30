@@ -1,6 +1,6 @@
 import { SlidePills } from '../components/TabSlide';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Share, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, ScrollView, Share, ActivityIndicator, RefreshControl, Alert } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,8 @@ import { Inp, W } from '../components/Ui';
 import { CodeBoxes } from '../components/CodeBoxes';
 import { TOP } from '../lib/layout';
 import { adminCall, useIsAdmin } from '../lib/admin';
+import { bioReady, bioAuth } from '../lib/lock';
+import { secGet, secSet, secDel } from '../lib/secure';
 
 import { SearchField } from '../components/Shine';
 const dim = 'rgba(255,255,255,.62)';
@@ -65,11 +67,33 @@ export default function Admin() {
   const [q, setQ] = useState(''); const [open, setOpen] = useState(''); const [ask, setAsk] = useState('');
   const [gate, setGate] = useState<'loading' | 'set' | 'enter' | 'open'>('loading'); const [pin, setPin] = useState(''); const [pin1, setPin1] = useState(''); const [gmsg, setGmsg] = useState('');
   const [calm, setCalm] = useState(false);
+  // Fingerprint or face: the admin code is kept in the phone's keystore and only handed over after the phone says it is you. The code itself is still checked by the server.
+  const BIO_KEY = 'ml_admin_bio';
+  const [bioOn, setBioOn] = useState(false); const [bioCan, setBioCan] = useState(false); const autoTried = React.useRef(false);
+  useEffect(() => { (async () => { setBioCan(await bioReady()); setBioOn(!!(await secGet(BIO_KEY))); })(); }, []);
+  const offerBio = (code: string) => {
+    if (!bioCan || bioOn) return;
+    Alert.alert('Use fingerprint or face?', 'Next time you can open Admin with your fingerprint or face. Your admin code stays safe on this phone and is still needed if the phone cannot recognise you.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Use it', onPress: async () => { if (await bioAuth('Turn on fingerprint for Admin')) { await secSet(BIO_KEY, code); setBioOn(true); } } },
+    ]);
+  };
+  const unlockBio = async () => {
+    const code = await secGet(BIO_KEY); if (!code) { setBioOn(false); return; }
+    if (!(await bioAuth('Open Admin'))) return;
+    setBusy(true); setGmsg('');
+    const r = await adminCall<any>('admin_unlock', { p_pin: code }); setBusy(false);
+    if (r.ok && r.data?.ok) { setGate('open'); return; }
+    if (r.ok && r.data?.error !== 'locked') { await secDel(BIO_KEY); setBioOn(false); setGmsg('Your admin code was changed. Enter it once more.'); return; }
+    setGmsg(r.ok ? 'Too many wrong codes. Try again later.' : r.err);
+  };
+  const bioOff = () => Alert.alert('Turn off fingerprint?', 'Admin will ask for your 6-digit code every time.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Turn off', style: 'destructive', onPress: async () => { await secDel(BIO_KEY); setBioOn(false); } }]);
   useEffect(() => { const h = setTimeout(() => setCalm(true), 380); return () => clearTimeout(h); }, []);
   useEffect(() => {
     if (!isAdmin || !calm) return;
     adminCall<{ has_pin: boolean; unlocked: boolean }>('admin_pin_status').then((r) => { if (!r.ok) { setErr(r.err); return; } setGate(r.data.unlocked ? 'open' : r.data.has_pin ? 'enter' : 'set'); });
   }, [isAdmin, calm]);
+  useEffect(() => { if (gate === 'enter' && bioOn && !autoTried.current) { autoTried.current = true; unlockBio(); } }, [gate, bioOn]);
   useEffect(() => {
     if (pin.length < 6 || gate === 'open' || gate === 'loading') return;
     (async () => {
@@ -77,14 +101,14 @@ export default function Admin() {
       if (gate === 'enter') {
         const r = await adminCall<any>('admin_unlock', { p_pin: pin }); setBusy(false);
         if (!r.ok) { setGmsg(r.err); setPin(''); return; }
-        if (r.data?.ok) { setPin(''); setGate('open'); return; }
+        if (r.data?.ok) { const used = pin; setPin(''); setGate('open'); offerBio(used); return; }
         setGmsg(r.data?.error === 'locked' ? 'Too many wrong codes. Try again in ' + Math.max(1, Math.ceil((r.data.seconds || 900) / 60)) + ' minutes.' : 'Wrong code. ' + (r.data?.tries_left ?? 0) + ' tries left.'); setPin('');
       } else if (!pin1) { setBusy(false); setPin1(pin); setPin(''); }
       else if (pin !== pin1) { setBusy(false); setGmsg('The two codes are not the same. Start again.'); setPin(''); setPin1(''); }
       else {
         const r = await adminCall<any>('admin_set_pin', { p_pin: pin }); setBusy(false);
         if (!r.ok) { setGmsg(r.err); setPin(''); setPin1(''); return; }
-        setPin(''); setPin1(''); setGate('open');
+        const used = pin; setPin(''); setPin1(''); setGate('open'); offerBio(used);
       }
     })();
   }, [pin]);
@@ -153,6 +177,12 @@ export default function Admin() {
               <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, marginBottom: 16, lineHeight: 18 }}>{gate === 'set' ? (pin1 ? 'Type the same 6 digits once more to confirm.' : 'Choose 6 digits that only you know. You will need them every time you open Admin.') : 'This extra code keeps the admin page safe even if someone learns your password.'}</Text>
               {gate === 'loading' ? <ActivityIndicator color={GOLD} /> : <CodeBoxes key={gate + (pin1 ? '2' : '1')} value={pin} onChange={setPin} length={6} mask shake={gmsg} />}
               {gmsg ? <Text style={{ color: '#ffb3bf', fontSize: 12.5, lineHeight: 18 }}>{gmsg}</Text> : null}
+              {gate === 'enter' && bioOn ? (
+                <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <Pressable onPress={unlockBio} accessibilityLabel="Open Admin with fingerprint or face"><View style={{ paddingVertical: 11, paddingHorizontal: 18, borderRadius: 14, borderWidth: 1, borderColor: GOLD, backgroundColor: 'rgba(245,199,107,.12)' }}><Text style={{ color: GOLD, fontSize: 13.5, fontWeight: '800' }}>Use fingerprint or face</Text></View></Pressable>
+                  <Pressable onPress={bioOff} hitSlop={8}><Text style={{ color: dim, fontSize: 12, fontWeight: '700' }}>Turn off</Text></Pressable>
+                </View>
+              ) : null}
               {err ? <Text style={{ color: '#ffb3bf', fontSize: 12.5, marginTop: 6 }}>{err}</Text> : null}
             </View>
           ) : <>

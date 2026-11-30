@@ -353,6 +353,22 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "cycle kitaran haid period datang bulan menstruation tracker symptoms simptom cramps flow wellbeing"
  },
  {
+  "t": "My Habits",
+  "s": "Make your own habits, tick them daily and keep a streak",
+  "m": "Habit",
+  "c": "#7df0c6",
+  "h": "Habit.dc.html",
+  "k": "habit habits own custom tick streak daily reminder tabiat rutin harian baca read stretch no sugar"
+ },
+ {
+  "t": "Workout",
+  "s": "Log what exercise you did and for how many minutes",
+  "m": "Habit",
+  "c": "#ffb86b",
+  "h": "Habit.dc.html",
+  "k": "workout exercise gym run walk cycling swim yoga sports senaman minutes minit lari berenang"
+ },
+ {
   "t": "Experiments",
   "s": "Try a 7 or 14 day challenge and see the change",
   "m": "Habit",

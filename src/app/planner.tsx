@@ -518,6 +518,7 @@ export default function Planner() {
   const router = useRouter();
   const [wst] = useStored<WStore>('ml_watch', W_EMPTY);
   const [d, setD, ok] = useStored<Data>('ml_planner', EMPTY);
+  const [gs, setGs] = useStored<Record<string, boolean>>('ml_planner_groups', {});
   const [tab, setTab] = useState<'today' | 'tasks' | 'cal'>('today');
   const [cat, setCat] = useState(-1);
   const [moveFor, setMoveFor] = useState<Tk | null>(null);
@@ -640,18 +641,18 @@ export default function Planner() {
     const p = x.date.split('-'); const okd = p.length === 3;
     const dl = okd ? Math.round((new Date(+p[0], +p[1] - 1, +p[2]).getTime() - new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)).getTime()) / 86400000) : null;
     const late = !x.done && dl != null && (dl < 0 || passedT(x.date, x.time));
-    const dc = dl == null ? null : late ? '#ff6b81' : dl <= 7 ? '#ffd24a' : '#5ee7b5';
+    const dc = dl == null ? null : late ? '#ff6b81' : soonY(x.date, x.time) ? '#ffd24a' : '#5ee7b5';
     const isOpen = openId === 'e' + x.id;
     const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? (late ? 'Overdue' : 'Today') : dl === 1 ? 'Tomorrow' : dl + ' days left';
     const cc = !x.done && dc ? dc : '#d4c8ff'; const whenTxt = [!x.done && dc ? dt : '', x.time ? time12(x.time) : ''].filter(Boolean).join(' · ');
     return (
       <View>
-        <View style={{ paddingVertical: 14, paddingLeft: 18, paddingRight: 12, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: late ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.22)', opacity: x.done ? 0.65 : 1 }}>
+        <View style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 12, borderRadius: 26, overflow: 'hidden', backgroundColor: 'rgba(28,38,92,.55)', borderWidth: 1, borderColor: x.done ? 'rgba(255,255,255,.16)' : late ? 'rgba(255,107,129,.55)' : cc + '55', opacity: x.done ? 0.65 : 1 }}>
           <LinearGradient colors={['rgba(255,255,255,.18)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-          <LinearGradient colors={x.done ? ['#5ee7df', '#34d399'] : late ? ['#ff9fb0', '#ff6b81'] : ['#a78bfa', '#38d6e8']} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 }} />
+          <LinearGradient colors={[(x.done ? '#5ee7df' : cc) + '3d', (x.done ? '#5ee7df' : cc) + '00']} start={{ x: 0, y: 0.5 }} end={{ x: 0.85, y: 0.5 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Pressable buzz onPress={() => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) })} hitSlop={8} accessibilityLabel={x.done ? 'Bring back event' : 'Mark event done'}>
-              <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : '#8fe9e2', backgroundColor: x.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
+              <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : cc, backgroundColor: x.done ? '#2dd4bf' : cc + '1f', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
             </Pressable>
             <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
               <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 16, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
@@ -726,6 +727,8 @@ export default function Planner() {
   // Tasks tab: what is in view (All or one category), grouped by when it is due.
   const inCat = cat < 0 ? d.tasks : d.tasks.filter((x) => (x.cat || 'Tasks') === curCat);
   // Something planned for a time today is overdue once that time has passed and it is not done.
+  // Gold when it is close: within 8 hours of its time, or on its day when it has no time.
+  const soonY = (date: string, time?: string) => { if (!date) return false; if (!time) return date === today; const n = new Date(); const t = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +time.slice(0, 2), +time.slice(3)); const h = (t.getTime() - n.getTime()) / 3600000; return h >= 0 && h <= 8; };
   const passedT = (date: string, time?: string) => { const n = new Date(); return date === today && !!time && +time.slice(0, 2) * 60 + +time.slice(3) < n.getHours() * 60 + n.getMinutes(); };
   const pendAll = inCat.filter((x) => x.status !== 'done');
   const doneAll = inCat.filter((x) => x.status === 'done');
@@ -991,9 +994,10 @@ export default function Planner() {
     const dl = x.due ? (x.due === today ? 'Today' : x.due === addDays(today, 1) ? 'Tomorrow' : dueText(x.due)) : '';
     const when = [od ? (x.due < today ? 'Due ' + dueText(x.due) : 'Overdue') : dl, x.time ? time12(x.time) : ''].filter(Boolean).join(' at ');
     const isOpen = openId === 't' + x.id;
-    const chipW = when ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={od ? '#ffb3c0' : '#d4c8ff'} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: od ? '#ffb3c0' : '#d4c8ff', fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
+    const near = !od && !dn && !!x.due && soonY(x.due, x.time); const wc = od ? '#ffb3c0' : near ? '#ffd24a' : '#d4c8ff';
+    const chipW = when ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : near ? 'rgba(255,210,74,.2)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={wc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: wc, fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
     const rows: any[] = [];
-    if (when) rows.push(infoRow('w', 'When', when, od ? '#ffb3c0' : undefined));
+    if (when) rows.push(infoRow('w', 'When', when, od ? '#ffb3c0' : near ? '#ffd24a' : undefined));
     if (rp) rows.push(infoRow('r', 'Repeat', rp, '#8fe9e2'));
     if (isP(x.prio)) rows.push(infoRow('p', 'Priority', 'Yes', PC));
     if (d.cats.length > 1) rows.push(infoRow('c', 'In', x.cat || 'Tasks'));
@@ -1002,13 +1006,13 @@ export default function Planner() {
     if (st.length) rows.push(<View key="s" style={{ paddingVertical: 6 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700' }}>Steps</Text><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{sdn + ' of ' + st.length}</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 6 }}><View style={{ width: Math.round((sdn / st.length) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#b794ff' }} /></View></View>);
     if (!rows.length) rows.push(<Text key="e" style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingVertical: 6 }}>Nothing else set for this task.</Text>);
     const body = (
-      <View style={{ paddingVertical: 14, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.22)' }}>
+      <View style={{ paddingVertical: 12, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.22)' }}>
         <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
           <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
             <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 15, fontWeight: '800', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 11 }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={0} /> : null}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 9 }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={0} /> : null}</View>
           </Pressable>
           <Pressable onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
         </View>
@@ -1116,9 +1120,9 @@ export default function Planner() {
                     <Text style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700' }}>{late.length + (late.length === 1 ? ' task is' : ' tasks are') + ' late'}</Text>
                     <Pressable onPress={pullLate}><View style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 99, backgroundColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>Move to today</Text></View></Pressable>
                   </View>
-                  <View style={{ marginTop: 10, gap: 8 }}>
-                    {late.slice(0, 3).map((x) => (
-                      <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.1)' }}>
+                  <View style={{ marginTop: 6 }}>
+                    {late.slice(0, 3).map((x, k) => (
+                      <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.12)' }}>
                         <Check on={false} warn onPress={() => toggleTk(x)} />
                         <Pressable onPress={() => setEdit(editOf(x))} accessibilityLabel={'Open ' + x.name} style={{ flex: 1 }}>
                           <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{x.name}</Text>
@@ -1209,18 +1213,37 @@ export default function Planner() {
                 <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }}>{total ? doneAll.length + ' of ' + total + ' done' : 'No tasks yet'}</Text>
                 <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)' }}><LinearGradient colors={['#8fe9e2', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3, width: pct + '%' }} /></View>
               </View>
-              {groups.map((g) => (
-                <View key={g.k}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 7, marginLeft: 4 }}>
-                    <Text style={{ color: g.c, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>{g.t}</Text>
-                    <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{g.l.length}</Text></View>
+              {groups.map((g) => {
+                // Late and Today stay open. The rest fold into one line, so the page stays short. A short list is left open. The choice is remembered.
+                const open = g.k in gs ? gs[g.k] : (g.k === 'late' || g.k === 'today' || pendAll.length <= 5);
+                const peek = g.l.map((x) => x.name).join(' · ');
+                return (
+                  <View key={g.k} style={{ marginTop: 14 }}>
+                    <Pressable onPress={() => setGs({ ...gs, [g.k]: !open })} accessibilityLabel={(open ? 'Fold ' : 'Open ') + g.t.toLowerCase()} style={{ marginBottom: open ? 8 : 0 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: open ? 4 : 11, paddingHorizontal: open ? 4 : 14, borderRadius: 18, backgroundColor: open ? 'transparent' : 'rgba(255,255,255,.07)', borderWidth: open ? 0 : 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                        <Text style={{ color: g.c, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>{g.t}</Text>
+                        <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{g.l.length}</Text></View>
+                        <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.5)', fontSize: 12, marginLeft: 2 }}>{open ? '' : peek}</Text>
+                        <Chevron open={open} size={20} />
+                      </View>
+                    </Pressable>
+                    <Expand open={open}><View style={{ gap: 8, paddingBottom: 1 }}>{g.l.map((x, k) => tkRow(x, k, true))}</View></Expand>
                   </View>
-                  <View style={{ gap: 8 }}>{g.l.map((x, k) => tkRow(x, k, true))}</View>
-                </View>
-              ))}
+                );
+              })}
               {ok && pendAll.length === 0 && <View style={{ marginTop: 16 }}><Empty t="All caught up. Nothing waiting." c="#b794ff" /></View>}
-              <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks"><Glass radius={20} style={{ marginTop: 18, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{'Done · ' + doneAll.length}</Text>{showDone && doneAll.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !(x.status === 'done' && (cat < 0 || (x.cat || 'Tasks') === curCat))) }), { title: 'Clear done tasks?', message: 'All done tasks in this view are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 14 }}>Clear</Text></Pressable> : null}<Chevron open={showDone} /></Glass></Pressable>
-              {showDone && doneAll.length ? <View style={{ marginTop: 8, gap: 8 }}>{doneAll.map((x, k) => tkRow(x, k, false))}</View> : null}
+              <View style={{ marginTop: 14 }}>
+                <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks" style={{ marginBottom: showDone && doneAll.length ? 8 : 0 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                    <Text style={{ color: '#7ee8b0', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>DONE</Text>
+                    <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{doneAll.length}</Text></View>
+                    <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.5)', fontSize: 12, marginLeft: 2 }}>{showDone ? '' : doneAll.length ? doneAll.map((x) => x.name).join(' · ') : 'Nothing finished yet'}</Text>
+                    {showDone && doneAll.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !(x.status === 'done' && (cat < 0 || (x.cat || 'Tasks') === curCat))) }), { title: 'Clear done tasks?', message: 'All done tasks in this view are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 6 }}>Clear</Text></Pressable> : null}
+                    <Chevron open={showDone} size={20} />
+                  </View>
+                </Pressable>
+                <Expand open={showDone && doneAll.length > 0}><View style={{ gap: 8, paddingBottom: 1 }}>{doneAll.map((x, k) => tkRow(x, k, false))}</View></Expand>
+              </View>
               {cat > 0 && <Pressable onPress={() => confirmDelete('this list', () => { const n = curCat; setD({ ...d, cats: d.cats.filter((c) => c !== n), tasks: d.tasks.filter((x) => (x.cat || 'Tasks') !== n) }); setCat(-1); say('Category deleted'); }, { title: 'Delete this list?', message: 'All tasks in it are deleted too. This cannot be undone.' })} style={{ alignSelf: 'center', marginTop: 12 }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '700' }}>Delete this category</Text></Pressable>}
             </View>
           ) : (
@@ -1306,19 +1329,6 @@ export default function Planner() {
                 }) : null}
                 {myMore.length ? <Pressable onPress={() => setHolMore(!holMore)} accessibilityLabel={holMore ? 'Show fewer holidays' : 'Show more holidays'} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{holMore ? 'Show less' : 'See more'}</Text><Chevron open={holMore} size={24} /></Pressable> : null}
               </Glass>
-              <Glass radius={22} style={{ padding: 14, marginTop: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Coming up</Text><Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11.5 }}>next 30 days</Text></View>
-                {calSoon.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingTop: 6 }}>Nothing coming up in the next 30 days.</Text> : null}
-                {calSoon.map((x, k) => (
-                  <Pressable key={x.date + x.name} onPress={() => { setCalM(x.date.slice(0, 7)); setCalSel(x.date); }} accessibilityLabel={'Open ' + x.name}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
-                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x.c }} />
-                      <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{x.name}</Text>
-                      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12, fontWeight: '600' }}>{dueText(x.date) + ' · ' + diffTxt(dayDiff(x.date))}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </Glass>
 
               <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginTop: 14, padding: 16, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -1357,6 +1367,39 @@ export default function Planner() {
                     <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add event on this day</Text>
                   </LinearGradient>
                 </Pressable>
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.16)', marginTop: 16, marginBottom: 14 }} />
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 2 }}>
+                  <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Coming up</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '600' }}>Next 30 days</Text>
+                </View>
+                {calSoon.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingTop: 8 }}>Nothing coming up in the next 30 days.</Text> : null}
+                {calSoon.slice(0, 5).map((x, k, arr) => {
+                  const on = x.date === calSel; const nd = dayDiff(x.date); const pd = parseD(x.date); const first = k === 0; const last = k === arr.length - 1;
+                  return (
+                    <Pressable key={x.date + x.name} onPress={() => { setCalM(x.date.slice(0, 7)); setCalSel(x.date); }} accessibilityLabel={'Open ' + x.name}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60 }}>
+                        <View style={{ width: 40, alignItems: 'center' }}>
+                          <Text style={{ color: on ? W : 'rgba(255,255,255,.92)', fontSize: 20, fontWeight: '900' }}>{pd.getDate()}</Text>
+                          <Text style={{ color: x.c, fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>{MON[pd.getMonth()]}</Text>
+                        </View>
+                        <View style={{ width: 28, alignSelf: 'stretch', alignItems: 'center' }}>
+                          <View style={{ position: 'absolute', width: 2, left: 13, top: first ? '50%' : 0, bottom: last ? '50%' : 0, backgroundColor: 'rgba(255,255,255,.14)' }} />
+                          <View style={{ position: 'absolute', top: '50%', marginTop: on ? -8 : -6, width: on ? 16 : 12, height: on ? 16 : 12, borderRadius: 8, backgroundColor: on ? x.c : 'rgba(20,24,70,1)', borderWidth: 2.5, borderColor: x.c, shadowColor: x.c, shadowOpacity: on ? 0.9 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0, paddingVertical: 10 }}>
+                          <Text numberOfLines={1} style={{ color: on ? '#d8ceff' : W, fontSize: 15, fontWeight: '800' }}>{x.name}</Text>
+                          <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 1 }}>{DAYN[pd.getDay()]}</Text>
+                        </View>
+                        {nd === 0 ? (
+                          <LinearGradient colors={['#5ee7df', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99 }}><Text style={{ color: '#06222a', fontSize: 11.5, fontWeight: '900' }}>Today</Text></LinearGradient>
+                        ) : (
+                          <View style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, fontWeight: '800' }}>{diffTxt(nd)}</Text></View>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+                {calSoon.length > 5 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 6 }}>{'+ ' + (calSoon.length - 5) + ' more in the next 30 days'}</Text> : null}
               </LinearGradient>
 
             </View>
