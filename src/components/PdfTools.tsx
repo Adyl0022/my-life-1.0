@@ -21,18 +21,18 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 type Out = PdfOut & { before?: number };
 type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
-  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#4f7bff', c2: '#2c3fd0', group: 'ORGANIZE' },
-  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#9b6bff', c2: '#5b32d6', group: 'ORGANIZE' },
-  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#ff6b8b', c2: '#d1305c', group: 'ORGANIZE' },
-  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#19c6c0', c2: '#0b7f9c', group: 'ORGANIZE' },
-  { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#26d39a', c2: '#0d8a63', group: 'OPTIMIZE' },
-  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#ffb020', c2: '#e0701a', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#ff8a3d', c2: '#d4471f', group: 'CONVERT' },
-  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#5aa0ff', c2: '#2a5bd7', group: 'EDIT' },
-  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#c06bff', c2: '#7a2fd0', group: 'EDIT' },
-  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#2dd4e0', c2: '#1a8fb8', group: 'EDIT' },
-  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#3bd67a', c2: '#1a8a4e', group: 'EDIT' },
-  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#ffc94a', c2: '#d98a14', group: 'EDIT' },
+  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#3f63f0', c2: '#1b2a8c', group: 'ORGANIZE' },
+  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#8556ff', c2: '#3f1fa3', group: 'ORGANIZE' },
+  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#ee4a74', c2: '#8f1c48', group: 'ORGANIZE' },
+  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#10b0bd', c2: '#0a5a6e', group: 'ORGANIZE' },
+  { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
+  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
+  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#fa6f1a', c2: '#9e3a08', group: 'CONVERT' },
+  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#3aa0f5', c2: '#1b60b0', group: 'EDIT' },
+  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#bb55ff', c2: '#6c20b4', group: 'EDIT' },
+  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#18b8cf', c2: '#0b6f8c', group: 'EDIT' },
+  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#3fbd56', c2: '#1f6e34', group: 'EDIT' },
+  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#fdc928', c2: '#b27f00', group: 'EDIT' },
 ];
 const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT'];
 const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -99,7 +99,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs works in the Android app.' : m === 'latin' ? 'The watermark can only use letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'latin' ? 'The watermark can only use letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const choose = async (multi: boolean): Promise<PdfPick[]> => {
@@ -123,16 +123,16 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   if (!tool) {
     body = (
       <>
-        {web ? <Note warn t="PDF tools work in the Android app." /> : null}
+        {web ? <Note t="PDF tools are not available on this device." /> : null}
         {GROUPS.map((g) => (
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
               {TOOLS.filter((t) => t.group === g).map((t) => (
                 <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                  <View style={{ height: 122, borderRadius: 24, borderWidth: 1, borderColor: t.c + '77', overflow: 'hidden', padding: 13, justifyContent: 'space-between' }}>
-                    <LinearGradient colors={[t.c + 'aa', t.c2 + '55']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(14,26,60,.4)' }} />
+                  <View style={{ height: 122, borderRadius: 24, borderWidth: 1.2, borderColor: t.c + 'cc', overflow: 'hidden', padding: 13, justifyContent: 'space-between' }}>
+                    <LinearGradient colors={[t.c + 'e6', t.c2 + 'f2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,14,40,.18)' }} />
                     <LinearGradient colors={['rgba(255,255,255,.12)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 56 }} />
                     <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.16 }}><PdfIcon k={t.icon} size={96} /></View>
                     <View style={{ width: 46, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.5)', backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><PdfIcon k={t.icon} size={30} /></View>

@@ -169,7 +169,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         <Shell title="Translate a paper" sub="Done on this phone" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
           <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } }} max={1} />
-          {!xlOk ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>Translating works in the Android app.</Text> : one ? (
+          {!xlOk ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>Translating is not available on this device.</Text> : one ? (
             words(one) ? (
               <>
                 {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set]) => (
