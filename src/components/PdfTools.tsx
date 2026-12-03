@@ -5,6 +5,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { LineIcon } from './LineIcon';
+import { PdfIcon } from './PdfIcons';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { EqPills } from './TabSlide';
@@ -18,20 +19,20 @@ import * as Haptics from '../lib/haptics';
 const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 type Out = PdfOut & { before?: number };
-type Tool = { k: string; name: string; sub: string; icon: string; c: string; group: string };
+type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
-  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'swap', c: '#8ea8ff', group: 'ORGANIZE' },
-  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'permit', c: '#b794ff', group: 'ORGANIZE' },
-  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'tool', c: '#ff9aa9', group: 'ORGANIZE' },
-  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'repeat', c: '#5ee7df', group: 'ORGANIZE' },
-  { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'cloud', c: '#7df0c6', group: 'OPTIMIZE' },
-  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'photo', c: '#ffd24a', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'wand', c: '#ffb454', group: 'CONVERT' },
-  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'chart', c: '#8ea8ff', group: 'EDIT' },
-  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'spark', c: '#b794ff', group: 'EDIT' },
-  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'scan', c: '#5ee7df', group: 'EDIT' },
-  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'check', c: '#7df0c6', group: 'EDIT' },
-  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'search', c: '#ffd593', group: 'EDIT' },
+  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#4f7bff', c2: '#2c3fd0', group: 'ORGANIZE' },
+  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#9b6bff', c2: '#5b32d6', group: 'ORGANIZE' },
+  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#ff6b8b', c2: '#d1305c', group: 'ORGANIZE' },
+  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#19c6c0', c2: '#0b7f9c', group: 'ORGANIZE' },
+  { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#26d39a', c2: '#0d8a63', group: 'OPTIMIZE' },
+  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#ffb020', c2: '#e0701a', group: 'CONVERT' },
+  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#ff8a3d', c2: '#d4471f', group: 'CONVERT' },
+  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#5aa0ff', c2: '#2a5bd7', group: 'EDIT' },
+  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#c06bff', c2: '#7a2fd0', group: 'EDIT' },
+  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#2dd4e0', c2: '#1a8fb8', group: 'EDIT' },
+  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#3bd67a', c2: '#1a8a4e', group: 'EDIT' },
+  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#ffc94a', c2: '#d98a14', group: 'EDIT' },
 ];
 const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT'];
 const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -129,10 +130,12 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
               {TOOLS.filter((t) => t.group === g).map((t) => (
                 <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                  <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
-                    <LinearGradient colors={[t.c + '44', t.c + '10', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                    <View style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={t.icon as any} c="#fff" size={21} /></View>
-                    <View><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
+                  <View style={{ height: 122, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,.28)', overflow: 'hidden', padding: 13, justifyContent: 'space-between' }}>
+                    <LinearGradient colors={[t.c, t.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                    <LinearGradient colors={['rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 56 }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.16 }}><PdfIcon k={t.icon} size={96} /></View>
+                    <View style={{ width: 46, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.5)', backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><PdfIcon k={t.icon} size={30} /></View>
+                    <View><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.85)', fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
                   </View>
                 </Pressable>
               ))}

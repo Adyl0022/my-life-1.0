@@ -1,0 +1,25 @@
+import React from 'react';
+import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
+
+/** Drawn icons for the PDF tools. Each one shows what the tool does to a page. */
+const S = '#fff';
+const page = (x: number, y: number, w: number, h: number, o = 1) => <Rect x={x} y={y} width={w} height={h} rx={2.5} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.8} opacity={o} />;
+const lines = (x: number, y: number, w: number, n = 3) => Array.from({ length: n }, (_, i) => <Line key={i} x1={x} y1={y + i * 4} x2={x + (i === n - 1 ? w * 0.6 : w)} y2={y + i * 4} stroke={S} strokeWidth={1.6} strokeLinecap="round" opacity={0.85} />);
+const arrow = (x1: number, y1: number, x2: number, y2: number, h: [number, number, number, number]) => (<G stroke={S} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none"><Line x1={x1} y1={y1} x2={x2} y2={y2} /><Path d={`M${h[0]} ${h[1]} L${x2} ${y2} L${h[2]} ${h[3]}`} /></G>);
+
+export function PdfIcon({ k, size = 30 }: { k: string; size?: number }) {
+  let g: React.ReactNode = null;
+  if (k === 'merge') g = (<>{page(3, 4, 12, 15)}{page(3, 13, 12, 15)}{arrow(17, 16, 22, 16, [19.5, 13.5, 19.5, 18.5])}{page(22, 6, 8, 20)}{lines(24, 11, 4, 3)}</>);
+  else if (k === 'extract') g = (<>{page(4, 4, 16, 22)}{lines(7, 10, 10, 4)}{arrow(18, 20, 28, 9, [28, 14, 23, 9])}</>);
+  else if (k === 'remove') g = (<>{page(5, 4, 17, 23)}{lines(8, 10, 11, 3)}<Circle cx={23} cy={22} r={7} fill="#ff4d6d" stroke={S} strokeWidth={1.8} /><Line x1={19.5} y1={22} x2={26.5} y2={22} stroke={S} strokeWidth={2.2} strokeLinecap="round" /></>);
+  else if (k === 'rotate') g = (<>{page(9, 9, 14, 14)}{lines(12, 14, 8, 2)}<Path d="M26.5 11 A11.5 11.5 0 1 0 27.5 19" fill="none" stroke={S} strokeWidth={2} strokeLinecap="round" /><Path d="M27 5.5 L26.5 11 L21 10" fill="none" stroke={S} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></>);
+  else if (k === 'compress') g = (<>{page(7, 12, 18, 8)}{arrow(16, 2, 16, 10, [12.5, 6.5, 19.5, 6.5])}{arrow(16, 30, 16, 22, [12.5, 25.5, 19.5, 25.5])}</>);
+  else if (k === 'pics') g = (<><Rect x={3} y={6} width={26} height={20} rx={3.5} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.8} /><Circle cx={11} cy={13} r={2.6} fill="#ffe27a" /><Path d="M4 23 L12 16 L18 21 L22 17 L28 23" fill="none" stroke={S} strokeWidth={1.9} strokeLinejoin="round" strokeLinecap="round" /></>);
+  else if (k === 'words') g = (<>{page(5, 3, 17, 24)}<Path d="M9 9 H18 M13.5 9 V19" stroke={S} strokeWidth={2.2} strokeLinecap="round" fill="none" />{lines(9, 22, 9, 1)}<Path d="M25 14 L26.2 17.3 L29.5 18.5 L26.2 19.7 L25 23 L23.8 19.7 L20.5 18.5 L23.8 17.3 Z" fill="#ffe27a" stroke="#ffe27a" strokeWidth={0.8} strokeLinejoin="round" /></>);
+  else if (k === 'numbers') g = (<>{page(5, 3, 18, 25)}{lines(9, 8, 10, 3)}<Circle cx={23} cy={23} r={7} fill="#2f6bff" stroke={S} strokeWidth={1.8} /><Path d="M21.2 21.2 L23.4 19.8 V26" fill="none" stroke={S} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></>);
+  else if (k === 'mark') g = (<>{page(5, 3, 20, 26)}<Path d="M15 8 C15 8 9 15 9 19 A6 6 0 0 0 21 19 C21 15 15 8 15 8 Z" fill="rgba(255,255,255,.85)" stroke={S} strokeWidth={1.4} strokeLinejoin="round" /></>);
+  else if (k === 'crop') g = (<><Path d="M9 3 V23 H29" fill="none" stroke={S} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /><Path d="M3 9 H23 V29" fill="none" stroke={S} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /><Rect x={12} y={12} width={8} height={8} rx={1.5} fill="rgba(255,255,255,.3)" /></>);
+  else if (k === 'sign') g = (<>{page(4, 4, 20, 24)}{lines(8, 9, 12, 2)}<Path d="M8 22 C10 15 12 15 13 20 S16 24 20 17" fill="none" stroke="#ffe27a" strokeWidth={2} strokeLinecap="round" /><Path d="M21 25 L28 13 L31 15 L24 27 L20.5 28 Z" fill={S} stroke={S} strokeWidth={0.8} strokeLinejoin="round" /></>);
+  else if (k === 'info') g = (<><Circle cx={16} cy={16} r={12} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.9} /><Circle cx={16} cy={10.5} r={1.7} fill={S} /><Line x1={16} y1={14.5} x2={16} y2={23} stroke={S} strokeWidth={2.4} strokeLinecap="round" /></>);
+  return <Svg width={size} height={size} viewBox="0 0 32 32">{g}</Svg>;
+}
