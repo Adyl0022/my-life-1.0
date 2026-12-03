@@ -17,7 +17,7 @@ export function ModulesCard() {
   const [msg, setMsg] = useState('');
   const by = (k: string) => ALL_MODS.find((m) => m.k === k)!;
   // Rows in Dashboard order: the Habit & Health banner is first or last.
-  const keys = mo.habitTop ? ['habit', ...mo.order] : [...mo.order, 'habit'];
+  const keys = mo.habitTop ? ['habit', 'documents', ...mo.order] : [...mo.order, 'habit', 'documents'];
   const Arrow = ({ up, off, onPress }: { up: boolean; off: boolean; onPress: () => void }) => (
     <Pressable onPress={off ? undefined : onPress} hitSlop={6} style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center', opacity: off ? 0.28 : 1 }}>
       <Text style={{ color: '#fff', fontSize: 11 }}>{up ? '▲' : '▼'}</Text>
@@ -28,16 +28,16 @@ export function ModulesCard() {
       <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Modules</Text>
       <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, marginTop: 5, lineHeight: 17 }}>Turn off what you do not use. The Dashboard fits 7 modules, and Family Planner is also inside Daily Planner. Use the arrows to set the order on your Dashboard. Your data stays saved and comes back when you turn a module on again.</Text>
       {keys.map((k, i) => {
-        const m = by(k); const on = h.on(m.k); const isHabit = k === 'habit';
+        const m = by(k); const on = h.on(m.k); const isHabit = k === 'habit'; const isDoc = k === 'documents';
         const idx = mo.order.indexOf(k as any);
         return (
           <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)', marginTop: i === 0 ? 8 : 0 }}>
             <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: m.c, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.5 }}><ChipIcon k={KEY[m.k]} /></View>
             <View style={{ flex: 1, opacity: on ? 1 : 0.55 }}>
               <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>{m.name}</Text>
-              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5 }}>{isHabit ? 'Banner at the top or bottom of your Dashboard' : m.sub}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5 }}>{isHabit ? 'Banner at the top or bottom of your Dashboard' : isDoc ? 'Sits next to Habit & Health' : m.sub}</Text>
             </View>
-            {isHabit
+            {isDoc ? null : isHabit
               ? <><Arrow up off={mo.habitTop} onPress={() => mo.setHabitTop(true)} /><Arrow up={false} off={!mo.habitTop} onPress={() => mo.setHabitTop(false)} /></>
               : <><Arrow up off={idx === 0} onPress={() => mo.move(k as any, -1)} /><Arrow up={false} off={idx === mo.order.length - 1} onPress={() => mo.move(k as any, 1)} /></>}
             <Pressable onPress={() => { const r = h.toggle(m.k); setMsg(r === true ? '' : r === 'last' ? 'At least one module has to stay on.' : 'The Dashboard is full. Turn one off first.'); }} hitSlop={6}>

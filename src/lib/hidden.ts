@@ -50,7 +50,7 @@ export function useHidden(): { off: string[]; on: (k: Mod) => boolean; toggle: (
 
 // Order of the four small Dashboard cards, and whether the wide Habit & Health banner sits above or below them.
 export type ModOrder = { order: Mod[]; habitTop: boolean };
-export const ORDER_DEFAULT: ModOrder = { order: ['planner', 'islamic', 'finance', 'record', 'documents', 'family'], habitTop: false };
+export const ORDER_DEFAULT: ModOrder = { order: ['planner', 'islamic', 'finance', 'record', 'family'], habitTop: false };
 const cleanOrder = (o: any): ModOrder => {
   const base = ORDER_DEFAULT.order; const got: Mod[] = Array.isArray(o && o.order) ? o.order.filter((x: any) => base.indexOf(x) >= 0) : [];
   const seen = got.filter((x, i) => got.indexOf(x) === i);
