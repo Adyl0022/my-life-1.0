@@ -7,6 +7,7 @@ import { Glass } from './Glass';
 import { openPaywall, Shine } from './Paywall';
 import { usePro } from '../lib/pro';
 import { PER, usePrice, useSubscribed } from '../lib/purchase';
+import { useLicenseLite } from '../lib/license';
 
 const G = ['#34d399', '#5ee7df'] as [string, string];
 const GP = ['#7c9cff', '#b794ff'] as [string, string];
@@ -25,7 +26,9 @@ const Tick = () => (
 
 // "Account type" card for Settings > About. Plain account without a subscription, Pro with one.
 export function AccountType() {
-  const pro = usePro(); const paid = useSubscribed(); const price = usePrice();
+  const pro = usePro(); const paid = useSubscribed(); const price = usePrice(); const lic = useLicenseLite();
+  // A lifetime licence (no end date, not a Google Play subscription) shows as Premium with a LIFETIME badge.
+  const life = !paid && lic.status === 'active' && lic.expires === null;
   if (!pro) {
     return (
       <Glass style={{ padding: 16 }}>
@@ -56,9 +59,9 @@ export function AccountType() {
           <LinearGradient colors={G} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Crown /></LinearGradient>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 }}>ACCOUNT TYPE</Text>
-            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 2 }}>Pro</Text>
+            <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 2 }}>{life ? 'Premium' : 'Pro'}</Text>
           </View>
-          <LinearGradient colors={GOLD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999 }}><Text style={{ color: '#4a2e00', fontSize: 11, fontWeight: '900', letterSpacing: 1.6 }}>PRO</Text></LinearGradient>
+          <LinearGradient colors={GOLD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999 }}><Text style={{ color: '#4a2e00', fontSize: 11, fontWeight: '900', letterSpacing: 1.6 }}>{life ? 'LIFETIME' : 'PRO'}</Text></LinearGradient>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}><Tick /><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, flex: 1, lineHeight: 18 }}>{paid ? 'Thank you for subscribing. Every feature is unlocked.' : 'Every feature is unlocked on this account.'}</Text></View>
         {paid ? <Pressable onPress={() => Linking.openURL(SUBS_URL)} accessibilityRole="link" style={{ marginTop: 12, paddingVertical: 10, borderRadius: 999, alignItems: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Manage subscription in Google Play</Text></Pressable> : null}
