@@ -23,3 +23,14 @@ export function PdfIcon({ k, size = 30 }: { k: string; size?: number }) {
   else if (k === 'info') g = (<><Circle cx={16} cy={16} r={12} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.9} /><Circle cx={16} cy={10.5} r={1.7} fill={S} /><Line x1={16} y1={14.5} x2={16} y2={23} stroke={S} strokeWidth={2.4} strokeLinecap="round" /></>);
   return <Svg width={size} height={size} viewBox="0 0 32 32">{g}</Svg>;
 }
+
+/** The usual warning sign: a rounded amber triangle with an exclamation mark. */
+export function WarnIcon({ size = 20 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.2 L22 20.2 Q22.6 21.4 21.2 21.4 H2.8 Q1.4 21.4 2 20.2 Z" fill="#ffb84d" stroke="#ffb84d" strokeWidth={1.6} strokeLinejoin="round" />
+      <Line x1={12} y1={9.2} x2={12} y2={14.6} stroke="#3a2200" strokeWidth={2.2} strokeLinecap="round" />
+      <Circle cx={12} cy={17.6} r={1.25} fill="#3a2200" />
+    </Svg>
+  );
+}
