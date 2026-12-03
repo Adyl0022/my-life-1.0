@@ -5,6 +5,7 @@ import { useStored } from './store';
 export type Mod = 'planner' | 'islamic' | 'finance' | 'record' | 'habit' | 'family' | 'documents';
 /** The Dashboard fits this many modules at most. */
 export const MAX_DASH = 6;
+export const MIN_DASH = 2;
 export const ALL_MODS: { k: Mod; name: string; sub: string; ic: string; c: string }[] = [
   { k: 'planner', name: 'Daily Planner', sub: 'Events, tasks and notes', ic: 'calendar', c: 'rgba(124,156,255,.4)' },
   { k: 'islamic', name: 'Islamic Hub', sub: 'Prayer times, Quran, Zikir', ic: 'mosque', c: 'rgba(52,211,153,.4)' },
@@ -24,7 +25,7 @@ export const modOnName = (n: string) => { const k = n.toLowerCase(); if (k === '
 
 /** Reads the saved choice and keeps the screen up to date. Returns the off list, a helper and a switch function.
  *  Family Planner is the one module that starts off on the Dashboard (it is always reachable from Daily Planner).
- *  toggle() returns true when it worked, 'last' when at least one module has to stay on, 'full' when the Dashboard already has MAX_DASH modules. */
+ *  toggle() returns true when it worked, 'last' when at least two modules have to stay on, 'full' when the Dashboard already has MAX_DASH modules. */
 export function useHidden(): { off: string[]; on: (k: Mod) => boolean; toggle: (k: Mod) => true | 'last' | 'full'; ready: boolean } {
   const [h, setH, ok] = useStored<string[]>('ml_hidden', []);
   const [fd, setFd, ok2] = useStored<boolean>('ml_famdash', false);
@@ -35,7 +36,7 @@ export function useHidden(): { off: string[]; on: (k: Mod) => boolean; toggle: (
   const count = ALL_MODS.length - off.length;
   const toggle = (k: Mod): true | 'last' | 'full' => {
     if (on(k)) {
-      if (count <= 1) return 'last'; // the Dashboard is never empty
+      if (count <= MIN_DASH) return 'last'; // the Dashboard always keeps at least two modules
       if (k === 'family') setFd(false); else setH([...base, k]);
       // Without Daily Planner there would be no way into Family Planner, so it moves onto the Dashboard.
       if (k === 'planner' && !fd) setFd(true);

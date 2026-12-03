@@ -26,7 +26,7 @@ export function ModulesCard() {
   return (
     <Glass style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
       <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Modules</Text>
-      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, marginTop: 5, lineHeight: 17 }}>Turn off what you do not use. The Dashboard fits up to 6 modules, and Family Planner is also inside Daily Planner. Use the arrows to set the order on your Dashboard. Your data stays saved and comes back when you turn a module on again.</Text>
+      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, marginTop: 5, lineHeight: 17 }}>Turn off what you do not use. The Dashboard fits 2 to 6 modules, and Family Planner is also inside Daily Planner. Use the arrows to set the order on your Dashboard. Your data stays saved and comes back when you turn a module on again.</Text>
       {keys.map((k, i) => {
         const m = by(k); const on = h.on(m.k); const isHabit = k === 'habit'; const isDoc = k === 'documents';
         const idx = mo.order.indexOf(k as any);
@@ -40,7 +40,7 @@ export function ModulesCard() {
             {isDoc ? null : isHabit
               ? <><Arrow up off={mo.habitTop} onPress={() => mo.setHabitTop(true)} /><Arrow up={false} off={!mo.habitTop} onPress={() => mo.setHabitTop(false)} /></>
               : <><Arrow up off={idx === 0} onPress={() => mo.move(k as any, -1)} /><Arrow up={false} off={idx === mo.order.length - 1} onPress={() => mo.move(k as any, 1)} /></>}
-            <Pressable onPress={() => { const r = h.toggle(m.k); setMsg(r === true ? '' : r === 'last' ? 'At least one module has to stay on.' : 'The Dashboard is full. Turn one off first.'); }} hitSlop={6}>
+            <Pressable onPress={() => { const r = h.toggle(m.k); setMsg(r === true ? '' : r === 'last' ? 'Keep at least 2 modules on.' : 'The Dashboard is full. Turn one off first.'); }} hitSlop={6}>
               <Toggle on={on} colors={G} />
             </Pressable>
           </View>
