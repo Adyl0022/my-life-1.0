@@ -57,3 +57,88 @@ export function suggestFrom(text: string, cats: Cat[]): Suggest | null {
   const title = nm ? (g ? typeOf(type).label + ' · ' + nm : nm) : '';
   return { catKey, sure: !!(g && g.sure && r && r.sure), why: g ? 'Looks like ' + (cat ? cat.name : typeOf(type).label) + (g.sure ? '' : ', but this is only a guess') : '', title, number: (r && r.number) || '', dates, expiry };
 }
+
+// ---------------------------------------------------------------------------------------------
+// AI Studio, part 2. Still plain rules on the phone: searching the saved words, key details,
+// asking a paper a question (it finds and quotes the matching lines), comparing two papers and
+// finding a table. None of it is a chat AI, and the screens say so.
+// ---------------------------------------------------------------------------------------------
+const STOP = new Set(('the and for are was were with that this from have has had you your what when where which who whom how why does did can could will would shall should about into onto than then them they their there here been being its not but any all our out per via of in on at to is it be as by or an a ' +
+  'yang dan untuk dengan ini itu dari ada adalah apa bila mana siapa macam mana berapa kah tak tidak pada akan atau juga satu saya aku kita kami awak anda dalam oleh kepada tentang').split(' '));
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+const terms = (q: string) => Array.from(new Set(norm(q).replace(/[^a-z0-9À-ɏ ]/g, ' ').split(' ').filter((w) => w.length >= 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w))));
+
+/** A short piece of the text around the first match, or '' when the words are not there. */
+export function snippetFor(text: string, q: string): string {
+  const t = norm(q); if (!t || !text) return '';
+  const low = text.toLowerCase(); let i = low.indexOf(t);
+  if (i < 0) { const ts = terms(q); for (const w of ts) { i = low.indexOf(w); if (i >= 0) break; } }
+  if (i < 0) return '';
+  const a = Math.max(0, i - 36), b = Math.min(text.length, i + t.length + 56);
+  return (a > 0 ? '…' : '') + text.slice(a, b).replace(/\s+/g, ' ').trim() + (b < text.length ? '…' : '');
+}
+
+export type Passage = { text: string; hits: number };
+/** Finds the lines of a paper that best match a question. It only quotes what is written, and returns nothing when the words are not there. */
+export function askText(text: string, q: string): Passage[] {
+  const ts = terms(q); if (!ts.length || !text.trim()) return [];
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean); const out: Passage[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const win = lines[i] + (lines[i + 1] && lines[i].length < 40 ? ' ' + lines[i + 1] : ''); const low = win.toLowerCase();
+    const hits = ts.filter((w) => low.includes(w)).length; if (hits) out.push({ text: win, hits });
+  }
+  const need = ts.length >= 3 ? 2 : 1;
+  return out.filter((p) => p.hits >= need).sort((a, b) => b.hits - a.hits || a.text.length - b.text.length).filter((p, i, arr) => arr.findIndex((x) => x.text === p.text) === i).slice(0, 3);
+}
+
+export type Detail = { label: string; value: string };
+/** The key details found in a paper by simple rules (dates, amounts, emails, phone numbers). This is not generated writing. */
+export function keyDetails(text: string): Detail[] {
+  const out: Detail[] = []; if (!text.trim()) return out;
+  const seen = new Set<string>();
+  datesIn(text).forEach((d) => { const k = d.date + d.label; if (!seen.has(k)) { seen.add(k); out.push({ label: d.label === 'Date' ? 'Date' : d.label + ' date', value: d.date }); } });
+  const money = text.match(/(?:RM|MYR|USD|SGD|\$)\s?\d[\d,]*(?:\.\d{1,2})?/gi) || []; Array.from(new Set(money.map((x) => x.replace(/\s+/g, ' ')))).slice(0, 6).forEach((m) => out.push({ label: 'Amount', value: m }));
+  const mail = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []; Array.from(new Set(mail)).slice(0, 3).forEach((m) => out.push({ label: 'Email', value: m }));
+  const tel = text.match(/(?:\+?60|0)1\d[-\s]?\d{3,4}[-\s]?\d{4}\b|\b0[3-9][-\s]?\d{3,4}[-\s]?\d{4}\b/g) || []; Array.from(new Set(tel.map((x) => x.trim()))).slice(0, 3).forEach((m) => out.push({ label: 'Phone', value: m }));
+  out.push({ label: 'Words', value: String(text.split(/\s+/).filter(Boolean).length) });
+  return out;
+}
+
+export type Diff = { same: number; onlyA: string[]; onlyB: string[]; pct: number };
+/** Compares the words of two papers line by line. */
+export function diffText(a: string, b: string): Diff {
+  const la = a.split(/\r?\n/).map((l) => l.trim()).filter(Boolean), lb = b.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const sb = new Set(lb.map(norm)), sa = new Set(la.map(norm));
+  const onlyA = la.filter((l) => !sb.has(norm(l))), onlyB = lb.filter((l) => !sa.has(norm(l)));
+  const same = la.length - onlyA.length; const tot = la.length + lb.length - same;
+  return { same, onlyA, onlyB, pct: tot ? Math.round((same / tot) * 100) : 0 };
+}
+
+// ---- Tables ----
+export type Box = { text: string; left: number; top: number; width: number; height: number };
+/** The words on a photo with their place on the page, read on the phone. Returns null when it cannot (web, or the reader is missing). */
+export async function scanBoxes(uri: string): Promise<Box[] | null> {
+  if (Platform.OS === 'web') return null;
+  try {
+    const M: any = await import('@react-native-ml-kit/text-recognition'); const r = await (M.default || M).recognize(uri); const out: Box[] = [];
+    (r.blocks || []).forEach((bl: any) => (bl.lines || []).forEach((ln: any) => (ln.elements && ln.elements.length ? ln.elements : [ln]).forEach((el: any) => { const f = el.frame; if (f && el.text) out.push({ text: String(el.text), left: f.left, top: f.top, width: f.width, height: f.height }); })));
+    return out;
+  } catch (e) { return null; }
+}
+/** Lays the words out in rows and columns by where they sit on the page. It is a best guess, so the person must check it. */
+export function tableFrom(boxes: Box[]): string[][] | null {
+  if (boxes.length < 6) return null;
+  const hs = boxes.map((b) => b.height).sort((a, b) => a - b); const mh = hs[Math.floor(hs.length / 2)] || 10;
+  const sorted = [...boxes].sort((a, b) => a.top + a.height / 2 - (b.top + b.height / 2));
+  const rows: Box[][] = [];
+  sorted.forEach((b) => { const cy = b.top + b.height / 2; const r = rows.find((x) => Math.abs(x.reduce((s, y) => s + y.top + y.height / 2, 0) / x.length - cy) < mh * 0.6); if (r) r.push(b); else rows.push([b]); });
+  const cells = rows.map((r) => { const s = [...r].sort((a, b) => a.left - b.left); const out: { t: string; left: number }[] = [];
+    s.forEach((b, i) => { const prev = s[i - 1]; if (prev && b.left - (prev.left + prev.width) < mh * 1.4) out[out.length - 1].t += ' ' + b.text; else out.push({ t: b.text, left: b.left }); }); return out; });
+  const multi = cells.filter((c) => c.length >= 2); if (multi.length < 2 || multi.length < cells.length * 0.4) return null;
+  const lefts = cells.flat().map((c) => c.left).sort((a, b) => a - b); const anchors: number[] = [];
+  lefts.forEach((l) => { const a = anchors[anchors.length - 1]; if (a == null || l - a > mh * 2.5) anchors.push(l); });
+  if (anchors.length < 2 || anchors.length > 12) return null;
+  const col = (l: number) => { let k = 0, d = 1e9; anchors.forEach((a, i) => { const dd = Math.abs(a - l); if (dd < d) { d = dd; k = i; } }); return k; };
+  return cells.map((r) => { const row = anchors.map(() => ''); r.forEach((c) => { const k = col(c.left); row[k] = row[k] ? row[k] + ' ' + c.t : c.t; }); return row; });
+}
+export const toCsv = (rows: string[][]) => rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c)).join(',')).join('\n');

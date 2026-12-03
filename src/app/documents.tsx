@@ -24,6 +24,7 @@ import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
 import { RenewGuideSheet } from '../components/RenewGuideSheet';
 import { DocScans } from '../components/DocScans';
 import { AiStudio } from '../components/AiStudio';
+import { DocTools } from '../components/DocTools';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
@@ -326,8 +327,8 @@ export default function Documents() {
   const searching = !!q.trim() || filterOn(flt);
   const results = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return docs.filter((d) => passes(d, catKeyOf(d), flt) && (!n || (d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(sorter(flt.sort));
-  }, [docs, q, flt]);
+    return docs.filter((d) => passes(d, catKeyOf(d), flt) && (!n || (d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ') + ' ' + ((otx && otx[String(d.id)]) || '')).toLowerCase().includes(n))).sort(sorter(flt.sort));
+  }, [docs, q, flt, otx]);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
     return docs.filter((d) => catKeyOf(d) === catKey && (!n || (d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
@@ -502,6 +503,7 @@ export default function Documents() {
       <FadeIn key="ai">
         <Intro plain title="AI Studio" text="Scan or upload a paper, check it, then save it" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
         <AiStudio cats={shown} onUse={(r) => { const c = findCat(cats, r.catKey); const dflt = ymd(new Date(Date.now() + 365 * 86400000)); setAuto(''); setF({ ...blank(c), title: r.title, number: r.number, expiry: r.expiry || dflt, noExp: c.exp.mode === 'none' ? true : c.exp.mode === 'req' ? false : !r.expiry, photo: r.photos[0] || '', photos: r.photos.slice(1), ocr: r.text }); }} />
+        <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => setDet(d.id)} />
       </FadeIn>
     ));
   }
