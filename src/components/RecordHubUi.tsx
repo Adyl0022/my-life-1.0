@@ -4,7 +4,7 @@ const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import { Text } from './Txt';
 import { KbScroll } from './KbScroll';
@@ -98,10 +98,11 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
-      <LinearGradient colors={still ? ['#0f1a33', '#14274a', '#0d3347'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      {still ? (<><Blob size={300} color="rgba(124,156,255,.22)" style={{ right: -110, top: -60 }} /><Blob size={320} color="rgba(94,231,223,.12)" style={{ left: -130, bottom: -140 }} /></>) : (<>
+      <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      {still ? (<></>) : (<>
       <Drift dx={-28} dy={26} dur={7000}><Blob size={320} color={tone ? tone.a : "rgba(255,143,171,.38)"} style={{ right: -100, top: -40 }} /></Drift>
       <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift></>)}
+      {still ? <StillArt /> : null}
       {art ? <PageArt /> : null}
       {bg}
       {art ? <Sky shooting={false} /> : null}
@@ -164,6 +165,34 @@ export function ModCard({ e, title, sub, chip, colors, pat, onPress }: { e: stri
 }
 
 // Quiet decoration behind the hub: a faint grid at the top and dots fading up from the bottom.
+// A calm wallpaper that never moves: soft glows, thin rings, a light beam, a quiet wave and still stars.
+const DOTS: [number, number, number, number][] = [[6, 8, 1.6, .5], [18, 4, 1, .35], [31, 11, 1.4, .45], [44, 6, 1, .3], [58, 13, 1.8, .55], [72, 5, 1.2, .4], [86, 10, 1.5, .5], [94, 20, 1, .3], [10, 24, 1.1, .3], [26, 33, 1.7, .45], [40, 27, 1, .3], [66, 31, 1.3, .35], [80, 38, 1.8, .5], [92, 46, 1.1, .3], [5, 48, 1.4, .4], [20, 58, 1, .3], [48, 52, 1.5, .35], [74, 60, 1, .3], [88, 68, 1.6, .45], [12, 74, 1.7, .5], [34, 82, 1, .3], [56, 76, 1.3, .35], [70, 88, 1.8, .5], [90, 92, 1.1, .35], [22, 94, 1.4, .4], [46, 96, 1, .3]];
+function StillArt() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+      <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        <Defs>
+          <RadialGradient id="g1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#6c8cff" stopOpacity="0.5" /><Stop offset="1" stopColor="#6c8cff" stopOpacity="0" /></RadialGradient>
+          <RadialGradient id="g2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#2fd6c8" stopOpacity="0.38" /><Stop offset="1" stopColor="#2fd6c8" stopOpacity="0" /></RadialGradient>
+          <RadialGradient id="g3" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#a47bff" stopOpacity="0.34" /><Stop offset="1" stopColor="#a47bff" stopOpacity="0" /></RadialGradient>
+          <SvgGrad id="bm" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ffffff" stopOpacity="0" /><Stop offset="0.5" stopColor="#bcd0ff" stopOpacity="0.05" /><Stop offset="1" stopColor="#ffffff" stopOpacity="0" /></SvgGrad>
+        </Defs>
+        <Circle cx="92%" cy="6%" r="230" fill="url(#g1)" />
+        <Circle cx="4%" cy="46%" r="210" fill="url(#g3)" />
+        <Circle cx="82%" cy="96%" r="250" fill="url(#g2)" />
+        <Path d="M-40 260 L420 -60 L520 -60 L60 360 Z" fill="url(#bm)" />
+        <G fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2}>
+          <Circle cx="94%" cy="7%" r="96" /><Circle cx="94%" cy="7%" r="140" strokeDasharray="2 8" /><Circle cx="94%" cy="7%" r="190" strokeOpacity={0.07} />
+          <Circle cx="2%" cy="90%" r="110" /><Circle cx="2%" cy="90%" r="160" strokeDasharray="2 8" />
+        </G>
+        <Path d="M0 640 C 90 600, 160 690, 260 650 S 380 610, 400 640" fill="none" stroke="#7df0e6" strokeOpacity={0.18} strokeWidth={1.4} strokeDasharray="1 7" />
+        <Path d="M0 668 C 100 630, 170 716, 270 676 S 380 640, 400 668" fill="none" stroke="#b9a0ff" strokeOpacity={0.14} strokeWidth={1.4} strokeDasharray="1 7" />
+        {DOTS.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3]} />)}
+      </Svg>
+    </View>
+  );
+}
+
 function PageArt() {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
