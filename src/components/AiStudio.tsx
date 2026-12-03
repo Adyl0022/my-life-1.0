@@ -161,6 +161,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
                       {dates.length ? dates.map((d, i) => { const on = (exp || (sug ? sug.expiry : '')) === d.date && exp !== 'none'; return (
                         <Pressable key={d.date + i} onPress={() => { light(); setExp(d.date); }} accessibilityLabel={'Use ' + d.date}><View style={{ ...box, marginTop: 8, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.2)', backgroundColor: on ? 'rgba(142,168,255,.2)' : 'rgba(255,255,255,.06)' }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.date} · {d.label}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 3 }}>Found in: “{d.line}”</Text></View></Pressable>
                       ); }) : <Text style={{ color: dim, fontSize: 12.5 }}>No date found. You can type one on the next screen.</Text>}
+                      {dates.length ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Dates like 03/04/2027 are read as day/month/year. If your paper writes month first, check the date.</Text> : null}
                       {dates.length ? <Pressable onPress={() => { light(); setExp('none'); }} accessibilityLabel="No end date"><View style={{ ...box, marginTop: 8, borderColor: exp === 'none' ? '#8ea8ff' : 'rgba(255,255,255,.2)', backgroundColor: exp === 'none' ? 'rgba(142,168,255,.2)' : 'rgba(255,255,255,.06)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>None of these</Text></View></Pressable> : null}
                     </>
                   )}

@@ -21,11 +21,11 @@ export async function readPages(uris: string[], onPage: (i: number) => void, sto
 }
 
 export type DateHit = { date: string; label: 'Expiry' | 'Issued' | 'Birth' | 'Date'; line: string };
-const MON: Record<string, number> = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, OGOS: 8, SEP: 9, SEPT: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DIS: 12 };
+const MON: Record<string, number> = { ENE: 1, JANV: 1, FEV: 2, FÉV: 2, MRZ: 3, AVR: 4, ABR: 4, JUIN: 6, JUIL: 7, AGO: 8, AGU: 8, AOU: 8, AOÛ: 8, DIC: 12, DEZ: 12, DES: 12, DÉC: 12, JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, OGOS: 8, SEP: 9, SEPT: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DIS: 12 };
 const mk = (y: number, m: number, d: number) => { if (y < 100) y += 2000; const s = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); return validDate(s) ? s : ''; };
 const kindOfDate = (before: string): DateHit['label'] => {
-  if (/EXP|VALID|TAMAT|SEHINGGA|UNTIL|LUPUT|GOOD THRU|THRU|RENEW|DUE/.test(before)) return 'Expiry';
-  if (/ISSUE|DIKELUAR|TARIKH KELUAR|FROM|DARI/.test(before)) return 'Issued';
+  if (/EXPIR|VALID|TAMAT|SEHINGGA|UNTIL|LUPUT|GOOD THRU|THRU|RENEW|DUE|VENC|G[UÜ]LTIG|SCAD|FIN DE VALIDEZ|BERLAKU/.test(before)) return 'Expiry';
+  if (/ISSUE|DIKELUAR|TARIKH KELUAR|FROM|DARI|EXPEDI|D[EÉ]LIVR|AUSGESTELLT/.test(before)) return 'Issued';
   if (/BIRTH|BORN|LAHIR|DOB/.test(before)) return 'Birth';
   return 'Date';
 };
@@ -37,20 +37,29 @@ export function datesIn(text: string): DateHit[] {
     const key = s + '@' + a; if (seen.has(key)) return; seen.add(key);
     hits.push({ date: s, label: kindOfDate(T.slice(Math.max(a, idx - 30), idx)), line: text.slice(a, b).trim().slice(0, 70) });
   };
-  const r1 = /\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\b/g; while ((m = r1.exec(T))) add(mk(+m[3], +m[2], +m[1]), m.index);
+  const r1 = /\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\b/g; while ((m = r1.exec(T))) add(mk(+m[3], +m[2], +m[1]) || mk(+m[3], +m[1], +m[2]), m.index);
   const r2 = /\b(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})\b/g; while ((m = r2.exec(T))) add(mk(+m[1], +m[2], +m[3]), m.index);
-  const r3 = /\b(\d{1,2})\s*(JAN|FEB|MAR|APR|MAY|MEI|JUN|JUL|AUG|OGOS|SEPT?|OCT|OKT|NOV|DEC|DIS)[A-Z]*\.?,?\s*(\d{4})\b/g; while ((m = r3.exec(T))) add(mk(+m[3], MON[m[2]], +m[1]), m.index);
+  const r3 = /\b(\d{1,2})\s*(JANV?|ENE|FEB|FEV|FÉV|MAR|MRZ|MÄR|APR|AVR|ABR|MAY|MEI|MAI|JUIN|JUIL|JUN|JUL|AUG|AGO|AGU|AOU|AOÛ|OGOS|SEPT?|OCT|OKT|NOV|DEC|DÉC|DEZ|DIC|DES|DIS)[A-ZÀ-Ü]*\.?,?\s*(\d{4})\b/g; while ((m = r3.exec(T))) add(mk(+m[3], MON[m[2]], +m[1]), m.index);
   const r4 = /\b(0[1-9]|1[0-2])\s*\/\s*(\d{2})\b/g; while ((m = r4.exec(T))) { const before = T[m.index - 1] || ' ', after = T[m.index + m[0].length] || ' '; if (/[\d\/.\-]/.test(before) || /[\d\/]/.test(after)) continue; const y = 2000 + +m[2]; add(ymd(new Date(y, +m[1], 0)), m.index); }
   return hits;
 }
 
 const CAT_WORDS: Record<string, RegExp> = {
-  driving: /LESEN MEMANDU|DRIVING LICEN[CS]E|\bCDL\b|KELAS D|\bJPJ\b/, birth: /SIJIL KELAHIRAN|BIRTH CERTIFICATE|SIJIL NIKAH|MARRIAGE CERTIFICATE|\bJPN\b/, visa: /\bVISA\b|IMIGRESEN|IMMIGRATION|WORK PERMIT|PAS LAWATAN/,
-  tax: /\bLHDN\b|INCOME TAX|CUKAI PENDAPATAN|BORANG BE|BORANG EA|\bEA FORM\b|\bCP58\b|ZAKAT|TAX RELIEF/, insurance: /INSURANCE|INSURANS|TAKAFUL|POLICY NO|POLISI|PREMIUM/,
-  property: /GERAN|TITLE DEED|SALE AND PURCHASE|\bS&P\b|QUIT RENT|CUKAI TANAH|CUKAI PINTU|ASSESSMENT TAX|STRATA/, medical: /HOSPITAL|KLINIK|CLINIC|DISCHARGE|PRESCRIPTION|VACCIN|IMMUNI[SZ]ATION|MEDICAL REPORT/,
-  employment: /PAYSLIP|SLIP GAJI|OFFER LETTER|SURAT TAWARAN|\bEPF\b|\bKWSP\b|\bSOCSO\b|\bPERKESO\b|EMPLOYMENT/, education: /TRANSCRIPT|TRANSKRIP|UNIVERSIT|\bSIJIL\b|CERTIFICATE|DIPLOMA|\bSPM\b|\bSTPM\b/,
-  financial: /BANK STATEMENT|PENYATA|ACCOUNT NO|NO\.? AKAUN|LOAN|PINJAMAN|MAYBANK|CIMB|PUBLIC BANK|RHB|HONG LEONG/, address: /UTILITY BILL|\bTNB\b|\bSYABAS\b|AIR SELANGOR|TELEKOM|\bUNIFI\b|BIL ELEKTRIK|ELECTRICITY BILL|WATER BILL/,
-  legal: /AGREEMENT|PERJANJIAN|AFFIDAVIT|AKUAN BERKANUN|POWER OF ATTORNEY|\bWASIAT\b|\bWILL\b/, warranty: /WARRANTY|WARANTI|PROOF OF PURCHASE|RECEIPT|RESIT/, members: /MEMBERSHIP|MEMBER NO|LOYALTY|AHLI|REWARDS/,
+  idcard: /NATIONAL ID|IDENTITY CARD|IDENTIFICATION CARD|RESIDENT CARD|CARTE D'IDENTIT|DOCUMENTO NACIONAL|PERSONALAUSWEIS|\bAADHAAR\b|\bNRIC\b|EMIRATES ID|\bKTP\b/,
+  driving: /LESEN MEMANDU|DRIVING LICEN[CS]E|DRIVER'?S? LICEN[CS]E|PERMIS DE CONDUIRE|LICENCIA DE CONDUCIR|F[UÜ]HRERSCHEIN|\bSIM\b KENDARAAN|\bCDL\b|\bJPJ\b/,
+  birth: /SIJIL KELAHIRAN|BIRTH CERTIFICATE|SIJIL NIKAH|MARRIAGE (CERTIFICATE|LICEN[CS]E)|ACTE DE NAISSANCE|ACTA DE NACIMIENTO|GEBURTSURKUNDE|AKTA KELAHIRAN|\bJPN\b/,
+  visa: /\bVISA\b|IMIGRESEN|IMMIGRATION|WORK PERMIT|RESIDENCE PERMIT|GREEN CARD|WORK AUTHORI[SZ]ATION|\bI-94\b|\bBRP\b|PAS LAWATAN|TITRE DE S[EÉ]JOUR|AUFENTHALTSTITEL/,
+  tax: /\bLHDN\b|INCOME TAX|TAX RETURN|CUKAI PENDAPATAN|BORANG BE|BORANG EA|\bEA FORM\b|\bCP58\b|ZAKAT|TAX RELIEF|FORM 1040|\bW-?2\b|\b1099\b|\bHMRC\b|\bP60\b|\bP45\b|SELF ASSESSMENT|\bIRS\b|NOTICE OF ASSESSMENT|\bVAT\b|\bGST\b|IMP[OÕ]T|STEUER|DECLARACI[OÓ]N DE LA RENTA|\bNPWP\b|\bSPT\b/,
+  insurance: /INSURANCE|INSURANS|TAKAFUL|POLICY NO|POLICY NUMBER|POLISI|PREMIUM|COVERAGE|INSURED|ASSURANCE|SEGURO|VERSICHERUNG|ASURANSI/,
+  property: /GERAN|TITLE DEED|DEED OF|SALE AND PURCHASE|\bS&P\b|QUIT RENT|CUKAI TANAH|CUKAI PINTU|ASSESSMENT TAX|STRATA|MORTGAGE|LEASE AGREEMENT|PROPERTY TAX|COUNCIL TAX|ESCRITURA|GRUNDBUCH|SERTIFIKAT TANAH/,
+  medical: /HOSPITAL|KLINIK|CLINIC|DISCHARGE|PRESCRIPTION|VACCIN|IMMUNI[SZ]ATION|MEDICAL|PATIENT|DIAGNOSIS|M[EÉ]DICO|ARZT|RUMAH SAKIT/,
+  employment: /PAY ?SLIP|PAY STUB|SALARY SLIP|SLIP GAJI|OFFER LETTER|SURAT TAWARAN|EMPLOYMENT (CONTRACT|LETTER)|OFFER OF EMPLOYMENT|\bEPF\b|\bKWSP\b|\bSOCSO\b|\bPERKESO\b|\bPAYE\b|BULLETIN DE PAIE|N[OÓ]MINA|GEHALTSABRECHNUNG|SLIP GAJI/,
+  education: /TRANSCRIPT|TRANSKRIP|UNIVERSIT|COLLEGE|\bSIJIL\b|CERTIFICATE OF|DIPLOMA|\bDEGREE\b|BACHELOR|\bSPM\b|\bSTPM\b|\bGCSE\b|\bA-LEVEL\b|IJAZAH/,
+  financial: /BANK STATEMENT|STATEMENT OF ACCOUNT|PENYATA|ACCOUNT NO|ACCOUNT NUMBER|NO\.? AKAUN|\bIBAN\b|\bSWIFT\b|SORT CODE|ROUTING NUMBER|LOAN|PINJAMAN|CREDIT CARD STATEMENT|MAYBANK|CIMB|PUBLIC BANK|RHB|HONG LEONG/,
+  address: /UTILITY BILL|\bTNB\b|\bSYABAS\b|AIR SELANGOR|TELEKOM|\bUNIFI\b|BIL ELEKTRIK|ELECTRICITY|GAS BILL|WATER BILL|BROADBAND|INTERNET BILL|PROOF OF ADDRESS|\bPLN\b|FACTURE|FACTURA|RECHNUNG/,
+  legal: /AGREEMENT|CONTRACT|PERJANJIAN|AFFIDAVIT|AKUAN BERKANUN|POWER OF ATTORNEY|LAST WILL|\bWASIAT\b|NOTARI[SZ]ED|\bDEED\b|CONTRAT|CONTRATO|VERTRAG/,
+  warranty: /WARRANTY|WARANTI|GUARANTEE|GARANTIE|GARANT[IÍ]A|PROOF OF PURCHASE|RECEIPT|RESIT|INVOICE/,
+  members: /MEMBERSHIP|MEMBER NO|LOYALTY|AHLI|REWARDS/,
 };
 /** A second try at telling what a paper is, from its words, when the first guess found nothing. Returns the category and how many of its words matched. */
 export function kindByWords(text: string): { key: string; n: number } | null {
@@ -148,7 +157,7 @@ export function overviewLine(catName: string, text: string): string {
 /** Numbers, amounts and dates that appear in `made` but not in `source`. Used to warn when an AI-written text holds a figure the paper does not have. */
 export function unsupported(made: string, source: string): string[] {
   const src = source.replace(/[\s,]/g, '').toLowerCase(); const out: string[] = [];
-  (made.match(/(?:RM|\$)?\s?\d[\d,./-]*\d|\b\d{3,}\b/gi) || []).forEach((m) => { const k = m.replace(/[\s,]/g, '').toLowerCase().replace(/^(rm|\$)/, ''); if (k.length >= 3 && !src.includes(k) && !out.includes(m.trim())) out.push(m.trim()); });
+  (made.match(/[^\d\s]{0,3}\s?\d[\d,./-]*\d|\b\d{3,}\b/gi) || []).forEach((m) => { const k = m.replace(/[\s,]/g, '').toLowerCase().replace(/^[^\d]+/, '').replace(/[^\d.\/-]+$/, ''); if (k.length >= 3 && !src.includes(k) && !out.includes(m.trim())) out.push(m.trim()); });
   return out.slice(0, 6);
 }
 /** The language of a text: English or Bahasa Malaysia from common words, or a language from its writing system. */
@@ -166,9 +175,9 @@ export function keyDetails(text: string): Detail[] {
   const out: Detail[] = []; if (!text.trim()) return out;
   const seen = new Set<string>();
   datesIn(text).forEach((d) => { const k = d.date + d.label; if (!seen.has(k)) { seen.add(k); out.push({ label: d.label === 'Date' ? 'Date' : d.label + ' date', value: d.date }); } });
-  const money = text.match(/(?:RM|MYR|USD|SGD|\$)\s?\d[\d,]*(?:\.\d{1,2})?/gi) || []; Array.from(new Set(money.map((x) => x.replace(/\s+/g, ' ')))).slice(0, 6).forEach((m) => out.push({ label: 'Amount', value: m }));
+  const money = text.match(/(?:RM|MYR|USD|US\$|SGD|S\$|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD|Rp|[$£€¥₹₩฿₫₱])\s?\d[\d.,]*|\d[\d.,]*\s?(?:RM|MYR|USD|US\$|SGD|S\$|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD)\b/gi) || []; Array.from(new Set(money.map((x) => x.replace(/\s+/g, ' ')))).slice(0, 6).forEach((m) => out.push({ label: 'Amount', value: m }));
   const mail = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []; Array.from(new Set(mail)).slice(0, 3).forEach((m) => out.push({ label: 'Email', value: m }));
-  const tel = text.match(/(?:\+?60|0)1\d[-\s]?\d{3,4}[-\s]?\d{4}\b|\b0[3-9][-\s]?\d{3,4}[-\s]?\d{4}\b/g) || []; Array.from(new Set(tel.map((x) => x.trim()))).slice(0, 3).forEach((m) => out.push({ label: 'Phone', value: m }));
+  const tel = text.match(/\+\d{1,3}[\s-]?\(?\d{1,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}\b|(?:\+?60|0)1\d[-\s]?\d{3,4}[-\s]?\d{4}\b|\b0[3-9][-\s]?\d{3,4}[-\s]?\d{4}\b/g) || []; Array.from(new Set(tel.map((x) => x.trim()))).slice(0, 3).forEach((m) => out.push({ label: 'Phone', value: m }));
   out.push({ label: 'Words', value: String(text.split(/\s+/).filter(Boolean).length) });
   return out;
 }
