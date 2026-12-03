@@ -4,7 +4,7 @@ import { useStored } from './store';
 // (Dashboard, Search, Stats, Insights, Assistant and its reminders).
 export type Mod = 'planner' | 'islamic' | 'finance' | 'record' | 'habit' | 'family' | 'documents';
 /** The Dashboard fits this many modules at most. */
-export const MAX_DASH = 7;
+export const MAX_DASH = 6;
 export const ALL_MODS: { k: Mod; name: string; sub: string; ic: string; c: string }[] = [
   { k: 'planner', name: 'Daily Planner', sub: 'Events, tasks and notes', ic: 'calendar', c: 'rgba(124,156,255,.4)' },
   { k: 'islamic', name: 'Islamic Hub', sub: 'Prayer times, Quran, Zikir', ic: 'mosque', c: 'rgba(52,211,153,.4)' },
