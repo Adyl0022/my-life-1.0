@@ -167,8 +167,9 @@ export const CATS: Cat[] = [
 // ---- Custom categories: a name, an icon, a short note and a few simple boxes ----
 export type CustomField = { k: string; l: string; t: 't' | 'd' | 'm' };
 export type CustomCat = { id: number; name: string; icon: string; desc: string; fields: CustomField[] };
-export type CatStore = { custom: CustomCat[]; hidden: string[]; order: string[]; next: number };
+export type CatStore = { custom: CustomCat[]; hidden: string[]; order: string[]; next: number; home?: string[] };
 export const EMPTY_CATS: CatStore = { custom: [], hidden: [], order: [], next: 1 };
+export const HOME_DEFAULT = ['idcard', 'passport', 'driving'];
 export const CUSTOM_ICONS = ['other', 'bag', 'house', 'car', 'bank', 'bulb', 'tool', 'gift', 'cal', 'chart', 'money', 'play'];
 export const MAX_CUSTOM_FIELDS = 6;
 

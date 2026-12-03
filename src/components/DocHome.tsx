@@ -1,0 +1,139 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Modal, ScrollView, Animated, Platform } from 'react-native';
+import { Pressable } from './Press';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Text } from './Txt';
+import { W } from './Ui';
+import { chip } from './ColUi';
+import { LineIcon } from './LineIcon';
+import { statusOf, type Doc } from '../lib/documents';
+import type { Cat } from '../lib/docCats';
+import * as Haptics from '../lib/haptics';
+
+const dim = 'rgba(255,255,255,.62)';
+const tap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+
+export type DocFilter = { cat: string; pic: '' | 'yes' | 'no'; status: '' | 'active' | 'expired' | 'soon'; sort: 'name' | 'added' | 'expiry' | 'updated' };
+export const NO_FILTER: DocFilter = { cat: '', pic: '', status: '', sort: 'name' };
+export const filterOn = (f: DocFilter) => !!(f.cat || f.pic || f.status || f.sort !== 'name');
+export const passes = (d: Doc, catKey: string, f: DocFilter) => {
+  if (f.cat && f.cat !== catKey) return false;
+  const has = !!(d.photo || (d.photos && d.photos.length));
+  if (f.pic === 'yes' && !has) return false; if (f.pic === 'no' && has) return false;
+  if (f.status) { const n = statusOf(d).n; if (f.status === 'expired' && !(n != null && n < 0)) return false; if (f.status === 'soon' && !(n != null && n >= 0 && n <= 90)) return false; if (f.status === 'active' && n != null && n < 0) return false; }
+  return true;
+};
+export const sorter = (sort: DocFilter['sort']) => (a: Doc, b: Doc) => {
+  if (sort === 'added') return (b.at || 0) - (a.at || 0) || b.id - a.id;
+  if (sort === 'updated') return (b.up || b.at || 0) - (a.up || a.at || 0) || b.id - a.id;
+  if (sort === 'expiry') { const x = statusOf(a).n, y = statusOf(b).n; return (x == null ? 9e9 : x) - (y == null ? 9e9 : y); }
+  return a.title.localeCompare(b.title);
+};
+
+/** How much room the pictures of your papers take on this phone. */
+export function useStorageUsed(docs: Doc[]): string {
+  const [txt, setTxt] = useState('…');
+  const key = docs.map((d) => [d.photo || '', (d.photos || []).join('|')].join('|')).join(',');
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const uris = docs.flatMap((d) => [d.photo, ...(d.photos || [])]).filter(Boolean) as string[];
+      if (!uris.length) { if (live) setTxt('0 KB'); return; }
+      if (Platform.OS === 'web') { if (live) setTxt('—'); return; }
+      try {
+        const FS = await import('expo-file-system/legacy');
+        let t = 0; for (const u of uris) { try { const i: any = await FS.getInfoAsync(u); if (i && i.exists && i.size) t += i.size; } catch (e) { /* skip */ } }
+        if (live) setTxt(t >= 1073741824 ? (t / 1073741824).toFixed(1) + ' GB' : t >= 1048576 ? (t / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(t / 1024)) + ' KB');
+      } catch (e) { if (live) setTxt('—'); }
+    })();
+    return () => { live = false; };
+  }, [key]);
+  return txt;
+}
+
+const ITEMS: { k: string; n: string; ic: string }[] = [{ k: 'home', n: 'Home', ic: 'house' }, { k: 'ai', n: 'AI Studio', ic: 'spark' }, { k: 'files', n: 'Files', ic: 'other' }, { k: 'settings', n: 'Settings', ic: 'tool' }];
+/** Home, AI Studio, Files and Settings. The pill slides to the one you tap. */
+export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => void }) {
+  const ins = useSafeAreaInsets(); const [w, setW] = useState(0); const pos = useRef(new Animated.Value(tab)).current;
+  useEffect(() => { Animated.spring(pos, { toValue: tab, useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [tab]);
+  const iw = w ? (w - 8) / 4 : 0;
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: Math.max(ins.bottom, 10) + 4 }}>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 4, borderRadius: 26, backgroundColor: 'rgba(24,12,46,.93)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+        {iw ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, bottom: 4, width: iw, transform: [{ translateX: Animated.multiply(pos, iw) }] }}><LinearGradient colors={['rgba(124,156,255,.55)', 'rgba(183,148,255,.5)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22 }} /></Animated.View> : null}
+        {ITEMS.map((x, i) => (
+          <Pressable key={x.k} onPress={() => { if (i !== tab) { tap(); setTab(i); } }} accessibilityLabel={x.n} style={{ flex: 1 }}>
+            <View style={{ paddingVertical: 9, alignItems: 'center', gap: 3 }}><LineIcon name={x.ic} c={tab === i ? '#fff' : 'rgba(255,255,255,.7)'} size={22} /><Text style={{ color: tab === i ? W : 'rgba(255,255,255,.72)', fontSize: 11.5, fontWeight: tab === i ? '800' : '700' }}>{x.n}</Text></View>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const sheet = (onClose: () => void, title: string, children: React.ReactNode, foot?: React.ReactNode) => (
+  <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
+    <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
+      <Pressable onPress={() => {}} style={{ maxHeight: '80%', backgroundColor: '#24133a', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', padding: 18, paddingBottom: 28 }}>
+        <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 8 }}>{title}</Text>
+        <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        {foot}
+      </Pressable>
+    </Pressable>
+  </Modal>
+);
+const lab = (x: string) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 8 }}>{x}</Text>;
+function Opts<T extends string>({ o, v, on, c = '#8ea8ff' }: { o: [T, string][]; v: T; on: (x: T) => void; c?: string }) {
+  return (<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{o.map(([k, n]) => (<Pressable key={k} onPress={() => { tap(); on(k); }} accessibilityLabel={n}><View style={{ ...chip(v === k, c), paddingVertical: 8 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>))}</View>);
+}
+const doneBtn = (t: string, onPress: () => void) => (
+  <Pressable onPress={onPress} accessibilityLabel={t} style={{ marginTop: 14 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t}</Text></LinearGradient></Pressable>
+);
+
+export function FilterSheet({ f, setF, cats, onClose }: { f: DocFilter; setF: (x: DocFilter) => void; cats: Cat[]; onClose: () => void }) {
+  return sheet(onClose, 'Filter and sort',
+    <>
+      {lab('CATEGORY')}
+      <Opts o={[['', 'All'], ...cats.map((c): [string, string] => [c.key, c.name])]} v={f.cat} on={(x) => setF({ ...f, cat: x })} />
+      {lab('FILE TYPE')}
+      <Opts o={[['', 'All'], ['yes', 'Has pictures'], ['no', 'No pictures']]} v={f.pic} on={(x) => setF({ ...f, pic: x as DocFilter['pic'] })} />
+      {lab('STATUS')}
+      <Opts o={[['', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['expired', 'Expired']]} v={f.status} on={(x) => setF({ ...f, status: x as DocFilter['status'] })} c="#8fe9e2" />
+      {lab('SORT BY')}
+      <Opts o={[['name', 'Name'], ['added', 'Date added'], ['expiry', 'Expiry date'], ['updated', 'Last updated']]} v={f.sort} on={(x) => setF({ ...f, sort: x as DocFilter['sort'] })} c="#ffd593" />
+    </>,
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Pressable onPress={() => setF(NO_FILTER)} accessibilityLabel="Reset filters" style={{ marginTop: 14 }}><View style={{ height: 48, paddingHorizontal: 20, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Reset</Text></View></Pressable>
+      <View style={{ flex: 1 }}>{doneBtn('Show results', onClose)}</View>
+    </View>);
+}
+
+/** Pick up to three categories to show on Home. */
+export function HomePick({ cats, home, setHome, onClose }: { cats: Cat[]; home: string[]; setHome: (x: string[]) => void; onClose: () => void }) {
+  const flip = (k: string) => { tap(); if (home.includes(k)) setHome(home.filter((x) => x !== k)); else if (home.length < 3) setHome([...home, k]); };
+  return sheet(onClose, 'Categories on Home',
+    <>
+      <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Choose up to 3. The others stay under View All Categories.</Text>
+      {cats.map((c) => { const on = home.includes(c.key); return (
+        <Pressable key={c.key} onPress={() => flip(c.key)} accessibilityLabel={c.name} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : (!on && home.length >= 3 ? 0.45 : 1) })}>
+          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={21} /></View>
+          <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '700' }}>{c.name}</Text>
+          <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.4)', backgroundColor: on ? 'rgba(143,233,226,.35)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
+        </Pressable>); })}
+    </>, doneBtn('Done', onClose));
+}
+
+/** The two ways to add a paper. */
+export function AddSheet({ onScan, onUpload, onClose }: { onScan: () => void; onUpload: () => void; onClose: () => void }) {
+  const row = (ic: string, t: string, s: string, p: () => void) => (
+    <Pressable onPress={p} accessibilityLabel={t} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+        <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.22)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={ic} c="#fff" size={24} /></View>
+        <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{s}</Text></View>
+        <Text style={{ color: W, fontSize: 22 }}>›</Text>
+      </View>
+    </Pressable>
+  );
+  return sheet(onClose, 'Add a document', <>{row('camera', 'Scan Document', 'Use the camera, one page or more', onScan)}{row('photo', 'Upload File', 'Choose a picture from your phone', onUpload)}</>);
+}
