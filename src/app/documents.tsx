@@ -24,9 +24,17 @@ import { RenewGuideSheet } from '../components/RenewGuideSheet';
 import { DocScans } from '../components/DocScans';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
+import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
+import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
 import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, typeOf, statusOf, bySoon, validDate, readText, guessType, scanPhoto, ymd, type Doc, type DocStore, type DocTab, type Remind, type Read } from '../lib/documents';
 
 const dim = 'rgba(255,255,255,.62)';
+// Eases a page in when it opens, so moving between categories is gentle.
+function FadeIn({ children }: { children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 360, useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+}
 function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
   const r = 20, C = 2 * Math.PI * r;
   if (s.ring == null) return <View style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 22, fontWeight: '700' }}>∞</Text></View>;
@@ -40,8 +48,8 @@ function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
     </View>
   );
 }
-function Row({ d, onPress }: { d: Doc; onPress: () => void }) {
-  const t = typeOf(d.type), s = statusOf(d);
+function Row({ d, cat, onPress }: { d: Doc; cat: Cat; onPress: () => void }) {
+  const t = { c: cat.c, key: cat.icon, lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d);
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: s.hot ? 'rgba(255,107,129,.6)' : 'rgba(255,255,255,.2)', backgroundColor: s.hot ? 'rgba(255,107,129,.16)' : 'rgba(255,255,255,.07)' }}>
@@ -60,10 +68,10 @@ function Row({ d, onPress }: { d: Doc; onPress: () => void }) {
   );
 }
 
-function Detail({ d, onEdit, onClose, onRemind }: { d: Doc; onEdit: () => void; onClose: () => void; onRemind: (r: Remind) => void }) {
-  const t = typeOf(d.type), s = statusOf(d); const [big, setBig] = useState(false); const [bi, setBi] = useState(0); const [rn, setRn] = useState(false); const [sh, setSh] = useState(false); const [pm, setPm] = useState('');
+function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdit: () => void; onClose: () => void; onRemind: (r: Remind) => void }) {
+  const t = { lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d); const [rv, setRv] = useState(false); const kd = d.cat ? kindOf(d, cat) : legacyKindLabel(d); const fx = d.fx || {}; const [big, setBig] = useState(false); const [bi, setBi] = useState(0); const [rn, setRn] = useState(false); const [sh, setSh] = useState(false); const [pm, setPm] = useState('');
   const pages = [d.photo, ...(d.photos || [])].filter(Boolean) as string[];
-  const sug = d.type === 'passport' ? '6m' : d.type === 'bank' || d.type === 'warranty' || d.type === 'insurance' ? '1m' : '3m'; const sugN = (REMINDS.find((x) => x.k === sug) as any).n;
+  const sug = cat.key === 'passport' || d.type === 'passport' ? '6m' : d.type === 'bank' || d.type === 'warranty' || d.type === 'insurance' ? '1m' : '3m'; const sugN = (REMINDS.find((x) => x.k === sug) as any).n;
   const rem = REMINDS.find((x) => x.k === d.remind);
   const line = (k: string, v: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 13, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
@@ -93,8 +101,20 @@ function Detail({ d, onEdit, onClose, onRemind }: { d: Doc; onEdit: () => void; 
           )}
           <View style={{ marginTop: 18, borderRadius: 20, borderWidth: 1, borderColor: s.hot ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 16, paddingVertical: 6 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 13 }}><Text style={{ color: dim, fontSize: 13 }}>Status</Text><Text style={{ color: s.col, fontSize: 14, fontWeight: '800' }}>{s.txt}</Text></View>
-            {d.number ? line('Number', d.number) : null}
-            {d.expiry ? line(d.type === 'warranty' ? 'Warranty ends' : 'Expires', d.expiry.split('-').reverse().join('/')) : line('Expiry', 'No expiry')}
+            {d.number ? (cat.num ? !!cat.num.secret : true) ? (
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 14, paddingVertical: 13, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                <Text style={{ color: dim, fontSize: 13 }}>{cat.num ? cat.num.l.replace(/ \(.*\)$/, '') : 'Number'}</Text>
+                <Pressable onPress={() => setRv(!rv)} accessibilityLabel={rv ? 'Hide number' : 'Show number'} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+                  <Text style={{ color: W, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' }} selectable={rv}>{rv ? d.number : maskNum(d.number)}</Text>
+                  <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{rv ? 'Hide' : 'Show'}</Text></View>
+                </Pressable>
+              </View>
+            ) : line(cat.num ? cat.num.l.replace(/ \(.*\)$/, '') : 'Number', d.number) : null}
+            {d.cat ? line('Type', kd) : null}
+            {d.expiry ? line(cat.exp.label || (d.type === 'warranty' ? 'Warranty ends' : 'Expires'), d.expiry.split('-').reverse().join('/')) : cat.exp.mode === 'none' ? null : line(cat.exp.label || 'Expiry', 'No expiry')}
+            {fieldsFor(cat, kd).flatMap((sc) => sc.fs).filter((f) => fx[f.k]).map((f) => line(f.l, f.t === 'd' ? fx[f.k].split('-').reverse().join('/') : fx[f.k]))}
+            {fx.owner ? line('Belongs to', fx.owner) : null}
+            {fx.tags ? line('Tags', fx.tags) : null}
             {d.expiry ? line('Reminder', rem && rem.k !== 'off' ? rem.n : 'None') : null}
             {d.note ? line('Note', d.note) : null}
           </View>
@@ -102,7 +122,7 @@ function Detail({ d, onEdit, onClose, onRemind }: { d: Doc; onEdit: () => void; 
             <View style={{ marginTop: 14 }}>
               <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 8 }}>PAGES · {pages.length}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 9 }}>
-                {pages.map((u, k) => (<Pressable key={k} onPress={() => { setBi(k); setBig(true); }} accessibilityLabel={'Page ' + (k + 1)}><SafeImage source={{ uri: u }} style={{ width: 64, height: 84, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)' }} /></Pressable>))}
+                {pages.map((u, k) => (<Pressable key={k} onPress={() => { setBi(k); setBig(true); }} accessibilityLabel={'Page ' + (k + 1)}><View style={{ alignItems: 'center' }}><SafeImage source={{ uri: u }} style={{ width: 64, height: 84, borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)' }} /><Text numberOfLines={1} style={{ color: dim, fontSize: 10.5, marginTop: 4, maxWidth: 70 }}>{(cat.pages && cat.pages[k]) || 'Page ' + (k + 1)}</Text></View></Pressable>))}
               </ScrollView>
             </View>
           ) : null}
@@ -136,15 +156,13 @@ function Detail({ d, onEdit, onClose, onRemind }: { d: Doc; onEdit: () => void; 
   );
 }
 
-type Form = { id: number; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; photo: string; photos: string[]; note: string; country: 'MY' | 'other' };
-const blank = (type: string): Form => ({ id: 0, type, title: '', number: '', expiry: ymd(new Date(Date.now() + 365 * 86400000)), noExp: false, remind: '3m', photo: '', photos: [], note: '', country: 'MY' });
+type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; photo: string; photos: string[]; note: string; country: 'MY' | 'other' };
+const blank = (c: Cat): Form => ({ id: 0, cat: c.key, kind: c.kinds[0], fx: {}, type: c.legacy, title: '', number: '', expiry: ymd(new Date(Date.now() + 365 * 86400000)), noExp: c.exp.mode !== 'req', remind: c.remind as Remind, photo: '', photos: [], note: '', country: 'MY' });
 
-function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
+function Sheet({ f, setF, cats, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; cats: Cat[]; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [view, setView] = useState(false); const [tried, setTried] = useState(false); const [pg, setPg] = useState(-1); const [pmsg, setPmsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
-  const t = typeOf(f.type);
-  const [tab0] = useState(typeOf(f.type).tab);
-  const allowed = DOC_TYPES.filter((x) => x.tab === tab0);
+  const t = typeOf(f.type); const cat = findCat(cats, f.cat); const mode = cat.exp.mode;
   const fill = (base: Form, r: Read): Form => {
     const t = typeOf(base.type);
     const nm = r.name ? r.name.replace(/\b([A-Z])([A-Z]+)\b/g, (_m, x, y) => x + y.toLowerCase()) : '';
@@ -157,17 +175,18 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
       if (uri) {
         const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
         const fresh = !f.id && !f.title.trim() && !f.number.trim();
-        const g0 = text && fresh ? guessType(text) : null; const g = g0 && allowed.some((a) => a.key === g0.type) ? g0 : null; const pre = g0 && !g ? 'This looks like a ' + typeOf(g0.type).label.toLowerCase() + ', which belongs in the ' + (TABS.find((x) => x.k === typeOf(g0.type).tab)?.n || 'other') + ' tab. ' : ''; const ty = g ? g.type : f.type;
-        const r = text ? (readText(ty, text) || (ty !== f.type ? readText(f.type, text) : null)) : null; const base = { ...f, type: ty, photo: uri };
+        const g0 = text && fresh ? guessType(text) : null; const gk = g0 ? catKeyOf({ type: g0.type } as Doc) : ''; const sw = g0 && gk !== f.cat && cats.some((c) => c.key === gk) ? gk : '';
+        const g = g0 && !sw ? g0 : null; const pre = sw ? 'This looks like a ' + typeOf(g0!.type).label.toLowerCase() + ', so it moved to ' + findCat(cats, sw).name + '. ' : ''; const ty = sw ? g0!.type : f.type;
+        const r = text ? (readText(ty, text) || (ty !== f.type ? readText(f.type, text) : null)) : null; const base = sw ? { ...f, type: ty, photo: uri, cat: sw, kind: findCat(cats, sw).kinds[0], fx: {}, noExp: findCat(cats, sw).exp.mode !== 'req', remind: findCat(cats, sw).remind as Remind } : { ...f, photo: uri };
         if (text == null) { setF(base); setMsg(Platform.OS === 'web' ? 'Scanning works in the Android app. You can still type the details in.' : 'Scanning is not ready on this phone. You can still type the details in.'); }
-        else if (!r) { setF(base); setMsg(pre + (g && g.type !== f.type ? 'Looks like a ' + typeOf(g.type).label.toLowerCase() + ', but no details could be read. ' : '') + 'Could not read this photo. Try again in good light, hold the camera steady, or type it in.'); }
-        else { setF(fill(base, r)); const sw = g && g.type !== f.type ? 'Looks like a ' + typeOf(g.type).label.toLowerCase() + (g.sure ? '. ' : ', but I am not sure. Change the type above if it is wrong. ') : ''; setMsg(pre + sw + (r.sure ? '✓ The two code lines matched. Please still check each box.' : 'Read some details from the photo. Please check each box before you save.')); }
+        else if (!r) { setF(base); setMsg(pre + 'Could not read this photo. Try again in good light, hold the camera steady, or type it in.'); }
+        else { setF(fill(base, r)); const sg = g && g.type !== f.type ? 'Looks like a ' + typeOf(g.type).label.toLowerCase() + (g.sure ? '. ' : ', but I am not sure. Check the record type above. ') : ''; setMsg(pre + sg + (r.sure ? '✓ The two code lines matched. Please still check each box.' : 'Read some details from the photo. Please check each box before you save.')); }
       }
     } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings to scan, or choose a photo instead.' : 'Could not open the photo. Please try again.'); }
     setBusy(false);
   };
-  const badDate = !f.noExp && !validDate(f.expiry);
-  const save = () => { setTried(true); tryForm('doc'); if (!f.title.trim() || badDate) return; onSave(); };
+  const badDate = mode !== 'none' && !f.noExp && !validDate(f.expiry); const np = cat.num ? numberProblem(cat, f.number) : '';
+  const save = () => { setTried(true); tryForm('doc'); if (!f.title.trim() || badDate || np || fxProblem(cat, f.kind, f.fx)) return; onSave(); };
   const chip = (on: boolean, c = '#8ea8ff') => ({ paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, alignItems: 'center' as const, backgroundColor: on ? c + '55' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? c : 'rgba(255,255,255,.14)' });
   const lab = (x: string) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 8 }}>{x}</Text>;
   return (
@@ -181,14 +200,21 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
             </View>
             <PrivateNote />
             <Sections>
-            <Lab t={'TYPE'} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {allowed.map((x) => (
-                <Pressable key={x.key} onPress={() => set({ type: x.key })} style={{ flexGrow: 1, flexBasis: '30%' }} accessibilityLabel={x.label}>
-                  <View style={{ ...chip(f.type === x.key, x.c), paddingVertical: 12 }}><LineIcon name={x.key} c={f.type === x.key ? x.c : '#e8e8f6'} size={26} /><Text numberOfLines={1} style={{ color: W, fontSize: 11, fontWeight: '700', marginTop: 6 }}>{x.label}</Text></View>
-                </Pressable>
-              ))}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: cat.c + '22', borderWidth: 1, borderColor: cat.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={cat.icon} c={cat.c} size={22} /></View>
+              <View style={{ flex: 1 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>CATEGORY</Text><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{cat.name}</Text></View>
             </View>
+            {cat.kinds.length > 1 ? (<>
+              <Lab t={'RECORD TYPE'} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {cat.kinds.map((x) => (
+                  <Pressable key={x} onPress={() => set({ kind: x, type: x === 'CIDB Green Card' ? 'cidb' : cat.legacy })} accessibilityLabel={x}>
+                    <View style={{ ...chip(f.kind === x, cat.c), paddingVertical: 9, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View>
+                  </Pressable>
+                ))}
+              </View>
+            </>) : null}
+            {cat.sensitive ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{cat.sensitive}</Text> : null}
             <Lab t={'FILL IT IN FOR YOU'} />
             <Pressable onPress={() => pick(true)} disabled={busy}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{busy ? null : <LineIcon name="camera" c="#fff" size={22} w={1.7} />}<Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{busy ? 'Reading…' : 'Scan with camera'}</Text></View></LinearGradient></Pressable>
             <Pressable onPress={() => pick(false)} disabled={busy} style={{ marginTop: 10, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="photo" c="#fff" size={22} /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Choose a photo</Text></View></Pressable>
@@ -222,26 +248,30 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
               </>
             ) : null}
             <Lab t={'DETAILS'} />
-            <Inp value={f.title} onChangeText={(x: string) => set({ title: x })} placeholder={t.label + ' name, e.g. ' + (f.type === 'passport' ? 'My passport' : f.type === 'bank' ? 'Maybank Visa' : f.type === 'warranty' ? 'Samsung TV' : 'My ' + t.label.toLowerCase())} maxLength={60} />
+            <Inp value={f.title} onChangeText={(x: string) => set({ title: x })} placeholder={'Name, e.g. ' + (cat.key === 'passport' ? 'My passport' : cat.key === 'financial' ? 'Maybank Visa' : cat.key === 'warranty' ? 'Samsung TV' : 'My ' + f.kind.toLowerCase())} maxLength={60} />
             {(tried || false) && !f.title.trim() ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 5 }}>Please enter a name.</Text> : null}
-            <Inp style={{ marginTop: 9 }} value={f.number} onChangeText={(x: string) => set({ number: x })} placeholder={f.type === 'bank' ? 'Card number (optional, you can leave it empty)' : 'Number (optional)'} maxLength={40} autoCapitalize="characters" />
+            {cat.num ? <Inp style={{ marginTop: 9 }} value={f.number} onChangeText={(x: string) => set({ number: x })} placeholder={cat.num.l} maxLength={cat.num.max || 40} autoCapitalize="characters" /> : null}
+            {np ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 5 }}>{np}</Text> : null}
             {['passport', 'bank', 'idother', 'permit'].includes(f.type) ? (<>
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, marginBottom: 7 }}>Issued in</Text>
               <EqPills tabs={['Malaysia', 'Another country']} index={f.country === 'other' ? 1 : 0} onChange={(i) => set({ country: i ? 'other' : 'MY' })} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>The How to renew steps match the country, so you only see what fits your paper.</Text>
             </>) : null}
-            <Lab t={f.type === 'warranty' ? 'WARRANTY ENDS' : 'EXPIRY DATE'} />
-            <Pressable onPress={() => set({ noExp: !f.noExp })} accessibilityLabel="No expiry" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <CatFields cat={cat} kind={f.kind} fx={f.fx} setFx={(x) => set({ fx: x })} tried={tried} />
+            {mode !== 'none' ? (<>
+            <Lab t={cat.exp.label.toUpperCase()} />
+            {mode === 'optional' ? <Pressable onPress={() => set({ noExp: !f.noExp })} accessibilityLabel="No expiry" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: f.noExp ? '#8fe9e2' : 'rgba(255,255,255,.4)', backgroundColor: f.noExp ? 'rgba(143,233,226,.35)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{f.noExp ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
-              <Text style={{ color: W, fontSize: 14, fontWeight: '600' }}>No expiry</Text>
-            </Pressable>
+              <Text style={{ color: W, fontSize: 14, fontWeight: '600' }}>No date</Text>
+            </Pressable> : null}
             {!f.noExp ? <DateField value={f.expiry} onChange={(x: string) => set({ expiry: x })} /> : null}
             {tried && badDate ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 5 }}>Please pick a valid date.</Text> : null}
             <Lab t={'REMIND ME BEFORE'} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, opacity: f.noExp ? 0.4 : 1 }}>
               {REMINDS.map((x) => (<Pressable key={x.k} disabled={f.noExp} onPress={() => set({ remind: x.k })} style={{ width: '31.5%' }}><View style={chip(f.remind === x.k && !f.noExp, '#8fe9e2')}><Text numberOfLines={1} style={{ color: W, fontSize: 13, fontWeight: '700', textAlign: 'center' }}>{x.n}</Text></View></Pressable>))}
             </View>
-            {f.noExp ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>No reminder is needed when there is no expiry.</Text> : null}
+            {f.noExp ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>No reminder is needed when there is no date.</Text> : null}
+            </>) : null}
             </Sections>
             <Pressable onPress={save} style={{ marginTop: 26 }} accessibilityLabel="Save document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
             {onDelete ? <Pressable onPress={onDelete} style={{ marginTop: 12, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,107,129,.5)', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Delete document"><Text style={{ color: '#ff9aa9', fontSize: 14, fontWeight: '700' }}>Delete document</Text></Pressable> : null}
@@ -258,37 +288,56 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
 
 export default function Documents() {
   const [st, setSt] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
+  const [cs0, setCs] = useStored<CatStore>('ml_doccats', EMPTY_CATS);
+  const cs: CatStore = { ...EMPTY_CATS, ...(cs0 || {}) };
   const docs = (st && st.docs) || [];
+  const cats = allCats(cs);
   const lk = useDocLock(); const [lmsg, setLmsg] = useState(''); const [mode, setMode] = useState(0);
   useEffect(() => { if (lk.loaded && lk.locked) askUnlock(); }, [lk.loaded, lk.locked]);
-  const [tab, setTab] = useState<DocTab>('identity'); const [q, setQ] = useState(''); const [f, setF] = useState<Form | null>(null); const [det, setDet] = useState(0);
-  const order = TABS.map((x) => x.k); const [pw, setPw] = useState(0);
-  const pos = useRef(new Animated.Value(0)).current; const fx = useRef(new Animated.Value(1)).current; const dir = useRef(1);
-  useEffect(() => { Animated.spring(pos, { toValue: order.indexOf(tab), useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [tab]);
-  const goTab = (k: DocTab) => {
-    if (k === tab) return; dir.current = order.indexOf(k) > order.indexOf(tab) ? 1 : -1;
-    fx.setValue(0); setTab(k); Animated.timing(fx, { toValue: 1, duration: 280, useNativeDriver: true }).start();
-  };
-  const tw = pw ? (pw - 6) / TABS.length : 0;
-  const slide = { opacity: fx, transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 38, 0] }) }] };
-  const info = TABS.find((x) => x.k === tab) as (typeof TABS)[number];
+  const [catKey, setCatKey] = useState(''); const [q, setQ] = useState(''); const [f, setF] = useState<Form | null>(null); const [det, setDet] = useState(0);
+  const [cc, setCc] = useState<'' | 'new' | 'edit'>(''); const [mg, setMg] = useState(false); const [pickCat, setPickCat] = useState(false);
+  const swap = (k: string) => { setCatKey(k); setQ(''); };
+  const countOf = (k: string) => docs.filter((d) => catKeyOf(d) === k).length;
+  const hidden = cs.hidden || [];
+  // Own categories always show; the two catch-all ones only when an older paper needs them.
+  const present = cats.filter((c) => c.group !== 'extra' || isCustomKey(c.key) || countOf(c.key) > 0);
+  const ordered = (() => { const o = cs.order || []; const rank = (k: string) => { const i = o.indexOf(k); return i < 0 ? 999 : i; }; return present.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.key) - rank(b.c.key) || a.i - b.i).map((x) => x.c); })();
+  const shown = ordered.filter((c) => !hidden.includes(c.key));
+  const cat = catKey ? findCat(cats, catKey) : null;
+  const catFor = (d: Doc) => findCat(cats, catKeyOf(d));
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return docs.filter((d) => typeOf(d.type).tab === tab && (!n || (d.title + ' ' + (d.number || '') + ' ' + typeOf(d.type).label).toLowerCase().includes(n))).sort(bySoon);
-  }, [docs, tab, q]);
-  const openNew = () => setF(blank(DOC_TYPES.find((x) => x.tab === tab)!.key));
-  const openEdit = (d: Doc) => setF({ id: d.id, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, photo: d.photo || '', photos: d.photos || [], note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' });
+    const base = catKey ? docs.filter((d) => catKeyOf(d) === catKey) : docs;
+    if (!catKey && !n) return [];
+    return base.filter((d) => !n || (d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n)).sort(bySoon);
+  }, [docs, catKey, q]);
+  const openNew = (c: Cat) => setF(blank(c));
+  const openEdit = (d: Doc) => { const c = catFor(d); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, photo: d.photo || '', photos: d.photos || [], note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
   const save = () => {
     if (!f) return;
-    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, title: f.title.trim(), number: f.number.trim() || undefined, expiry: f.noExp ? undefined : f.expiry, remind: f.noExp ? 'off' : f.remind, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined };
+    const c = findCat(cats, f.cat);
+    const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
+    const noExp = c.exp.mode === 'none' || f.noExp;
+    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
-    setTab(typeOf(f.type).tab); setF(null);
+    setCatKey(f.cat); setF(null);
   };
-  const del = () => { if (!f || !f.id) return; confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); setF(null); }, { title: 'Delete this document?', message: 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
+  const del = () => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
   const plus = (
-    <Pressable onPress={openNew} accessibilityLabel="Add document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
+    <Pressable onPress={() => { if (cat) openNew(cat); else setPickCat(true); }} accessibilityLabel="Add document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
   );
+  const saveCustom = (v: Omit<CustomCat, 'id'>) => {
+    if (cc === 'edit' && cat && isCustomKey(cat.key)) { const id = +cat.key.slice(1); setCs({ ...cs, custom: cs.custom.map((x) => (x.id === id ? { ...x, ...v } : x)) }); }
+    else { const id = cs.next; setCs({ ...cs, custom: [...cs.custom, { id, ...v }], next: id + 1 }); setCc(''); swap('c' + id); return; }
+    setCc('');
+  };
+  const delCustom = () => {
+    if (!cat || !isCustomKey(cat.key)) return; const id = +cat.key.slice(1);
+    setSt({ ...st, docs: docs.map((d) => (d.cat === cat.key ? { ...d, cat: 'otherpapers', kind: 'Paper', fx: undefined } : d)) });
+    setCs({ ...cs, custom: cs.custom.filter((x) => x.id !== id), hidden: hidden.filter((x) => x !== cat.key), order: (cs.order || []).filter((x) => x !== cat.key) });
+    setCc(''); swap('');
+  };
   if (lk.locked) {
     return (
       <RecordPage title="Documents" sub="Locked" bg={<DocArt />}>
@@ -316,52 +365,115 @@ export default function Documents() {
     );
   }
   const soon = docs.filter((d) => d.expiry && validDate(d.expiry)).map((d) => ({ d, s: statusOf(d) })).filter((x) => x.s.n != null && (x.s.n as number) <= 180 && (x.s.n as number) >= -90).sort((a, b) => (a.s.n as number) - (b.s.n as number)).slice(0, 3);
+  const detDoc = det ? docs.find((x) => x.id === det) : undefined;
+  const catCard = (c: Cat) => {
+    const n = countOf(c.key);
+    return (
+      <Pressable key={c.key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); swap(c.key); }} accessibilityLabel={'Open ' + c.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+        <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', minHeight: 120, padding: 12 }}>
+          <LinearGradient colors={[c.c + '40', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.c + '26', borderWidth: 1, borderColor: c.c + '88', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={22} /></View>
+          <Text numberOfLines={2} style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 9 }}>{c.name}</Text>
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{n ? n + (n === 1 ? ' paper' : ' papers') : 'Nothing yet'}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const grid = (rows: Cat[]) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{rows.map(catCard)}</View>;
+  const g1 = shown.filter((c) => c.group === 'default'), g2 = shown.filter((c) => c.group === 'special'), g3 = shown.filter((c) => c.group === 'extra');
+  const empty = (searching: boolean) => (
+    <View style={{ marginTop: 28, alignItems: 'center', paddingHorizontal: 20 }}>
+      <LineIcon name={searching ? 'search' : cat ? cat.icon : 'search'} c="rgba(255,255,255,.85)" size={44} w={1.4} />
+      <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 10 }}>{searching ? 'Nothing found' : 'Nothing here yet'}</Text>
+      <Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>{searching ? 'Try another word.' : 'Tap + to add one. You can scan it with the camera.'}</Text>
+    </View>
+  );
+  const soonBox = soon.length ? (
+    <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: soon[0].s.hot ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+      <Text style={{ color: soon[0].s.hot ? '#ffb3c6' : '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4 }}>RENEWING SOON</Text>
+      {soon.map(({ d, s: st2 }, k) => (
+        <Pressable key={d.id} onPress={() => setDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', opacity: pressed ? 0.7 : 1 })}>
+          <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: catFor(d).c + '22', borderWidth: 1, borderColor: catFor(d).c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={catFor(d).icon} c={catFor(d).c} size={22} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 1 }}>{catFor(d).name} · ends {(d.expiry as string).split('-').reverse().join('/')}</Text></View>
+          <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: st2.col + '33' }}><Text style={{ color: st2.col, fontSize: 11, fontWeight: '800' }}>{(st2.n as number) < 0 ? 'Expired' : st2.n === 0 ? 'Today' : st2.n + (st2.n === 1 ? ' day' : ' days')}</Text></View>
+        </Pressable>
+      ))}
+      <Text style={{ color: dim, fontSize: 11.5, marginTop: 4 }}>Tap one to see what to do next.</Text>
+    </View>
+  ) : null;
+  const lockBox = (
+    <View style={{ marginTop: 18, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.045)' }}>
+      <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 10 }}>LOCK (YOUR CHOICE)</Text>
+      <Pressable onPress={async () => { setLmsg(''); const ok = await setDocLock(!lk.on); if (!ok && !lk.on) setLmsg('Set a fingerprint, face or screen lock on your phone first, then try again.'); }} accessibilityLabel="Lock Documents" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Lock Documents</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2, lineHeight: 17 }}>Ask for your fingerprint, face or phone lock each time you open them.</Text></View>
+        <Toggle on={lk.on} colors={['#7c9cff', '#b794ff']} />
+      </Pressable>
+      {lmsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{lmsg}</Text> : null}
+      <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>This uses your phone's own lock and stays on this phone only. It does not change your account.</Text>
+    </View>
+  );
+  const sheets = (
+    <>
+      {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r } : x)) })} /> : null}
+      {f ? <Sheet f={f} setF={setF} cats={cats} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {cc ? <CustomCatSheet cat={cc === 'edit' && cat && isCustomKey(cat.key) ? (cs.custom.find((x) => 'c' + x.id === cat.key) || null) : null} count={cat ? countOf(cat.key) : 0} onSave={saveCustom} onDelete={cc === 'edit' ? delCustom : undefined} onClose={() => setCc('')} /> : null}
+      {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} onClose={() => setMg(false)} /> : null}
+      {pickCat ? (
+        <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => setPickCat(false)}>
+          <Pressable onPress={() => setPickCat(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
+            <View style={{ maxHeight: '75%', backgroundColor: '#24133a', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', padding: 18, paddingBottom: 30 }}>
+              <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 4 }}>Add to which category?</Text>
+              <ScrollView>
+                {shown.map((c) => (
+                  <Pressable key={c.key} onPress={() => { setPickCat(false); openNew(c); }} accessibilityLabel={'Add to ' + c.name} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, opacity: pressed ? 0.7 : 1 })}>
+                    <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={21} /></View>
+                    <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '700' }}>{c.name}</Text><Text style={{ color: dim, fontSize: 18 }}>›</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          </Pressable>
+        </Modal>
+      ) : null}
+    </>
+  );
+  if (cat) {
+    return (
+      <RecordPage title="Documents" sub={cat.name + ' · ' + countOf(cat.key)} right={plus} bg={<DocArt />}>
+        <Pressable onPress={() => swap('')} accessibilityLabel="Back to all categories" style={{ alignSelf: 'flex-start', marginTop: 4 }}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>‹ All categories</Text></View></Pressable>
+        <FadeIn>
+          <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
+          <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
+          {list.length ? list.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => setDet(d.id)} />) : empty(!!q.trim())}
+          <Pressable onPress={() => openNew(cat)} accessibilityLabel={'Add to ' + cat.name} style={{ marginTop: 16 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add to {cat.name}</Text></LinearGradient></Pressable>
+          {isCustomKey(cat.key) ? <Pressable onPress={() => setCc('edit')} accessibilityLabel="Edit category" style={{ marginTop: 10, height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Edit category</Text></Pressable> : null}
+        </FadeIn>
+        {sheets}
+      </RecordPage>
+    );
+  }
+  const found = q.trim() ? list : [];
   return (
     <RecordPage title="Documents" sub={docs.length + ' saved'} right={plus} bg={<DocArt />}>
-      <Animated.View style={slide}><Intro plain title={info.title} text={info.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} /></Animated.View>
+      <Intro plain title="Your papers, in order" text="Pick a category, or search everything" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
       {modeSwitch}
-      {soon.length ? (
-        <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: soon[0].s.hot ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
-          <Text style={{ color: soon[0].s.hot ? '#ffb3c6' : '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 4 }}>RENEWING SOON</Text>
-          {soon.map(({ d, s: st2 }, k) => (
-            <Pressable key={d.id} onPress={() => setDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', opacity: pressed ? 0.7 : 1 })}>
-              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: typeOf(d.type).c + '22', borderWidth: 1, borderColor: typeOf(d.type).c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={d.type} c={typeOf(d.type).c} size={22} /></View>
-              <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 1 }}>{TABS.find((x) => x.k === typeOf(d.type).tab)!.n} · {d.type === 'warranty' ? 'ends ' : 'ends '}{(d.expiry as string).split('-').reverse().join('/')}</Text></View>
-              <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: st2.col + '33' }}><Text style={{ color: st2.col, fontSize: 11, fontWeight: '800' }}>{(st2.n as number) < 0 ? 'Expired' : st2.n === 0 ? 'Today' : st2.n + (st2.n === 1 ? ' day' : ' days')}</Text></View>
-            </Pressable>
-          ))}
-          <Text style={{ color: dim, fontSize: 11.5, marginTop: 4 }}>Tap one to see what to do next.</Text>
-        </View>
-      ) : null}
-      <View onLayout={(e) => setPw(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)', marginTop: 12 }}>
-        {tw ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 3, top: 3, bottom: 3, width: tw, transform: [{ translateX: Animated.multiply(pos, tw) }] }}><LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 999 }} /></Animated.View> : null}
-        {TABS.map((x) => (
-          <Pressable key={x.k} onPress={() => goTab(x.k)} style={{ flex: 1 }} accessibilityLabel={x.n}>
-            <View style={{ paddingVertical: 9, alignItems: 'center' }}><Text style={{ color: tab === x.k ? W : 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: tab === x.k ? '800' : '700' }}>{x.n}</Text></View>
-          </Pressable>
-        ))}
-      </View>
-      <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + info.n.toLowerCase()} /></View>
-      <Animated.View style={slide}>
-      {list.length ? list.map((d) => <Row key={d.id} d={d} onPress={() => setDet(d.id)} />) : (
-        <View style={{ marginTop: 28, alignItems: 'center', paddingHorizontal: 20 }}>
-          <LineIcon name={q.trim() ? 'search' : DOC_TYPES.find((x) => x.tab === tab)!.key} c="rgba(255,255,255,.85)" size={44} w={1.4} />
-          <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 10 }}>{q.trim() ? 'Nothing found' : 'Nothing here yet'}</Text>
-          <Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>{q.trim() ? 'Try another word.' : 'Tap + to add one. You can scan it with the camera.'}</Text>
-        </View>
+      {soonBox}
+      <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder="Search all papers" /></View>
+      <FadeIn>
+      {q.trim() ? (found.length ? found.map((d) => <Row key={d.id} d={d} cat={catFor(d)} onPress={() => setDet(d.id)} />) : empty(true)) : (
+        <>
+          {g1.length ? <><Lab t="MAIN" />{grid(g1)}</> : null}
+          {g2.length ? <><Lab t="SPECIAL COLLECTIONS" />{grid(g2)}</> : null}
+          {g3.length ? <><Lab t="MINE AND OLDER PAPERS" />{grid(g3)}</> : null}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <Pressable onPress={() => setCc('new')} accessibilityLabel="New category" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}><View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>+ New category</Text></View></Pressable>
+            <Pressable onPress={() => setMg(true)} accessibilityLabel="Manage categories" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}><View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Manage</Text></View></Pressable>
+          </View>
+        </>
       )}
-      </Animated.View>
-      <View style={{ marginTop: 18, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.045)' }}>
-        <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 10 }}>LOCK (YOUR CHOICE)</Text>
-        <Pressable onPress={async () => { setLmsg(''); const ok = await setDocLock(!lk.on); if (!ok && !lk.on) setLmsg('Set a fingerprint, face or screen lock on your phone first, then try again.'); }} accessibilityLabel="Lock Documents" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Lock Documents</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2, lineHeight: 17 }}>Ask for your fingerprint, face or phone lock each time you open them.</Text></View>
-          <Toggle on={lk.on} colors={['#7c9cff', '#b794ff']} />
-        </Pressable>
-        {lmsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{lmsg}</Text> : null}
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>This uses your phone's own lock and stays on this phone only. It does not change your account.</Text>
-      </View>
-      {det && !f && docs.find((x) => x.id === det) ? <Detail d={docs.find((x) => x.id === det) as Doc} onEdit={() => { const x = docs.find((y) => y.id === det) as Doc; setDet(0); openEdit(x); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r } : x)) })} /> : null}
-      {f ? <Sheet f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      </FadeIn>
+      {lockBox}
+      {sheets}
     </RecordPage>
   );
 }
