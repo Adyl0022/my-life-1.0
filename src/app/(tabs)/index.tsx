@@ -55,28 +55,26 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   // Documents never joins the grid of small cards. It sits beside Habit & Health in the bottom row, so the Dashboard keeps its shape.
   const docOn = hid.on('documents'); const habOn = hid.on('habit'); const half = docOn && habOn;
-  // Beside Documents, Habit & Health is the same size and shape: picture on top, name and today's numbers below.
-  const habitHalf = habOn && half ? (
-    <Pressable onPress={() => go('Habit')} accessibilityLabel="Open Habit and Health" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-      <Halo k="Habit" />
-      <Glass style={{ height: 132 }}>
-        <LinearGradient colors={['rgba(183,148,255,.55)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-        <View pointerEvents="none" style={{ height: 62, marginTop: 6 }}>{HabitBanner()}</View>
-        <View style={{ flex: 1, paddingHorizontal: 11, justifyContent: 'center', gap: 5 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Habit & Health</Text>
-            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Habit" /></View>
+  // Beside each other, Habit & Health and My Documents are built exactly like the four cards above: picture, then a footer with name, short line and icon.
+  const tile = (k: 'Habit' | 'Documents', title: string, sub: string, art: React.ReactElement) => {
+    const c = CARDS.find((x) => x.k === k)!;
+    return (
+      <Pressable key={k} onPress={() => go(k)} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+        <Halo k={k} />
+        <Glass style={{ height: 132 }}>
+          <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{art}</LinearGradient>
+          <View style={{ height: 42, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>{title}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: 'rgba(255,255,255,.72)', fontSize: 11, marginTop: 0 }}>{sub}</Text>
+            </View>
+            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k={k} /></View>
           </View>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {[['💧', ht.cups + '/' + hcg], ['🌙', ht.sleep > 0 ? ht.sleep.toFixed(1) + 'h' : '–'], ['👟', ht.steps > 0 ? (ht.steps >= 1000 ? (ht.steps / 1000).toFixed(1) + 'k' : String(ht.steps)) : '–']].map((x) => (
-              <View key={x[0]} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}>
-                <Text style={{ fontSize: 9.5 }}>{x[0]}</Text><Text numberOfLines={1} style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{x[1]}</Text>
-              </View>))}
-          </View>
-        </View>
-      </Glass>
-    </Pressable>
-  ) : null;
+        </Glass>
+      </Pressable>
+    );
+  };
+  const habitHalf = habOn && half ? tile('Habit', 'Habit & Health', 'Mood · Sleep · Water', <View pointerEvents="none" style={{ flex: 1, paddingVertical: 4 }}>{HabitBanner()}</View>) : null;
   const habitCard = (habOn ? <Pressable onPress={() => go('Habit')} style={({ pressed }) => ({ flex: half ? 1.45 : 1, marginTop: 0, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
               <Halo k="Habit" />
               <Glass style={{ height: 132 }}>
@@ -99,22 +97,7 @@ export default function Home() {
                 </View>
               </Glass>
             </Pressable> : null);
-  const docCard = docOn ? (
-    <Pressable onPress={() => go('Documents')} accessibilityLabel="Open My Documents" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-      <Halo k="Documents" />
-      <Glass style={{ height: 132 }}>
-        <LinearGradient colors={['rgba(86,176,255,.55)', 'rgba(94,231,223,.3)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-        <View pointerEvents="none" style={{ height: 78, marginTop: 4 }}>{DocumentsArt()}</View>
-        <View style={{ flex: 1, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>My Documents</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: 'rgba(255,255,255,.72)', fontSize: 11 }}>Papers · Expiry</Text>
-          </View>
-          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Documents" /></View>
-        </View>
-      </Glass>
-    </Pressable>
-  ) : null;
+  const docCard = docOn ? tile('Documents', 'My Documents', 'Papers · Expiry', DocumentsArt()) : null;
   const habitBanner = habitCard || docCard ? <View style={{ flexDirection: 'row', gap: 10 }}>{half ? habitHalf : habitCard}{docCard}</View> : null;
   const HEAD = insets.top > 0 ? insets.top + 30 : 56;
   const UP = Platform.OS === 'web' ? 12 : 0; // web (iPhone) only: lift the header a little away from the cards
