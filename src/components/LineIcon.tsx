@@ -4,7 +4,7 @@ import Svg, { Path, Rect, Circle } from 'react-native-svg';
 export type LineName =
   | 'passport' | 'mykad' | 'cidb' | 'permit' | 'idother' | 'bank' | 'member' | 'warranty' | 'insurance' | 'agreement' | 'certificate' | 'property' | 'other'
   | 'camera' | 'photo' | 'search' | 'phone' | 'laptop' | 'watch' | 'audio' | 'plug' | 'shoes' | 'bag' | 'shirt' | 'perfume' | 'ring' | 'gift' | 'house' | 'land' | 'rent' | 'shop' | 'building'
-  | 'vehicle' | 'motorcycle' | 'car' | 'van' | 'lorry' | 'bicycle' | 'money' | 'tool' | 'swap' | 'bulb' | 'play' | 'music' | 'spark' | 'cloud' | 'game' | 'bolt' | 'repeat' | 'scan' | 'wand' | 'bell' | 'check' | 'cal' | 'chart' | 'heart';
+  | 'vehicle' | 'motorcycle' | 'car' | 'van' | 'lorry' | 'bicycle' | 'money' | 'tool' | 'swap' | 'bulb' | 'play' | 'music' | 'spark' | 'cloud' | 'game' | 'bolt' | 'repeat' | 'scan' | 'wand' | 'bell' | 'check' | 'cal' | 'chart' | 'heart' | 'filter';
 
 /** One set of thin line icons for Documents and Personal Collection, so nothing there uses coloured emoji. */
 export function LineIcon({ name, c = '#fff', size = 24, w = 1.6 }: { name: string; c?: string; size?: number; w?: number }) {
@@ -65,6 +65,7 @@ export function LineIcon({ name, c = '#fff', size = 24, w = 1.6 }: { name: strin
     case 'scan': g = <>{P('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10')}</>; break;
     case 'wand': g = <>{P('M5 19L16 8M14.5 6.5l3 3M7 4v2.5M5.8 5.3h2.4M18 14v2.5M16.8 15.3h2.4')}</>; break;
     case 'heart': g = <>{P('M12 20.5C6 16.3 3.5 13 3.5 9.4A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8.5 1.8c0 3.6-2.5 6.9-8.5 11.1z')}{P('M8 12h2.2l1.2-2.2 1.6 4 1.2-1.8H16')}</>; break;
+    case 'filter': g = <>{P('M4 7h9M17 7h3M4 17h3M11 17h9')}<Circle cx={15} cy={7} r={2.2} {...p} /><Circle cx={9} cy={17} r={2.2} {...p} /></>; break;
     case 'bell': g = <>{P('M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4')}</>; break;
     default: g = <>{P('M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z')}</>;
   }

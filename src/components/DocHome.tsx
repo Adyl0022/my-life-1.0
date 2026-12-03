@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, ScrollView, Animated, Platform } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Txt';
 import { W } from './Ui';
@@ -53,20 +54,39 @@ export function useStorageUsed(docs: Doc[]): string {
 }
 
 const ITEMS: { k: string; n: string; ic: string }[] = [{ k: 'home', n: 'Home', ic: 'house' }, { k: 'ai', n: 'AI Studio', ic: 'spark' }, { k: 'files', n: 'Files', ic: 'other' }, { k: 'settings', n: 'Settings', ic: 'tool' }];
-/** Home, AI Studio, Files and Settings. The pill slides to the one you tap. */
+/** Home, AI Studio, Files and Settings: a floating pane of frosted glass. A lighter glass pill slides to the one you tap. */
 export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => void }) {
   const ins = useSafeAreaInsets(); const [w, setW] = useState(0); const pos = useRef(new Animated.Value(tab)).current;
-  useEffect(() => { Animated.spring(pos, { toValue: tab, useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [tab]);
-  const iw = w ? (w - 8) / 4 : 0;
+  const pop = useRef(ITEMS.map((_, i) => new Animated.Value(i === tab ? 1 : 0))).current;
+  useEffect(() => {
+    Animated.spring(pos, { toValue: tab, useNativeDriver: true, friction: 9, tension: 80 }).start();
+    pop.forEach((v, i) => Animated.spring(v, { toValue: i === tab ? 1 : 0, useNativeDriver: true, friction: 6, tension: 120 }).start());
+  }, [tab]);
+  const iw = w ? (w - 10) / 4 : 0;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: Math.max(ins.bottom, 10) + 4 }}>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 4, borderRadius: 26, backgroundColor: 'rgba(24,12,46,.93)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
-        {iw ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 4, top: 4, bottom: 4, width: iw, transform: [{ translateX: Animated.multiply(pos, iw) }] }}><LinearGradient colors={['rgba(124,156,255,.55)', 'rgba(183,148,255,.5)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, borderRadius: 22 }} /></Animated.View> : null}
-        {ITEMS.map((x, i) => (
-          <Pressable key={x.k} onPress={() => { if (i !== tab) { tap(); setTab(i); } }} accessibilityLabel={x.n} style={{ flex: 1 }}>
-            <View style={{ paddingVertical: 9, alignItems: 'center', gap: 3 }}><LineIcon name={x.ic} c={tab === i ? '#fff' : 'rgba(255,255,255,.7)'} size={22} /><Text style={{ color: tab === i ? W : 'rgba(255,255,255,.72)', fontSize: 11.5, fontWeight: tab === i ? '800' : '700' }}>{x.n}</Text></View>
-          </Pressable>
-        ))}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(ins.bottom, 10) + 6 }}>
+      <View style={{ borderRadius: 34, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
+        <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 5, borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.34)' }}>
+          <BlurView intensity={55} tint="dark" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <LinearGradient colors={['rgba(255,255,255,.2)', 'rgba(255,255,255,.05)', 'rgba(150,120,255,.14)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <LinearGradient colors={['rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, top: 0, height: 1.5, opacity: 0.8 }} />
+          {iw ? (
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 5, top: 5, bottom: 5, width: iw, transform: [{ translateX: Animated.multiply(pos, iw) }] }}>
+              <View style={{ flex: 1, borderRadius: 29, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.55)' }}>
+                <LinearGradient colors={['rgba(255,255,255,.42)', 'rgba(190,170,255,.22)', 'rgba(124,156,255,.3)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+                <LinearGradient colors={['rgba(255,255,255,.6)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.7 }} pointerEvents="none" style={{ position: 'absolute', left: 8, right: 8, top: 0, height: 22, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, opacity: 0.55 }} />
+              </View>
+            </Animated.View>
+          ) : null}
+          {ITEMS.map((x, i) => (
+            <Pressable key={x.k} onPress={() => { if (i !== tab) { tap(); setTab(i); } }} accessibilityLabel={x.n} style={{ flex: 1 }}>
+              <Animated.View style={{ paddingVertical: 10, alignItems: 'center', gap: 3, transform: [{ scale: pop[i].interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
+                <LineIcon name={x.ic} c={tab === i ? '#fff' : 'rgba(255,255,255,.72)'} size={23} w={tab === i ? 1.9 : 1.6} />
+                <Text style={{ color: tab === i ? W : 'rgba(255,255,255,.72)', fontSize: 11.5, fontWeight: tab === i ? '800' : '700' }}>{x.n}</Text>
+              </Animated.View>
+            </Pressable>
+          ))}
+        </View>
       </View>
     </View>
   );

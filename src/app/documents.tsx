@@ -25,6 +25,7 @@ import { DocScans } from '../components/DocScans';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
+import { Chevron } from '../components/Chevron';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
@@ -391,7 +392,7 @@ export default function Documents() {
   const head = (t: string, ic: string, right?: string, onRight?: () => void) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22 }}>
       <LineIcon name={ic} c="#c9b8ff" size={24} /><Text style={{ flex: 1, color: W, fontSize: 18, fontWeight: '800' }}>{t}</Text>
-      {right ? <Pressable onPress={onRight} accessibilityLabel={right} hitSlop={8}><Text style={{ color: '#b9a0ff', fontSize: 14, fontWeight: '700' }}>{right} ›</Text></Pressable> : null}
+      {right ? <Pressable onPress={onRight} accessibilityLabel={right} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{right}</Text><Chevron dir="right" size={24} /></Pressable> : null}
     </View>
   );
   const catTile = (c: Cat, from: 'home' | 'all') => {
@@ -434,7 +435,7 @@ export default function Documents() {
   const searchBar = (ph: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
       <View style={{ flex: 1 }}><SearchField value={q} onChangeText={setQ} placeholder={ph} /></View>
-      <Pressable onPress={() => setFs(true)} accessibilityLabel="Filter and sort"><View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: filterOn(flt) ? 'rgba(124,156,255,.4)' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: filterOn(flt) ? '#8ea8ff' : 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="swap" c="#fff" size={22} /></View></Pressable>
+      <Pressable onPress={() => setFs(true)} accessibilityLabel="Filter and sort"><View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: filterOn(flt) ? 'rgba(124,156,255,.4)' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: filterOn(flt) ? '#8ea8ff' : 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="filter" c="#fff" size={22} /></View></Pressable>
     </View>
   );
   const sheets = (
@@ -555,7 +556,6 @@ export default function Documents() {
   // ---- Home ----
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
-  const recent = docs.slice().sort((a, b) => (b.at || 0) - (a.at || 0) || b.id - a.id).slice(0, 8);
   const stat = (v: string, l: string, b?: boolean) => (<View style={{ flex: 1, alignItems: 'center', borderLeftWidth: b ? 1 : 0, borderLeftColor: 'rgba(255,255,255,.18)' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{v}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{l}</Text></View>);
   return page('Your Personal Document Vault', (
     <FadeIn key="home">
@@ -577,18 +577,6 @@ export default function Documents() {
           </View>
           {head('Expiry & Reminders', 'cal', 'View all', () => setExp(true))}
           {expRows.length ? expRows.slice(0, 3).map(expRow) : soft('Nothing is expiring soon', 'All your papers are fine for the next 90 days.')}
-          {recent.length ? <>
-            {head('Recent Documents', 'photo')}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingTop: 10 }}>
-              {recent.map((d) => { const c = catFor(d); const th = d.photo; return (
-                <Pressable key={d.id} onPress={() => setDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ width: 132, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                  <View style={{ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                    <View style={{ height: 84, backgroundColor: c.c + '22', alignItems: 'center', justifyContent: 'center' }}>{th ? <SafeImage source={{ uri: th }} style={{ width: '100%', height: 84 }} resizeMode="cover" /> : <LineIcon name={c.icon} c={c.c} size={30} />}</View>
-                    <View style={{ padding: 10 }}><Text numberOfLines={1} style={{ color: W, fontSize: 13, fontWeight: '800' }}>{d.title}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 2 }}>{c.name}</Text></View>
-                  </View>
-                </Pressable>); })}
-            </ScrollView>
-          </> : null}
         </>
       )}
     </FadeIn>
