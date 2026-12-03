@@ -17,6 +17,7 @@ import { PdfToolsSheet } from './PdfTools';
 import { XLANGS, flagOf, xlOk, xlText, useLangPacks } from '../lib/xlate';
 import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/llm';
 import type { Doc } from '../lib/documents';
+import { RecordPage } from './RecordHubUi';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -26,16 +27,7 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 function Shell({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 60 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></View></Pressable>
-            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{title}</Text><Text style={{ color: dim, fontSize: 12 }}>{sub}</Text></View>
-          </View>
-          {children}
-        </KbScroll>
-      </View>
+      <RecordPage title={title} sub={sub} onBack={onClose} art>{children}</RecordPage>
     </Modal>
   );
 }

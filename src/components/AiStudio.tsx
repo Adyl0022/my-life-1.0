@@ -14,6 +14,7 @@ import { photoSyncOn } from '../lib/sync';
 import { readPages, suggestFrom, scanBoxes, tableFrom, toCsv, SCRIPTS, type PageText } from '../lib/docAi';
 import { copyText } from './DocShare';
 import { findCat, type Cat } from '../lib/docCats';
+import { RecordPage } from './RecordHubUi';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -95,13 +96,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
       </View>
       {open ? (
         <Modal animationType="slide" onRequestClose={close} statusBarTranslucent>
-          <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-            <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-            <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 60 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Pressable onPress={close} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></View></Pressable>
-                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{step === 'pages' ? 'Check your pages' : 'Check the words'}</Text><Text style={{ color: dim, fontSize: 12 }}>{step === 'pages' ? 'Step 1 of 2' : 'Step 2 of 2'}</Text></View>
-              </View>
+          <RecordPage title={step === 'pages' ? 'Check your pages' : 'Check the words'} sub={step === 'pages' ? 'Step 1 of 2' : 'Step 2 of 2'} onBack={close} art>
               {step === 'pages' ? (
                 <>
                   <Lab t={pages.length + (pages.length === 1 ? ' PAGE' : ' PAGES')} />
@@ -180,8 +175,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
                   <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is saved yet. The next screen shows every box so you can check it. {photoSyncOn() ? 'Pictures are saved to your account too.' : 'Pictures stay on this phone only.'} The words stay on this phone only. Only the details you save are backed up.</Text>
                 </>
               )}
-            </KbScroll>
-          </View>
+          </RecordPage>
         </Modal>
       ) : null}
     </>

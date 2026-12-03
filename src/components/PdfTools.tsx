@@ -6,7 +6,7 @@ import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { LineIcon } from './LineIcon';
 import { Inp, W } from './Ui';
-import { KbScroll } from './KbScroll';
+import { RecordPage } from './RecordHubUi';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { pickPages } from '../lib/photo';
@@ -192,7 +192,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   } else if (tool === 'compress') {
     body = (
       <>
-        <View style={{ marginTop: 16 }}><EqPills tabs={['From pictures', 'From a PDF']} index={cmode} onChange={(i: number) => { setCmode(i); reset(); }} colors={['#7df0c6', '#8ea8ff']} fontSize={12.5} /></View>
+        <View><EqPills tabs={['From pictures', 'From a PDF']} index={cmode} onChange={(i: number) => { setCmode(i); reset(); }} colors={['#7df0c6', '#8ea8ff']} fontSize={12.5} /></View>
         {cmode === 0 ? (
           <>
             <Step n={1} title="Choose the pictures"><Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Scans or photos of your pages" disabled={web || !!busy} onPress={pickPics} /></Step>
@@ -300,13 +300,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
 
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 60 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={back} accessibilityLabel={tool ? 'Back to PDF Tools' : 'Close'}><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></View></Pressable>
-            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{cur ? cur.name : 'PDF Tools'}</Text><Text style={{ color: dim, fontSize: 12 }}>{cur ? cur.sub : 'Made on this phone, nothing is uploaded'}</Text></View>
-          </View>
+      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone, nothing is uploaded'} onBack={back} art>
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (
@@ -319,8 +313,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
               {msg ? <Note warn t={msg} /> : null}
             </View>
           ) : null}
-        </KbScroll>
-      </View>
+      </RecordPage>
     </Modal>
   );
 }
