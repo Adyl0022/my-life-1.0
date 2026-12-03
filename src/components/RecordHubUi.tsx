@@ -94,7 +94,7 @@ function Spin({ dur, children, style }: { dur: number; children: React.ReactNode
 }
 
 // The soft dark-pink page used by every My Record screen.
-export function RecordPage({ title, sub, children, art, right, bg, tone, footer }: { title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack }: { noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: tone ? tone.base : '#1b0f26' }}>
@@ -110,7 +110,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer 
       <SafeAreaView style={{ flex: 1 }}>
         <KbScroll contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 130 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            {noBack ? null : <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>{sub}</Text>

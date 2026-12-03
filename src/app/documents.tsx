@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { KbScroll } from '../components/KbScroll';
-import { View, Animated, Modal, ScrollView, Image, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, Animated, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -324,6 +324,11 @@ export default function Documents() {
   const catFor = (d: Doc) => findCat(cats, catKeyOf(d));
   const openCat = (k: string, from: 'home' | 'all') => { setCatKey(k); setBack(from); setQ(''); };
   const goTab = (i: number) => { setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
+  // Settings, Files and AI Studio go back to Home first. Only Home leaves to My Record.
+  useEffect(() => {
+    const h = BackHandler.addEventListener('hardwareBackPress', () => { if (tab !== 0) { goTab(0); return true; } return false; });
+    return () => h.remove();
+  }, [tab]);
   const searching = !!q.trim() || filterOn(flt);
   const results = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -482,7 +487,7 @@ export default function Documents() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} right={plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
