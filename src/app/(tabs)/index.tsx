@@ -61,7 +61,7 @@ export default function Home() {
     return (
       <Pressable key={k} onPress={() => go(k)} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
         <Halo k={k} />
-        <Glass style={{ height: 132 }}>
+        <Glass style={{ flex: 1 }}>
           <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{art}</LinearGradient>
           <View style={{ height: 42, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
@@ -98,7 +98,7 @@ export default function Home() {
               </Glass>
             </Pressable> : null);
   const docCard = docOn ? tile('Documents', 'My Documents', 'Papers · Expiry', DocumentsArt()) : null;
-  const habitBanner = habitCard || docCard ? <View style={{ flexDirection: 'row', gap: 10 }}>{half ? habitHalf : habitCard}{docCard}</View> : null;
+  const habitBanner = habitCard || docCard ? <View style={half ? { flexDirection: 'row', gap: 10, flex: 0.9, minHeight: 88, maxHeight: 140 } : { flexDirection: 'row', gap: 10 }}>{half ? habitHalf : habitCard}{docCard}</View> : null;
   const HEAD = insets.top > 0 ? insets.top + 30 : 56;
   const UP = Platform.OS === 'web' ? 12 : 0; // web (iPhone) only: lift the header a little away from the cards
   const NAMES = ['Morning', 'Afternoon', 'Evening', 'Night'] as const;
@@ -142,7 +142,7 @@ export default function Home() {
           <View style={{ flex: 1, gap: 10, marginTop: 10 + UP, justifyContent: 'center' }}>
             {mord.habitTop ? habitBanner : null}
             {(() => { const L = mord.order.map((k) => CARDS.find((c) => c.k.toLowerCase() === k)!).filter((c) => c && c.k !== 'Documents' && hid.on(c.k.toLowerCase() as any)); const R: typeof L[] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2)); return R; })().map((row, ri) => (
-              <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 100, maxHeight: 236 }}>
+              <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>
             {row.map((c) => (
               <Pressable key={c.k} onPress={() => go(c.k)} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
                 <Halo k={c.k} />
