@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 // pdf-lib is loaded only when a PDF tool is used, so a problem with it can never stop the rest of Documents from opening.
-const lib = async () => (await import('pdf-lib')).PDFDocument;
+const pl = async () => import('pdf-lib');
+const lib = async () => (await pl()).PDFDocument;
 import { fileStamp } from './exporter';
 
 // AI Studio, part 4: PDF tools. Everything is made on the phone with pdf-lib (plain JavaScript). Nothing is uploaded.
@@ -50,6 +51,48 @@ export async function jpegsToPdfB64(jpgs: { b64: string; w: number; h: number }[
   const out = await PDFDocument.create();
   for (const j of jpgs) { const img = await out.embedJpg(j.b64); const w = 595, h = Math.max(120, Math.round((595 * j.h) / Math.max(1, j.w))); const p = out.addPage([w, h]); p.drawImage(img, { x: 0, y: 0, width: w, height: h }); }
   return { b64: await out.saveAsBase64(), pages: out.getPageCount() };
+}
+
+/** The pages that stay when `drop` is taken out. */
+export function keepPages(drop: number[], n: number): number[] { const out: number[] = []; for (let i = 1; i <= n; i++) if (!drop.includes(i)) out.push(i); return out; }
+export async function rotateB64(b64: string, deg: 90 | 180 | 270, pages: number[] | 'all'): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument, degrees } = await pl(); const d = await PDFDocument.load(b64);
+  d.getPages().forEach((p, i) => { if (pages === 'all' || pages.includes(i + 1)) p.setRotation(degrees((p.getRotation().angle + deg) % 360)); });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
+}
+export type NumPos = 'left' | 'center' | 'right';
+export async function numbersB64(b64: string, o: { pos: NumPos; start: number; ofTotal: boolean }): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument, StandardFonts, rgb } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.Helvetica); const tot = d.getPageCount();
+  d.getPages().forEach((p, i) => { const t = (o.start + i) + (o.ofTotal ? ' / ' + (o.start + tot - 1) : ''); const w = f.widthOfTextAtSize(t, 11); const { width } = p.getSize(); const x = o.pos === 'left' ? 28 : o.pos === 'right' ? width - 28 - w : (width - w) / 2; p.drawText(t, { x, y: 20, size: 11, font: f, color: rgb(0.25, 0.25, 0.25) }); });
+  return { b64: await d.saveAsBase64(), pages: tot };
+}
+/** Text across every page. Standard PDF fonts only hold Latin letters, so other writing is refused with a message. */
+export async function watermarkB64(b64: string, text: string, opacity: number): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument, StandardFonts, rgb, degrees } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.HelveticaBold);
+  try { f.widthOfTextAtSize(text, 10); } catch (e) { throw new Error('latin'); }
+  d.getPages().forEach((p) => { const { width, height } = p.getSize(); const size = Math.max(24, Math.min(80, (Math.min(width, height) * 1.1) / Math.max(4, text.length) * 1.6)); const tw = f.widthOfTextAtSize(text, size); const a = Math.PI / 4;
+    p.drawText(text, { x: width / 2 - (tw / 2) * Math.cos(a) + (size / 3) * Math.sin(a), y: height / 2 - (tw / 2) * Math.sin(a) - (size / 3) * Math.cos(a), size, font: f, color: rgb(0.5, 0.5, 0.5), opacity, rotate: degrees(45) }); });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
+}
+/** Trims the same margin (a percent of the page) off every side. The pictures and words stay in the file, they are just hidden. */
+export async function cropB64(b64: string, pct: number): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64);
+  d.getPages().forEach((p) => { const m = p.getMediaBox(); const mx = (m.width * pct) / 100, my = (m.height * pct) / 100; p.setCropBox(m.x + mx, m.y + my, m.width - 2 * mx, m.height - 2 * my); });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
+}
+export type Corner = 'tl' | 'tr' | 'bl' | 'br';
+/** Puts a picture (a signature, a stamp or a logo) on one page. */
+export async function stampB64(b64: string, img: { b64: string; png: boolean }, o: { page: number; corner: Corner; widthPct: number }): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64); const pic = img.png ? await d.embedPng(img.b64) : await d.embedJpg(img.b64);
+  const pg = d.getPage(o.page - 1); const { width, height } = pg.getSize(); const w = (width * o.widthPct) / 100; const h = (w * pic.height) / pic.width; const m = 24;
+  pg.drawImage(pic, { x: o.corner === 'tl' || o.corner === 'bl' ? m : width - m - w, y: o.corner === 'tl' || o.corner === 'tr' ? height - m - h : m, width: w, height: h });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
+}
+export type Meta = { title: string; author: string; subject: string; keywords: string };
+export async function readMetaB64(b64: string): Promise<Meta> { const PDFDocument = await lib(); const d = await PDFDocument.load(b64, { updateMetadata: false }); return { title: d.getTitle() || '', author: d.getAuthor() || '', subject: d.getSubject() || '', keywords: d.getKeywords() || '' }; }
+export async function writeMetaB64(b64: string, m: Meta): Promise<{ b64: string; pages: number }> {
+  const PDFDocument = await lib(); const d = await PDFDocument.load(b64); d.setTitle(m.title); d.setAuthor(m.author); d.setSubject(m.subject); d.setKeywords(m.keywords ? m.keywords.split(',').map((x) => x.trim()).filter(Boolean) : []);
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
 
 // ---- Phone side: choosing files, shrinking pictures, saving and sharing ----

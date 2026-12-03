@@ -76,19 +76,22 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
 
   return (
     <>
-      <Pressable onPress={() => begin(true)} disabled={!!busy} accessibilityLabel="Scan Document" style={{ marginTop: 14, opacity: busy ? 0.6 : 1 }}>
-        <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={btn(true)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="camera" c="#fff" size={22} w={1.7} /><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Scan Document</Text></View></LinearGradient>
-      </Pressable>
-      <Pressable onPress={() => begin(false)} disabled={!!busy} accessibilityLabel="Upload File" style={{ marginTop: 10, opacity: busy ? 0.6 : 1 }}>
-        <View style={btn(false)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="photo" c="#fff" size={22} /><Text style={{ color: W, fontSize: 15, fontWeight: '700' }}>Upload File</Text></View></View>
-      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+        {([['Scan Document', 'Use the camera', 'camera', true, '#8ea8ff'], ['Upload File', 'From your pictures', 'photo', false, '#7df0c6']] as const).map(([t, sub, ic, sc, c]) => (
+          <Pressable key={t} onPress={() => begin(sc)} disabled={!!busy} accessibilityLabel={t} style={({ pressed }) => ({ flex: 1, opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: c + '88', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
+              <LinearGradient colors={[c + '55', c + '12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+              <View style={{ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: c + 'aa', backgroundColor: c + '30', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={ic} c="#fff" size={22} /></View>
+              <View><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{sub}</Text></View>
+            </View>
+          </Pressable>
+        ))}
+      </View>
       {msg && !open ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
       <View style={box}>
         <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
-        {['Scan pages or upload pictures', 'The words are read on this phone', 'You check the words and the details', 'Then it is saved in the category you pick'].map((t, i) => (
-          <View key={i} style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignItems: 'center' }}><View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(142,168,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{i + 1}</Text></View><Text style={{ flex: 1, color: dim, fontSize: 12.5, lineHeight: 18 }}>{t}</Text></View>
-        ))}
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing. PDF tools come in a later update.</Text>
+        <Text style={{ color: dim, fontSize: 12.5, marginTop: 8, lineHeight: 19 }}>1. Scan or upload   2. Words are read on this phone   3. You check them   4. Saved in the category you pick</Text>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing.</Text>
       </View>
       {open ? (
         <Modal animationType="slide" onRequestClose={close} statusBarTranslucent>

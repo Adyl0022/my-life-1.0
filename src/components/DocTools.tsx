@@ -77,13 +77,13 @@ type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'transla
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] = [
-  { k: 'search', name: 'Search inside papers', sub: 'Find a word in the words you saved', icon: 'search', c: '#5ee7df' },
-  { k: 'summary', name: 'Summary', sub: 'The main points of a paper, and an optional AI rewrite', icon: 'wand', c: '#8ea8ff' },
-  { k: 'details', name: 'Key details', sub: 'Dates, amounts and contacts found in a paper', icon: 'permit', c: '#ffd24a' },
-  { k: 'ask', name: 'Ask a paper', sub: 'Finds and quotes the matching lines', icon: 'spark', c: '#b794ff' },
-  { k: 'compare', name: 'Compare two papers', sub: 'See what is the same and what is different', icon: 'cal', c: '#ff9aa9' },
-  { k: 'translate', name: 'Translate a paper', sub: 'Translate the words on this phone', icon: 'swap', c: '#7df0c6' },
-  { k: 'pdf', name: 'PDF Tools', sub: 'Merge, split, compress and convert', icon: 'tool', c: '#ffb454' },
+  { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#5ee7df' },
+  { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#8ea8ff' },
+  { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#ffd24a' },
+  { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#b794ff' },
+  { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#ff9aa9' },
+  { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#7df0c6' },
+  { k: 'pdf', name: 'PDF Tools', sub: '12 tools for PDF files', icon: 'tool', c: '#ffb454' },
 ];
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
@@ -122,15 +122,17 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
   return (
     <>
       <Lab t="TOOLS FOR YOUR PAPERS" />
-      {TOOLS.map((t) => (
-        <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name}>
-          <View style={{ ...box, flexDirection: 'row', alignItems: 'center', gap: 12, borderColor: t.c + '55' }}>
-            <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: t.c + '22', borderWidth: 1, borderColor: t.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={t.icon as any} c={t.c} size={22} /></View>
-            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
-            <Chevron dir="right" size={20} />
-          </View>
-        </Pressable>
-      ))}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+        {TOOLS.map((t) => (
+          <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
+              <LinearGradient colors={[t.c + '44', t.c + '10', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+              <View style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={t.icon as any} c="#fff" size={21} /></View>
+              <View><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
+            </View>
+          </Pressable>
+        ))}
+      </View>
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Scan or upload a paper above and its words are kept on this phone only.'}</Text>
 
       {tool === 'pdf' ? <PdfToolsSheet docs={docs} otx={otx} onClose={close} /> : null}
