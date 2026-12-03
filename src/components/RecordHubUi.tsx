@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, Rect, Stop } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import { Text } from './Txt';
+import { KbScroll } from './KbScroll';
 import { Glass } from './Glass';
 import { Blob } from './Bg';
 import { Collision, Sky } from './AuthScreen';
@@ -107,7 +108,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer 
       {art ? <Collision left="19%" top="92%" ang={-16} dur={17000} gap={3500} delay={8000} id="rc2" soft /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 130 : 60 }}>
+        <KbScroll contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 130 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <View style={{ flex: 1 }}>
@@ -117,7 +118,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer 
             {right}
           </View>
           {children}
-        </ScrollView>
+        </KbScroll>
       </SafeAreaView>
       {footer}
     </View>

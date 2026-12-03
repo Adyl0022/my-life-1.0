@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, ScrollView, Animated, Platform } from 'react-native';
+import { View, Modal, ScrollView, Animated, Platform, Keyboard } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -63,6 +63,14 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
     pop.forEach((v, i) => Animated.spring(v, { toValue: i === tab ? 1 : 0, useNativeDriver: true, friction: 6, tension: 120 }).start());
   }, [tab]);
   const iw = w ? (w - 10) / 4 : 0;
+  // The bar steps aside while you type, so it never sits over the keyboard or the box you are filling in.
+  const [kb, setKb] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKb(true));
+    const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
+  if (kb) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(ins.bottom, 10) + 6 }}>
       <View style={{ borderRadius: 34, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
