@@ -170,7 +170,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         <Shell title="Translate a paper" sub="Done on this phone" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
           <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } }} max={1} />
-          {!xlOk ? <View style={{ marginTop: 14, flexDirection: 'row', gap: 8, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,184,77,.6)', backgroundColor: 'rgba(255,184,77,.12)' }}><View style={{ marginTop: 1 }}><WarnIcon size={20} /></View><Text style={{ flex: 1, color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>Translating is not available on this device.</Text></View> : one ? (
+          {!xlOk ? <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,184,77,.55)', backgroundColor: 'rgba(255,184,77,.14)' }}><WarnIcon size={24} /><Text style={{ flex: 1, color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>Translating is not available on this device.</Text></View> : one ? (
             words(one) ? (
               <>
                 {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set]) => (
