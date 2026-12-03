@@ -96,7 +96,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs }: { docs: DocStore['d
       <Lab t="LINK PAPERS (OPTIONAL)" />
       {docs.length ? (<>
         <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Pick the receipt or warranty paper from Documents, so you can open it from here.</Text>
-        {docs.slice(0, 40).map((d) => { const on = (f.docIds || []).indexOf(d.id) >= 0; return <View key={d.id}>{check(on, d.title + ' · ' + typeOf(d.type).label, () => set({ docIds: on ? (f.docIds || []).filter((i) => i !== d.id) : [...(f.docIds || []), d.id] }))}</View>; })}
+        {docs.filter((d) => ['warranty', 'insurance', 'agreement', 'certificate', 'property', 'other'].indexOf(d.type) >= 0).slice(0, 40).map((d) => { const on = (f.docIds || []).indexOf(d.id) >= 0; return <View key={d.id}>{check(on, d.title + ' · ' + typeOf(d.type).label, () => set({ docIds: on ? (f.docIds || []).filter((i) => i !== d.id) : [...(f.docIds || []), d.id] }))}</View>; })}
       </>) : <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>Nothing to link yet. Add a receipt or warranty paper in My Record, Documents, then come back.</Text>}
       <BigBtn t="Save" onPress={save} a11y="Save item" />
       {onDelete ? <BigBtn t="Delete" outline="#ff8da1" onPress={onDelete} a11y="Delete item" /> : null}

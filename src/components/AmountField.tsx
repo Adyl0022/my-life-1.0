@@ -36,9 +36,9 @@ export function AmountField({ value, onChangeText, form, zeroOk, autoFocus, labe
       <View style={{ borderRadius: 18, borderWidth: 1.5, borderColor: err ? '#ff6b81' : focus ? '#7c9cff' : 'rgba(255,255,255,.18)', backgroundColor: 'rgba(0,0,0,.28)', paddingVertical: 16, paddingHorizontal: 14, alignItems: 'center', overflow: 'hidden' }}>
         {label ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '700', marginBottom: 4 }}>{label}</Text> : null}
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }}>
-          <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 17, fontWeight: '800', marginRight: 8, marginBottom: 5 }}>{cs().trim()}</Text>
+          <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 17, fontWeight: '800', marginRight: 8, marginBottom: Math.round(size * 0.2) }}>{cs().trim()}</Text>
           <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: has ? W : 'rgba(255,255,255,.3)', fontSize: size, fontWeight: '800', letterSpacing: -0.5 }}>{shown}</Text>
-          {focus ? <Animated.View style={{ width: 2.5, height: size * 0.8, borderRadius: 2, backgroundColor: '#7c9cff', marginLeft: 3, marginBottom: 4, opacity: blink }} /> : null}
+          {focus ? <Animated.View style={{ width: 2.5, height: size * 0.76, borderRadius: 2, backgroundColor: '#7c9cff', marginLeft: 3, marginBottom: Math.round(size * 0.3), opacity: blink }} /> : null}
         </View>
         <TextInput
           value={has ? String(cents) : ''} onChangeText={onType} keyboardType="number-pad" autoFocus={autoFocus} caretHidden maxLength={MAXD + 1}
