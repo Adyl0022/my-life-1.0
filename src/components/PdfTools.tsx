@@ -5,7 +5,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { LineIcon } from './LineIcon';
-import { PdfIcon, WarnIcon } from './PdfIcons';
+import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { EqPills } from './TabSlide';
@@ -47,7 +47,7 @@ function Btn({ label, onPress, primary = true, disabled }: { label: string; onPr
   );
 }
 const Note = ({ t, warn }: { t: string; warn?: boolean }) => warn
-  ? <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,184,77,.55)', backgroundColor: 'rgba(255,184,77,.14)' }}><WarnIcon size={24} /><Text style={{ flex: 1, color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>{t}</Text></View>
+  ? <Notice kind="error" title="Could not finish" text={t} />
   : <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{t}</Text>;
 /** One numbered step, so every tool reads the same way: choose, set, make. */
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -125,7 +125,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   if (!tool) {
     body = (
       <>
-        {web ? <Note warn t="PDF tools are not available on this device." /> : null}
+        {web ? <Notice title="Not available on this device" text="Use these tools in My Life 1.0 on your phone." /> : null}
         {GROUPS.map((g) => (
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>

@@ -1,4 +1,6 @@
 import React from 'react';
+import { View } from 'react-native';
+import { Text } from './Txt';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 
 /** Drawn icons for the PDF tools. Each one shows what the tool does to a page. */
@@ -32,5 +34,32 @@ export function WarnIcon({ size = 20 }: { size?: number }) {
       <Line x1={12} y1={9.2} x2={12} y2={14.6} stroke="#3a2200" strokeWidth={2.2} strokeLinecap="round" />
       <Circle cx={12} cy={17.6} r={1.25} fill="#3a2200" />
     </Svg>
+  );
+}
+
+export function ErrIcon({ size = 20 }: { size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={10.5} fill="#ff5c7a" />
+      <Line x1={12} y1={6.6} x2={12} y2={13} stroke="#fff" strokeWidth={2.3} strokeLinecap="round" />
+      <Circle cx={12} cy={16.8} r={1.3} fill="#fff" />
+    </Svg>
+  );
+}
+
+/** A notice in the usual style: severity icon on the first line, a short bold title, one line of detail, a colour bar on the left. */
+export function Notice({ kind = 'warn', title, text }: { kind?: 'warn' | 'error'; title: string; text?: string }) {
+  const c = kind === 'error' ? '#ff5c7a' : '#ffb84d'; const tx = kind === 'error' ? '#ffc2cd' : '#ffe0ad';
+  return (
+    <View style={{ marginTop: 12, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: c + '55', backgroundColor: c + '1f', flexDirection: 'row' }}>
+      <View style={{ width: 4, backgroundColor: c }} />
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 13, paddingHorizontal: 14 }}>
+        {kind === 'error' ? <ErrIcon size={20} /> : <WarnIcon size={20} />}
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', lineHeight: 20 }}>{title}</Text>
+          {text ? <Text style={{ color: tx, fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{text}</Text> : null}
+        </View>
+      </View>
+    </View>
   );
 }
