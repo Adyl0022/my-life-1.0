@@ -76,7 +76,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] =
   { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#b794ff' },
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#ff9aa9' },
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#7df0c6' },
-  { k: 'pdf', name: 'PDF Tools', sub: '12 tools for PDF files', icon: 'tool', c: '#ffb454' },
+  { k: 'pdf', name: 'PDF Tools', sub: '17 tools for PDF files', icon: 'tool', c: '#ffb454' },
 ];
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */

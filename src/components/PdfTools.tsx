@@ -18,20 +18,25 @@ import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-type Out = PdfOut & { before?: number };
+type Out = PdfOut & { before?: number; parts?: PdfOut[] };
 type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
   { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#3f63f0', c2: '#1b2a8c', group: 'ORGANIZE' },
   { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#8556ff', c2: '#3f1fa3', group: 'ORGANIZE' },
   { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#ee4a74', c2: '#8f1c48', group: 'ORGANIZE' },
+  { k: 'split', name: 'Split PDF', sub: 'Make several files', icon: 'split', c: '#7a6bff', c2: '#372b9e', group: 'ORGANIZE' },
+  { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#2fb7e8', c2: '#146a96', group: 'ORGANIZE' },
   { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#10b0bd', c2: '#0a5a6e', group: 'ORGANIZE' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
+  { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#ff7bb0', c2: '#9c2e63', group: 'OPTIMIZE' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
   { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#fa6f1a', c2: '#9e3a08', group: 'CONVERT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#3aa0f5', c2: '#1b60b0', group: 'EDIT' },
   { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#bb55ff', c2: '#6c20b4', group: 'EDIT' },
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#18b8cf', c2: '#0b6f8c', group: 'EDIT' },
   { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#3fbd56', c2: '#1f6e34', group: 'EDIT' },
+  { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#ff8f5c', c2: '#a8431a', group: 'EDIT' },
+  { k: 'form', name: 'Fill form', sub: 'Fill the boxes of a form', icon: 'form', c: '#7bc62d', c2: '#3f7a0a', group: 'EDIT' },
   { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#fdc928', c2: '#b27f00', group: 'EDIT' },
 ];
 const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT'];
@@ -92,23 +97,26 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [npos, setNpos] = useState<NumPos>('center'); const [nstart, setNstart] = useState('1'); const [ntot, setNtot] = useState(0);
   const [wm, setWm] = useState('CONFIDENTIAL'); const [wop, setWop] = useState(0.25); const [cp, setCp] = useState(5);
   const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
+  const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp>('move'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
+  const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
+  const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
-  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); };
+  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); };
   const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'latin' ? 'The watermark can only use letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const choose = async (multi: boolean): Promise<PdfPick[]> => {
     reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
     const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
   };
-  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); try { const b = await P.readB64(ok[0].uri); setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); } catch (e) { setN(0); } setRng(''); } };
+  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); try { const b = await P.readB64(ok[0].uri); setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
@@ -289,6 +297,96 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
         ) : null}
       </>
     );
+  } else if (tool === 'split') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="How to split">
+            <Chips items={[{ k: 1, name: 'Every page' }, { k: 2, name: 'Every 2 pages' }, { k: 5, name: 'Every 5 pages' }, { k: 0, name: 'My own groups' }]} value={sev} onChange={(k) => { setSev(k); setErr(''); reset(); }} />
+            {sev === 0 ? <Field label="PAGES FOR EACH FILE"><Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); }} placeholder="e.g. 1-3, 4-6, 7" />{err ? <Note warn t={err} /> : <Note t="Each part between commas becomes its own file." />}</Field>
+              : <Note t={n + (n === 1 ? ' page makes ' : ' pages make ') + P.groupsEvery(n, sev).length + (P.groupsEvery(n, sev).length === 1 ? ' file.' : ' files.')} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Split the PDF', () => {
+          let g: number[][]; if (sev === 0) { const r = P.groupsFromText(rng, n); if (typeof r === 'string') { setErr(r); return; } g = r; } else g = P.groupsEvery(n, sev);
+          if (g.length > P.MAX_PARTS) { setMsg('That would make ' + g.length + ' files. The most is ' + P.MAX_PARTS + '. Choose bigger groups.'); return; }
+          run('Splitting…', async () => { const res = await P.splitB64(await P.readB64(file!.uri), g); const parts: PdfOut[] = []; for (let i = 0; i < res.length; i++) parts.push(await P.savePdf(res[i].b64, res[i].pages, '-part-' + (i + 1))); return { ...parts[0], parts }; });
+        }, false) : null}
+        <Note t="The original file is not changed." />
+      </>
+    );
+  } else if (tool === 'organize') {
+    const lab = oop === 'move' ? 'PAGE TO MOVE' : oop === 'copy' ? 'PAGE TO COPY' : 'ADD AFTER PAGE (0 = AT THE START)';
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="What to do">
+            <Chips items={[{ k: 'move' as const, name: 'Move a page' }, { k: 'copy' as const, name: 'Copy a page' }, { k: 'blank' as const, name: 'Add blank page' }, { k: 'reverse' as const, name: 'Reverse order' }]} value={oop} onChange={(k) => { setOop(k); setErr(''); reset(); }} />
+            {oop !== 'reverse' ? <Field label={lab}><Inp value={oa} onChangeText={(v: string) => { setOa(v); setErr(''); }} placeholder="e.g. 2" keyboardType="number-pad" /></Field> : null}
+            {oop === 'move' ? <Field label="MOVE IT TO POSITION"><Inp value={ob} onChangeText={(v: string) => { setOb(v); setErr(''); }} placeholder="e.g. 5" keyboardType="number-pad" /></Field> : null}
+            {err ? <Note warn t={err} /> : <Note t={oop === 'reverse' ? 'The last page becomes the first.' : oop === 'move' ? 'The page goes to that place and the others shift.' : oop === 'copy' ? 'The copy is put right after the page.' : 'A blank page the same size is added.'} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Make a new PDF', () => {
+          const bad = 'Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.');
+          if (oop === 'move' && (!num(oa, 1, n) || !num(ob, 1, n))) { setErr(bad); return; }
+          if (oop === 'copy' && !num(oa, 1, n)) { setErr(bad); return; }
+          if (oop === 'blank' && !num(oa, 0, n)) { setErr('Not valid number. Use 0 to ' + n + '.'); return; }
+          const order = P.orderFor(oop, n, +oa, +ob); run('Making the PDF…', () => one((b) => P.arrangeB64(b, order)));
+        }, false) : null}
+        <Note t="The original file is not changed." />
+      </>
+    );
+  } else if (tool === 'size') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="Page size">
+            <Chips items={P.SIZES.map((x) => ({ k: x.k, name: x.name }))} value={psz} onChange={setPsz} />
+            <Field label="SPACE AROUND THE PAGE"><Chips items={[{ k: 0, name: 'None' }, { k: 18, name: 'Small' }, { k: 36, name: 'Medium' }]} value={pmg} onChange={setPmg} /></Field>
+            <Note t="Each page is fitted whole inside the new size. Wide pages stay wide. Nothing is cut off." />
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Change the page size', () => run('Resizing…', () => one((b) => P.resizeB64(b, psz, pmg))), false) : null}
+      </>
+    );
+  } else if (tool === 'headfoot') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="The text">
+            <Field label="HEADER (TOP OF EVERY PAGE)"><Inp value={hh} onChangeText={(v: string) => { setHh(v.slice(0, 80)); setErr(''); }} placeholder="Empty" /></Field>
+            <Field label="FOOTER (BOTTOM OF EVERY PAGE)"><Inp value={hf} onChangeText={(v: string) => { setHf(v.slice(0, 80)); setErr(''); }} placeholder="Empty" /></Field>
+            <Field label="WHERE"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={hpos} onChange={setHpos} /></Field>
+            {err ? <Note warn t={err} /> : <Note t="Letters, numbers and common signs only." />}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Add the text', () => { if (!hh.trim() && !hf.trim()) { setErr('Type a header or a footer.'); return; } run('Adding…', () => one((b) => P.headFootB64(b, { header: hh.trim(), footer: hf.trim(), pos: hpos }))); }, false) : null}
+      </>
+    );
+  } else if (tool === 'form') {
+    body = (
+      <>
+        {fileStep('Choose a form')}
+        {ready && ff && !ff.length ? <Notice title="No fill-in boxes" text="This PDF has no boxes to fill. A scanned form is a picture, so it cannot be filled." /> : null}
+        {ready && ff && ff.length ? (
+          <Step n={2} title="Fill the boxes">
+            {ff.map((f) => (
+              <Field key={f.name} label={f.name.toUpperCase().slice(0, 40)}>
+                {f.kind === 'text' ? <Inp value={fv[f.name] || ''} onChangeText={(v: string) => { setFv({ ...fv, [f.name]: v }); reset(); }} placeholder="Empty" />
+                  : <Chips items={f.options.map((o) => ({ k: o, name: o }))} value={fv[f.name] || ''} onChange={(k) => { setFv({ ...fv, [f.name]: k }); reset(); }} />}
+              </Field>
+            ))}
+            <Note t={'Up to ' + P.MAX_FIELDS + ' boxes are shown. Typing uses letters, numbers and common signs only.'} />
+          </Step>
+        ) : null}
+        {ready && ff && ff.length ? make(3, 'Save the filled form', () => run('Saving…', () => one((b) => P.fillFormB64(b, fv))), false) : null}
+      </>
+    );
   } else if (tool === 'info') {
     body = (
       <>
@@ -312,9 +410,23 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           {out ? (
             <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5' }}>
               <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
+              {out.parts ? (
+                <>
+                  <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.parts.length} {out.parts.length === 1 ? 'file' : 'files'}</Text>
+                  {out.parts.map((pt, i) => (
+                    <View key={pt.uri} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: i ? 0 : 8 }}>
+                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Part {i + 1}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>{pt.pages} {pt.pages === 1 ? 'page' : 'pages'} · {P.sizeText(pt.bytes)}</Text></View>
+                      <Pressable onPress={async () => { light(); if (!(await P.sharePdf(pt))) setMsg('Could not open sharing on this phone.'); }} accessibilityLabel={'Share part ' + (i + 1)}><View style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Share</Text></View></Pressable>
+                    </View>
+                  ))}
+                </>
+              ) : (
+                <>
               <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.pages} {out.pages === 1 ? 'page' : 'pages'} · {P.sizeText(out.bytes)}</Text>
               {out.before ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{out.bytes < out.before ? 'Before ' + P.sizeText(out.before) + ', now ' + Math.round((1 - out.bytes / out.before) * 100) + '% smaller.' : 'Before ' + P.sizeText(out.before) + '. It did not get smaller. Try the pictures way or a lower quality.'}</Text> : null}
-              <Btn label="Share the PDF" onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
+                  <Btn label="Share the PDF" onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
+                </>
+              )}
               <Note t="The file is named Document-my-life-export and stays in this phone's temporary space until you share or save it." />
               {msg ? <Note warn t={msg} /> : null}
             </View>

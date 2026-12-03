@@ -23,6 +23,11 @@ export function PdfIcon({ k, size = 30 }: { k: string; size?: number }) {
   else if (k === 'crop') g = (<><Path d="M9 3 V23 H29" fill="none" stroke={S} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /><Path d="M3 9 H23 V29" fill="none" stroke={S} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /><Rect x={12} y={12} width={8} height={8} rx={1.5} fill="rgba(255,255,255,.3)" /></>);
   else if (k === 'sign') g = (<>{page(4, 4, 20, 24)}{lines(8, 9, 12, 2)}<Path d="M8 22 C10 15 12 15 13 20 S16 24 20 17" fill="none" stroke="#ffe27a" strokeWidth={2} strokeLinecap="round" /><Path d="M21 25 L28 13 L31 15 L24 27 L20.5 28 Z" fill={S} stroke={S} strokeWidth={0.8} strokeLinejoin="round" /></>);
   else if (k === 'info') g = (<><Circle cx={16} cy={16} r={12} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.9} /><Circle cx={16} cy={10.5} r={1.7} fill={S} /><Line x1={16} y1={14.5} x2={16} y2={23} stroke={S} strokeWidth={2.4} strokeLinecap="round" /></>);
+  else if (k === 'split') g = (<>{page(5, 3, 22, 11)}{page(5, 18, 22, 11)}<Line x1={2} y1={16} x2={30} y2={16} stroke="#ffe27a" strokeWidth={2} strokeLinecap="round" strokeDasharray="3 3" /></>);
+  else if (k === 'organize') g = (<>{page(3, 3, 17, 7)}{page(3, 12.5, 17, 7)}{page(3, 22, 17, 7)}{arrow(26, 8, 26, 26, [23, 11, 29, 11])}{arrow(26, 26, 26, 8, [23, 23, 29, 23])}</>);
+  else if (k === 'form') g = (<>{page(5, 3, 22, 26)}<Rect x={9} y={8} width={6} height={6} rx={1.4} fill="none" stroke={S} strokeWidth={1.6} /><Path d="M10.2 11 L11.8 12.6 L14 9.6" fill="none" stroke="#ffe27a" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /><Line x1={18} y1={11} x2={23} y2={11} stroke={S} strokeWidth={1.6} strokeLinecap="round" /><Rect x={9} y={18} width={14} height={6} rx={1.6} fill="rgba(255,255,255,.25)" stroke={S} strokeWidth={1.5} /></>);
+  else if (k === 'size') g = (<><Rect x={2.5} y={2.5} width={27} height={27} rx={3} fill="none" stroke={S} strokeWidth={1.6} strokeDasharray="3 3" />{page(9, 7, 14, 18)}{lines(12, 12, 8, 3)}</>);
+  else if (k === 'headfoot') g = (<>{page(5, 3, 22, 26)}<Rect x={8.5} y={6.5} width={15} height={3.2} rx={1.2} fill="#ffe27a" />{lines(9, 13, 14, 3)}<Rect x={8.5} y={23} width={15} height={3.2} rx={1.2} fill="#ffe27a" /></>);
   return <Svg width={size} height={size} viewBox="0 0 32 32">{g}</Svg>;
 }
 

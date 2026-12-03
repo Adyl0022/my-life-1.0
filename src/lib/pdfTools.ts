@@ -95,6 +95,82 @@ export async function writeMetaB64(b64: string, m: Meta): Promise<{ b64: string;
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
 
+/** Split: each group of pages becomes its own file. `every` makes groups of that many pages. */
+export const MAX_PARTS = 30;
+export function groupsEvery(n: number, k: number): number[][] { const out: number[][] = []; for (let i = 1; i <= n; i += k) { const g: number[] = []; for (let j = i; j < i + k && j <= n; j++) g.push(j); out.push(g); } return out; }
+export function groupsFromText(text: string, n: number): number[][] | string {
+  const parts = text.split(',').map((x) => x.trim()).filter(Boolean); if (!parts.length) return 'Type the pages for each file, e.g. 1-3, 4-6.';
+  const out: number[][] = []; for (const q of parts) { const r = parseRanges(q, n); if (typeof r === 'string') return r; out.push(r); } return out;
+}
+export async function splitB64(b64: string, groups: number[][]): Promise<{ b64: string; pages: number }[]> {
+  if (groups.length > MAX_PARTS) throw new Error('parts');
+  const PDFDocument = await lib(); const d = await PDFDocument.load(b64); const res: { b64: string; pages: number }[] = [];
+  for (const g of groups) { const out = await PDFDocument.create(); const cp = await out.copyPages(d, g.map((p) => p - 1)); cp.forEach((p) => out.addPage(p)); res.push({ b64: await out.saveAsBase64(), pages: out.getPageCount() }); }
+  return res;
+}
+/** Organize: a new page order. 0 means a blank page. */
+export type OrgOp = 'reverse' | 'move' | 'copy' | 'blank';
+export function orderFor(op: OrgOp, n: number, a: number, b: number): number[] {
+  const all = Array.from({ length: n }, (_, i) => i + 1);
+  if (op === 'reverse') return all.reverse();
+  if (op === 'move') { const r = all.filter((x) => x !== a); r.splice(b - 1, 0, a); return r; }
+  if (op === 'copy') { const r = [...all]; r.splice(a, 0, a); return r; }
+  const r = [...all]; r.splice(a, 0, 0); return r;
+}
+export async function arrangeB64(b64: string, order: number[]): Promise<{ b64: string; pages: number }> {
+  if (order.length > MAX_PAGES) throw new Error('pages');
+  const PDFDocument = await lib(); const d = await PDFDocument.load(b64); const out = await PDFDocument.create(); const first = d.getPage(0).getSize();
+  for (const o of order) { if (o === 0) out.addPage([first.width, first.height]); else { const [p] = await out.copyPages(d, [o - 1]); out.addPage(p); } }
+  return { b64: await out.saveAsBase64(), pages: out.getPageCount() };
+}
+/** Page size: every page is placed, whole and centred, on a new page of the chosen size. */
+export type PageSize = 'a4' | 'letter' | 'legal' | 'a5';
+export const SIZES: { k: PageSize; name: string; w: number; h: number }[] = [{ k: 'a4', name: 'A4', w: 595.28, h: 841.89 }, { k: 'letter', name: 'Letter', w: 612, h: 792 }, { k: 'legal', name: 'Legal', w: 612, h: 1008 }, { k: 'a5', name: 'A5', w: 419.53, h: 595.28 }];
+export async function resizeB64(b64: string, size: PageSize, margin: number): Promise<{ b64: string; pages: number }> {
+  const PDFDocument = await lib(); const spec = SIZES.find((x) => x.k === size) || SIZES[0];
+  const src = await PDFDocument.load(b64); const out = await PDFDocument.create();
+  for (const sp of src.getPages()) {
+    const { width, height } = sp.getSize(); const land = width > height; const W = land ? spec.h : spec.w; const H = land ? spec.w : spec.h; const pg = out.addPage([W, H]);
+    if (!(sp as any).node.Contents()) continue; // a page with nothing on it stays an empty page
+    const e = await out.embedPage(sp);
+    const k = Math.min((W - 2 * margin) / e.width, (H - 2 * margin) / e.height); const w = e.width * k, h = e.height * k;
+    pg.drawPage(e, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h });
+  }
+  return { b64: await out.saveAsBase64(), pages: out.getPageCount() };
+}
+/** Header and footer: a line of text at the top and/or bottom of every page. Latin letters only (standard PDF font). */
+export async function headFootB64(b64: string, o: { header: string; footer: string; pos: NumPos }): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument, StandardFonts, rgb } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.Helvetica);
+  for (const t of [o.header, o.footer]) { try { f.widthOfTextAtSize(t, 10); } catch (e) { throw new Error('latin'); } }
+  d.getPages().forEach((p) => { const { width, height } = p.getSize();
+    const put = (t: string, y: number) => { if (!t) return; const w = f.widthOfTextAtSize(t, 10); const x = o.pos === 'left' ? 36 : o.pos === 'right' ? width - 36 - w : (width - w) / 2; p.drawText(t, { x, y, size: 10, font: f, color: rgb(0.3, 0.3, 0.3) }); };
+    put(o.header, height - 30); put(o.footer, 40); });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
+}
+/** Fill form: the fill-in boxes of a PDF form. */
+export type FormField = { name: string; kind: 'text' | 'check' | 'choice'; options: string[]; value: string };
+export const MAX_FIELDS = 60;
+export async function formFieldsB64(b64: string): Promise<FormField[]> {
+  const L = await pl(); const d = await L.PDFDocument.load(b64); const out: FormField[] = [];
+  for (const f of d.getForm().getFields()) {
+    if (out.length >= MAX_FIELDS) break; const name = f.getName();
+    if (f instanceof L.PDFTextField) out.push({ name, kind: 'text', options: [], value: f.getText() || '' });
+    else if (f instanceof L.PDFCheckBox) out.push({ name, kind: 'check', options: ['No', 'Yes'], value: f.isChecked() ? 'Yes' : 'No' });
+    else if (f instanceof L.PDFDropdown) out.push({ name, kind: 'choice', options: f.getOptions(), value: (f.getSelected()[0] || '') });
+    else if (f instanceof L.PDFRadioGroup) out.push({ name, kind: 'choice', options: f.getOptions(), value: f.getSelected() || '' });
+  }
+  return out;
+}
+export async function fillFormB64(b64: string, values: Record<string, string>): Promise<{ b64: string; pages: number }> {
+  const L = await pl(); const d = await L.PDFDocument.load(b64); const form = d.getForm();
+  for (const f of form.getFields()) {
+    const v = values[f.getName()]; if (v === undefined) continue;
+    if (f instanceof L.PDFTextField) f.setText(v); else if (f instanceof L.PDFCheckBox) { if (v === 'Yes') f.check(); else f.uncheck(); }
+    else if (f instanceof L.PDFDropdown) { if (v) f.select(v); } else if (f instanceof L.PDFRadioGroup) { if (v) f.select(v); }
+  }
+  try { return { b64: await d.saveAsBase64(), pages: d.getPageCount() }; } catch (e) { throw new Error('latin'); }
+}
+
 // ---- Phone side: choosing files, shrinking pictures, saving and sharing ----
 export async function pickPdfs(multiple: boolean): Promise<PdfPick[]> {
   const DP = await import('expo-document-picker');
@@ -128,9 +204,9 @@ export async function picturesToPdf(uris: string[], q: Q): Promise<{ b64: string
   return jpgs.length ? jpegsToPdfB64(jpgs) : { b64: '', pages: 0 };
 }
 /** Saves the PDF in the app's cache with the module's file name. */
-export async function savePdf(b64: string, pages: number): Promise<PdfOut> {
+export async function savePdf(b64: string, pages: number, suffix = ''): Promise<PdfOut> {
   if (Platform.OS === 'web') throw new Error('web');
-  const FS = await import('expo-file-system/legacy'); const uri = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '.pdf';
+  const FS = await import('expo-file-system/legacy'); const uri = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + suffix + '.pdf';
   await FS.writeAsStringAsync(uri, b64, { encoding: 'base64' as any });
   const info: any = await FS.getInfoAsync(uri); return { uri, pages, bytes: Number(info && info.size) || Math.round((b64.length * 3) / 4) };
 }
