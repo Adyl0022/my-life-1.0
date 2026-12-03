@@ -116,7 +116,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {SCRIPTS.map((x) => (<Pressable key={x.k} onPress={() => { light(); setScr(x.k); }} accessibilityLabel={'Writing: ' + x.name}><View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: scr === x.k ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: scr === x.k ? 'rgba(142,168,255,.35)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x.name}</Text></View></Pressable>))}
                   </View>
-                  <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Auto tries Latin letters first, then the others. Latin letters cover English, Malay, Spanish, French, German and more. Arabic, Tamil, Thai, Bengali and some other writing cannot be read by the phone, so type those words in.</Text>
+                  <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Auto tries Latin letters first, then the others. Handwriting is a best effort and is often wrong, so check every word. Latin letters cover English, Malay, Spanish, French, German and more. Arabic, Tamil, Thai, Bengali and some other writing cannot be read by the phone, so type those words in.</Text>
                   {busy ? (
                     <View style={{ ...box, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text><Pressable onPress={() => { stopRef.current = true; }} accessibilityLabel="Cancel reading"><Text style={{ color: '#ffd593', fontSize: 13.5, fontWeight: '800' }}>Cancel</Text></Pressable></View>
                   ) : <Go label="Read the words" onPress={() => { light(); read(); }} disabled={!pages.length} />}
@@ -151,6 +151,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
                       ) : null}
                     </View>
                   ))}
+                  {scr === 'hand' ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 12, lineHeight: 18 }}>These words were read from handwriting. Expect mistakes and check every word before you save.</Text> : null}
                   <Lab t="SAVE IT IN" />
                   {sug && sug.why ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginBottom: 8, lineHeight: 18 }}>{sug.why}. Please check it.</Text> : <Text style={{ color: dim, fontSize: 12.5, marginBottom: 8 }}>Pick the category for this paper.</Text>}
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

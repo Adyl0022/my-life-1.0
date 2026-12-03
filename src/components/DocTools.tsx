@@ -13,6 +13,7 @@ import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
 import { copyText } from './DocShare';
+import { PdfToolsSheet } from './PdfTools';
 import { XLANGS, flagOf, xlOk, xlText, useLangPacks } from '../lib/xlate';
 import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/llm';
 import type { Doc } from '../lib/documents';
@@ -72,7 +73,7 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'pdf';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] = [
@@ -82,6 +83,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] =
   { k: 'ask', name: 'Ask a paper', sub: 'Finds and quotes the matching lines', icon: 'spark', c: '#b794ff' },
   { k: 'compare', name: 'Compare two papers', sub: 'See what is the same and what is different', icon: 'cal', c: '#ff9aa9' },
   { k: 'translate', name: 'Translate a paper', sub: 'Translate the words on this phone', icon: 'swap', c: '#7df0c6' },
+  { k: 'pdf', name: 'PDF Tools', sub: 'Merge, split, compress and convert', icon: 'tool', c: '#ffb454' },
 ];
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
@@ -130,6 +132,8 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         </Pressable>
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Scan or upload a paper above and its words are kept on this phone only.'}</Text>
+
+      {tool === 'pdf' ? <PdfToolsSheet docs={docs} otx={otx} onClose={close} /> : null}
 
       {tool === 'summary' ? (
         <Shell title="Summary" sub="Main points from the words of a paper" onClose={close}>

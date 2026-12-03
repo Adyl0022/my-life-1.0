@@ -9,11 +9,16 @@ import type { Doc } from './documents';
 export type PageText = { text: string; state: 'ok' | 'little' | 'none' | 'off' };
 /** Reads the words on each page, one page at a time, so the screen never freezes. `stop()` lets the person cancel between pages. */
 export const SCRIPTS: { k: string; name: string }[] = [
-  { k: 'auto', name: 'Auto' }, { k: 'Latin', name: 'Latin letters' }, { k: 'Chinese', name: 'Chinese' }, { k: 'Japanese', name: 'Japanese' }, { k: 'Korean', name: 'Korean' }, { k: 'Devanagari', name: 'Hindi' },
+  { k: 'auto', name: 'Auto' }, { k: 'Latin', name: 'Latin letters' }, { k: 'Chinese', name: 'Chinese' }, { k: 'Japanese', name: 'Japanese' }, { k: 'Korean', name: 'Korean' }, { k: 'Devanagari', name: 'Hindi' }, { k: 'hand', name: 'Handwriting' },
 ];
 const solid = (t: string | null) => (t ? t.replace(/\s+/g, '').length : 0);
 /** Reads one picture. With 'auto' it reads Latin letters first and, when that finds almost nothing, tries the other writing the phone can read and keeps the longest result. */
 async function readOne(uri: string, script: string): Promise<string | null> {
+  if (script === 'hand') {
+    // Handwriting: the picture is enlarged first, which helps the reader a little. It is a best effort and often wrong.
+    try { const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(uri).resize({ width: 2400 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.JPEG, compress: 0.95 }); const t = await scanPhoto(o.uri, 'Latin'); if (t != null) return t; } catch (e) { /* fall back to the normal reader */ }
+    return scanPhoto(uri, 'Latin');
+  }
   if (script !== 'auto') return scanPhoto(uri, script);
   let best = await scanPhoto(uri, 'Latin'); if (best == null || solid(best) >= 15) return best;
   for (const sc of ['Chinese', 'Japanese', 'Korean', 'Devanagari']) { const t = await scanPhoto(uri, sc); if (solid(t) > solid(best)) best = t; }
@@ -209,7 +214,7 @@ export type Box = { text: string; left: number; top: number; width: number; heig
 export async function scanBoxes(uri: string, script = 'Latin'): Promise<Box[] | null> {
   if (Platform.OS === 'web') return null;
   try {
-    const M: any = await import('@react-native-ml-kit/text-recognition'); const r = await (M.default || M).recognize(uri, script === 'auto' ? 'Latin' : script); const out: Box[] = [];
+    const M: any = await import('@react-native-ml-kit/text-recognition'); const r = await (M.default || M).recognize(uri, script === 'auto' || script === 'hand' ? 'Latin' : script); const out: Box[] = [];
     (r.blocks || []).forEach((bl: any) => (bl.lines || []).forEach((ln: any) => (ln.elements && ln.elements.length ? ln.elements : [ln]).forEach((el: any) => { const f = el.frame; if (f && el.text) out.push({ text: String(el.text), left: f.left, top: f.top, width: f.width, height: f.height }); })));
     return out;
   } catch (e) { return null; }
