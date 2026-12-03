@@ -8,7 +8,7 @@ import { ChipIcon } from './dashArt';
 import { ALL_MODS, useHidden, useModOrder } from '../lib/hidden';
 import { Toggle } from './Toggle';
 
-const KEY: Record<string, string> = { planner: 'Planner', islamic: 'Islamic', finance: 'Finance', record: 'Record', habit: 'Habit', family: 'Family' };
+const KEY: Record<string, string> = { planner: 'Planner', islamic: 'Islamic', finance: 'Finance', record: 'Record', habit: 'Habit', family: 'Family', documents: 'Documents' };
 const G: [string, string] = ['#7c9cff', '#b794ff'];
 
 // Turn modules on or off. Data stays saved; a module that is off disappears from the Dashboard, Search, Stats, Insights, Assistant and its reminders.
@@ -26,7 +26,7 @@ export function ModulesCard() {
   return (
     <Glass style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
       <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Modules</Text>
-      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, marginTop: 5, lineHeight: 17 }}>Turn off what you do not use. The Dashboard fits 5 modules at most, and Family Planner is also inside Daily Planner. Use the arrows to set the order on your Dashboard. Your data stays saved and comes back when you turn a module on again.</Text>
+      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, marginTop: 5, lineHeight: 17 }}>Turn off what you do not use. The Dashboard fits 7 modules, and Family Planner is also inside Daily Planner. Use the arrows to set the order on your Dashboard. Your data stays saved and comes back when you turn a module on again.</Text>
       {keys.map((k, i) => {
         const m = by(k); const on = h.on(m.k); const isHabit = k === 'habit';
         const idx = mo.order.indexOf(k as any);
@@ -40,7 +40,7 @@ export function ModulesCard() {
             {isHabit
               ? <><Arrow up off={mo.habitTop} onPress={() => mo.setHabitTop(true)} /><Arrow up={false} off={!mo.habitTop} onPress={() => mo.setHabitTop(false)} /></>
               : <><Arrow up off={idx === 0} onPress={() => mo.move(k as any, -1)} /><Arrow up={false} off={idx === mo.order.length - 1} onPress={() => mo.move(k as any, 1)} /></>}
-            <Pressable onPress={() => { const r = h.toggle(m.k); setMsg(r === true ? '' : r === 'last' ? 'At least one module has to stay on.' : 'Dashboard fits 5 modules. Turn one off first.'); }} hitSlop={6}>
+            <Pressable onPress={() => { const r = h.toggle(m.k); setMsg(r === true ? '' : r === 'last' ? 'At least one module has to stay on.' : 'The Dashboard is full. Turn one off first.'); }} hitSlop={6}>
               <Toggle on={on} colors={G} />
             </Pressable>
           </View>

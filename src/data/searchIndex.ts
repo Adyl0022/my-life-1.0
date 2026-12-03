@@ -291,7 +291,7 @@ export const SEARCH_INDEX: SearchItem[] = [
  {
   "t": "Scan to PDF",
   "s": "Scan letters and papers into one clean PDF",
-  "m": "Record",
+  "m": "Documents",
   "c": "#7c9cff",
   "h": "Record.dc.html",
   "k": "scan to pdf imbas surat certificate sijil tamat belajar graduation camscanner scanner clean white putih bersih pages halaman 2k quality kualiti export pdf scans"
@@ -299,7 +299,7 @@ export const SEARCH_INDEX: SearchItem[] = [
  {
   "t": "Documents",
   "s": "Passport, cards, warranty",
-  "m": "Record",
+  "m": "Documents",
   "c": "#7c9cff",
   "h": "Record.dc.html",
   "k": "documents dokumen passport pasport mykad ic cidb permit bank card kad member warranty waranti insurance agreement certificate sijil scan imbas scanner straighten crop enhance camscanner luruskan expiry tamat tempoh reminder peringatan renew renewing soon negara country another country luar negara issued in how to renew perbaharui lock kunci fingerprint cap jari biometric share kongsi watermark copy salin pdf pages halaman"

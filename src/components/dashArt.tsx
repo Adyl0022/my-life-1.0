@@ -59,6 +59,20 @@ export const RecordArt = () => (
 </Svg>
 );
 
+export const DocumentsArt = () => (
+<Svg width="100%" height="100%" viewBox="0 -8 170 98" preserveAspectRatio="xMidYMid meet">
+<Rect x="22" y="14" width="58" height="62" rx="8" fill="#fff" opacity=".55" transform="rotate(-8 51 45)"/>
+<Rect x="34" y="8" width="62" height="68" rx="8" fill="#fff" opacity=".95"/>
+<Path d="M46 24h38M46 34h30M46 44h34" stroke="#b9d9ff" strokeWidth="3" strokeLinecap="round"/>
+<Rect x="46" y="54" width="22" height="12" rx="3" fill="#56b0ff"/>
+<Rect x="104" y="26" width="46" height="30" rx="6" fill="#fff" opacity=".95"/>
+<Circle cx="116" cy="38" r="5" fill="#56b0ff"/><Path d="M112 50a5 5 0 0 1 8 0" stroke="#56b0ff" strokeWidth="2.4" fill="none" strokeLinecap="round"/>
+<Path d="M126 36h18M126 43h12" stroke="#b9d9ff" strokeWidth="2.6" strokeLinecap="round"/>
+<Circle cx="140" cy="62" r="10" fill="#5ee7b5"/><Path d="M135 62l3.5 3.5 6-7" stroke="#06241d" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+<Circle cx="14" cy="18" r="2.5" fill="#fff" opacity=".7"/><Circle cx="158" cy="12" r="2" fill="#fff" opacity=".8"/>
+</Svg>
+);
+
 export const HabitArt = () => (
 <Svg width="100%" height="100%" viewBox="20 0 150 112" preserveAspectRatio="xMidYMid slice">
 <Path d="M95 90C64 70 58 50 70 38c9-8 20-3 25 6 5-9 16-14 25-6 12 12 6 32-25 52z" fill="#fff" opacity=".96"/>
@@ -76,6 +90,7 @@ export const ChipIcon = ({ k }: { k: string }) => (
     {k === 'Islamic' && (<G><Path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></G>)}
     {k === 'Finance' && (<G><Path d="M3 7a2 2 0 0 1 2-2h13v3"/><Path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1"/><Circle cx="16" cy="14" r="1.2"/></G>)}
     {k === 'Record' && (<G><Path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><Path d="M5 17a3 3 0 0 1 3-3h11"/></G>)}
+    {k === 'Documents' && (<G><Path d="M7 3h7l5 5v13H7z"/><Path d="M14 3v5h5"/><Path d="M10 13h6M10 17h6"/></G>)}
     {k === 'Family' && (<G><Path d="M3 11l9-7 9 7"/><Path d="M5 10v10h14V10"/><Path d="M10 20v-5a2 2 0 0 1 4 0v5"/></G>)}
     {k === 'Habit' && (<G><Path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></G>)}
   </Svg>
@@ -127,6 +142,7 @@ export const CARDS = [
   { k: 'Islamic', title: 'Islamic Hub', sub: 'Surah · Doa · Zikir', c1: 'rgba(52,211,153,.5)', c2: 'rgba(94,231,223,.3)' },
   { k: 'Finance', title: 'My Finance', sub: 'Income · Spending', c1: 'rgba(255,196,107,.55)', c2: 'rgba(255,143,171,.3)' },
   { k: 'Record', title: 'My Record', sub: 'Logs & records', c1: 'rgba(255,143,171,.55)', c2: 'rgba(183,148,255,.35)' },
+  { k: 'Documents', title: 'Documents', sub: 'Papers · Cards · Expiry', c1: 'rgba(86,176,255,.55)', c2: 'rgba(94,231,223,.3)' },
   { k: 'Family', title: 'Family Planner', sub: 'Together in one place', c1: 'rgba(60,80,170,.5)', c2: 'rgba(94,231,223,.3)' },
   { k: 'Habit', title: 'Habit Tracker & Health', sub: 'Mood · Sleep · Water · Goals', c1: 'rgba(183,148,255,.55)', c2: 'rgba(94,231,223,.3)' },
 ];
