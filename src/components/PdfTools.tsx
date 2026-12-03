@@ -21,23 +21,23 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 type Out = PdfOut & { before?: number; parts?: PdfOut[] };
 type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
-  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#3f63f0', c2: '#1b2a8c', group: 'ORGANIZE' },
-  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#8556ff', c2: '#3f1fa3', group: 'ORGANIZE' },
-  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#ee4a74', c2: '#8f1c48', group: 'ORGANIZE' },
-  { k: 'split', name: 'Split PDF', sub: 'Make several files', icon: 'split', c: '#7a6bff', c2: '#372b9e', group: 'ORGANIZE' },
-  { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#2fb7e8', c2: '#146a96', group: 'ORGANIZE' },
-  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#10b0bd', c2: '#0a5a6e', group: 'ORGANIZE' },
+  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#f2594a', c2: '#9a2a1f', group: 'ORGANIZE' },
+  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
+  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#f2594a', c2: '#9a2a1f', group: 'ORGANIZE' },
+  { k: 'split', name: 'Split PDF', sub: 'Make several files', icon: 'split', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
+  { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#f2594a', c2: '#9a2a1f', group: 'ORGANIZE' },
+  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
-  { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#ff7bb0', c2: '#9c2e63', group: 'OPTIMIZE' },
+  { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#fa6f1a', c2: '#9e3a08', group: 'CONVERT' },
-  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#3aa0f5', c2: '#1b60b0', group: 'EDIT' },
-  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#bb55ff', c2: '#6c20b4', group: 'EDIT' },
-  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#18b8cf', c2: '#0b6f8c', group: 'EDIT' },
-  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#3fbd56', c2: '#1f6e34', group: 'EDIT' },
-  { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#ff8f5c', c2: '#a8431a', group: 'EDIT' },
-  { k: 'form', name: 'Fill form', sub: 'Fill the boxes of a form', icon: 'form', c: '#7bc62d', c2: '#3f7a0a', group: 'EDIT' },
-  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#fdc928', c2: '#b27f00', group: 'EDIT' },
+  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
+  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
+  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
+  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
+  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#a855f7', c2: '#5a1f9e', group: 'EDIT' },
+  { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#c056e8', c2: '#7a1f9e', group: 'EDIT' },
+  { k: 'form', name: 'Fill form', sub: 'Fill the boxes of a form', icon: 'form', c: '#7f5af0', c2: '#3b2a96', group: 'EDIT' },
+  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
 ];
 const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT'];
 const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
