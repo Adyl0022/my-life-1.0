@@ -300,7 +300,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
 
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
-      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone, nothing is uploaded'} onBack={back} art>
+      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone, nothing is uploaded'} onBack={back} still>
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (

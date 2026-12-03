@@ -27,7 +27,7 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 function Shell({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={title} sub={sub} onBack={onClose} art>{children}</RecordPage>
+      <RecordPage title={title} sub={sub} onBack={onClose} still>{children}</RecordPage>
     </Modal>
   );
 }

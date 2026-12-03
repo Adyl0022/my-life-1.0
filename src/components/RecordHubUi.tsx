@@ -94,13 +94,14 @@ function Spin({ dur, children, style }: { dur: number; children: React.ReactNode
 }
 
 // The soft dark-pink page used by every My Record screen.
-export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack }: { onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still }: { still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   return (
-    <View style={{ flex: 1, backgroundColor: tone ? tone.base : '#1b0f26' }}>
-      <LinearGradient colors={tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+    <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
+      <LinearGradient colors={still ? ['#0f1a33', '#14274a', '#0d3347'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      {still ? (<><Blob size={300} color="rgba(124,156,255,.22)" style={{ right: -110, top: -60 }} /><Blob size={320} color="rgba(94,231,223,.12)" style={{ left: -130, bottom: -140 }} /></>) : (<>
       <Drift dx={-28} dy={26} dur={7000}><Blob size={320} color={tone ? tone.a : "rgba(255,143,171,.38)"} style={{ right: -100, top: -40 }} /></Drift>
-      <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift>
+      <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift></>)}
       {art ? <PageArt /> : null}
       {bg}
       {art ? <Sky shooting={false} /> : null}

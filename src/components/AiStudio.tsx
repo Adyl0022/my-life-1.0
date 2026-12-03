@@ -96,7 +96,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
       </View>
       {open ? (
         <Modal animationType="slide" onRequestClose={close} statusBarTranslucent>
-          <RecordPage title={step === 'pages' ? 'Check your pages' : 'Check the words'} sub={step === 'pages' ? 'Step 1 of 2' : 'Step 2 of 2'} onBack={close} art>
+          <RecordPage title={step === 'pages' ? 'Check your pages' : 'Check the words'} sub={step === 'pages' ? 'Step 1 of 2' : 'Step 2 of 2'} onBack={close} still>
               {step === 'pages' ? (
                 <>
                   <Lab t={pages.length + (pages.length === 1 ? ' PAGE' : ' PAGES')} />
