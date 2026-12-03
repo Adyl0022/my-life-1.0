@@ -170,7 +170,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         <Shell title="Translate a paper" sub="Done on this phone" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
           <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } }} max={1} />
-          {!xlOk ? <Notice title="Not available on this device" text="Translate in My Life 1.0 on your phone." /> : one ? (
+          {!xlOk ? <Notice title="Translation is not available" text="This device cannot translate papers." /> : one ? (
             words(one) ? (
               <>
                 {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set]) => (

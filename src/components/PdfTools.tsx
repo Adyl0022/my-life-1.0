@@ -125,7 +125,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   if (!tool) {
     body = (
       <>
-        {web ? <Notice title="Not available on this device" text="Use these tools in My Life 1.0 on your phone." /> : null}
+        {web ? <Notice title="PDF tools are not available" text="This device cannot make PDF files." /> : null}
         {GROUPS.map((g) => (
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
