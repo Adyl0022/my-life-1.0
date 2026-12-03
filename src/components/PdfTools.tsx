@@ -46,7 +46,9 @@ function Btn({ label, onPress, primary = true, disabled }: { label: string; onPr
     </Pressable>
   );
 }
-const Note = ({ t, warn }: { t: string; warn?: boolean }) => <Text style={{ color: warn ? '#ffd593' : dim, fontSize: warn ? 12.5 : 11.5, fontWeight: warn ? '700' : '400', marginTop: 10, lineHeight: warn ? 18 : 16 }}>{t}</Text>;
+const Note = ({ t, warn }: { t: string; warn?: boolean }) => warn
+  ? <View style={{ marginTop: 10, flexDirection: 'row', gap: 8, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,184,77,.6)', backgroundColor: 'rgba(255,184,77,.12)' }}><Text style={{ color: '#ffb84d', fontSize: 14, fontWeight: '800' }}>!</Text><Text style={{ flex: 1, color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>{t}</Text></View>
+  : <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{t}</Text>;
 /** One numbered step, so every tool reads the same way: choose, set, make. */
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -123,7 +125,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   if (!tool) {
     body = (
       <>
-        {web ? <Note t="PDF tools are not available on this device." /> : null}
+        {web ? <Note warn t="PDF tools are not available on this device." /> : null}
         {GROUPS.map((g) => (
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
