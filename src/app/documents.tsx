@@ -23,6 +23,7 @@ import { EqPills } from '../components/TabSlide';
 import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
 import { RenewGuideSheet } from '../components/RenewGuideSheet';
 import { DocScans } from '../components/DocScans';
+import { AiStudio } from '../components/AiStudio';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
@@ -160,7 +161,7 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
   );
 }
 
-type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; photo: string; photos: string[]; note: string; country: 'MY' | 'other' };
+type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; photo: string; photos: string[]; note: string; country: 'MY' | 'other'; ocr?: string };
 const blank = (c: Cat): Form => ({ id: 0, cat: c.key, kind: c.kinds[0], fx: {}, type: c.legacy, title: '', number: '', expiry: ymd(new Date(Date.now() + 365 * 86400000)), noExp: c.exp.mode !== 'req', remind: c.remind as Remind, photo: '', photos: [], note: '', country: 'MY' });
 
 function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; cats: Cat[]; auto?: '' | 'scan' | 'upload'; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
@@ -299,6 +300,8 @@ export default function Documents() {
   const [st, setSt] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
   const [cs0, setCs] = useStored<CatStore>('ml_doccats', EMPTY_CATS);
   const cs: CatStore = { ...EMPTY_CATS, ...(cs0 || {}) };
+  // The words read from a scan stay on this phone only. They are never part of the synced documents.
+  const [otx, setOtx] = useStored<Record<string, string>>('ml_doctext', {});
   const docs = (st && st.docs) || [];
   const cats = allCats(cs);
   const lk = useDocLock(); const [lmsg, setLmsg] = useState('');
@@ -339,9 +342,10 @@ export default function Documents() {
     const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
+    if (f.ocr) setOtx({ ...(otx || {}), [String(doc.id)]: f.ocr });
     setTab(0); setAll(false); setExp(false); setCatKey(f.cat); setBack('home'); setF(null);
   };
-  const del = () => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
+  const del = () => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); if (otx && otx[String(f.id)] != null) { const o = { ...otx }; delete o[String(f.id)]; setOtx(o); } setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
   const plus = (
     <Pressable onPress={() => setAddS(true)} accessibilityLabel="Add document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
   );
@@ -497,9 +501,7 @@ export default function Documents() {
     return page('AI Studio', (
       <FadeIn key="ai">
         <Intro plain title="AI Studio" text="Scan or upload a paper, check it, then save it" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <Pressable onPress={() => startAdd('scan')} accessibilityLabel="Scan Document" style={{ marginTop: 14 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="camera" c="#fff" size={22} w={1.7} /><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Scan Document</Text></View></LinearGradient></Pressable>
-        <Pressable onPress={() => startAdd('upload')} accessibilityLabel="Upload File" style={{ marginTop: 10, height: 48, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="photo" c="#fff" size={22} /><Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>Upload File</Text></View></Pressable>
-        {soft('Reading the words is limited for now', 'Passports, MyKad and cards are read on your phone when you scan. Reading every kind of paper, receipts and searching inside papers are planned for a later update.')}
+        <AiStudio cats={shown} onUse={(r) => { const c = findCat(cats, r.catKey); const dflt = ymd(new Date(Date.now() + 365 * 86400000)); setAuto(''); setF({ ...blank(c), title: r.title, number: r.number, expiry: r.expiry || dflt, noExp: c.exp.mode === 'none' ? true : c.exp.mode === 'req' ? false : !r.expiry, photo: r.photos[0] || '', photos: r.photos.slice(1), ocr: r.text }); }} />
       </FadeIn>
     ));
   }

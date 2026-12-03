@@ -104,6 +104,7 @@ export function guessType(text: string): { type: string; sure: boolean } | null 
   const T = text.toUpperCase();
   if (readPassport(text)) return { type: 'passport', sure: true };
   if (/\bP[<«]\s*[A-Z]{3}/.test(T.replace(/\s+/g, ''))) return { type: 'passport', sure: false };
+  if (/\bPASSPORT\b|\bPASPOT\b|\bPASPORT\b/.test(T)) return { type: 'passport', sure: false };
   if (/KAD PENGENALAN|MYKAD|WARGANEGARA/.test(T) || /\b\d{6}[-\s]\d{2}[-\s]\d{4}\b/.test(T)) return { type: 'mykad', sure: /KAD PENGENALAN|MYKAD/.test(T) };
   if (/\bCIDB\b|PEMBANGUNAN INDUSTRI BINAAN|GREEN CARD|KAD HIJAU/.test(T)) return { type: 'cidb', sure: true };
   if (/WARRANTY|WARANTI|JAMINAN|PROOF OF PURCHASE/.test(T)) return { type: 'warranty', sure: true };
