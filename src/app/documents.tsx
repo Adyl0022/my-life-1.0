@@ -578,10 +578,9 @@ export default function Documents() {
       ) : (
         <>
           <View style={{ marginTop: 16, borderRadius: 28, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 }}>
-          <View style={{ padding: 14, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,.45)', backgroundColor: 'rgba(150,120,255,.2)', overflow: 'hidden' }}>
-            <BlurView intensity={80} tint="dark" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-            <LinearGradient colors={['rgba(255,255,255,.22)', 'rgba(210,190,255,.08)', 'rgba(124,156,255,.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-            <LinearGradient colors={['rgba(255,255,255,.6)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={{ position: 'absolute', left: 22, right: 22, top: 0, height: 1.4, opacity: 0.8 }} />
+          <View style={{ padding: 14, borderRadius: 28, borderWidth: 1, borderColor: '#b794ff66', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden' }}>
+            <LinearGradient colors={['#b794ff55', '#b794ff12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+            <View pointerEvents="none" style={{ position: 'absolute', right: -30, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: '#b794ff40' }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><LineIcon name="chart" c="#c9b8ff" size={22} /><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Document Overview</Text></View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {([['permit', '#b794ff', String(docs.length), 'Total Documents'], ['cloud', '#5ee7df', storage, 'Storage Used'], ['cal', '#ffd24a', String(addedMonth), 'Added This Month']] as [string, string, string, string][]).map(([ic, col, v, l]) => (
