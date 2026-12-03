@@ -26,7 +26,7 @@ const FREQ = ['Monthly', 'Quarterly', 'Half-yearly', 'Yearly', 'One-time'];
 
 export const CATS: Cat[] = [
   {
-    key: 'idcard', name: 'ID Card', group: 'default', icon: 'mykad', c: '#b794ff', legacy: 'mykad', desc: 'Identity cards for you and your family', blurb: 'MyKad and other identity cards',
+    key: 'idcard', name: 'ID Card', group: 'default', icon: 'mykad', c: '#b794ff', legacy: 'mykad', desc: 'Identity cards for you and your family', blurb: 'National and other identity cards',
     kinds: ['National ID card / MyKad', 'Temporary ID', 'Other government ID', 'Other identity document'], num: { l: 'Identification number', secret: true, max: 40 }, exp: { mode: 'optional', label: 'Card expiry' }, remind: '3m', pages: ['Front', 'Back'], sensitive: 'Your identification number is hidden until you tap Show.',
     sections: [
       { h: 'IDENTITY', fs: [T('name', 'Full name'), T('nat', 'Nationality'), D('dob', 'Date of birth'), S('gender', 'Gender (only if it is on the card)', ['Male', 'Female']), L('addr', 'Address')] },
@@ -77,7 +77,7 @@ export const CATS: Cat[] = [
     ],
   },
   {
-    key: 'tax', name: 'Tax Relief Records', group: 'special', icon: 'money', c: '#ffd593', legacy: 'other', desc: 'Income papers and receipts for each tax year', blurb: 'Income records and receipts by year',
+    key: 'tax', name: 'Tax Records', group: 'special', icon: 'money', c: '#ffd593', legacy: 'other', desc: 'Income papers and receipts for each tax year', blurb: 'Income records and receipts by year',
     kinds: ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document', 'Receipt'], exp: { mode: 'none', label: '' }, remind: 'off', sensitive: 'A receipt is only a record. Whether it counts for relief is for you to check against the official rules of that tax year.',
     sections: [
       { h: 'TAX YEAR', fs: [T('year', 'Tax year', 'e.g. 2026')] },

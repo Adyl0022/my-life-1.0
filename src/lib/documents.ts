@@ -123,10 +123,10 @@ export function readText(type: string, text: string): Read | null {
   return readPaper(text);
 }
 /** Reads the words in a photo on the phone itself. Nothing is sent anywhere. Returns null when it cannot (web, or the reader is missing). */
-export async function scanPhoto(uri: string): Promise<string | null> {
+export async function scanPhoto(uri: string, script?: string): Promise<string | null> {
   try {
     const M: any = await import('@react-native-ml-kit/text-recognition');
-    const r = await (M.default || M).recognize(uri);
+    const r = await (M.default || M).recognize(uri, script || 'Latin');
     return r && r.text ? String(r.text) : '';
   } catch (e) { return null; }
 }

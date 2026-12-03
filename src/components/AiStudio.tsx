@@ -11,7 +11,7 @@ import { LineIcon } from './LineIcon';
 import { confirmDelete } from '../lib/dialog';
 import { scanPages, pickPages } from '../lib/photo';
 import { photoSyncOn } from '../lib/sync';
-import { readPages, suggestFrom, scanBoxes, tableFrom, toCsv, type PageText } from '../lib/docAi';
+import { readPages, suggestFrom, scanBoxes, tableFrom, toCsv, SCRIPTS, type PageText } from '../lib/docAi';
 import { copyText } from './DocShare';
 import { findCat, type Cat } from '../lib/docCats';
 import * as Haptics from '../lib/haptics';
@@ -39,7 +39,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
   const [open, setOpen] = useState(false); const [step, setStep] = useState<'pages' | 'words'>('pages');
   const [pages, setPages] = useState<string[]>([]); const [texts, setTexts] = useState<string[]>([]); const [states, setStates] = useState<PageText['state'][]>([]);
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [cat, setCat] = useState(''); const [exp, setExp] = useState(''); const [title, setTitle] = useState(''); const [num, setNum] = useState('');
-  const stopRef = useRef(false);
+  const stopRef = useRef(false); const [scr, setScr] = useState('auto');
   const [tb, setTb] = useState<{ k: number; st: 'busy' | 'off' | 'none' | 'ok'; rows?: string[][]; note?: string } | null>(null);
   const all = texts.join('\n');
   const sug = useMemo(() => (step === 'words' ? suggestFrom(all, cats) : null), [step, all, cats]);
@@ -59,7 +59,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
   };
   const read = async () => {
     stopRef.current = false; setBusy('Reading page 1 of ' + pages.length + '…'); setMsg('');
-    const r = await readPages(pages, (i) => setBusy('Reading page ' + (i + 1) + ' of ' + pages.length + '…'), () => stopRef.current);
+    const r = await readPages(pages, (i) => setBusy('Reading page ' + (i + 1) + ' of ' + pages.length + '…'), () => stopRef.current, scr);
     if (stopRef.current) { setBusy(''); setMsg('Reading stopped.'); return; }
     setTexts(pages.map((_, i) => (r[i] ? r[i].text.trim() : ''))); setStates(pages.map((_, i) => (r[i] ? r[i].state : 'off'))); setStep('words'); setBusy('');
   };
@@ -88,7 +88,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
         {['Scan pages or upload pictures', 'The words are read on this phone', 'You check the words and the details', 'Then it is saved in the category you pick'].map((t, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignItems: 'center' }}><View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(142,168,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{i + 1}</Text></View><Text style={{ flex: 1, color: dim, fontSize: 12.5, lineHeight: 18 }}>{t}</Text></View>
         ))}
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reading works best on printed Latin letters. PDF tools come in a later update.</Text>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing. PDF tools come in a later update.</Text>
       </View>
       {open ? (
         <Modal animationType="slide" onRequestClose={close} statusBarTranslucent>
@@ -112,6 +112,11 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
                     ))}
                   </View>
                   {pages.length < MAXP ? (<><Go label="Scan more pages" onPress={() => more(true)} primary={false} /><Go label="Add pictures" onPress={() => more(false)} primary={false} /></>) : <Text style={{ color: dim, fontSize: 12, marginTop: 10 }}>You can add up to {MAXP} pages.</Text>}
+                  <Lab t="WRITING ON THE PAPER" />
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {SCRIPTS.map((x) => (<Pressable key={x.k} onPress={() => { light(); setScr(x.k); }} accessibilityLabel={'Writing: ' + x.name}><View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: scr === x.k ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: scr === x.k ? 'rgba(142,168,255,.35)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x.name}</Text></View></Pressable>))}
+                  </View>
+                  <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Auto tries Latin letters first, then the others. Latin letters cover English, Malay, Spanish, French, German and more. Arabic, Tamil, Thai, Bengali and some other writing cannot be read by the phone, so type those words in.</Text>
                   {busy ? (
                     <View style={{ ...box, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text><Pressable onPress={() => { stopRef.current = true; }} accessibilityLabel="Cancel reading"><Text style={{ color: '#ffd593', fontSize: 13.5, fontWeight: '800' }}>Cancel</Text></Pressable></View>
                   ) : <Go label="Read the words" onPress={() => { light(); read(); }} disabled={!pages.length} />}
@@ -127,7 +132,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
                         <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Page {k + 1}</Text>{stateNote(states[k]) ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 3, lineHeight: 17 }}>{stateNote(states[k])}</Text> : <Text style={{ color: '#5ee7b5', fontSize: 12, marginTop: 3 }}>Words found. Fix any mistakes below.</Text>}</View>
                       </View>
                       <View style={{ marginTop: 10 }}><Inp value={texts[k] || ''} onChangeText={(v: string) => setTexts(texts.map((x, j) => (j === k ? v : x)))} placeholder="Words on this page" multiline style={{ minHeight: 96, textAlignVertical: 'top' }} /></View>
-                      <Pressable onPress={async () => { light(); setTb({ k, st: 'busy' }); const b = await scanBoxes(pages[k]); if (b == null) { setTb({ k, st: 'off' }); return; } const r = tableFrom(b); setTb(r ? { k, st: 'ok', rows: r } : { k, st: 'none' }); }} accessibilityLabel={'Find a table on page ' + (k + 1)} style={{ marginTop: 10 }}><View style={{ height: 42, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Find a table on this page</Text></View></Pressable>
+                      <Pressable onPress={async () => { light(); setTb({ k, st: 'busy' }); const b = await scanBoxes(pages[k], scr); if (b == null) { setTb({ k, st: 'off' }); return; } const r = tableFrom(b); setTb(r ? { k, st: 'ok', rows: r } : { k, st: 'none' }); }} accessibilityLabel={'Find a table on page ' + (k + 1)} style={{ marginTop: 10 }}><View style={{ height: 42, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Find a table on this page</Text></View></Pressable>
                       {tb && tb.k === k ? (
                         tb.st === 'busy' ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Looking for a table…</Text>
                         : tb.st === 'off' ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{Platform.OS === 'web' ? 'Finding tables works in the Android app.' : 'Reading is not ready on this phone.'}</Text>
