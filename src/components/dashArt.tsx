@@ -90,7 +90,7 @@ export const ChipIcon = ({ k }: { k: string }) => (
     {k === 'Islamic' && (<G><Path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></G>)}
     {k === 'Finance' && (<G><Path d="M3 7a2 2 0 0 1 2-2h13v3"/><Path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-1"/><Circle cx="16" cy="14" r="1.2"/></G>)}
     {k === 'Record' && (<G><Path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><Path d="M5 17a3 3 0 0 1 3-3h11"/></G>)}
-    {k === 'Documents' && (<G><Path d="M7 3h7l5 5v13H7z"/><Path d="M14 3v5h5"/><Path d="M10 13h6M10 17h6"/></G>)}
+    {k === 'Documents' && (<G><Rect x="3" y="5" width="18" height="14" rx="3.5"/><Circle cx="9" cy="11" r="2.1"/><Path d="M5.8 16.2c.6-1.7 4.8-1.7 6.4 0"/><Path d="M14.5 10h3.5M14.5 14h2.5"/></G>)}
     {k === 'Family' && (<G><Path d="M3 11l9-7 9 7"/><Path d="M5 10v10h14V10"/><Path d="M10 20v-5a2 2 0 0 1 4 0v5"/></G>)}
     {k === 'Habit' && (<G><Path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></G>)}
   </Svg>
@@ -142,7 +142,7 @@ export const CARDS = [
   { k: 'Islamic', title: 'Islamic Hub', sub: 'Surah · Doa · Zikir', c1: 'rgba(52,211,153,.5)', c2: 'rgba(94,231,223,.3)' },
   { k: 'Finance', title: 'My Finance', sub: 'Income · Spending', c1: 'rgba(255,196,107,.55)', c2: 'rgba(255,143,171,.3)' },
   { k: 'Record', title: 'My Record', sub: 'Logs & records', c1: 'rgba(255,143,171,.55)', c2: 'rgba(183,148,255,.35)' },
-  { k: 'Documents', title: 'Documents', sub: 'Papers · Cards · Expiry', c1: 'rgba(86,176,255,.55)', c2: 'rgba(94,231,223,.3)' },
+  { k: 'Documents', title: 'My Documents', sub: 'Papers · Cards · Expiry', c1: 'rgba(86,176,255,.55)', c2: 'rgba(94,231,223,.3)' },
   { k: 'Family', title: 'Family Planner', sub: 'Together in one place', c1: 'rgba(60,80,170,.5)', c2: 'rgba(94,231,223,.3)' },
   { k: 'Habit', title: 'Habit Tracker & Health', sub: 'Mood · Sleep · Water · Goals', c1: 'rgba(183,148,255,.55)', c2: 'rgba(94,231,223,.3)' },
 ];

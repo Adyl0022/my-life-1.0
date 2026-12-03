@@ -11,7 +11,7 @@ export const ALL_MODS: { k: Mod; name: string; sub: string; ic: string; c: strin
   { k: 'finance', name: 'My Finance', sub: 'Income, spending, savings', ic: 'coin', c: 'rgba(255,196,107,.4)' },
   { k: 'record', name: 'My Record', sub: 'Vehicle logs and records', ic: 'record', c: 'rgba(255,143,171,.4)' },
   { k: 'habit', name: 'Habit & Health', sub: 'Mood, sleep, water, goals', ic: 'habit', c: 'rgba(183,148,255,.4)' },
-  { k: 'documents', name: 'Documents', sub: 'Papers, cards and expiry dates', ic: 'documents', c: 'rgba(86,176,255,.42)' },
+  { k: 'documents', name: 'My Documents', sub: 'Papers, cards and expiry dates', ic: 'documents', c: 'rgba(86,176,255,.42)' },
   { k: 'family', name: 'Family Planner', sub: 'Shared tasks, shopping, calendar', ic: 'family', c: 'rgba(94,231,223,.4)' },
 ];
 

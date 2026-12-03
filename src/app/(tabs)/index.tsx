@@ -61,13 +61,18 @@ export default function Home() {
       <Halo k="Habit" />
       <Glass style={{ height: 132 }}>
         <LinearGradient colors={['rgba(183,148,255,.55)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-        <View pointerEvents="none" style={{ height: 78, marginTop: 4 }}>{HabitBanner()}</View>
-        <View style={{ flex: 1, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Habit & Health</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: 'rgba(255,255,255,.72)', fontSize: 11 }}>{'💧 ' + ht.cups + '/' + hcg + ' · 🌙 ' + (ht.sleep > 0 ? ht.sleep.toFixed(1) + 'h' : '–') + ' · 👟 ' + (ht.steps > 0 ? ht.steps.toLocaleString('en-MY') : '–')}</Text>
+        <View pointerEvents="none" style={{ height: 62, marginTop: 6 }}>{HabitBanner()}</View>
+        <View style={{ flex: 1, paddingHorizontal: 11, justifyContent: 'center', gap: 5 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Habit & Health</Text>
+            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Habit" /></View>
           </View>
-          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Habit" /></View>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {[['💧', ht.cups + '/' + hcg], ['🌙', ht.sleep > 0 ? ht.sleep.toFixed(1) + 'h' : '–'], ['👟', ht.steps > 0 ? (ht.steps >= 1000 ? (ht.steps / 1000).toFixed(1) + 'k' : String(ht.steps)) : '–']].map((x) => (
+              <View key={x[0]} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}>
+                <Text style={{ fontSize: 9.5 }}>{x[0]}</Text><Text numberOfLines={1} style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{x[1]}</Text>
+              </View>))}
+          </View>
         </View>
       </Glass>
     </Pressable>
@@ -95,14 +100,14 @@ export default function Home() {
               </Glass>
             </Pressable> : null);
   const docCard = docOn ? (
-    <Pressable onPress={() => go('Documents')} accessibilityLabel="Open Documents" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+    <Pressable onPress={() => go('Documents')} accessibilityLabel="Open My Documents" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
       <Halo k="Documents" />
       <Glass style={{ height: 132 }}>
         <LinearGradient colors={['rgba(86,176,255,.55)', 'rgba(94,231,223,.3)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
         <View pointerEvents="none" style={{ height: 78, marginTop: 4 }}>{DocumentsArt()}</View>
         <View style={{ flex: 1, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Documents</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>My Documents</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: 'rgba(255,255,255,.72)', fontSize: 11 }}>Papers · Expiry</Text>
           </View>
           <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Documents" /></View>
