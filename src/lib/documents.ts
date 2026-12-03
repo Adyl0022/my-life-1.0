@@ -44,7 +44,7 @@ export function statusOf(d: Doc, now = new Date()): Status {
   const n = daysLeft(d.expiry, now);
   if (n < 0) return { n, txt: 'Expired ' + -n + (n === -1 ? ' day ago' : ' days ago'), col: '#ff9aa9', val: 'Late', ring: 1, hot: true };
   const left = n === 0 ? 'Ends today' : n < 60 ? n + (n === 1 ? ' day left' : ' days left') : n < 365 ? Math.round(n / 30.4) + ' months left' : (() => { const y = Math.floor(n / 365), m = Math.round((n - y * 365) / 30.4); return y + (y === 1 ? ' year' : ' years') + (m >= 1 && m < 12 ? ' ' + m + (m === 1 ? ' month' : ' months') : '') + ' left'; })();
-  const col = n <= 14 ? '#ff9aa9' : n <= 180 ? '#ffd593' : '#5ee7b5';
+  const col = n <= 30 ? '#ffd593' : '#5ee7b5';
   const val = n < 60 ? n + 'd' : n < 365 ? Math.round(n / 30.4) + 'm' : Math.floor(n / 365) + 'y';
   return { n, txt: left, col, val, ring: Math.min(n, 365) / 365, hot: n <= 7 };
 }

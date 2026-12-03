@@ -5,7 +5,7 @@ import { KbScroll } from '../components/KbScroll';
 import { View, Animated, Modal, ScrollView, Image, Platform, KeyboardAvoidingView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from '../components/Txt';
 import { RecordPage, Intro } from '../components/RecordHubUi';
 import { DocArt } from '../components/DocArt';
@@ -55,8 +55,8 @@ function Row({ d, cat, onPress }: { d: Doc; cat: Cat; onPress: () => void }) {
   const t = { c: cat.c, key: cat.icon, lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d);
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-      <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: s.hot ? 'rgba(255,107,129,.6)' : 'rgba(255,255,255,.2)', backgroundColor: s.hot ? 'rgba(255,107,129,.16)' : 'rgba(255,255,255,.07)' }}>
-        <LinearGradient colors={s.hot ? ['rgba(255,107,129,.3)', 'rgba(255,107,129,.08)'] : ['rgba(255,255,255,.12)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: s.n != null && s.n < 0 ? 'rgba(255,107,129,.6)' : s.n != null && s.n <= 30 ? 'rgba(255,210,74,.5)' : 'rgba(255,255,255,.2)', backgroundColor: s.n != null && s.n < 0 ? 'rgba(255,107,129,.16)' : s.n != null && s.n <= 30 ? 'rgba(255,210,74,.1)' : 'rgba(255,255,255,.07)' }}>
+        <LinearGradient colors={s.n != null && s.n < 0 ? ['rgba(255,107,129,.3)', 'rgba(255,107,129,.08)'] : s.n != null && s.n <= 30 ? ['rgba(255,210,74,.26)', 'rgba(255,210,74,.04)'] : ['rgba(255,255,255,.12)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14 }}>
           <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: (s.hot ? '#ff6b81' : t.c) + '22', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: (s.hot ? '#ff6b81' : t.c) + '88' }}><LineIcon name={t.key} c={s.hot ? '#ff8a9b' : t.c} size={24} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -292,7 +292,7 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
 
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const niceD = (v: string) => { const p = v.split('-'); return p.length === 3 ? +p[2] + ' ' + MON3[+p[1] - 1] + ' ' + p[0] : v; };
-const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#7cb7ff' };
+const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same red, yellow and green the Planner uses
 
 export default function Documents() {
   const [st, setSt] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
@@ -375,16 +375,27 @@ export default function Documents() {
   const dayTxt = (n: number) => (n < 0 ? 'Expired' : n === 0 ? 'Today' : n + (n === 1 ? ' day left' : ' days left'));
   const expRows = docs.filter((d) => d.expiry && validDate(d.expiry)).map((d) => ({ d, n: statusOf(d).n as number })).filter((x) => x.n <= 90).sort((a, b) => a.n - b.n);
   const expRow = ({ d, n }: { d: Doc; n: number }, k: number) => {
-    const col = n < 0 ? SOON.red : n <= 30 ? SOON.yel : SOON.blue; const c = catFor(d);
+    const cc = n < 0 ? SOON.red : n <= 30 ? SOON.yel : SOON.blue; const c = catFor(d);
+    const tx = n < 0 ? (n === -1 ? 'Expired 1 day ago' : 'Expired ' + -n + ' days ago') : n === 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : n + ' days left';
     return (
-      <Pressable key={d.id} onPress={() => setDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: k ? 8 : 10, opacity: pressed ? 0.75 : 1 })}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: n < 0 ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.18)', backgroundColor: n < 0 ? 'rgba(255,107,129,.1)' : 'rgba(255,255,255,.06)' }}>
-          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={23} /></View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{d.title}</Text>
-            <Text numberOfLines={1} style={{ color: dim, fontSize: 12.5, marginTop: 2 }}>{n < 0 ? 'Expired on ' : 'Expires on '}<Text style={{ color: col, fontWeight: '700' }}>{niceD(d.expiry as string)}</Text></Text>
+      <Pressable key={d.id} onPress={() => setDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: k ? 10 : 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+        <View style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 12, borderRadius: 26, overflow: 'hidden', backgroundColor: 'rgba(28,38,92,.55)', borderWidth: 1, borderColor: n < 0 ? 'rgba(255,107,129,.55)' : cc + '55' }}>
+          <LinearGradient colors={['rgba(255,255,255,.18)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <LinearGradient colors={[cc + '3d', cc + '00']} start={{ x: 0, y: 0.5 }} end={{ x: 0.85, y: 0.5 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: cc, backgroundColor: cc + '1f', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={cc} size={21} /></View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={2} style={{ color: W, fontSize: 16, fontWeight: '800' }}>{d.title}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 9 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: cc + '33', borderWidth: 1, borderColor: cc + '88' }}>
+                  <Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={cc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg>
+                  <Text style={{ color: cc, fontSize: 11, fontWeight: '800' }}>{tx}</Text>
+                </View>
+                <Text numberOfLines={1} style={{ color: dim, fontSize: 11.5 }}>{catFor(d).name} · {niceD(d.expiry as string)}</Text>
+              </View>
+            </View>
+            <Chevron dir="right" size={22} />
           </View>
-          <View style={{ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, backgroundColor: col + '33', borderWidth: 1, borderColor: col + '88' }}><Text style={{ color: col, fontSize: 11.5, fontWeight: '800' }}>{dayTxt(n)}</Text></View>
         </View>
       </Pressable>
     );
@@ -392,32 +403,31 @@ export default function Documents() {
   const head = (t: string, ic: string, right?: string, onRight?: () => void) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22 }}>
       <LineIcon name={ic} c="#c9b8ff" size={24} /><Text style={{ flex: 1, color: W, fontSize: 18, fontWeight: '800' }}>{t}</Text>
-      {right ? <Pressable onPress={onRight} accessibilityLabel={right} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{right}</Text><Chevron dir="right" size={24} /></Pressable> : null}
+      {right ? <Pressable onPress={onRight} accessibilityLabel={right} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{right}</Text><Chevron dir="right" size={24} /></Pressable> : null}
     </View>
   );
-  const catTile = (c: Cat, from: 'home' | 'all') => {
-    const n = countOf(c.key);
-    return (
-      <Pressable key={c.key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); openCat(c.key, from); }} accessibilityLabel={'Open ' + c.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-        <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', minHeight: 120, padding: 12 }}>
-          <LinearGradient colors={[c.c + '40', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.c + '26', borderWidth: 1, borderColor: c.c + '88', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={22} /></View>
-          {n ? <View style={{ position: 'absolute', right: 10, top: 10, minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 6, backgroundColor: 'rgba(124,92,255,.85)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{n}</Text></View> : null}
-          <Text numberOfLines={2} style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 9 }}>{c.name}</Text>
-          <Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{n ? n + (n === 1 ? ' document' : ' documents') : 'Nothing yet'}</Text>
+  const tileBox = (c: string, key: string, from: string, icon: React.ReactNode, title: string, pill: string, onPress: () => void) => (
+    <Pressable key={key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel={from} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.965 : 1 }] })}>
+      <View style={{ height: 138, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c + '66', backgroundColor: 'rgba(28,24,70,.6)', padding: 14, justifyContent: 'space-between' }}>
+        <LinearGradient colors={[c + '55', c + '12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', right: -26, top: -26, width: 96, height: 96, borderRadius: 48, backgroundColor: c + '40' }} />
+        <LinearGradient colors={['rgba(255,255,255,.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, top: 0, height: 1.2, opacity: 0.7 }} />
+        <View style={{ width: 46, height: 46, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}>
+          <LinearGradient colors={[c + '66', c + '1f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          {icon}
         </View>
-      </Pressable>
-    );
-  };
-  const viewAllTile = (
-    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setAll(true); }} accessibilityLabel="View all categories" style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', minHeight: 120, padding: 12 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(183,148,255,.25)', borderWidth: 1, borderColor: 'rgba(183,148,255,.7)', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', padding: 9, gap: 3, flexDirection: 'row' }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 8.5, height: 8.5, borderRadius: 2.5, backgroundColor: '#e3d6ff' }} />)}</View>
-        <Text style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 9 }}>View All Categories</Text>
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>Explore all categories</Text>
+        <View>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 }}>{title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 7 }}>
+            <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 11, fontWeight: '700' }}>{pill}</Text></View>
+            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Chevron dir="right" size={20} /></View>
+          </View>
+        </View>
       </View>
     </Pressable>
   );
+  const catTile = (c: Cat, from: 'home' | 'all') => { const n = countOf(c.key); return tileBox(c.c, c.key, 'Open ' + c.name, <LineIcon name={c.icon} c="#fff" size={24} />, c.name, n ? n + (n === 1 ? ' document' : ' documents') : 'Empty', () => openCat(c.key, from)); };
+  const viewAllTile = tileBox('#b794ff', 'viewall', 'View all categories', <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: 24, gap: 3 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 10.5, height: 10.5, borderRadius: 3, backgroundColor: '#fff' }} />)}</View>, 'View All Categories', shown.length + ' categories', () => setAll(true));
   const grid = (rows: Cat[], from: 'home' | 'all') => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{rows.map((c) => catTile(c, from))}</View>;
   const crumb = (t: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityLabel={t} style={{ alignSelf: 'flex-start', marginTop: 4 }}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>‹ {t}</Text></View></Pressable>;
   const empty = (isSearch: boolean, ic?: string) => (
@@ -556,8 +566,7 @@ export default function Documents() {
   // ---- Home ----
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
-  const stat = (v: string, l: string, b?: boolean) => (<View style={{ flex: 1, alignItems: 'center', borderLeftWidth: b ? 1 : 0, borderLeftColor: 'rgba(255,255,255,.18)' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{v}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{l}</Text></View>);
-  return page('Your Personal Document Vault', (
+    return page('Your Personal Document Vault', (
     <FadeIn key="home">
       {searchBar('Search documents…')}
       {searching ? (
@@ -567,9 +576,18 @@ export default function Documents() {
         </>
       ) : (
         <>
-          <View style={{ marginTop: 16, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+          <View style={{ marginTop: 16, padding: 14, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden' }}>
+            <LinearGradient colors={['rgba(183,148,255,.28)', 'rgba(124,156,255,.08)', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><LineIcon name="chart" c="#c9b8ff" size={22} /><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Document Overview</Text></View>
-            <View style={{ flexDirection: 'row' }}>{stat(String(docs.length), 'Documents')}{stat(storage, 'Storage Used', true)}{stat(String(addedMonth), 'Added This Month', true)}</View>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {([['permit', '#b794ff', String(docs.length), 'Total Documents'], ['cloud', '#5ee7df', storage, 'Storage Used'], ['cal', '#ffd24a', String(addedMonth), 'Added This Month']] as [string, string, string, string][]).map(([ic, col, v, l]) => (
+                <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, borderRadius: 20, borderWidth: 1, borderColor: col + '44', backgroundColor: col + '14' }}>
+                  <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: col + '2e', borderWidth: 1, borderColor: col + '88', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={ic} c={col} size={19} /></View>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{v}</Text>
+                  <Text style={{ color: dim, fontSize: 11, textAlign: 'center', marginTop: 2, height: 28, lineHeight: 14 }}>{l}</Text>
+                </View>
+              ))}
+            </View>
           </View>
           {head('My Categories', 'other', 'Manage', () => setHp(true))}
           <View style={{ marginTop: 10 }}>
