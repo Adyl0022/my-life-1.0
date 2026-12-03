@@ -44,18 +44,34 @@ export function datesIn(text: string): DateHit[] {
   return hits;
 }
 
+const CAT_WORDS: Record<string, RegExp> = {
+  driving: /LESEN MEMANDU|DRIVING LICEN[CS]E|\bCDL\b|KELAS D|\bJPJ\b/, birth: /SIJIL KELAHIRAN|BIRTH CERTIFICATE|SIJIL NIKAH|MARRIAGE CERTIFICATE|\bJPN\b/, visa: /\bVISA\b|IMIGRESEN|IMMIGRATION|WORK PERMIT|PAS LAWATAN/,
+  tax: /\bLHDN\b|INCOME TAX|CUKAI PENDAPATAN|BORANG BE|BORANG EA|\bEA FORM\b|\bCP58\b|ZAKAT|TAX RELIEF/, insurance: /INSURANCE|INSURANS|TAKAFUL|POLICY NO|POLISI|PREMIUM/,
+  property: /GERAN|TITLE DEED|SALE AND PURCHASE|\bS&P\b|QUIT RENT|CUKAI TANAH|CUKAI PINTU|ASSESSMENT TAX|STRATA/, medical: /HOSPITAL|KLINIK|CLINIC|DISCHARGE|PRESCRIPTION|VACCIN|IMMUNI[SZ]ATION|MEDICAL REPORT/,
+  employment: /PAYSLIP|SLIP GAJI|OFFER LETTER|SURAT TAWARAN|\bEPF\b|\bKWSP\b|\bSOCSO\b|\bPERKESO\b|EMPLOYMENT/, education: /TRANSCRIPT|TRANSKRIP|UNIVERSIT|\bSIJIL\b|CERTIFICATE|DIPLOMA|\bSPM\b|\bSTPM\b/,
+  financial: /BANK STATEMENT|PENYATA|ACCOUNT NO|NO\.? AKAUN|LOAN|PINJAMAN|MAYBANK|CIMB|PUBLIC BANK|RHB|HONG LEONG/, address: /UTILITY BILL|\bTNB\b|\bSYABAS\b|AIR SELANGOR|TELEKOM|\bUNIFI\b|BIL ELEKTRIK|ELECTRICITY BILL|WATER BILL/,
+  legal: /AGREEMENT|PERJANJIAN|AFFIDAVIT|AKUAN BERKANUN|POWER OF ATTORNEY|\bWASIAT\b|\bWILL\b/, warranty: /WARRANTY|WARANTI|PROOF OF PURCHASE|RECEIPT|RESIT/, members: /MEMBERSHIP|MEMBER NO|LOYALTY|AHLI|REWARDS/,
+};
+/** A second try at telling what a paper is, from its words, when the first guess found nothing. Returns the category and how many of its words matched. */
+export function kindByWords(text: string): { key: string; n: number } | null {
+  const T = text.toUpperCase(); let best: { key: string; n: number } | null = null;
+  Object.keys(CAT_WORDS).forEach((k) => { const m = T.match(new RegExp(CAT_WORDS[k].source, 'g')); const n = m ? new Set(m).size : 0; if (n && (!best || n > best.n)) best = { key: k, n }; });
+  return best;
+}
+
 export type Suggest = { catKey: string; why: string; sure: boolean; title: string; number: string; dates: DateHit[]; expiry: string };
 /** Suggests a category, a title, a number and an end date from the words. It only suggests; nothing is saved until the person confirms it. */
 export function suggestFrom(text: string, cats: Cat[]): Suggest | null {
   const t = text.trim(); if (!t) return null;
-  const g = guessType(t); const gk = g ? catKeyOf({ type: g.type } as Doc) : ''; const catKey = gk && cats.some((c) => c.key === gk) ? gk : '';
+  const g = guessType(t); const gk = g ? catKeyOf({ type: g.type } as Doc) : ''; let catKey = gk && cats.some((c) => c.key === gk) ? gk : '';
+  const kw = !g ? kindByWords(t) : null; if (!catKey && kw && cats.some((c) => c.key === kw.key)) catKey = kw.key;
   const type = g ? g.type : 'other'; const cat = catKey ? findCat(cats, catKey) : null;
   const r = g ? readText(type, t) : null; const dates = datesIn(t);
   const wantsExp = !cat || cat.exp.mode !== 'none';
   const near = dates.filter((d) => d.label === 'Expiry'); const expiry = wantsExp ? (r && r.expiry) || (near.length ? near.map((d) => d.date).sort().pop() || '' : '') : '';
   const nm = r && r.name ? r.name.replace(/\b([A-Z])([A-Z]+)\b/g, (_m, x, y) => x + y.toLowerCase()) : '';
   const title = nm ? (g ? typeOf(type).label + ' · ' + nm : nm) : '';
-  return { catKey, sure: !!(g && g.sure && r && r.sure), why: g ? 'Looks like ' + (cat ? cat.name : typeOf(type).label) + (g.sure ? '' : ', but this is only a guess') : '', title, number: (r && r.number) || '', dates, expiry };
+  return { catKey, sure: !!(g && g.sure && r && r.sure), why: g ? 'Looks like ' + (cat ? cat.name : typeOf(type).label) + (g.sure ? '' : ', but this is only a guess') : kw && catKey ? 'Its words point to ' + findCat(cats, catKey).name + ', but this is only a guess' : '', title, number: (r && r.number) || '', dates, expiry };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -79,16 +95,69 @@ export function snippetFor(text: string, q: string): string {
 }
 
 export type Passage = { text: string; hits: number };
-/** Finds the lines of a paper that best match a question. It only quotes what is written, and returns nothing when the words are not there. */
+// Words that mean the same thing in Bahasa Malaysia and English, so a question in one finds the other.
+const SYN: string[][] = [
+  ['sewa', 'rent', 'rental', 'tenancy', 'tenant', 'penyewa'], ['tamat', 'expiry', 'expire', 'expires', 'expired', 'end', 'ends', 'luput', 'valid', 'until', 'sehingga'],
+  ['bayar', 'bayaran', 'payment', 'pay', 'paid', 'dibayar'], ['deposit', 'cagaran', 'jaminan', 'security'], ['alamat', 'address'], ['nama', 'name'],
+  ['harga', 'price', 'cost', 'amount', 'jumlah', 'total', 'sum'], ['tarikh', 'date'], ['nombor', 'number', 'no', 'num'], ['bulan', 'month', 'monthly', 'bulanan'],
+  ['tahun', 'year', 'yearly', 'annual', 'tahunan'], ['mula', 'start', 'begin', 'commence', 'bermula'], ['pemilik', 'owner', 'landlord', 'tuan'], ['telefon', 'phone', 'tel', 'hubungi', 'contact'],
+  ['polisi', 'policy', 'insurans', 'insurance', 'takaful'], ['waranti', 'warranty', 'jaminan', 'guarantee'], ['lesen', 'licence', 'license'], ['gaji', 'salary', 'wage', 'pay'],
+];
+const synOf = (w: string): string[] => { let g = SYN.find((x) => x.includes(w)); if (!g) { const b = w.replace(/^(se|di|ber|mem|men|me|ter|per)/, ''); if (b.length >= 3 && b !== w) g = SYN.find((x) => x.includes(b)); } return g || [w]; };
+const wordsOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f ]/g, ' ').split(/\s+/).filter(Boolean);
+const same = (tok: string, m: string) => tok === m || (m.length >= 3 && tok.startsWith(m) && tok.length <= m.length + 4) || (m.length >= 4 && tok.length >= 4 && m.startsWith(tok));
+/** Finds the lines of a paper that best match a question (BM25 ranking, with Bahasa Malaysia and English words treated as the same).
+ *  It only quotes what is written, and returns nothing when the words are not there. */
 export function askText(text: string, q: string): Passage[] {
   const ts = terms(q); if (!ts.length || !text.trim()) return [];
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean); const out: Passage[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const win = lines[i] + (lines[i + 1] && lines[i].length < 40 ? ' ' + lines[i + 1] : ''); const low = win.toLowerCase();
-    const hits = ts.filter((w) => low.includes(w)).length; if (hits) out.push({ text: win, hits });
-  }
-  const need = ts.length >= 3 ? 2 : 1;
-  return out.filter((p) => p.hits >= need).sort((a, b) => b.hits - a.hits || a.text.length - b.text.length).filter((p, i, arr) => arr.findIndex((x) => x.text === p.text) === i).slice(0, 3);
+  const groups = ts.map(synOf);
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const wins = lines.map((l, i) => l + (lines[i + 1] && l.length < 40 ? ' ' + lines[i + 1] : ''));
+  const toks = wins.map(wordsOf); const N = wins.length; const avg = toks.reduce((a, t) => a + t.length, 0) / Math.max(1, N);
+  const df = groups.map((g) => toks.filter((t) => t.some((w) => g.some((m) => same(w, m)))).length);
+  const out: (Passage & { score: number })[] = [];
+  wins.forEach((w, i) => {
+    let score = 0, hits = 0;
+    groups.forEach((g, gi) => {
+      const tf = toks[i].filter((x) => g.some((m) => same(x, m))).length; if (!tf) return; hits++;
+      const idf = Math.log(1 + (N - df[gi] + 0.5) / (df[gi] + 0.5)); score += idf * ((tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * (toks[i].length / (avg || 1)))));
+    });
+    if (hits) out.push({ text: w, hits, score });
+  });
+  const need = groups.length >= 3 ? 2 : 1;
+  return out.filter((p) => p.hits >= need).sort((a, b) => b.score - a.score).filter((p, i, arr) => arr.findIndex((x) => x.text === p.text) === i).slice(0, 3).map((p) => ({ text: p.text, hits: p.hits }));
+}
+
+/** The main sentences of a paper, picked by simple scoring (how often its words repeat, where the line sits, whether it holds a date or an amount).
+ *  Every sentence is copied exactly as written, so nothing can be made up. */
+export function summarize(text: string, n = 4): string[] {
+  const sents = text.split(/\r?\n/).reduce((a: string[], l) => a.concat(l.match(/.+?(?:[.!?]+(?=\s|$)|$)/g) || [l]), []).map((x) => x.trim()).filter((x) => x.length >= 12 && /[A-Za-z\u00c0-\u024f]{3}/.test(x));
+  if (!sents.length) return [];
+  const freq: Record<string, number> = {}; sents.forEach((x) => wordsOf(x).forEach((w) => { if (w.length > 2 && !STOP.has(w)) freq[w] = (freq[w] || 0) + 1; }));
+  const KEY = /agreement|perjanjian|total|jumlah|amount|rent|sewa|expiry|expire|valid|tamat|luput|deposit|policy|polisi|warranty|waranti|certificate|sijil|licence|lesen|due|bayar|payment/i;
+  const scored = sents.map((x, i) => { const ws = wordsOf(x).filter((w) => w.length > 2 && !STOP.has(w)); const base = ws.reduce((a, w) => a + (freq[w] > 1 ? freq[w] : 0.3), 0) / Math.sqrt(Math.max(4, ws.length));
+    return { x, i, sc: base + (i < 3 ? 0.9 - i * 0.25 : 0) + (/\d/.test(x) && /(RM|\$|\d{1,2}[\/.\-]\d{1,2}|\b20\d\d\b)/i.test(x) ? 1.3 : 0) + (KEY.test(x) ? 0.8 : 0) }; });
+  return scored.sort((a, b) => b.sc - a.sc).slice(0, n).sort((a, b) => a.i - b.i).map((s) => (s.x.length > 220 ? s.x.slice(0, 217) + '…' : s.x));
+}
+/** One line built from the details found in the words: what it is, when it ends, the amounts and who to contact. */
+export function overviewLine(catName: string, text: string): string {
+  const d = keyDetails(text); const first = (l: string) => d.filter((x) => x.label === l).map((x) => x.value);
+  const end = first('Expiry date')[0]; const amt = first('Amount').slice(0, 3); const mail = first('Email')[0];
+  return [catName, end ? 'ends ' + end : '', amt.length ? amt.join(', ') : '', mail || ''].filter(Boolean).join(' · ');
+}
+/** Numbers, amounts and dates that appear in `made` but not in `source`. Used to warn when an AI-written text holds a figure the paper does not have. */
+export function unsupported(made: string, source: string): string[] {
+  const src = source.replace(/[\s,]/g, '').toLowerCase(); const out: string[] = [];
+  (made.match(/(?:RM|\$)?\s?\d[\d,./-]*\d|\b\d{3,}\b/gi) || []).forEach((m) => { const k = m.replace(/[\s,]/g, '').toLowerCase().replace(/^(rm|\$)/, ''); if (k.length >= 3 && !src.includes(k) && !out.includes(m.trim())) out.push(m.trim()); });
+  return out.slice(0, 6);
+}
+/** The language of a text: English or Bahasa Malaysia from common words, or a language from its writing system. */
+export function detectLang(text: string): string {
+  const sl = /[\u3040-\u30FF]/.test(text) ? 'ja' : /[\uAC00-\uD7AF]/.test(text) ? 'ko' : /[\u4E00-\u9FFF]/.test(text) ? 'zh' : /[\u0E00-\u0E7F]/.test(text) ? 'th' : /[\u0600-\u06FF]/.test(text) ? 'ar' : /[\u0900-\u097F]/.test(text) ? 'hi' : /[\u0400-\u04FF]/.test(text) ? 'ru' : '';
+  if (sl) return sl;
+  const w = wordsOf(text); const ms = w.filter((x) => ['yang', 'dan', 'untuk', 'dengan', 'adalah', 'tarikh', 'bayaran', 'perjanjian', 'sewa', 'tidak', 'pada', 'dari', 'kepada', 'oleh'].includes(x)).length;
+  const en = w.filter((x) => ['the', 'and', 'for', 'with', 'is', 'are', 'of', 'to', 'date', 'payment', 'agreement', 'this', 'that', 'from', 'by'].includes(x)).length;
+  return ms > en ? 'ms' : 'en';
 }
 
 export type Detail = { label: string; value: string };

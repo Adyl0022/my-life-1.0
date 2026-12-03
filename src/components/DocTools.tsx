@@ -11,7 +11,10 @@ import { SearchField } from './Shine';
 import { LineIcon } from './LineIcon';
 import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
-import { askText, keyDetails, diffText, snippetFor } from '../lib/docAi';
+import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
+import { copyText } from './DocShare';
+import { XLANGS, flagOf, xlOk, xlText, useLangPacks } from '../lib/xlate';
+import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/llm';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 
@@ -69,20 +72,26 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
-type Tool = '' | 'search' | 'details' | 'ask' | 'compare';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate';
+const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
+const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] = [
   { k: 'search', name: 'Search inside papers', sub: 'Find a word in the words you saved', icon: 'search', c: '#5ee7df' },
+  { k: 'summary', name: 'Summary', sub: 'The main points of a paper, and an optional AI rewrite', icon: 'wand', c: '#8ea8ff' },
   { k: 'details', name: 'Key details', sub: 'Dates, amounts and contacts found in a paper', icon: 'permit', c: '#ffd24a' },
   { k: 'ask', name: 'Ask a paper', sub: 'Finds and quotes the matching lines', icon: 'spark', c: '#b794ff' },
   { k: 'compare', name: 'Compare two papers', sub: 'See what is the same and what is different', icon: 'cal', c: '#ff9aa9' },
+  { k: 'translate', name: 'Translate a paper', sub: 'Translate the words on this phone', icon: 'swap', c: '#7df0c6' },
 ];
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
   const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof askText>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
+  const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
+  const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
-  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); };
+  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); };
   const close = () => setTool('');
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
@@ -92,6 +101,21 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
   const diff = cmp && one && two && words(one) && words(two) ? diffText(words(one), words(two)) : null;
   const field = (d: Doc) => { const c = findCat(cats, catKeyOf(d)); return { Category: c.name, Title: d.title, Number: d.number ? maskNum(d.number) : '—', 'End date': d.expiry || '—' }; };
   const wcount = docs.filter((d) => words(d)).length;
+  const aiState = !(smartOk || gemmaOk) ? 'This phone cannot run the AI model.' : !smartReady() ? 'The AI model is not on this phone yet. Download it in My Life Assistant first, then come back.' : '';
+  const writeAi = async (d: Doc) => {
+    const full = words(d); const cap = capFor(); const cut = full.length > cap; setAiBusy(true); setAi(null);
+    const sys = 'You write short summaries of documents. Use ONLY facts that are written in the text. Do not add, guess or explain anything else. Write 3 to 5 short sentences in ' + aiLang + '. Copy numbers, dates and names exactly as written. If the text is unclear, say so.';
+    let r = ''; try { r = await smartRaw('Text:\n"' + '""\n' + full.slice(0, cap) + '\n"' + '""\nSummary:', sys); } catch (e) { r = ''; }
+    r = r.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
+    setAi(r ? { text: r, cut, bad: unsupported(r, full) } : { text: '', cut, bad: [], none: 'The AI model did not give an answer. Try again.' }); setAiBusy(false);
+  };
+  const need = [from, to].filter((c) => c !== 'en' && packs.have.indexOf(c) < 0);
+  const lname = (c: string) => (LANGS.find((x) => x.code === c) || { name: c }).name;
+  const runTr = async (d: Doc) => {
+    setTrBusy(true); setTr(''); setTrMsg('');
+    try { const out = await xlText(words(d), from, to); setTr(out); } catch (e) { setTrMsg('Could not translate. Please try again.'); }
+    setTrBusy(false);
+  };
 
   return (
     <>
@@ -106,6 +130,74 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         </Pressable>
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Scan or upload a paper above and its words are kept on this phone only.'}</Text>
+
+      {tool === 'summary' ? (
+        <Shell title="Summary" sub="Main points from the words of a paper" onClose={close}>
+          <Lab t="CHOOSE A PAPER" />
+          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setAi(null); }} max={1} />
+          {one ? (
+            words(one) ? (
+              <>
+                <View style={{ ...box, marginTop: 16 }}>
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>THE MAIN POINTS</Text>
+                  <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', marginTop: 6, lineHeight: 21 }}>{overviewLine(findCat(cats, catKeyOf(one)).name, words(one))}</Text>
+                  {summarize(words(one), 4).map((l, i) => <Text key={i} style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 19 }}>• {l}</Text>)}
+                  <Text style={{ color: dim, fontSize: 11, marginTop: 10, lineHeight: 15 }}>Picked by simple rules. Every line is copied from the paper, so nothing is made up.</Text>
+                </View>
+                <Lab t="WRITE IT IN SIMPLE WORDS (AI)" />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {(['English', 'Bahasa Malaysia'] as const).map((l) => (<Pressable key={l} onPress={() => { light(); setAiLang(l); }} accessibilityLabel={l}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: aiLang === l ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: aiLang === l ? 'rgba(142,168,255,.35)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{l}</Text></View></Pressable>))}
+                </View>
+                {aiState ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{aiState}</Text> : <Go label={aiBusy ? 'The AI model is writing…' : 'Write with the AI model'} disabled={aiBusy} onPress={() => { light(); writeAi(one); }} />}
+                {ai ? (
+                  ai.none ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 12 }}>{ai.none}</Text> : (
+                    <View style={{ ...box, marginTop: 12 }}>
+                      <Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '800', letterSpacing: 1.1 }}>WRITTEN BY AN AI MODEL ON YOUR PHONE</Text>
+                      <Text style={{ color: W, fontSize: 14, marginTop: 8, lineHeight: 21 }}>{ai.text}</Text>
+                      {ai.bad.length ? <Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>These figures are not in the paper: {ai.bad.join(', ')}. Do not trust them.</Text> : <Text style={{ color: '#5ee7b5', fontSize: 12, marginTop: 10 }}>Every figure in this text is also in the paper.</Text>}
+                      {ai.cut ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Only the first part of a long paper was used.</Text> : null}
+                      <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>An AI model can make mistakes. Please check it against the paper.</Text>
+                    </View>
+                  )
+                ) : null}
+              </>
+            ) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>No words are saved for this paper. Scan it in AI Studio first.</Text>
+          ) : null}
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 14, lineHeight: 16 }}>The main points work on every phone. The AI rewrite only works if you downloaded the AI model in My Life Assistant. It runs on this phone and nothing is sent online.</Text>
+        </Shell>
+      ) : null}
+
+      {tool === 'translate' ? (
+        <Shell title="Translate a paper" sub="Done on this phone" onClose={close}>
+          <Lab t="CHOOSE A PAPER" />
+          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } }} max={1} />
+          {!xlOk ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>Translating works in the Android app.</Text> : one ? (
+            words(one) ? (
+              <>
+                {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set]) => (
+                  <View key={lb}><Lab t={lb} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {LANGS.map((l) => (<Pressable key={l.code} onPress={() => { light(); set(l.code); setTr(''); }} accessibilityLabel={lb + ' ' + l.name}><View style={{ paddingVertical: 8, paddingHorizontal: 11, borderRadius: 14, borderWidth: 1, borderColor: cur === l.code ? '#7df0c6' : 'rgba(255,255,255,.14)', backgroundColor: cur === l.code ? 'rgba(125,240,198,.28)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{l.flag ? l.flag + ' ' : ''}{l.name}</Text></View></Pressable>))}
+                  </View></View>
+                ))}
+                {from === to ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 12 }}>Choose two different languages.</Text> : need.length ? (
+                  <View style={{ marginTop: 12 }}>{need.map((c) => (
+                    <Pressable key={c} onPress={async () => { light(); setTrMsg(''); const ok = await packs.get(c); if (!ok) setTrMsg('Could not download. Check your internet and try again.'); }} disabled={!!packs.busy} accessibilityLabel={'Get ' + lname(c)}><View style={{ ...box, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{packs.busy === c ? 'Downloading ' + lname(c) + '…' : 'Get the ' + lname(c) + ' pack'}</Text><Text style={{ color: dim, fontSize: 11.5 }}>about 30 MB, once</Text></View></Pressable>
+                  ))}</View>
+                ) : <Go label={trBusy ? 'Translating…' : 'Translate'} disabled={trBusy} onPress={() => { light(); runTr(one); }} />}
+                {trMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10 }}>{trMsg}</Text> : null}
+                {tr ? (
+                  <View style={{ ...box, marginTop: 12 }}>
+                    <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{lname(to).toUpperCase()}</Text>
+                    <Text style={{ color: W, fontSize: 14, marginTop: 8, lineHeight: 21 }}>{tr}</Text>
+                    <Pressable onPress={async () => { light(); setTrMsg((await copyText(tr)) ? 'Copied. It clears from the clipboard after 1 minute.' : 'Could not copy.'); }} accessibilityLabel="Copy translation" style={{ marginTop: 12 }}><View style={{ height: 42, borderRadius: 14, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Copy translation</Text></View></Pressable>
+                  </View>
+                ) : null}
+              </>
+            ) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>No words are saved for this paper. Scan it in AI Studio first.</Text>
+          ) : null}
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 14, lineHeight: 16 }}>Translation is done by Google's on-phone translator. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline. Your words are never sent online and the translation is not saved. Machine translation can be wrong, so check important details.</Text>
+        </Shell>
+      ) : null}
 
       {tool === 'search' ? (
         <Shell title="Search inside papers" sub="Names, numbers and saved words" onClose={close}>

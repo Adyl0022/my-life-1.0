@@ -88,7 +88,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
         {['Scan pages or upload pictures', 'The words are read on this phone', 'You check the words and the details', 'Then it is saved in the category you pick'].map((t, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignItems: 'center' }}><View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(142,168,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{i + 1}</Text></View><Text style={{ flex: 1, color: dim, fontSize: 12.5, lineHeight: 18 }}>{t}</Text></View>
         ))}
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reading works best on printed Latin letters. PDFs, written summaries and translation come in later updates.</Text>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reading works best on printed Latin letters. PDF tools come in a later update.</Text>
       </View>
       {open ? (
         <Modal animationType="slide" onRequestClose={close} statusBarTranslucent>
