@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Image, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
+import { useStored } from '../lib/store';
+import { View, Image, Animated, Easing, Platform, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Pressable } from './Press';
@@ -216,8 +217,14 @@ function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: The
 /** Tilt of the phone as two slow, smoothed numbers (-1 to 1). Only on a real phone; on the web they stay still. */
 function useTilt(on: boolean) {
   const tx = useRef(new Animated.Value(0)).current, ty = useRef(new Animated.Value(0)).current;
+  const [pref] = useStored<{ on: boolean }>('ml_cardtilt', { on: true }); const [calm, setCalm] = useState(false);
   useEffect(() => {
-    if (!on || Platform.OS === 'web') return;
+    let alive = true; const f = (v: boolean) => { if (alive) setCalm(v); };
+    try { AccessibilityInfo.isReduceMotionEnabled().then(f); const sub: any = AccessibilityInfo.addEventListener('reduceMotionChanged', f); return () => { alive = false; try { sub && sub.remove(); } catch { /* nothing */ } }; } catch { return () => { alive = false; }; }
+  }, []);
+  const go = on && pref.on && !calm;
+  useEffect(() => {
+    if (!go || Platform.OS === 'web') return;
     let sub: any; let sx = 0, sy = 0;
     try {
       const { DeviceMotion } = require('expo-sensors');
@@ -229,7 +236,7 @@ function useTilt(on: boolean) {
       });
     } catch { /* no motion sensor: the card just stays still */ }
     return () => { try { sub && sub.remove(); } catch { /* nothing to remove */ } tx.setValue(0); ty.setValue(0); };
-  }, [on]);
+  }, [go]);
   return { tx, ty };
 }
 

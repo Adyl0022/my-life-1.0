@@ -163,6 +163,7 @@ export default function Settings() {
   const [draft, setDraft] = useState<string | null>(null);
   const [nameMsg, setNameMsg] = useState('');
   const [hd, setHd] = useStored<any>('ml_habit', { goal: 8000, days: {}, kg: [] });
+  const [ct, setCt] = useStored<{ on: boolean }>('ml_cardtilt', { on: true });
   const [tg, setTg] = useStored<Record<string, boolean>>('ml_toggles', { ev: true, pr: true, zk: true, qh: true });
   const kbRaw = useKb(); const sref = React.useRef<any>(null);
   // The tabs stay mounted while another screen (Assistant, Family Planner) is on top, so only react to the keyboard while Settings is the screen being used.
@@ -317,6 +318,7 @@ export default function Settings() {
                 </Glass>
               </Pressable>
 
+              <Glass style={{ paddingHorizontal: 16 }}><Row k="dev" t="Card tilt" last sub="Cards in Documents tilt and shine when you move your phone. It also turns off by itself when your phone is set to reduce motion" onPress={() => setCt({ on: !ct.on })} right={<Sw on={ct.on} />} /></Glass>
               <Glass style={{ paddingHorizontal: 16 }}><Row k="lang" t="Language" last right={<Text style={{ color: DIM, fontSize: 12.5 }}>English</Text>} /></Glass>
               <Pressable onPress={() => setDlg('out')}><Glass style={{ paddingVertical: 14, alignItems: 'center' }}><Text style={{ color: '#ffb3bf', fontSize: 14, fontWeight: '700' }}>Log out</Text></Glass></Pressable>
             </View>
