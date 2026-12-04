@@ -11,7 +11,7 @@ import { Text } from '../components/Txt';
 import { RecordPage, Intro } from '../components/RecordHubUi';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
-import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard } from '../components/ColUi';
+import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard, SecHead, ActionCard } from '../components/ColUi';
 import { EqPills } from '../components/TabSlide';
 import { useStored } from '../lib/store';
 import { DEBT_EMPTY, remaining, type DebtData } from '../lib/debts';
@@ -19,7 +19,7 @@ import { confirmDelete } from '../lib/dialog';
 import { tryForm, numberError } from '../lib/num';
 import { takePhoto } from '../lib/photo';
 import { statusOf, validDate, ymd, typeOf, EMPTY_DOCS, type DocStore } from '../lib/documents';
-import { ColArt } from '../components/ColArt';
+import { DocArt } from '../components/DocArt';
 import { CATS, ACC, BTN, EMPTY_COL, hasWorth, kindIcon, kindEmoji, num, rm, dmy, photosOf, worthNow, worthMine, assetNow, priceQuery, warrantyBar, CONDS, type ColStore, type Item, type ItemCat } from '../lib/collection';
 
 type Form = Omit<Item, 'id'> & { id: number; noBought: boolean; noW: boolean };
@@ -156,9 +156,9 @@ export default function Screen() {
   const wb = cur ? warrantyBar(cur) : null;
   const linked = cur ? docs.filter((d) => (cur.docIds || []).indexOf(d.id) >= 0) : [];
   return (
-    <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} bg={<ColArt />}>
+    <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} bg={<DocArt />}>
       <Intro plain title={C.title} text={C.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-      <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + C.title.toLowerCase()} /></View>
+      <View style={{ marginTop: 12 }}><SearchField big value={q} onChangeText={setQ} placeholder={'Search ' + C.title.toLowerCase()} /></View>
       {mine.length ? <Sums a={[HW ? 'YOU PAID' : 'VALUE', rm(total)]} b={HW ? ['WORTH NOW', guessed ? '~ ' + rm(worth) : '—'] : undefined} /> : null}
       {mine.length && C.warranty ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{inW + ' of ' + mine.length + ' still in warranty. '}{guessed ? 'Worth now uses the number you typed, or a guess from the price, age, kind, brand and condition.' + (missing ? ' ' + missing + (missing === 1 ? ' item has' : ' items have') + ' no date bought, so ' + (missing === 1 ? 'it is' : 'they are') + ' counted at the price you paid.' : ' A guess can be different from real prices.') : 'To see what your gadgets are worth now, add the price and the date bought to each one, or type the worth yourself.'}</Text> : null}
       {mine.length && HW && !C.warranty ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{guessed ? 'Worth now uses the number you typed, or a guess from the price, age, kind and condition.' + (missing ? ' ' + missing + (missing === 1 ? ' vehicle has' : ' vehicles have') + ' no date bought, so ' + (missing === 1 ? 'it is' : 'they are') + ' counted at the price you paid.' : ' A guess can be different from real prices.') : 'To see what your vehicles are worth now, add the price and the date bought to each one, or type the worth yourself.'}</Text> : null}
@@ -174,7 +174,7 @@ export default function Screen() {
           status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />;
       })) : <Empty e={q.trim() ? 'search' : C.e} t={q.trim() ? 'Nothing found' : 'Nothing here yet'} s={q.trim() ? 'Try another word.' : 'Tap + to add your first ' + C.one + '.'} />}
       {cur && !f ? (
-        <Detail label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
+        <Detail art={<DocArt />} hero={(hasWorth(cur.cat) || cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && assetNow(cur) > 0 ? { label: 'WORTH NOW', value: rm(assetNow(cur)), sub: hasWorth(cur.cat) && worthMine(cur) <= 0 && worthNow(cur) != null ? 'A guess from the price, age, kind, brand and condition.' : num(cur.worth || '') > 0 ? 'The number you typed.' : cur.cat === 'lifestyle' ? 'A slow drop each year from the price you paid.' : 'Counted at the price you paid.', c: '#8fe9e2' } : undefined} label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
           lines={[...(cur.price ? [['Price', rm(num(cur.price))] as [string, string]] : []), ...(cur.bought ? [['Bought', dmy(cur.bought)] as [string, string]] : []), ...(C.warranty ? [['Warranty ends', cur.warranty ? dmy(cur.warranty) : 'No warranty'] as [string, string]] : []), ...(cur.note ? [['Note', cur.note] as [string, string]] : [])]}
           status={C.warranty && ws ? (ws.n != null && ws.n < 0 ? 'Warranty ended' : 'Warranty ' + ws.txt) : undefined} statusCol={ws ? ws.col : undefined} hot={!!(ws && ws.hot)} onClose={() => setDet(0)}>
           <PhotoStrip photos={photosOf(cur)} />
@@ -186,46 +186,32 @@ export default function Screen() {
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{wb.left >= 0 ? 'You get a reminder 30 days before it ends.' : 'The warranty has ended.'}</Text>
             </View>
           ) : null}
-          {!hasWorth(cur.cat) && (cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && num(cur.worth || '') > 0 ? <Text style={{ color: dim, fontSize: 12, marginTop: 12, lineHeight: 17 }}>{'Worth now: ' + rm(num(cur.worth || '')) + ', the number you typed.'}</Text> : null}
-          {hasWorth(cur.cat) && worthNow(cur) != null ? <Text style={{ color: dim, fontSize: 12, marginTop: 12, lineHeight: 17 }}>{worthMine(cur) > 0 ? 'Worth now: ' + rm(worthNow(cur) as number) + ', the number you typed.' : 'Worth now, a guess: about ' + rm(worthNow(cur) as number) + '. It is only an estimate from the price, age, kind, brand and condition.'}</Text> : null}
           {linked.length ? (
-            <View style={{ marginTop: 16 }}>
-              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>PAPERS</Text>
-              {linked.map((d) => (
-                <Pressable key={d.id} onPress={() => { setDet(0); router.push('/documents' as any); }} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 6, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{typeOf(d.type).label + (d.expiry ? ' · ends ' + dmy(d.expiry) : '')}</Text></View>
-                  <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Open</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-          {cur.kind !== 'Rent' ? (
-            <View style={{ marginTop: 16 }}>
-              <Pressable onPress={() => { try { Linking.openURL('https://www.google.com/search?q=' + encodeURIComponent(priceQuery(cur))); } catch (e) {} }} accessibilityLabel="Check price online" style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', flexDirection: 'row', alignItems: 'center', gap: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Check price online</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>Opens a search in your browser. Then type the price you find as the worth now.</Text></View>
-                <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Search</Text>
-              </Pressable>
+            <View style={{ marginTop: 22 }}>
+              <SecHead t="PAPERS" />
+              {linked.map((d) => <ActionCard key={d.id} icon="photo" c="#8fe9e2" title={d.title} sub={typeOf(d.type).label + (d.expiry ? ' · ends ' + dmy(d.expiry) : '')} onPress={() => { setDet(0); router.push('/documents' as any); }} a11y={'Open ' + d.title} />)}
             </View>
           ) : null}
           {cur.loan && cur.kind !== 'Rent' ? (() => { const ld = allDebts.find((d) => d.id === cur.loan); if (!ld) return null; const left = remaining(ld); if (!(left > 0)) return null; const wv = assetNow(cur); return (
-            <View style={{ marginTop: 16 }}>
-              <Text style={{ color: '#ffe3c2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>LOAN</Text>
-              <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                <Text numberOfLines={1} style={{ color: dim, fontSize: 11.5 }}>{ld.name + ' · from Commitments'}</Text>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}><Text style={{ color: dim, fontSize: 13 }}>Loan left</Text><Text style={{ color: '#ffc46b', fontSize: 14, fontWeight: '800' }}>{rm(left)}</Text></View>
-                {wv > 0 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><Text style={{ color: dim, fontSize: 13 }}>Worth minus loan</Text><Text style={{ color: wv - left < 0 ? '#ff8fab' : '#8fe9e2', fontSize: 14, fontWeight: '800' }}>{(wv - left < 0 ? '-' : '') + rm(Math.abs(wv - left))}</Text></View> : null}
-                <Text style={{ color: dim, fontSize: 11, marginTop: 8, lineHeight: 15 }}>Pay your instalments in Commitments. This number follows it.</Text>
+            <View style={{ marginTop: 22 }}>
+              <SecHead t="LOAN" c="#ffc46b" />
+              <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,196,107,.45)', backgroundColor: 'rgba(24,16,46,.78)' }}>
+                <LinearGradient colors={['rgba(255,196,107,.22)', 'rgba(255,196,107,.06)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                <View style={{ padding: 16 }}>
+                  <Text numberOfLines={1} style={{ color: dim, fontSize: 12 }}>{ld.name + ' · from Commitments'}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}><Text style={{ color: dim, fontSize: 13.5 }}>Loan left</Text><Text style={{ color: '#ffc46b', fontSize: 18, fontWeight: '800' }}>{rm(left)}</Text></View>
+                  {wv > 0 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><Text style={{ color: dim, fontSize: 13.5 }}>Worth minus loan</Text><Text style={{ color: wv - left < 0 ? '#ff8fab' : '#8fe9e2', fontSize: 18, fontWeight: '800' }}>{(wv - left < 0 ? '-' : '') + rm(Math.abs(wv - left))}</Text></View> : null}
+                  <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Pay your instalments in Commitments. This number follows it.</Text>
+                </View>
               </View>
             </View>); })() : null}
-          {cur.veh ? (
-            <View style={{ marginTop: 16 }}>
-              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>MY VEHICLE</Text>
-              {vehs.indexOf(cur.veh) >= 0 ? (
-                <Pressable onPress={() => { setDet(0); router.push(('/vehicle?v=' + encodeURIComponent(cur.veh as string)) as any); }} accessibilityLabel={'Open ' + cur.veh + ' in My Vehicle'} style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', flexDirection: 'row', alignItems: 'center', gap: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cur.veh}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>Mileage, fuel, servicing and parts</Text></View>
-                  <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Open</Text>
-                </Pressable>
-              ) : <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>The linked vehicle was removed from My Vehicle. Edit this item to link another.</Text>}
+          {cur.kind !== 'Rent' || cur.veh ? (
+            <View style={{ marginTop: 22 }}>
+              <SecHead t="MORE" c="#b9a6ff" />
+              {cur.kind !== 'Rent' ? <ActionCard icon="search" c="#b9a6ff" title="Check price online" sub="Opens a search in your browser. Then type the price you find as the worth now." go="Search" onPress={() => { try { Linking.openURL('https://www.google.com/search?q=' + encodeURIComponent(priceQuery(cur))); } catch (e) {} }} a11y="Check price online" /> : null}
+              {cur.veh ? (vehs.indexOf(cur.veh) >= 0
+                ? <ActionCard icon="motorcycle" c="#ffb86b" title={cur.veh} sub="My Vehicle: mileage, fuel, servicing and parts" onPress={() => { setDet(0); router.push(('/vehicle?v=' + encodeURIComponent(cur.veh as string)) as any); }} a11y={'Open ' + cur.veh + ' in My Vehicle'} />
+                : <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10 }}>The linked vehicle was removed from My Vehicle. Edit this item to link another.</Text>) : null}
             </View>
           ) : null}
           <BigBtn t="Edit" onPress={() => { setDet(0); openEdit(cur); }} a11y="Edit item" />
