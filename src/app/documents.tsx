@@ -177,7 +177,7 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
   );
 }
 
-type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; lock?: boolean; photo: string; photos: string[]; note: string; country: 'MY' | 'other'; ocr?: string };
+type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; lock?: boolean; photo: string; photos: string[]; logo?: string; nlogo?: string; note: string; country: 'MY' | 'other'; ocr?: string };
 const blank = (c: Cat): Form => ({ id: 0, cat: c.key, kind: c.kinds[0], fx: {}, type: c.legacy, title: '', number: '', expiry: ymd(new Date(Date.now() + 365 * 86400000)), noExp: c.exp.mode !== 'req', remind: c.remind as Remind, photo: '', photos: [], note: '', country: 'MY' });
 
 function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; cats: Cat[]; auto?: '' | 'scan' | 'upload'; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
@@ -279,7 +279,7 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
               <EqPills tabs={['Malaysia', 'Another country']} index={f.country === 'other' ? 1 : 0} onChange={(i) => set({ country: i ? 'other' : 'MY' })} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>The How to renew steps match the country, so you only see what fits your paper.</Text>
             </>) : null}
-            <CatFields cat={cat} kind={f.kind} fx={f.fx} setFx={(x) => set({ fx: x })} tried={tried} preview={{ id: f.id, type: f.type, title: f.title.trim() || 'Card name', number: f.number, expiry: f.noExp ? '' : f.expiry, remind: f.remind, cat: f.cat, kind: f.kind, fx: f.fx }} />
+            <CatFields cat={cat} kind={f.kind} fx={f.fx} setFx={(x) => set({ fx: x })} tried={tried} logos={{ logo: f.logo || '', nlogo: f.nlogo || '' }} setLogo={(k, v) => set({ [k]: v } as any)} preview={{ logo: f.logo, nlogo: f.nlogo, id: f.id, type: f.type, title: f.title.trim() || 'Card name', number: f.number, expiry: f.noExp ? '' : f.expiry, remind: f.remind, cat: f.cat, kind: f.kind, fx: f.fx }} />
             {mode !== 'none' ? (<>
             <Lab t={cat.exp.label.toUpperCase()} />
             {mode === 'optional' ? <Pressable onPress={() => set({ noExp: !f.noExp })} accessibilityLabel="No expiry" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
@@ -368,13 +368,13 @@ export default function Documents() {
     return docs.filter((d) => catKeyOf(d) === catKey && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
   }, [docs, catKey, q]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
-  const openEdit = (d: Doc) => { const c = catFor(d); setAuto(''); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
+  const openEdit = (d: Doc) => { const c = catFor(d); setAuto(''); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
   const save = () => {
     if (!f) return;
     const c = findCat(cats, f.cat);
     const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
     const noExp = c.exp.mode === 'none' || f.noExp; const old = f.id ? docs.find((d) => d.id === f.id) : undefined; const now = Date.now();
-    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
+    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, logo: f.fx.lmode === 'bank' && f.logo ? f.logo : undefined, nlogo: f.fx.lmode === 'net' && f.nlogo ? f.nlogo : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
     if (f.ocr) setOtx({ ...(otx || {}), [String(doc.id)]: f.ocr });

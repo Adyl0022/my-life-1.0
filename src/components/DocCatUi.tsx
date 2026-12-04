@@ -2,7 +2,7 @@ import { LookPicker, CardPreview } from './CardWallet';
 import { walletKind } from '../lib/cardLook';
 import React, { useState } from 'react';
 import { StillBg } from './RecordHubUi';
-import { View, Modal, ScrollView } from 'react-native';
+import { View, Modal, ScrollView, Image } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
@@ -43,8 +43,35 @@ function Chips({ o, v, onPick, c = '#8ea8ff' }: { o: string[]; v: string; onPick
   );
 }
 
+/** What shows at the top of a bank card: the bank name as text, the bank name with your own logo, or your own card network logo. */
+function LogoPick({ fx, set, logos, setLogo }: { fx: Record<string, string>; set: (k: string, v: string) => void; logos: { logo: string; nlogo: string }; setLogo: (k: 'logo' | 'nlogo', v: string) => void }) {
+  const modes = ['Text only', 'Bank logo', 'Network logo']; const mode = fx.lmode === 'bank' ? 1 : fx.lmode === 'net' ? 2 : 0;
+  const key = mode === 1 ? 'logo' : 'nlogo'; const cur = mode === 1 ? logos.logo : logos.nlogo; const [msg, setMsg] = useState('');
+  const pick = async () => { setMsg(''); try { const u = await (await import('../lib/photo')).takePhoto(false, { square: true }); if (u) setLogo(key, u); } catch (e) { setMsg('Could not open the photo. Please try again.'); } };
+  return (
+    <View style={{ marginBottom: 12 }}>
+      {lab('Top of the card')}
+      <EqPills tabs={modes} index={mode} onChange={(i) => set('lmode', i === 1 ? 'bank' : i === 2 ? 'net' : '')} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
+      {mode === 0 ? (<>
+        {lab('Bank name style')}
+        <Chips o={['Bold', 'Light', 'Capitals']} v={fx.lstyle || 'Bold'} onPick={(x) => set('lstyle', x === 'Bold' ? '' : x)} />
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>The bank name is the one you type in the Bank section below. Leave it empty to show the card name.</Text>
+      </>) : (<>
+        {lab(mode === 1 ? 'Your bank logo' : 'Your card network logo')}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {cur ? <Image source={{ uri: cur }} resizeMode="cover" style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.9)' }} /> : <View style={{ width: 56, height: 56, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(143,233,226,.7)' }} />}
+          <Pressable onPress={pick} accessibilityLabel={cur ? 'Change logo' : 'Choose logo from photos'}><View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', backgroundColor: 'rgba(143,233,226,.15)' }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{cur ? 'Change logo' : 'Choose from Photos'}</Text></View></Pressable>
+          {cur ? <Pressable onPress={() => confirmDelete('this logo', () => setLogo(key, ''), { title: 'Remove this logo?', yes: 'Remove' })} accessibilityLabel="Remove logo"><View style={{ padding: 10 }}><Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700' }}>Remove</Text></View></Pressable> : null}
+        </View>
+        {msg ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 6 }}>{msg}</Text> : null}
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>THIS PHONE ONLY. The logo is not sent online. Use a logo you are allowed to use. My Life 1.0 does not supply bank or network logos.</Text>
+      </>)}
+    </View>
+  );
+}
+
 /** The boxes that belong to this category and record type. Nothing else is shown. */
-export function CatFields({ cat, kind, fx, setFx, tried, preview }: { cat: Cat; kind: string; fx: Record<string, string>; setFx: (x: Record<string, string>) => void; tried: boolean; preview?: any }) {
+export function CatFields({ cat, kind, fx, setFx, tried, preview, logos, setLogo }: { cat: Cat; kind: string; fx: Record<string, string>; setFx: (x: Record<string, string>) => void; tried: boolean; preview?: any; logos?: { logo: string; nlogo: string }; setLogo?: (k: 'logo' | 'nlogo', v: string) => void }) {
   const set = (k: string, v: string) => setFx({ ...fx, [k]: v });
   const one = (f: Field) => {
     const v = fx[f.k] || ''; const p = v || tried ? fieldProblem(f, v) : '';
@@ -62,7 +89,7 @@ export function CatFields({ cat, kind, fx, setFx, tried, preview }: { cat: Cat; 
   };
   return (
     <>
-      {walletKind(cat.key, kind) ? (<><Lab t="CARD LOOK" />{preview ? <CardPreview d={preview} wk={walletKind(cat.key, kind) as any} /> : null}{lab('Pick how this card looks in your wallet')}<LookPicker wk={walletKind(cat.key, kind) as any} cat={cat.key} fx={fx} kind={kind} setFx={setFx} /></>) : null}
+      {walletKind(cat.key, kind) ? (<><Lab t="CARD LOOK" />{preview ? <CardPreview d={preview} wk={walletKind(cat.key, kind) as any} /> : null}{walletKind(cat.key, kind) === 'bank' && logos && setLogo ? <LogoPick fx={fx} set={set} logos={logos} setLogo={setLogo} /> : null}{lab('Pick how this card looks in your wallet')}<LookPicker wk={walletKind(cat.key, kind) as any} cat={cat.key} fx={fx} kind={kind} setFx={setFx} /></>) : null}
       {fieldsFor(cat, kind).map((s) => (<React.Fragment key={s.h}><Lab t={s.h} />{s.fs.map(one)}</React.Fragment>))}
       <Lab t="BELONGS TO AND TAGS" />
       {lab('Belongs to (name)')}

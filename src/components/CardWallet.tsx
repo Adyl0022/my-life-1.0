@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
+import { View, Image, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Pressable } from './Press';
@@ -76,7 +76,10 @@ function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: 
     <Frame t={t} w={w} h={h} dead={dead} active={active}>
       <View style={{ flex: 1, padding: 20 * sc }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 17 * sc, fontWeight: '800', letterSpacing: 0.3 }}>{bank}</Text>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+            {fx.lmode === 'bank' && d.logo ? <Image source={{ uri: d.logo }} resizeMode="cover" style={{ width: 32 * sc, height: 32 * sc, borderRadius: 8 * sc, marginRight: 9 * sc, backgroundColor: 'rgba(255,255,255,.9)' }} /> : null}
+            <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 17 * sc, fontWeight: fx.lstyle === 'Light' ? '400' : '800', letterSpacing: 0.3, textTransform: fx.lstyle === 'Capitals' ? 'uppercase' : 'none' } as any}>{bank}</Text>
+          </View>
           <Pill t={t} sc={sc} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : credit ? 'CREDIT' : 'DEBIT'} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 * sc }}><Chip /><Contactless c={t.ink} /></View>
@@ -93,7 +96,7 @@ function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: 
             <Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>VALID THRU</Text>
             <Text style={{ color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{mmyy(d.expiry) || '--/--'}</Text>
           </View>
-          {n.mark ? <Text numberOfLines={1} style={{ color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.4, maxWidth: w * 0.3 }}>{n.mark}</Text> : null}
+          {fx.lmode === 'net' && d.nlogo ? <Image source={{ uri: d.nlogo }} resizeMode="contain" style={{ width: 40 * sc, height: 28 * sc, borderRadius: 5 * sc }} /> : n.mark ? <Text numberOfLines={1} style={{ color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.4, maxWidth: w * 0.3 }}>{n.mark}</Text> : null}
         </View>
       </View>
     </Frame>
