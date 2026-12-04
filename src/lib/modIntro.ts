@@ -2,7 +2,7 @@ import { getItem, setItem } from './store';
 import type { ObPick } from './onboarding';
 
 // Short, plain explanations of each module. Used twice: in the Getting Started guide, and once the first time a module is opened.
-export type ExtraKey = 'assistant' | 'memories' | 'family';
+export type ExtraKey = 'assistant' | 'memories' | 'family' | 'record';
 export type ModKey = Exclude<ObPick, 'all'> | ExtraKey;
 export type ModIntro = { title: string; tag: string; path: string; first: string; points: [string, string][] };
 export const MOD_INTRO: Record<ModKey, ModIntro> = {
@@ -41,15 +41,20 @@ export const MOD_INTRO: Record<ModKey, ModIntro> = {
     ['Family events', 'Birthdays and plans in one calendar the whole family can see.'],
     ['Join with a code', 'Invite members with a code. Each person keeps their own account.'],
   ] },
+  record: { title: 'My Record', tag: 'Keep your records in one place.', path: '/record', first: 'Open My Record', points: [
+    ['My Vehicle', 'Odometer, fuel, servicing and road tax, with a health score for your vehicle.'],
+    ['Personal Collection', 'Gadgets, lifestyle items and what you lent or borrowed, with warranty dates.'],
+    ['Reports', 'Make a PDF of your vehicle or collection whenever you need it.'],
+  ] },
   islamic: { title: 'Islamic Hub', tag: 'Daily spiritual tools in one place.', path: '/islamic', first: 'Open the Hub', points: [
     ['Prayer times', 'Prayer times with reminders for where you are.'],
     ['Quran and audio', 'Read the Quran and listen by juz or surah, with offline listening.'],
     ['Zikir and Hafazan', 'Tasbih, zikir, and a voice check for what you have memorised.'],
   ] },
 };
-export const ROUTE_MOD: Record<string, ModKey> = { '/planner': 'planner', '/finance': 'finance', '/habit': 'habit', '/documents': 'documents', '/islamic': 'islamic', '/assistant': 'assistant', '/memories': 'memories', '/family': 'family' };
+export const ROUTE_MOD: Record<string, ModKey> = { '/planner': 'planner', '/finance': 'finance', '/habit': 'habit', '/documents': 'documents', '/islamic': 'islamic', '/assistant': 'assistant', '/memories': 'memories', '/family': 'family', '/record': 'record', '/vehicle': 'record', '/collection': 'record' };
 /** What "Explore All Features" explains: the four main modules. */
-export const MAIN_MODS: ModKey[] = ['planner', 'finance', 'habit', 'documents'];
+export const MAIN_MODS: ModKey[] = ['planner', 'finance', 'habit', 'documents', 'record'];
 
 export const SEEN_KEY = 'ml_modintro';   // on this phone only: { uid, seen: ['planner', ...] }
 export type Seen = { uid: string; seen: string[] };
@@ -62,6 +67,6 @@ export async function markSeen(uid: string, keys: string[]) {
 
 /** Always at the end of the guide: the parts of My Life 1.0 that are not one of the five modules. */
 export const EXTRAS: ExtraKey[] = ['assistant', 'memories', 'family'];
-const COL: Record<string, string> = { planner: '#7c9cff', finance: '#ffc46b', habit: '#b794ff', documents: '#56b0ff', islamic: '#34d399', assistant: '#5ee7df', memories: '#ff8fab', family: '#ff9a6b' };
+const COL: Record<string, string> = { planner: '#7c9cff', finance: '#ffc46b', habit: '#b794ff', documents: '#56b0ff', islamic: '#34d399', assistant: '#5ee7df', memories: '#ff8fab', family: '#ff9a6b', record: '#ff8fab' };
 export const modColor = (k: string) => COL[k] || '#7c9cff';
 export const isExtra = (k: string) => EXTRAS.indexOf(k as ExtraKey) >= 0;
