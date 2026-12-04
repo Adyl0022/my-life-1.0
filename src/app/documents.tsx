@@ -476,7 +476,7 @@ export default function Documents() {
     </View>
   );
   const soft = (t: string, s: string) => (
-    <View style={{ marginTop: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.06)', alignItems: 'center' }}>
+    <View style={{ marginTop: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(40,34,92,.82)', alignItems: 'center' }}>
       <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 4, textAlign: 'center', lineHeight: 18 }}>{s}</Text>
     </View>
   );
