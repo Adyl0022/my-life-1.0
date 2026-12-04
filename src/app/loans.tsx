@@ -14,7 +14,7 @@ import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { tryForm, pn, numberError } from '../lib/num';
 import { validDate } from '../lib/documents';
-import { DocArt } from '../components/DocArt';
+import { ColArt } from '../components/ColArt';
 import { ACC, BTN, EMPTY_COL, dueOf, dmy, num, rm, today, politeAsk, paidOf, leftOf, type ColStore, type Loan } from '../lib/collection';
 
 const g = BTN;
@@ -115,7 +115,7 @@ export default function Screen() {
   const what = (l: Loan) => (l.what === 'money' ? l.who : l.title);
   const sub = (l: Loan) => (l.what === 'money' ? (paidOf(l) > 0 ? rm(leftOf(l)) + ' left of ' + rm(num(l.amount)) : rm(num(l.amount))) + ' · ' + (l.dir === 'lent' ? 'lent ' : 'borrowed ') + dmy(l.date) : (l.dir === 'lent' ? 'Lent to ' : 'Borrowed from ') + l.who + ' · ' + dmy(l.date));
   return (
-    <RecordPage title="Lent & Borrowed" sub={open.length + ' open'} right={plus} bg={<DocArt />}>
+    <RecordPage title="Lent & Borrowed" sub={open.length + ' open'} right={plus} bg={<ColArt />}>
       <Intro plain title="Never forget who has what" text="Money and things you lent or borrowed" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
       <View onLayout={pill.onLayout} style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)', marginTop: 12 }}>
         {pill.indicator}

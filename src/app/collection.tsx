@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { LineIcon } from '../components/LineIcon';
 import { RecordPage, Intro } from '../components/RecordHubUi';
-import { DocArt } from '../components/DocArt';
+import { ColArt } from '../components/ColArt';
 import { CollectionCarousel } from '../components/CollectionCarousel';
 import { Tile } from '../components/ColUi';
 import { type ColIconName } from '../components/ColIcon';
@@ -41,7 +41,7 @@ export default function Screen() {
   const [st] = useStored<ColStore>('ml_collection', EMPTY_COL); const items = (st && st.items) || []; const nm = useName(); const [busy, setBusy] = React.useState(false);
   const pdf = async () => { if (busy) return; Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setBusy(true); try { const ok = await itemsPdf(items, nm); if (!ok) showAlert('Could not share', 'The PDF was made, but this phone has no way to share it.'); } catch (e) { showAlert('Could not make the PDF', 'Please try again.'); } setBusy(false); };
   return (
-    <RecordPage title="Personal Collection" sub="Know what you own and what it is worth" bg={<DocArt />}>
+    <RecordPage title="Personal Collection" sub="Know what you own and what it is worth" bg={<ColArt />}>
       <Intro plain title="Your things" text="One home for your gadgets, lifestyle items, property and vehicles, with what each one is worth." colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
       <View style={{ gap: 12, marginTop: 14 }}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
