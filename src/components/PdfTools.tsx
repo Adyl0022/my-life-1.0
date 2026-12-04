@@ -111,7 +111,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
-  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false);
+  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null);
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
@@ -127,7 +127,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
     const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
   };
-  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
+  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); try { setPinfo(await P.readInfoB64(b)); } catch (e3) { setPinfo(null); } } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
   const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f, olang);
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
@@ -476,14 +476,27 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
       <>
         {fileStep()}
         {ready ? (
-          <Step n={2} title="What the file says now">
-            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 8 }}>Every PDF carries hidden labels about itself. They do not change the pages. Other apps show them in the file's properties and use them to find the file.</Text>
-            {([['Title', 'title'], ['Author', 'author'], ['Subject', 'subject'], ['Keywords', 'keywords']] as const).map(([l, k2], i2) => (
-              <View key={k2} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 9, borderTopWidth: i2 ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
-                <Text style={{ color: dim, fontSize: 13 }}>{l}</Text>
-                <Text numberOfLines={2} style={{ flex: 1, textAlign: 'right', color: meta0[k2] ? W : 'rgba(255,255,255,.4)', fontSize: 13, fontWeight: meta0[k2] ? '700' : '500' }}>{meta0[k2] || 'Not set'}</Text>
-              </View>
-            ))}
+          <Step n={2} title="About this file">
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Read on this phone. Nothing is sent anywhere and nothing is changed.</Text>
+            {(() => {
+              const nm = (file && file.name) || ''; const ext = nm.includes('.') ? nm.split('.').pop() : '';
+              const groups: [string, [string, string][]][] = [
+                ['THE FILE', [['Name', nm || 'Not known'], ['Size', file ? P.sizeText(file.size) : 'Not known'], ['Pages', pinfo ? String(pinfo.pages) : String(n)], ['PDF version', pinfo && pinfo.version ? pinfo.version : 'Not known'], ['Type', ext ? ext.toUpperCase() : 'PDF']]],
+                ...(pinfo ? [['THE PAGES', [['Page size', pinfo.sizeName], ['Size in millimetres', pinfo.sizeMm], ['Direction', pinfo.orient], ['Form boxes', pinfo.formBoxes ? String(pinfo.formBoxes) + ' to fill in' : 'None']]] as [string, [string, string][]], ['MADE', [['Created', pinfo.created || 'Not set'], ['Last changed', pinfo.changed || 'Not set'], ['Made with', pinfo.creator || pinfo.producer || 'Not set'], ['Turned into PDF by', pinfo.producer || 'Not set']]] as [string, [string, string][]]] : []),
+                ['LABELS INSIDE THE FILE', [['Title', meta0.title || 'Not set'], ['Author', meta0.author || 'Not set'], ['Subject', meta0.subject || 'Not set'], ['Keywords', meta0.keywords || 'Not set']]],
+              ];
+              return groups.map(([g, rows]) => (
+                <View key={g} style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>{g}</Text>
+                  {rows.map(([l, v], i2) => (
+                    <View key={l} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderTopWidth: i2 ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)', marginTop: i2 ? 0 : 4 }}>
+                      <Text style={{ color: dim, fontSize: 13 }}>{l}</Text>
+                      <Text numberOfLines={2} style={{ flex: 1, textAlign: 'right', color: v === 'Not set' || v === 'None' || v === 'Not known' ? 'rgba(255,255,255,.4)' : W, fontSize: 13, fontWeight: '700' }}>{v}</Text>
+                    </View>
+                  ))}
+                </View>
+              ));
+            })()}
             {!editMeta ? <Btn label="Change these details" primary={false} onPress={() => setEditMeta(true)} /> : null}
           </Step>
         ) : null}

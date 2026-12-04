@@ -90,6 +90,25 @@ export async function stampB64(b64: string, img: { b64: string; png: boolean }, 
 }
 export type Meta = { title: string; author: string; subject: string; keywords: string };
 export async function readMetaB64(b64: string): Promise<Meta> { const PDFDocument = await lib(); const d = await PDFDocument.load(b64, { updateMetadata: false }); return { title: d.getTitle() || '', author: d.getAuthor() || '', subject: d.getSubject() || '', keywords: d.getKeywords() || '' }; }
+/** Everything worth knowing about a PDF, read on the phone: pages, size, dates, the app that made it, form boxes. */
+export type PdfInfo = { pages: number; sizeName: string; sizeMm: string; orient: string; version: string; created: string; changed: string; creator: string; producer: string; formBoxes: number };
+const B64CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const headOf = (b64: string) => { let o = ''; const c = b64.slice(0, 16); for (let i = 0; i + 3 < c.length; i += 4) { const n = (B64CH.indexOf(c[i]) << 18) | (B64CH.indexOf(c[i + 1]) << 12) | (Math.max(0, B64CH.indexOf(c[i + 2])) << 6) | Math.max(0, B64CH.indexOf(c[i + 3])); o += String.fromCharCode((n >> 16) & 255, (n >> 8) & 255, n & 255); } return o; };
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dText = (d?: Date) => { if (!d || isNaN(d.getTime())) return ''; const h = d.getHours(); return d.getDate() + ' ' + MON3[d.getMonth()] + ' ' + d.getFullYear() + ', ' + ((h % 12) || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+export async function readInfoB64(b64: string): Promise<PdfInfo> {
+  const PDFDocument = await lib(); const d = await PDFDocument.load(b64, { updateMetadata: false });
+  const pg = d.getPages().map((x: any) => x.getSize()); const n = pg.length;
+  const near = (a: number, b: number) => Math.abs(a - b) <= 3;
+  const nameOf = (w: number, h: number) => { const a = Math.min(w, h), b = Math.max(w, h); const f = SIZES.find((z) => near(a, Math.min(z.w, z.h)) && near(b, Math.max(z.w, z.h))); return f ? f.name : 'Custom'; };
+  const names = pg.map((q: any) => nameOf(q.width, q.height)); const uniq = Array.from(new Set(names));
+  const first = pg[0] || { width: 0, height: 0 };
+  const mm = (v: number) => Math.round((v / 72) * 25.4);
+  const ori = Array.from(new Set(pg.map((q: any) => (q.width > q.height + 1 ? 'Landscape' : 'Portrait'))));
+  let boxes = 0; try { boxes = d.getForm().getFields().length; } catch (e) { boxes = 0; }
+  const m = /%PDF-(\d\.\d)/.exec(headOf(b64));
+  return { pages: n, sizeName: uniq.length === 1 ? uniq[0] : 'Mixed (' + uniq.join(', ') + ')', sizeMm: uniq.length === 1 ? mm(first.width) + ' × ' + mm(first.height) + ' mm' : 'Pages differ', orient: ori.length === 1 ? ori[0] : 'Mixed', version: m ? m[1] : '', created: dText(d.getCreationDate()), changed: dText(d.getModificationDate()), creator: d.getCreator() || '', producer: d.getProducer() || '', formBoxes: boxes };
+}
 export async function writeMetaB64(b64: string, m: Meta): Promise<{ b64: string; pages: number }> {
   const PDFDocument = await lib(); const d = await PDFDocument.load(b64); d.setTitle(m.title); d.setAuthor(m.author); d.setSubject(m.subject); d.setKeywords(m.keywords ? m.keywords.split(',').map((x) => x.trim()).filter(Boolean) : []);
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
