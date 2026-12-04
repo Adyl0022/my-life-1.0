@@ -21,22 +21,22 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 type Out = PdfOut & { before?: number; parts?: PdfOut[] };
 type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
-  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#f2594a', c2: '#9a2a1f', group: 'ORGANIZE' },
-  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
-  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#f2594a', c2: '#9a2a1f', group: 'ORGANIZE' },
-  { k: 'split', name: 'Split PDF', sub: 'Make several files', icon: 'split', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
-  { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#f2594a', c2: '#9a2a1f', group: 'ORGANIZE' },
-  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
+  { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'topics', name: 'PDF to pictures', sub: 'JPG or PNG, one per page', icon: 'topics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'ocr', name: 'Make searchable', sub: 'Read the words of a scan', icon: 'ocr', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
+  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
+  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
+  { k: 'split', name: 'Split PDF', sub: 'Make several files', icon: 'split', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
+  { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
+  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
   { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
   { k: 'zip', name: 'Make a ZIP', sub: 'Pack files into one', icon: 'zip', c: '#22b8a0', c2: '#0f6b5e', group: 'OPTIMIZE' },
-  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
-  { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
-  { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
-  { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
-  { k: 'topics', name: 'PDF to pictures', sub: 'JPG or PNG, one per page', icon: 'topics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
-  { k: 'ocr', name: 'Make searchable', sub: 'Read the words of a scan', icon: 'ocr', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
   { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
@@ -47,7 +47,7 @@ const TOOLS: Tool[] = [
   { k: 'unlock', name: 'Unlock PDF', sub: 'Remove the password', icon: 'unlock', c: '#2f9fe8', c2: '#14568f', group: 'PROTECT' },
   { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
 ];
-const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT', 'PROTECT'];
+const GROUPS = ['CONVERT', 'ORGANIZE', 'OPTIMIZE', 'EDIT', 'PROTECT'];
 const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
 
 function Btn({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
