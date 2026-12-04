@@ -5,7 +5,6 @@ import { Text } from './Txt';
 // A short plain-words card at the top of every tool: what it does, and when it is useful.
 // The tool names come from AI Studio (by title) and PDF Tools (by key).
 export const AI_ABOUT: Record<string, [string, string]> = {
-  'Read aloud': ['The phone reads the words of a paper out loud, in the language it finds.', 'Useful when your eyes are tired, or when you want to listen to a letter while you do something else.'],
   'Export words': ['Saves the words found on a paper as a Word, text or similar file you can share.', 'Useful when you need to copy or edit the writing from a photo. For a PDF file, use PDF to Word in PDF Tools.'],
   'Summary': ['Picks the most important lines of a paper and shows them as a short summary.', 'Useful for a long letter, contract or notice when you only want the main points.'],
   'Translate a paper': ['Turns the words of a paper into another language, on this phone.', 'Useful for a paper in a language you do not read. Check names and numbers yourself.'],

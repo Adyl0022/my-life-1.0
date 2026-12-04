@@ -97,7 +97,6 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#22d3ee', g: 'UNDERSTAND' },
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
-  { k: 'read', name: 'Read aloud', sub: 'The phone reads it out', icon: 'speak', c: '#818cf8', g: 'LANGUAGE', custom: true },
   { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'member', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
   { k: 'pdf', name: 'PDF Tools', sub: '25 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
@@ -247,34 +246,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
 
-      {tool === 'read' ? (
-        <Shell title="Read aloud" sub="The phone reads a paper to you" onClose={close}>
-          {paper(1, 'Choose your paper', 1, () => { stopSpeak(); setSpkMsg(''); })}
-          {one && words(one) ? (
-            <>
-              <Step n={2} title="Reading speed">
-                <View style={{ flexDirection: 'row', gap: 8 }}>{([['Slow', 0.8], ['Normal', 1], ['Fast', 1.25]] as const).map(([nm, v]) => <Chip key={nm} on={rate === v} label={nm} onPress={() => { setRate(v); if (spk) stopSpeak(); }} />)}</View>
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The voice of this phone is used, so nothing is sent online. The language is guessed from the words.</Text>
-              </Step>
-              <Step n={3} title="Read it"><Go label={spk ? 'Stop' : 'Read aloud'} onPress={() => { light(); if (spk) stopSpeak(); else startSpeak(one); }} />{spkMsg ? <Notice kind="error" title="Could not read aloud" text={spkMsg} /> : null}</Step>
-              {spk ? (
-                <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Language found: ' + lname(detectLang(words(one))) + (spkU.some((u) => u.lang !== spkU[0].lang) ? ' and more' : '')]} />
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>{'SENTENCE ' + Math.min(spkI + 1, spkP.length) + ' OF ' + spkP.length}</Text>
-                  <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><View style={{ width: Math.round(((spkI + 1) / Math.max(spkP.length, 1)) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#5ee7b5' }} /></View>
-                  {spkP.slice(Math.max(0, spkI - 1), spkI + 3).map((t, k) => { const idx = Math.max(0, spkI - 1) + k; const now = idx === spkI; const past = idx < spkI; return (
-                    <View key={idx} style={{ marginTop: 8, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: now ? '#5ee7b5' : 'rgba(255,255,255,.12)', backgroundColor: now ? 'rgba(94,231,181,.16)' : 'rgba(255,255,255,.04)' }}>
-                      <Text style={{ color: now ? '#5ee7b5' : dim, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{(now ? 'READING NOW' : past ? 'READ' : 'NEXT') + (spkU[idx] ? '  ·  ' + lname(spkU[idx].lang).toUpperCase() : '')}</Text>
-                      <Text numberOfLines={now ? undefined : 2} style={{ color: W, opacity: past ? 0.5 : now ? 1 : 0.7, fontSize: 13.5, lineHeight: 20, marginTop: 3, fontWeight: now ? '700' : '500' }}>{t.trim()}</Text>
-                    </View>
-                  ); })}
-                  <Text style={{ color: '#5ee7b5', fontSize: 13.5, fontWeight: '800', marginTop: 12 }}>The phone is reading now. Tap Stop to end it.</Text>
-                </Step>
-              ) : null}
-            </>
-          ) : null}
-        </Shell>
-      ) : null}
+
 
       {tool === 'export' ? (
         <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close}>
