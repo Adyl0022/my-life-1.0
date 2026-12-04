@@ -199,7 +199,7 @@ function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: The
           ) : num ? <Text style={{ color: t.soft, fontSize: 10 * sc, marginTop: 8 * sc }}>Turn back, tap Show on the front, then turn over again to see the barcode.</Text> : null
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' as any, marginBottom: 10 * sc }}>
-          <Text style={{ flex: 1, color: t.soft, fontSize: 9.5 * sc, lineHeight: 13 * sc }}>{wk === 'bank' ? 'Your 3 digit code is never kept here.' : 'Made on this phone from what you typed.'}</Text>
+          <Text style={{ flex: 1, color: t.soft, fontSize: 9.5 * sc, lineHeight: 13 * sc }}>{wk === 'bank' ? 'Your ' + (fx.ctype === 'Amex' ? '4' : '3') + ' digit code is never kept here.' : 'Made on this phone from what you typed.'}</Text>
           {onOpen ? <Pressable onPress={onOpen} accessibilityLabel={'Open ' + d.title} hitSlop={8}>
             <View style={{ paddingVertical: 7 * sc, paddingHorizontal: 14 * sc, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.95)' }}><Text style={{ color: '#1b1340', fontSize: 12 * sc, fontWeight: '800' }}>Open ›</Text></View>
           </Pressable> : null}

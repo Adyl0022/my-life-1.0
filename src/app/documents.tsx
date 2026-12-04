@@ -207,7 +207,7 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
     setBusy(false);
   };
   useEffect(() => { if (auto) pick(auto === 'scan'); }, []);
-  const badDate = mode !== 'none' && !f.noExp && !validDate(f.expiry); const np = cat.num ? numberProblem(cat, f.number) : '';
+  const badDate = mode !== 'none' && !f.noExp && !validDate(f.expiry); const np = cat.num ? numberProblem(cat, f.number, f.kind) : '';
   const save = () => { setTried(true); tryForm('doc'); if (!f.title.trim() || badDate || np || fxProblem(cat, f.kind, f.fx)) return; onSave(); };
   const chip = (on: boolean, c = '#8ea8ff') => ({ paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, alignItems: 'center' as const, backgroundColor: on ? c + '55' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? c : 'rgba(255,255,255,.14)' });
   const lab = (x: string) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 8 }}>{x}</Text>;

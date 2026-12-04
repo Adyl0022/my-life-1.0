@@ -199,6 +199,13 @@ export const fieldProblem = (f: Field, v: string): string => {
   return '';
 };
 /** A full card or account number must not be kept. */
-export const numberProblem = (c: Cat, v: string): string => c.key === 'financial' && (v.match(/\d/g) || []).length > 8 ? 'Please keep only the last 4 digits. Never type a full card number or CVV.' : '';
+export const numberProblem = (c: Cat, v: string, kind?: string): string => {
+  if (c.key !== 'financial') return '';
+  const n = (v.match(/\d/g) || []).length;
+  if (n > 8) return 'Please keep only the last 4 digits. Never type a full card number or CVV.';
+  // A debit or credit card shows its last 4 digits on the card, so anything else is not valid.
+  if ((kind === 'Debit card' || kind === 'Credit card') && n > 0 && n !== 4) return 'Not valid. Type exactly the last 4 digits of the card.';
+  return '';
+};
 export const maskNum = (v: string) => { const s = v.trim(); return s.length <= 4 ? '••••' : '•••• ' + s.slice(-4); };
 export const fieldsFor = (c: Cat, kind: string): Section[] => c.sections.map((s) => ({ h: s.h, fs: s.fs.filter((f) => !f.for || f.for.includes(kind)) })).filter((s) => s.fs.length);
