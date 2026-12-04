@@ -40,6 +40,15 @@ import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, DOCREM_DEFAULT, REM_DAYS, type Do
 
 const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
+// The moving background art is heavy to draw, so it comes in after the page has opened and fades in. The page itself opens at once, without lag.
+function LateArt({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(false); const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const t = setTimeout(() => { setOn(true); Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, 450);
+    return () => clearTimeout(t);
+  }, []);
+  return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: v }}>{children}</Animated.View> : null;
+}
 function FadeIn({ children }: { children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
@@ -405,7 +414,7 @@ export default function Documents() {
   const nav = <DocNav tab={tab} setTab={goTab} />;
   if (lk.locked) {
     return (
-      <RecordPage title="Documents" sub="Locked" bg={<DocArt />}>
+      <RecordPage title="Documents" sub="Locked" bg={<LateArt><DocArt /></LateArt>}>
         <View style={{ marginTop: 26, padding: 26, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', alignItems: 'center' }}>
           <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="idother" c="#fff" size={34} w={1.6} /></View>
           <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 14 }}>Documents are locked</Text>
@@ -545,11 +554,17 @@ export default function Documents() {
         <Intro plain title="AI Studio" text="Pick a tool, then scan or upload" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
         <View style={{ marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
           <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
-          <View style={{ flexDirection: 'row', marginTop: 12 }}>
-            {['Pick a tool', 'Scan or upload inside it', 'Read on this phone', 'See the result'].map((t, k) => (
-              <View key={t} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 2 }}>
-                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
-                <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700', marginTop: 6, textAlign: 'center' }}>{t}</Text>
+          <View style={{ marginTop: 14 }}>
+            {([['Pick a tool', 'Choose what you want to do from the list below.'], ['Scan or upload', 'Do it inside the tool you picked.'], ['Read on this phone', 'The words are read on your phone, nothing is sent away.'], ['See the result', 'Check it, then save it or copy it.']] as const).map(([t, d], k, a) => (
+              <View key={t} style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ alignItems: 'center', width: 30 }}>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
+                  {k < a.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 14, marginVertical: 3, borderRadius: 1, backgroundColor: 'rgba(142,168,255,.35)' }} /> : null}
+                </View>
+                <View style={{ flex: 1, paddingBottom: k < a.length - 1 ? 14 : 0, paddingTop: 2 }}>
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{t}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, lineHeight: 17, marginTop: 2 }}>{d}</Text>
+                </View>
               </View>
             ))}
           </View>

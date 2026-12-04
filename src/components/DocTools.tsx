@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Modal } from 'react-native';
+import { View, Modal, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -111,7 +111,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
-  const [spk, setSpk] = useState(false); const [spkMsg, setSpkMsg] = useState(''); const [rate, setRate] = useState(1); const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
+  const [spk, setSpk] = useState(false); const [spkP, setSpkP] = useState<string[]>([]); const [spkI, setSpkI] = useState(0); const [spkMsg, setSpkMsg] = useState(''); const [rate, setRate] = useState(1); const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
   const [fresh, setFresh] = useState<{ id: number; text: string; title: string }[]>([]); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
@@ -136,8 +136,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const close = () => { stopSpeak(); setTool(''); };
   const startSpeak = async (d: Doc) => {
     setSpkMsg(''); const text = words(d);
-    try { const S = await import('expo-speech'); const lang = VOICE[detectLang(text)] || detectLang(text); const parts = chunkText(text); setSpk(true);
-      parts.forEach((c, i) => S.speak(c, { language: lang, rate, onDone: i === parts.length - 1 ? () => setSpk(false) : undefined, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for this language.'); } }));
+    try { const S = await import('expo-speech'); const lang = VOICE[detectLang(text)] || detectLang(text); const parts = chunkText(text, text.length > 8000 ? 700 : 240); setSpkP(parts); setSpkI(0); setSpk(true);
+      parts.forEach((c, i) => S.speak(c, { language: lang, rate, onStart: () => setSpkI(i), onDone: i === parts.length - 1 ? () => setSpk(false) : undefined, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for this language.'); } }));
     } catch (e) { setSpk(false); setSpkMsg('This device cannot read aloud.'); }
   };
   const found = useMemo(() => {
@@ -249,7 +249,20 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The voice of this phone is used, so nothing is sent online. The language is guessed from the words.</Text>
               </Step>
               <Step n={3} title="Read it"><Go label={spk ? 'Stop' : 'Read aloud'} onPress={() => { light(); if (spk) stopSpeak(); else startSpeak(one); }} />{spkMsg ? <Notice kind="error" title="Could not read aloud" text={spkMsg} /> : null}</Step>
-              {spk ? <Step n="✓" title="Result" tone="#5ee7b5"><Proc rows={['Read ' + nWords(words(one)) + ' words', 'Language found: ' + lname(detectLang(words(one)))]} /><Text style={{ color: '#5ee7b5', fontSize: 13.5, fontWeight: '800' }}>The phone is reading now. Tap Stop to end it.</Text></Step> : null}
+              {spk ? (
+                <Step n="✓" title="Result" tone="#5ee7b5">
+                  <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Language found: ' + lname(detectLang(words(one)))]} />
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>{'READING PART ' + Math.min(spkI + 1, spkP.length) + ' OF ' + spkP.length}</Text>
+                  <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><View style={{ width: Math.round(((spkI + 1) / Math.max(spkP.length, 1)) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#5ee7b5' }} /></View>
+                  {spkP.slice(Math.max(0, spkI - 1), spkI + 3).map((t, k) => { const idx = Math.max(0, spkI - 1) + k; const now = idx === spkI; const past = idx < spkI; return (
+                    <View key={idx} style={{ marginTop: 8, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: now ? '#5ee7b5' : 'rgba(255,255,255,.12)', backgroundColor: now ? 'rgba(94,231,181,.16)' : 'rgba(255,255,255,.04)' }}>
+                      <Text style={{ color: now ? '#5ee7b5' : dim, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{now ? 'READING NOW' : past ? 'READ' : 'NEXT'}</Text>
+                      <Text numberOfLines={now ? 6 : 2} style={{ color: W, opacity: past ? 0.5 : now ? 1 : 0.7, fontSize: 13.5, lineHeight: 20, marginTop: 3, fontWeight: now ? '700' : '500' }}>{t.trim()}</Text>
+                    </View>
+                  ); })}
+                  <Text style={{ color: '#5ee7b5', fontSize: 13.5, fontWeight: '800', marginTop: 12 }}>The phone is reading now. Tap Stop to end it.</Text>
+                </Step>
+              ) : null}
             </>
           ) : null}
         </Shell>
@@ -334,17 +347,30 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <Step n={2} title="Languages">
                 {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set], i) => (
                   <View key={lb}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: i ? 14 : 0, marginBottom: 8 }}>{lb}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {LANGS.map((l) => <Chip key={l.code} c="#7df0c6" on={cur === l.code} label={(l.flag ? l.flag + ' ' : '') + l.name} onPress={() => { set(l.code); setTr(''); }} />)}
+                    {LANGS.map((l) => <Chip key={l.code} c="#7df0c6" on={cur === l.code} label={(l.flag ? l.flag + ' ' : '') + l.name + (l.code !== 'en' && packs.ready(l.code) ? '  ✓' : '')} onPress={() => { set(l.code); setTr(''); }} />)}
                   </View></View>
                 ))}
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Google's on-phone translator is used. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline.</Text>
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Google's on-phone translator is used. A tick means that language is already on your phone. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline.</Text>
               </Step>
               <Step n={3} title="Translate">
-                {from === to ? <Text style={{ color: '#ffd593', fontSize: 12.5 }}>Choose two different languages.</Text> : need.length ? (
-                  <View>{need.map((c) => (
-                    <Pressable key={c} onPress={async () => { light(); setTrMsg(''); const ok = await packs.get(c); if (!ok) setTrMsg('Could not download. Check your internet and try again.'); }} disabled={!!packs.busy} accessibilityLabel={'Get ' + lname(c)}><View style={{ ...box, marginTop: 0, marginBottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{packs.busy === c ? 'Downloading ' + lname(c) + '…' : 'Get the ' + lname(c) + ' pack first'}</Text></View></Pressable>
-                  ))}</View>
-                ) : <Go label={trBusy ? 'Translating…' : 'Translate'} disabled={trBusy} onPress={() => { light(); runTr(one); }} />}
+                {from === to ? <Text style={{ color: '#ffd593', fontSize: 12.5 }}>Choose two different languages.</Text> : (
+                  <View>
+                    {[from, to].filter((c, k, a) => c !== 'en' && a.indexOf(c) === k).map((c) => (packs.ready(c) ? (
+                      <View key={c} style={{ ...box, marginTop: 0, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: 'rgba(94,231,181,.5)', backgroundColor: 'rgba(94,231,181,.1)' }}>
+                        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(94,231,181,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#5ee7b5', fontSize: 14, fontWeight: '800' }}>✓</Text></View>
+                        <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{lname(c) + ' pack is on your phone'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>Works without internet</Text></View>
+                      </View>
+                    ) : (
+                      <Pressable key={c} onPress={async () => { light(); setTrMsg(''); const ok = await packs.get(c); if (!ok) setTrMsg('Could not download. Check your internet and try again.'); }} disabled={!!packs.busy} accessibilityLabel={'Get ' + lname(c)} style={{ marginBottom: 8, opacity: packs.busy && packs.busy !== c ? 0.5 : 1 }}>
+                        <View style={{ ...box, marginTop: 0, flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: '#8ea8ff', backgroundColor: 'rgba(142,168,255,.16)' }}>
+                          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(142,168,255,.3)', alignItems: 'center', justifyContent: 'center' }}>{packs.busy === c ? <ActivityIndicator size="small" color="#fff" /> : <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>↓</Text>}</View>
+                          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{packs.busy === c ? 'Downloading ' + lname(c) + ' pack…' : 'Download the ' + lname(c) + ' pack'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{packs.busy === c ? 'Keep the internet on' : 'About 30 MB, once. Needs internet'}</Text></View>
+                        </View>
+                      </Pressable>
+                    )))}
+                    <Go label={trBusy ? 'Translating…' : need.length ? 'Download the pack first' : 'Translate'} disabled={trBusy || need.length > 0} onPress={() => { light(); runTr(one); }} />
+                  </View>
+                )}
                 {trMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10 }}>{trMsg}</Text> : null}
               </Step>
               {tr ? (
