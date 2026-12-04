@@ -84,11 +84,32 @@ export function readReceipt(text: string): { merchant: string; pdate: string; am
     m = l.match(/\b(\d{1,2})\s*([A-Za-z]{3,4})[a-z]*\.?,?\s*(\d{2,4})\b/); if (m && MON[m[2].toLowerCase()]) { pdate = okDate(+m[3], MON[m[2].toLowerCase()], +m[1]); if (pdate) break; }
   }
   // Total: the amount on a line with a total word, else the biggest amount on the receipt.
-  const num = (s: string) => { const m = s.match(/\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}/g); return m ? m.map((x) => parseFloat(x.replace(/,/g, ''))) : []; };
+  const num = (s: string) => { const m = s.replace(/(\d)\s*[,.]\s*(\d{2})\b(?!\d)/g, (_x, a, b) => a + '.' + b).match(/\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}/g); return m ? m.map((x) => parseFloat(x.replace(/,/g, ''))) : []; };
   let amount = ''; const key = /(grand\s*total|total\s*due|amount\s*due|total\s*amount|jumlah|total|net\s*amount|amt\s*paid|paid)/i;
-  const hit = lines.filter((l) => key.test(l) && !/sub\s*total|tax|gst|sst|service|discount|change|baki/i.test(l));
-  for (let i = hit.length - 1; i >= 0 && !amount; i--) { const n = num(hit[i]); if (n.length) amount = String(Math.max(...n)); }
+  for (let i = lines.length - 1; i >= 0 && !amount; i--) {
+    if (!key.test(lines[i]) || /sub\s*total|tax|gst|sst|service|discount|change|baki/i.test(lines[i])) continue;
+    let n = num(lines[i]); if (!n.length && lines[i + 1]) n = num(lines[i + 1]);
+    if (n.length) amount = String(Math.max(...n));
+  }
   if (!amount) { const all = lines.flatMap(num); if (all.length) amount = String(Math.max(...all)); }
   if (amount) amount = parseFloat(amount).toFixed(2);
   return { merchant, pdate, amount };
+}
+
+// Suggests a relief group from the shop name and the words on the receipt. Only a suggestion: the person can change it.
+const RULES: [RegExp, string, string][] = [
+  [/pharmac|farmasi|clinic|klinik|hospital|dental|dentist|optic|vaccin|medical|guardian|watsons|caring|doctor|lab/i, 'Medical and health', 'Medical'],
+  [/book|popular|mph|kinokuniya|bookstore|stationer|computer|laptop|smartphone|internet|broadband|unifi|maxis|celcom|digi|courses?|tuition|university|college|school/i, 'Lifestyle', 'Education'],
+  [/gym|fitness|sport|decathlon|badminton|futsal|yoga|swim/i, 'Sports', 'Other'],
+  [/insurance|takaful|aia|prudential|great eastern|allianz|etiqa/i, 'Life insurance and EPF', 'Insurance'],
+  [/prs|private retirement|ssp?n|epf|kwsp/i, 'Private retirement (PRS)', 'Retirement savings'],
+  [/zakat/i, 'Zakat', 'Donation'],
+  [/donat|derma|charity|foundation|yayasan|wakaf/i, 'Donation', 'Donation'],
+  [/kindergarten|tadika|nursery|taska|childcare/i, 'Childcare and kindergarten', 'Education'],
+  [/charging|chargepoint|gentari|\bev\b/i, 'EV charging and composting', 'Other'],
+];
+export function suggestGroup(shop: string, text = ''): string {
+  const hay = (shop + ' ' + text).slice(0, 600); const have = reliefGroups().map((g) => g.k);
+  for (const [re, my, gen] of RULES) { if (re.test(hay)) { const g = isMy() ? my : gen; if (have.indexOf(g) >= 0) return g; } }
+  return '';
 }

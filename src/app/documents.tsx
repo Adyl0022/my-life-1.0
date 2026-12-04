@@ -34,7 +34,8 @@ import { Chevron } from '../components/Chevron';
 import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
-import { readReceipt } from '../lib/taxRelief';
+import { readReceipt, suggestGroup } from '../lib/taxRelief';
+import { syncTaxReminder } from '../lib/taxRemind';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
@@ -207,9 +208,9 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
         const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
         if (text != null && cat.key === 'tax' && f.kind === 'Receipt') {
           const rc = readReceipt(text); const got = rc.merchant || rc.pdate || rc.amount; const fx0 = f.fx || {};
-          const fx1 = { ...fx0, ...(rc.merchant && !fx0.merchant ? { merchant: rc.merchant } : {}), ...(rc.pdate && !fx0.pdate ? { pdate: rc.pdate } : {}), ...(rc.amount && !fx0.amount ? { amount: rc.amount } : {}) };
+          const sg0 = fx0.relief ? '' : suggestGroup(rc.merchant, text); const fx1 = { ...fx0, ...(sg0 ? { relief: sg0 } : {}), ...(rc.merchant && !fx0.merchant ? { merchant: rc.merchant } : {}), ...(rc.pdate && !fx0.pdate ? { pdate: rc.pdate } : {}), ...(rc.amount && !fx0.amount ? { amount: rc.amount } : {}) };
           setF({ ...f, photo: uri, title: f.title.trim() ? f.title : rc.merchant || f.title, fx: fx1 });
-          setMsg(got ? 'I filled in what I could read: ' + [rc.merchant ? 'shop' : '', rc.pdate ? 'date' : '', rc.amount ? 'amount' : ''].filter(Boolean).join(', ') + '. Reading can be wrong, so please check each one before you save.' : 'Could not read this receipt. Try again in good light, or type it in.');
+          setMsg(got ? 'I filled in what I could read: ' + [rc.merchant ? 'shop' : '', rc.pdate ? 'date' : '', rc.amount ? 'amount' : ''].filter(Boolean).join(', ') + (sg0 ? '. I also picked the group ' + sg0 + ' as a guess' : '') + '. Reading can be wrong, so please check each one before you save.' : 'Could not read this receipt. Try again in good light, or type it in.');
           setBusy(false); return;
         }
         const fresh = !f.id && !f.title.trim() && !f.number.trim();
@@ -348,6 +349,8 @@ export default function Documents() {
   const router = useRouter();
   const [ct, setCt] = useStored<{ on: boolean }>('ml_cardtilt', { on: true });
   const [rc, setRc] = useStored<{ on: boolean }>('ml_files_recent', { on: true });
+  const [trm, setTrm] = useStored<{ on: boolean }>('ml_tax_remind', { on: false });
+  useEffect(() => { syncTaxReminder(!!(trm && trm.on)); }, [trm && trm.on]);
   const [drm0, setDrm] = useStored<DocRem>('ml_docrem', DOCREM_DEFAULT); const drm: DocRem = { ...DOCREM_DEFAULT, ...(drm0 || {}) };
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES); const [fset, setFset] = useStored<{ trash: number }>('ml_files_set', { trash: 30 });
@@ -626,6 +629,13 @@ export default function Documents() {
           <Pressable onPress={() => setCt({ on: !ct.on })} accessibilityLabel="Card tilt" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Card Tilt</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Your cards tilt and shine when you move your phone. It also turns off by itself when your phone is set to reduce motion.</Text></View>
             <Toggle on={ct.on} colors={['#7c9cff', '#b794ff']} />
+          </Pressable>
+        </View>
+
+        <View style={sbox}>
+          <Pressable onPress={() => setTrm({ on: !(trm && trm.on) })} accessibilityLabel="Tax receipt reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Tax receipt reminder</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Two reminders at the end of each year to add your tax receipts. Planned on this phone only.</Text></View>
+            <Toggle on={!!(trm && trm.on)} colors={['#7c9cff', '#b794ff']} />
           </Pressable>
         </View>
 
