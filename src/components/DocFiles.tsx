@@ -84,7 +84,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState<number[]>([]);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(0);
   const [move, setMove] = useState<number[] | null>(null); const [fd, setFd] = useState<{ id: number; name: string } | null>(null);
-  const [dups, setDups] = useState<FileRec[][] | null>(null); const [free, setFree] = useState<{ free: number; total: number } | null>(null);
+  const [dups, setDups] = useState<FileRec[][] | null>(null); const [dupN, setDupN] = useState(0); const [free, setFree] = useState<{ free: number; total: number } | null>(null);
   const [indexing, setIndexing] = useState(0);
   const [ed, setEd] = useState<{ id: number; name: string; text: string; first: string; bad: string } | null>(null);
 
@@ -280,7 +280,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const scanDups = async () => {
     setMsg(''); if (Platform.OS === 'web') { setMsg('Finding copies works in the Android app.'); return; }
     setBusy('Comparing your files…'); const g = await findDuplicates(lib, (n, of) => setBusy('Comparing your files… ' + n + ' of ' + of)); setBusy('');
-    if (!g.length) { setMsg('No copies found. Every file in Files is different.'); return; } setDups(g);
+    setDupN(lib.length); setDups(g);
   };
   const dropExtra = (g: FileRec[]) => {
     const keep = g[0]; const rest = g.slice(1); let nd = docs;
@@ -449,7 +449,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           ) : (
             <View>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                <View style={{ flex: 1 }}><Btn label={filterOn(flt) ? 'Filter & Sort · On' : 'Filter & Sort'} onPress={() => setFsheet(true)} /></View>
+                <View style={{ flex: 1.3 }}><Btn label={filterOn(flt) ? 'Filter · On' : 'Filter & Sort'} onPress={() => setFsheet(true)} /></View>
                 <View style={{ flex: 1 }}><Btn label={grid ? 'List view' : 'Grid view'} onPress={() => { hap(); setGrid(!grid); }} /></View>
                 <View style={{ flex: 1 }}><Btn label={selMode ? 'Cancel' : 'Select'} onPress={() => { setSelMode(!selMode); setSel([]); }} /></View>
               </View>
@@ -579,14 +579,20 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       {/* Duplicates */}
       {dups ? (
         <Sheet title="Copies of the same file" onClose={() => setDups(null)}>
-          <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>These files are exactly the same inside. Keep the oldest one: the extra copies go to Recently Deleted, and any paper that used a copy points to the kept file.</Text>
+          {!dups.length ? (
+            <View style={{ marginTop: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)', alignItems: 'center' }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(94,231,181,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>✓</Text></View>
+              <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 10 }}>{dupN ? 'No copies found' : 'All done'}</Text>
+              <Text style={{ color: dim, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 4 }}>{dupN ? 'Compared ' + dupN + (dupN === 1 ? ' file' : ' files') + ' by what is inside them. Every file is different, so there is nothing to remove.' : 'No more copies.'}</Text>
+            </View>
+          ) : null}
+          {dups.length ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>These files are exactly the same inside. Keep the oldest one: the extra copies go to Recently Deleted, and any paper that used a copy points to the kept file.</Text> : null}
           {dups.map((g, i) => (
             <View key={i} style={BOX}>
               {g.map((r, j) => <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: j ? 10 : 0 }}><Badge r={r} w={36} h={46} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{r.name}</Text><Text numberOfLines={1} style={{ color: j ? dim : '#8fe9e2', fontSize: 11.5 }}>{(j ? 'Extra copy' : 'Kept') + ' · ' + bytesText(r.size) + ' · ' + dateText(r.at)}</Text></View></View>)}
               <View style={{ marginTop: 12 }}><Btn main label={'Remove ' + (g.length - 1 === 1 ? 'the extra copy' : g.length - 1 + ' extra copies')} onPress={() => dropExtra(g)} /></View>
             </View>
           ))}
-          {!dups.length ? <Text style={{ color: W, fontSize: 14, fontWeight: '700', marginTop: 16 }}>All done. No more copies.</Text> : null}
         </Sheet>
       ) : null}
 

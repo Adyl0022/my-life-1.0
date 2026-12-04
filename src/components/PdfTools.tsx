@@ -130,7 +130,8 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
     const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
   };
-  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); setMore(false); setFp(''); setCpd(''); try { setPinfo(await P.readInfoB64(b)); } catch (e3) { setPinfo(null); } } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
+  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt') { setPinfo(null); try { setPinfo(await P.readInfoB64(b)); } catch (e5) { setPinfo(null); } }
+ if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); setMore(false); setFp(''); setCpd(''); try { setPinfo(await P.readInfoB64(b)); } catch (e3) { setPinfo(null); } } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
   const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f, olang);
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
@@ -451,8 +452,18 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
-        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' ? <Notice title="Is your paper a scan?" text="A scanned paper is a picture, so it cannot become Word, Excel or slides. Use Make searchable first. To get only the words of a scan, use Export words in AI Studio." /> : null}
+        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' && !file ? <Notice title="Needs a PDF with words" text="This works on a PDF that has words you can select, like one made from a Word file. A scan is only a picture of a paper, with no words inside. Choose your file below and it is checked for you." /> : null}
         {fileStep()}
+        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' && file && !locked && pinfo ? (pinfo!.kind === 'text' || pinfo!.kind === 'mixed' ? (
+          <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}><Text style={{ color: '#5ee7b5', fontSize: 14.5, fontWeight: '800' }}>✓ This PDF has words</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It can be converted.</Text></View>
+        ) : (
+          <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#ffb36b', backgroundColor: 'rgba(255,179,107,.12)' }}>
+            <Text style={{ color: '#ffb36b', fontSize: 14.5, fontWeight: '800' }}>This PDF is a scan</Text>
+            <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It is only pictures of pages, with no words inside, so there is nothing to turn into {tool === 'toword' ? 'Word' : tool === 'toexcel' ? 'Excel' : 'slides'}. Do this first:</Text>
+            <Btn label="1. Make searchable" primary={false} onPress={() => goTool('ocr')} />
+            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>It reads the words and makes a new PDF. Then choose that new PDF here. If you only need the words, open AI Studio and use Export words.</Text>
+          </View>
+        )) : null}
         {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
         {ready && !big && (tool === 'topics' || tool === 'ocr') ? (
           <Step n={2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>

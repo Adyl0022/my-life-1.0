@@ -20,11 +20,11 @@ export const ScanIcon = ({ s = 22 }: { s?: number }) => (
   <Svg width={s} height={s} viewBox="0 0 24 24"><Path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" {...stroke} /><Rect x="8" y="7" width="8" height="10" rx="1.2" {...stroke} /><Path d="M10 11h4M10 14h3" {...stroke} /></Svg>
 );
 export function Btn({ label, onPress, main, danger, disabled, flex }: { label: string; onPress: () => void; main?: boolean; danger?: boolean; disabled?: boolean; flex?: boolean }) {
-  const inner = <Text style={{ color: main ? '#1a1030' : danger ? '#ffb3c6' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>;
+  const inner = <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: main ? '#1a1030' : danger ? '#ffb3c6' : W, fontSize: 13.5, fontWeight: '800', textAlign: 'center' }}>{label}</Text>;
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={({ pressed }) => ({ flex: flex ? 1 : undefined, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       {main ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>{inner}</LinearGradient>
-        : <View style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.25)', backgroundColor: danger ? 'rgba(255,107,129,.12)' : 'rgba(255,255,255,.08)' }}>{inner}</View>}
+        : <View style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.25)', backgroundColor: danger ? 'rgba(255,107,129,.12)' : 'rgba(255,255,255,.08)' }}>{inner}</View>}
     </Pressable>
   );
 }
