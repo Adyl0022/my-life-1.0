@@ -194,8 +194,8 @@ export default function Screen() {
           {cur.loan && cur.kind !== 'Rent' ? (() => { const ld = allDebts.find((d) => d.id === cur.loan); if (!ld) return null; const left = remaining(ld); if (!(left > 0)) return null; const wv = assetNow(cur); return (
             <View style={{ marginTop: 22 }}>
               <SecHead t="LOAN" c="#ffc46b" />
-              <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,196,107,.45)', backgroundColor: 'rgba(24,16,46,.78)' }}>
-                <LinearGradient colors={['rgba(255,196,107,.22)', 'rgba(255,196,107,.06)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+              <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+                <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                 <View style={{ padding: 16 }}>
                   <Text numberOfLines={1} style={{ color: dim, fontSize: 12 }}>{ld.name + ' · from Commitments'}</Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}><Text style={{ color: dim, fontSize: 13.5 }}>Loan left</Text><Text style={{ color: '#ffc46b', fontSize: 18, fontWeight: '800' }}>{rm(left)}</Text></View>

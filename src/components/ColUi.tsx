@@ -86,8 +86,8 @@ export const SecHead = ({ t, c = '#8fe9e2' }: { t: string; c?: string }) => (
 /** A tappable card: a glowing icon, a title, a short line and an arrow. */
 export const ActionCard = ({ icon, c = '#8fe9e2', title, sub, go = 'Open', onPress, a11y }: { icon: LineName; c?: string; title: string; sub?: string; go?: string; onPress: () => void; a11y: string }) => (
   <Pressable onPress={onPress} accessibilityLabel={a11y} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-    <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: c + '66', backgroundColor: 'rgba(24,16,46,.78)' }}>
-      <LinearGradient colors={[c + '2e', c + '0d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+    <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+      <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13 }}>
         <View style={{ width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '22', borderWidth: 1, borderColor: c + '88' }}><LineIcon name={icon} c={c} size={24} /></View>
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{title}</Text>{sub ? <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 2, lineHeight: 16 }}>{sub}</Text> : null}</View>
@@ -201,8 +201,8 @@ export function Detail({ label, title, tile, photo, lines, status, statusCol, ho
             </Pressable>
           ) : <View style={{ alignItems: 'center', marginTop: 22 }}>{tile}</View>}
           {hero ? (
-            <View style={{ marginTop: 18, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: (hero.c || '#8fe9e2') + '77', backgroundColor: 'rgba(24,16,46,.78)' }}>
-              <LinearGradient colors={[(hero.c || '#8fe9e2') + '38', (hero.c || '#8fe9e2') + '0f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+            <View style={{ marginTop: 18, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+              <LinearGradient colors={['rgba(255,255,255,.14)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
               <View style={{ paddingVertical: 16, paddingHorizontal: 18 }}>
                 <Text style={{ color: hero.c || '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.3 }}>{hero.label}</Text>
                 <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: W, fontSize: 32, fontWeight: '800', marginTop: 4 }}>{hero.value}</Text>
