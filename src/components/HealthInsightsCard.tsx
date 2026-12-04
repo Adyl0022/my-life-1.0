@@ -5,7 +5,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Glass } from './Glass';
 import { Toggle } from './Toggle';
-import type { Watch, Sev } from '../lib/healthWatch';
+import type { Watch, Sev, Calc } from '../lib/healthWatch';
 
 const T = '#5ee7df'; const W = '#fff'; const DIM = 'rgba(255,255,255,.7)';
 const AC: any = Animated.createAnimatedComponent(Circle);
@@ -62,17 +62,62 @@ function Ring({ score, color }: { score: number | null; color: string }) {
   );
 }
 
-function Bar({ label, v, color, delay }: { label: string; v: number | null; color: string; delay: number }) {
+function Bar({ label, v, color, delay, trend, on, onPress }: { label: string; v: number | null; color: string; delay: number; trend: number | null; on: boolean; onPress: () => void }) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 2800, delay, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(); }, [v]);
+  const tc = trend == null || trend === 0 ? DIM : trend > 0 ? '#7df0c6' : '#ff8fab';
   return (
-    <View style={{ flex: 1, paddingVertical: 11, paddingHorizontal: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)' }}>
-      <Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{label}</Text>
-      <Text style={{ color: W, fontSize: 19, fontWeight: '800', marginTop: 2 }}>{v == null ? '-' : v + '%'}</Text>
-      <View style={{ height: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}>
-        <Animated.View style={{ height: 6, borderRadius: 999, backgroundColor: color, width: a.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+    <Pressable onPress={onPress} accessibilityLabel={label + ' ' + (v == null ? 'no data' : v + ' percent') + ', tap to see how it is worked out'} style={{ flex: 1 }}>
+      <View style={{ paddingVertical: 11, paddingHorizontal: 10, borderRadius: 16, backgroundColor: on ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.09)', borderWidth: 1, borderColor: on ? color : 'rgba(255,255,255,.06)' }}>
+        <Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{label}</Text>
+        <Text style={{ color: W, fontSize: 19, fontWeight: '800', marginTop: 2 }}>{v == null ? '-' : v + '%'}</Text>
+        <View style={{ height: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8, overflow: 'hidden' }}>
+          <Animated.View style={{ height: 6, borderRadius: 999, backgroundColor: color, width: a.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+        </View>
+        <Text style={{ color: tc, fontSize: 10.5, fontWeight: '700', marginTop: 6 }}>{trend == null ? 'No last week' : trend === 0 ? 'Same as last week' : (trend > 0 ? '▲ +' : '▼ −') + Math.abs(trend) + ' vs last week'}</Text>
       </View>
-    </View>
+    </Pressable>
+  );
+}
+
+// "How it is worked out": Step 1, 2, 3 with a small total at the end of each step, and the result in colour at the bottom.
+function CalcView({ c, color }: { c: Calc; color: string }) {
+  return (
+    <Soft>
+      <View style={{ marginTop: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+        <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>HOW IT IS WORKED OUT</Text>
+        {c.steps.map((st, i) => (
+          <View key={st.t} style={{ marginTop: 12 }}>
+            <Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Step {i + 1}  ·  {st.t}</Text>
+            {st.rows.map((r, j) => (
+              <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 5 }}>
+                <Text style={{ flex: 1, color: DIM, fontSize: 12, lineHeight: 17 }}>{r[0]}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.92)', fontSize: 12, fontWeight: '700', lineHeight: 17, textAlign: 'right', flexShrink: 1, maxWidth: '62%' }}>{r[1]}</Text>
+              </View>
+            ))}
+            {st.sum ? <View style={{ alignSelf: 'flex-end', marginTop: 7, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{st.sum}</Text></View> : null}
+            {st.note ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 5 }}>{st.note}</Text> : null}
+          </View>
+        ))}
+        <View style={{ marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: color + '26', borderWidth: 1, borderColor: color + '88' }}>
+          <Text style={{ color, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>RESULT</Text>
+          <Text style={{ color, fontSize: 19, fontWeight: '800', marginTop: 2 }}>{c.result}</Text>
+          <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, lineHeight: 16, marginTop: 4 }}>{c.note}</Text>
+        </View>
+        {c.raise && c.raise.length ? (
+          <View style={{ marginTop: 12 }}>
+            <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>FASTEST WAY UP</Text>
+            <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 3 }}>Clear these and the score rises by about:</Text>
+            {c.raise.map((r, j) => (
+              <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 5 }}>
+                <Text style={{ flex: 1, color: 'rgba(255,255,255,.9)', fontSize: 12, lineHeight: 17 }}>{r[0]}</Text>
+                <Text style={{ color: '#7df0c6', fontSize: 12, fontWeight: '800' }}>{r[1]}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </Soft>
   );
 }
 
@@ -84,7 +129,8 @@ function Soft({ children }: { children: React.ReactNode }) {
 }
 
 export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { hw: Watch; remOn: boolean; onRem: () => void; onToday: () => void; onPlanner: () => void }) {
-  const [open, setOpen] = useState(''); const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(''); const [all, setAll] = useState(false); const [ex, setEx] = useState('');
+  const pick = (k: string) => setEx(ex === k ? '' : k);
   const LC = ['#7df0c6', '#ffc46b', '#ff8fab'][hw.level];
   const list = all ? hw.alerts : hw.alerts.slice(0, SHOW); const more = hw.alerts.length - SHOW;
   const row = (a: Watch['alerts'][number]) => { const o = open === a.id; return (
@@ -136,12 +182,18 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
         {hw.enough && hw.modes ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 }}>
           {hw.modes.split(' · ').map((m) => <View key={m} style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{m}</Text></View>)}
         </View> : null}
+        {hw.calc.score ? <Pressable onPress={() => pick('score')} accessibilityLabel={'How is ' + hw.score + ' worked out'} style={{ marginTop: 14 }}><Text style={{ color: T, fontSize: 12.5, fontWeight: '800' }}>{ex === 'score' ? 'Hide how ' + hw.score + ' is worked out  ▲' : 'How is ' + hw.score + ' worked out?  ▼'}</Text></Pressable> : null}
       </View>
+      {ex === 'score' && hw.calc.score ? <CalcView c={hw.calc.score} color={LC} /> : null}
       {hw.enough ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Bar label="Sleep" v={hw.sub.sleep} color="#b794ff" delay={0} />
-        <Bar label="Body" v={hw.sub.body} color="#5ee7df" delay={150} />
-        <Bar label="Mind" v={hw.sub.mind} color="#ffc46b" delay={300} />
+        <Bar label="Sleep" v={hw.sub.sleep} color="#b794ff" delay={0} trend={hw.trend.sleep} on={ex === 'sleep'} onPress={() => pick('sleep')} />
+        <Bar label="Body" v={hw.sub.body} color="#5ee7df" delay={150} trend={hw.trend.body} on={ex === 'body'} onPress={() => pick('body')} />
+        <Bar label="Mind" v={hw.sub.mind} color="#ffc46b" delay={300} trend={hw.trend.mind} on={ex === 'mind'} onPress={() => pick('mind')} />
       </View> : null}
+      {hw.enough ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8, textAlign: 'center' }}>Tap Sleep, Body or Mind to see how it is worked out</Text> : null}
+      {ex === 'sleep' && hw.calc.sleep ? <CalcView c={hw.calc.sleep} color="#b794ff" /> : null}
+      {ex === 'body' && hw.calc.body ? <CalcView c={hw.calc.body} color="#5ee7df" /> : null}
+      {ex === 'mind' && hw.calc.mind ? <CalcView c={hw.calc.mind} color="#ffc46b" /> : null}
       {hw.enough && hw.outlook.length ? (
         <View style={{ marginTop: 12, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
           <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>NEXT 3 DAYS · IF YOU CARRY ON</Text>
@@ -151,6 +203,18 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
               <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{o.body}</Text>
             </View>
           ))}
+        </View>
+      ) : null}
+      {hw.enough && hw.learn.length ? (
+        <View style={{ marginTop: 12, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+          <Text style={{ color: '#b794ff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>WHAT YOUR RECORDS SHOW ABOUT YOU</Text>
+          {hw.learn.map((l) => (
+            <View key={l.id} style={{ marginTop: 9 }}>
+              <Text style={{ color: W, fontSize: 13.5, fontWeight: '800', lineHeight: 19 }}>{l.title}</Text>
+              <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{l.body}</Text>
+            </View>
+          ))}
+          <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, marginTop: 8 }}>From your last 30 days. This does not change your score.</Text>
         </View>
       ) : null}
       {list.map((a, i) => (all && i >= SHOW ? <Soft key={a.id}>{row(a)}</Soft> : row(a)))}
