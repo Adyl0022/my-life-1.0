@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Animated, Easing, Platform, ActivityIndicator } from 'react-native';
+import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -10,24 +11,11 @@ import { StillBg, Pat } from './RecordHubUi';
 import { useSession } from '../lib/auth';
 import { useLicense } from '../lib/license';
 import { OB_CARDS, ObPick, finishOnboarding, maybeNew, shouldShow } from '../lib/onboarding';
+import { MOD_INTRO, MAIN_MODS, ModKey, markSeen } from '../lib/modIntro';
+import { Ico } from './ObIcons';
 
 const ND = Platform.OS !== 'web';
 const DIM = 'rgba(255,255,255,.74)';
-
-// One simple drawn icon for each choice, in the same thin line style as the Dashboard.
-function Ico({ k, c }: { k: ObPick; c: string }) {
-  const p: any = { stroke: c, strokeWidth: 1.9, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' };
-  return (
-    <Svg width={26} height={26} viewBox="0 0 24 24">
-      {k === 'planner' && <><Rect x={3.5} y={5} width={17} height={15.5} rx={3} {...p} /><Path d="M8 3v4M16 3v4M3.5 10.5h17M8.5 15l2.2 2.2L15.5 13" {...p} /></>}
-      {k === 'finance' && <><Path d="M3.5 7.5a2 2 0 0 1 2-2h12v3" {...p} /><Path d="M3.5 7.5v10.5a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9.5a1 1 0 0 0-1-1h-13a2 2 0 0 1-2-1" {...p} /><Circle cx={16} cy={14} r={1.3} {...p} /></>}
-      {k === 'habit' && <><Path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" {...p} /><Path d="M7.5 12.5h2.2l1.3-2.5 2 4.5 1.2-2h2.3" {...p} /></>}
-      {k === 'documents' && <><Path d="M7 3h7l4 4v14H7z" {...p} /><Path d="M14 3v4h4M9.8 12h5.4M9.8 15.5h5.4" {...p} /></>}
-      {k === 'islamic' && <Path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" {...p} />}
-      {k === 'all' && <><Path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" {...p} /><Path d="M18.5 16.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" {...p} /></>}
-    </Svg>
-  );
-}
 
 // A choice card: two sit side by side so all six fit on one screen. Fine rings in the corner, a ring that turns into a tick when chosen.
 function Card({ k, name, sub, c, on, onPress, i }: { k: ObPick; name: string; sub: string; c: string; on: boolean; onPress: () => void; i: number }) {
@@ -55,6 +43,62 @@ function Card({ k, name, sub, c, on, onPress, i }: { k: ObPick; name: string; su
   );
 }
 
+// Step 2: one page for each module the person chose. What it is for, the three things worth knowing, and a button to try it now.
+function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: number; bottom: number }; onDone: (path?: string, seen?: ModKey[]) => void }) {
+  const [w, setW] = useState(0); const [i, setI] = useState(0); const ref = useRef<any>(null); const max = useRef(0);
+  const last = i === list.length - 1; const m = MOD_INTRO[list[i]]; const col = (OB_CARDS.find((c) => c.k === list[i]) || OB_CARDS[0]).c;
+  const go = (n: number) => { if (!w) return; ref.current && ref.current.scrollTo({ x: n * w, animated: true }); setI(n); max.current = Math.max(max.current, n); };
+  const seen = () => list.slice(0, max.current + 1);
+  return (
+    <View style={{ flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Math.max(ins.top, 12) + 14 }}>
+        <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>YOUR GUIDE  ·  {i + 1} OF {list.length}</Text>
+        <Pressable onPress={() => onDone(undefined, seen())} accessibilityRole="button" accessibilityLabel="Skip the guide" hitSlop={10}><Text style={{ color: DIM, fontSize: 14, fontWeight: '700' }}>Skip</Text></Pressable>
+      </View>
+      {w ? (
+        <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => { const n = Math.round(e.nativeEvent.contentOffset.x / w); setI(n); max.current = Math.max(max.current, n); }} style={{ flex: 1 }}>
+          {list.map((k) => {
+            const mi = MOD_INTRO[k]; const c = (OB_CARDS.find((x) => x.k === k) || OB_CARDS[0]).c;
+            return (
+              <ScrollView key={k} style={{ width: w }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: Math.max(ins.bottom, 14) + 200 }}>
+                <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={k} c="#fff" size={38} /></View>
+                <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 18 }}>{mi.title}</Text>
+                <Text style={{ color: DIM, fontSize: 15, lineHeight: 21, marginTop: 6 }}>{mi.tag}</Text>
+                {mi.points.map((pt, j) => (
+                  <View key={pt[0]} style={{ flexDirection: 'row', gap: 12, marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
+                    <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c + '38', borderWidth: 1, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{j + 1}</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{pt[0]}</Text>
+                      <Text style={{ color: DIM, fontSize: 13, lineHeight: 18.5, marginTop: 3 }}>{pt[1]}</Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            );
+          })}
+        </ScrollView>
+      ) : <View style={{ flex: 1 }} />}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+        <LinearGradient pointerEvents="none" colors={['rgba(11,20,48,0)', 'rgba(11,20,48,.92)', 'rgba(11,20,48,.98)']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 30, paddingBottom: Math.max(ins.bottom, 14) + 4 }}>
+          {list.length > 1 ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 7, marginBottom: 14 }}>{list.map((k, j) => <View key={k} style={{ width: j === i ? 22 : 7, height: 7, borderRadius: 4, backgroundColor: j === i ? col : 'rgba(255,255,255,.3)' }} />)}</View> : null}
+          <Pressable onPress={() => (last ? onDone(undefined, seen()) : go(i + 1))} accessibilityRole="button" accessibilityLabel={last ? 'Start using My Life 1.0' : 'Next'} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <View style={{ borderRadius: 28, shadowColor: '#7c9cff', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
+              <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 56, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+                <Text style={{ color: W, fontSize: 16.5, fontWeight: '800' }}>{last ? 'Start using My Life 1.0' : 'Next'}</Text>
+                {last ? null : <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h13M13 6l6 6-6 6" stroke="#fff" strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+              </LinearGradient>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => onDone(m.path, seen())} accessibilityRole="button" accessibilityLabel={'Try it now: ' + m.first} hitSlop={6} style={({ pressed }) => ({ alignSelf: 'center', paddingVertical: 14, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
+            <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>Try it now  ·  {m.first}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 // The spinner only appears if the check is slow, so a quick check is never a visible flash.
 function LateSpin() {
   const [on, setOn] = useState(false);
@@ -71,9 +115,10 @@ export function OnboardingGate() {
   const gated = !!user && lic.status === 'active' && maybeNew(user);
   const [res, setRes] = useState<{ uid: string; phase: Phase } | null>(null);
   const [pick, setPick] = useState<ObPick[]>([]); const [busy, setBusy] = useState(false);
+  const [gl, setGl] = useState<ModKey[] | null>(null);   // the modules explained in step 2, or null while still choosing
   const fade = useRef(new Animated.Value(1)).current; const was = useRef(false); const body = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    let alive = true; setPick([]); setBusy(false); was.current = false; fade.setValue(1); body.setValue(0);
+    let alive = true; setPick([]); setBusy(false); setGl(null); was.current = false; fade.setValue(1); body.setValue(0);
     if (!gated || !user) return;
     // The check may never take long: after a few seconds the person simply goes to Home.
     const timer = setTimeout(() => { if (alive) setRes((r) => (r && r.uid === uid ? r : { uid, phase: 'hide' })); }, 7000);
@@ -85,9 +130,23 @@ export function OnboardingGate() {
     if (phase === 'show') { was.current = true; Animated.timing(body, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }
     if (phase === 'hide') Animated.timing(fade, { toValue: 0, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => setRes((r) => (r && r.uid === uid ? { uid, phase: 'gone' } : r)));
   }, [phase]);
+  useEffect(() => { if (gl) Animated.timing(body, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [gl]);
 
   if (!gated || !user || phase === 'gone') return null;
 
+  // Saves the answer first (so closing the app halfway never asks again), then either explains the chosen modules or goes to Home.
+  const next = async (picks: ObPick[]) => {
+    if (busy) return; setBusy(true);
+    try { await finishOnboarding(user, picks); } catch (e) { /* saved again at the next start */ }
+    const list: ModKey[] = picks.includes('all') ? MAIN_MODS : (picks.filter((x) => x !== 'all') as ModKey[]);
+    if (!list.length) { setRes({ uid, phase: 'hide' }); return; }
+    body.setValue(0); setGl(list); setBusy(false);
+  };
+  const done = (path?: string, seen?: ModKey[]) => {
+    markSeen(uid, seen || []).catch(() => {});
+    setRes({ uid, phase: 'hide' });
+    if (path) setTimeout(() => { try { router.push(path as any); } catch (e) { /* stays on Home */ } }, 380);
+  };
   const leave = async (picks: ObPick[]) => {
     if (busy) return; setBusy(true);
     try { await finishOnboarding(user, picks); } catch (e) { /* saved again at the next start */ }
@@ -103,6 +162,7 @@ export function OnboardingGate() {
       {phase === 'check' ? <LateSpin /> : null}
       {showBody ? (
         <Animated.View style={{ flex: 1, opacity: body }}>
+          {gl ? <Guide list={gl} ins={ins} onDone={done} /> : <>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 26, paddingHorizontal: 20, paddingBottom: Math.max(ins.bottom, 14) + 172 }}>
             <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>Welcome to My Life 1.0 {'\u{1F44B}'}</Text>
             <Text style={{ color: DIM, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>Your whole life, all in one place. Let’s get started by choosing what matters most to you.</Text>
@@ -115,7 +175,7 @@ export function OnboardingGate() {
           <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <LinearGradient pointerEvents="none" colors={['rgba(11,20,48,0)', 'rgba(11,20,48,.92)', 'rgba(11,20,48,.98)']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
             <View style={{ paddingHorizontal: 20, paddingTop: 34, paddingBottom: Math.max(ins.bottom, 14) + 4 }}>
-              <Pressable onPress={() => leave(pick)} disabled={busy} accessibilityRole="button" accessibilityLabel="Get Started" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+              <Pressable onPress={() => (pick.length ? next(pick) : leave([]))} disabled={busy} accessibilityRole="button" accessibilityLabel="Get Started" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <View style={{ borderRadius: 28, shadowColor: '#7c9cff', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
                   <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 56, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: busy ? 0.75 : 1 }}>
                     <Text style={{ color: W, fontSize: 16.5, fontWeight: '800' }}>Get Started</Text>
@@ -124,7 +184,7 @@ export function OnboardingGate() {
                 </View>
               </Pressable>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
-                <Pressable onPress={() => leave(['all'])} disabled={busy} accessibilityRole="button" accessibilityLabel="Explore All Features" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
+                <Pressable onPress={() => next(['all'])} disabled={busy} accessibilityRole="button" accessibilityLabel="Explore All Features" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
                   <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>Explore All Features</Text>
                 </Pressable>
                 <View style={{ width: 1, height: 16, backgroundColor: 'rgba(255,255,255,.25)' }} />
@@ -134,6 +194,7 @@ export function OnboardingGate() {
               </View>
             </View>
           </View>
+          </>}
         </Animated.View>
       ) : null}
     </Animated.View>
