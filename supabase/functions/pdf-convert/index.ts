@@ -1,4 +1,4 @@
-// My Life 1.0 "PDF to Word / Excel": a middleman between the app and Adobe PDF Services, so the Adobe keys stay on the server
+// My Life 1.0 "PDF to Word / Excel / PowerPoint / pictures, and make a scan searchable (OCR)": a middleman between the app and Adobe PDF Services, so the Adobe keys stay on the server
 // and each person has a daily limit. The file is sent to Adobe only to be converted; nothing is stored here.
 // Secrets to set in Supabase (Edge Functions > Secrets):
 //   ADOBE_CLIENT_ID      (required)  from developer.adobe.com/console (PDF Services API credentials)
@@ -12,15 +12,21 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const out = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: CORS });
 const API = 'https://pdf-services.adobe.io';
 const MAX_BYTES = 8 * 1024 * 1024;
-const TYPES: Record<string, { fmt: string; mime: string }> = {
-  docx: { fmt: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
-  xlsx: { fmt: 'xlsx', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+type Kind = { op: string; mime: string; body: (o: Record<string, string>) => Record<string, string> };
+const TYPES: Record<string, Kind> = {
+  docx: { op: 'exportpdf', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', body: () => ({ targetFormat: 'docx' }) },
+  xlsx: { op: 'exportpdf', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: () => ({ targetFormat: 'xlsx' }) },
+  pptx: { op: 'exportpdf', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', body: () => ({ targetFormat: 'pptx' }) },
+  jpeg: { op: 'pdftoimages', mime: 'application/zip', body: () => ({ targetFormat: 'jpeg', outputType: 'zipOfPageImages' }) },
+  png: { op: 'pdftoimages', mime: 'application/zip', body: () => ({ targetFormat: 'png', outputType: 'zipOfPageImages' }) },
+  ocr: { op: 'ocr', mime: 'application/pdf', body: (o) => ({ ocrLang: o.lang }) },
 };
+const LANGS = ['en-US', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'pt-BR', 'nl-NL'];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function b64ToBytes(b: string): Uint8Array { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function bytesToB64(u: Uint8Array): string { let s = ''; const c = 0x8000; for (let i = 0; i < u.length; i += c) s += String.fromCharCode(...u.subarray(i, i + c)); return btoa(s); }
 
-async function convert(id: string, secret: string, pdf: Uint8Array, fmt: string): Promise<Uint8Array> {
+async function convert(id: string, secret: string, pdf: Uint8Array, kind: Kind, opts: Record<string, string>): Promise<Uint8Array> {
   const tr = await fetch(API + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: id, client_secret: secret }) });
   if (!tr.ok) throw new Error('token');
   const token = (await tr.json()).access_token as string;
@@ -30,16 +36,16 @@ async function convert(id: string, secret: string, pdf: Uint8Array, fmt: string)
   const asset = await ar.json();
   const up = await fetch(asset.uploadUri, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: pdf });
   if (!up.ok) throw new Error('upload');
-  const jr = await fetch(API + '/operation/exportpdf', { method: 'POST', headers: H, body: JSON.stringify({ assetID: asset.assetID, targetFormat: fmt }) });
+  const jr = await fetch(API + '/operation/' + kind.op, { method: 'POST', headers: H, body: JSON.stringify({ assetID: asset.assetID, ...kind.body(opts) }) });
   const loc = jr.headers.get('location');
   if (!jr.ok || !loc) throw new Error('job');
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 55; i++) {
     await sleep(2000);
     const pr = await fetch(loc, { headers: { Authorization: 'Bearer ' + token, 'x-api-key': id } });
     if (!pr.ok) throw new Error('poll');
     const p = await pr.json();
     if (p.status === 'done') {
-      const uri = p.asset && p.asset.downloadUri;
+      const uri = (p.asset && p.asset.downloadUri) || (Array.isArray(p.assets) && p.assets[0] && p.assets[0].downloadUri);
       if (!uri) throw new Error('result');
       const dr = await fetch(uri);
       if (!dr.ok) throw new Error('download');
@@ -81,7 +87,8 @@ Deno.serve(async (req) => {
     if (t === 'global') return out({ ok: false, why: 'global_limit' });
     taken = true;
 
-    const res = await convert(id, secret, pdf, kind.fmt);
+    const lang = LANGS.includes(String(body.lang || '')) ? String(body.lang) : 'en-US';
+    const res = await convert(id, secret, pdf, kind, { lang });
     return out({ ok: true, b64: bytesToB64(res), mime: kind.mime });
   } catch (_e) {
     if (admin && uid && taken) { try { await admin.rpc('pdfc_refund', { p_user: uid }); } catch (_x) { /* ignore */ } }

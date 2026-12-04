@@ -34,6 +34,9 @@ const TOOLS: Tool[] = [
   { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'toword', name: 'PDF to Word', sub: 'Make a Word file', icon: 'toword', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'toexcel', name: 'PDF to Excel', sub: 'Make an Excel file', icon: 'toexcel', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
+  { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Make slides', icon: 'toppt', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
+  { k: 'topics', name: 'PDF to pictures', sub: 'JPG or PNG, one per page', icon: 'topics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
+  { k: 'ocr', name: 'Make searchable', sub: 'Read the words of a scan', icon: 'ocr', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
   { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
@@ -106,7 +109,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
-  const [okSend, setOkSend] = useState(false); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
+  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
@@ -124,7 +127,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   };
   const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
-  const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f);
+  const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f, olang);
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
 
@@ -164,7 +167,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             </View>
           </View>
         ))}
-        <Note t="Everything is made on this phone and nothing is uploaded, except PDF to Word and PDF to Excel. Those send the file online to be converted, and ask you first." />
+        <Note t="Everything is made on this phone and nothing is uploaded, except PDF to Word, Excel, PowerPoint and pictures, and Make searchable. Those send the file online to be converted, and ask you first." />
       </>
     );
   } else if (tool === 'merge') {
@@ -435,23 +438,33 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
         <Note t="The files are packed as they are, nothing is changed." />
       </>
     );
-  } else if (tool === 'toword' || tool === 'toexcel') {
-    const w = tool === 'toword'; const fmt: P.ConvertTo = w ? 'docx' : 'xlsx'; const big = !!file && file.size > P.MAX_CONVERT_MB * 1048576;
+  } else if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt' || tool === 'topics' || tool === 'ocr') {
+    const fmt: P.ConvertTo = tool === 'toword' ? 'docx' : tool === 'toexcel' ? 'xlsx' : tool === 'toppt' ? 'pptx' : tool === 'topics' ? pfmt : 'ocr';
+    const what = tool === 'toword' ? 'Word file' : tool === 'toexcel' ? 'Excel file' : tool === 'toppt' ? 'PowerPoint file' : tool === 'topics' ? 'pictures' : 'searchable PDF';
+    const big = !!file && file.size > P.MAX_CONVERT_MB * 1048576;
+    const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
         {fileStep()}
         {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
+        {ready && !big && (tool === 'topics' || tool === 'ocr') ? (
+          <Step n={2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
+            {tool === 'topics' ? <Chips items={[{ k: 'jpeg' as const, name: 'JPG' }, { k: 'png' as const, name: 'PNG' }]} value={pfmt} onChange={(v: 'jpeg' | 'png') => { setPfmt(v); reset(); }} />
+              : <Chips items={P.OCR_LANGS.map((x) => ({ k: x.k, name: x.name }))} value={olang} onChange={(v: string) => { setOlang(v); reset(); }} />}
+            {tool === 'ocr' ? <Note t="Other languages may not be read well." /> : null}
+          </Step>
+        ) : null}
         {ready && !big ? (
-          <Step n={2} title="Before you start">
-            <Notice title="This file goes online" text={'To make the ' + (w ? 'Word' : 'Excel') + ' file, the PDF is sent over the internet to Adobe, through our server. It is used only for this and is not kept. Do not use it for papers you do not want to leave this phone.'} />
+          <Step n={tool === 'topics' || tool === 'ocr' ? 3 : 2} title="Before you start">
+            <Notice title="This file goes online" text={'To make the ' + what + ', the PDF is sent over the internet to Adobe, through our server. It is used only for this and is not kept. Do not use it for papers you do not want to leave this phone.'} />
             <Pressable onPress={() => { light(); setOkSend(!okSend); reset(); }} accessibilityLabel="I agree to send this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
               <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: okSend ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: okSend ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{okSend ? <Text style={{ color: '#0b1430', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
               <Text style={{ color: W, fontSize: 13.5, flex: 1, lineHeight: 19 }}>I agree to send this file online to be converted</Text>
             </Pressable>
           </Step>
         ) : null}
-        {ready && !big ? make(3, w ? 'Make the Word file' : 'Make the Excel file', () => run('Converting… this can take a minute', async () => convertOne(fmt)), !okSend) : null}
-        <Note t={(w ? 'Works best on PDFs made from a document. ' : 'Works best on PDFs with tables. ') + 'A scanned paper (a picture) does not turn into text. For that, use Export words in AI Studio. Each person can convert a few files a day. The original is not changed.'} />
+        {ready && !big ? make(tool === 'topics' || tool === 'ocr' ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend) : null}
+        <Note t={hint + 'A scanned paper (a picture) does not turn into text in Word or Excel. Use Make searchable first, or Export words in AI Studio. Each person can convert a few files a day. The original is not changed.'} />
       </>
     );
   } else if (tool === 'info') {
@@ -492,7 +505,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
                 <>
               <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')} · {P.sizeText(out.bytes)}</Text>
               {out.before ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{out.bytes < out.before ? 'Before ' + P.sizeText(out.before) + ', now ' + Math.round((1 - out.bytes / out.before) * 100) + '% smaller.' : 'Before ' + P.sizeText(out.before) + '. It did not get smaller. Try the pictures way or a lower quality.'}</Text> : null}
-                  <Btn label={out.mime ? "Share the ZIP" : "Share the PDF"} onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
+                  <Btn label={out.mime === 'application/zip' ? 'Share the ZIP' : out.mime && out.mime !== 'application/pdf' ? 'Share the file' : 'Share the PDF'} onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
                 </>
               )}
               <Note t="The file is named Document-my-life-export and stays in this phone's temporary space until you share or save it." />
