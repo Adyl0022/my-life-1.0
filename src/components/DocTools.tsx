@@ -81,7 +81,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
   { k: 'read', name: 'Read aloud', sub: 'The phone reads it out', icon: 'speak', c: '#818cf8', g: 'LANGUAGE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
-  { k: 'export', name: 'Export words', sub: 'Text or Word file', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
+  { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
   { k: 'pdf', name: 'PDF Tools', sub: '25 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'PROTECT', 'EXPORT'];
@@ -174,6 +174,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
 
       {tool === 'export' ? (
         <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close}>
+          <Notice title="Have a PDF file?" text="This tool is for the words of a paper you scanned or uploaded here. For a PDF file that keeps its layout, use PDF to Word in PDF Tools." />
           <Lab t="CHOOSE A PAPER" />
           <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setXo(null); setXmsg(''); }} max={1} />
           {one ? (

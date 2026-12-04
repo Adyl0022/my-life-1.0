@@ -32,9 +32,9 @@ const TOOLS: Tool[] = [
   { k: 'zip', name: 'Make a ZIP', sub: 'Pack files into one', icon: 'zip', c: '#22b8a0', c2: '#0f6b5e', group: 'OPTIMIZE' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
   { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
-  { k: 'toword', name: 'PDF to Word', sub: 'Make a Word file', icon: 'toword', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
-  { k: 'toexcel', name: 'PDF to Excel', sub: 'Make an Excel file', icon: 'toexcel', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
-  { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Make slides', icon: 'toppt', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
+  { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
+  { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
+  { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'topics', name: 'PDF to pictures', sub: 'JPG or PNG, one per page', icon: 'topics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
   { k: 'ocr', name: 'Make searchable', sub: 'Read the words of a scan', icon: 'ocr', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
@@ -445,6 +445,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
+        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' ? <Notice title="Is your paper a scan?" text="A scanned paper is a picture, so it cannot become Word, Excel or slides. Use Make searchable first. To get only the words of a scan, use Export words in AI Studio." /> : null}
         {fileStep()}
         {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
         {ready && !big && (tool === 'topics' || tool === 'ocr') ? (
@@ -464,7 +465,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           </Step>
         ) : null}
         {ready && !big ? make(tool === 'topics' || tool === 'ocr' ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend) : null}
-        <Note t={hint + 'A scanned paper (a picture) does not turn into text in Word or Excel. Use Make searchable first, or Export words in AI Studio. Each person can convert a few files a day. The original is not changed.'} />
+        <Note t={hint + 'Each person can convert a few files a day. The original is not changed.'} />
       </>
     );
   } else if (tool === 'info') {
