@@ -14,6 +14,8 @@ import { designsFor, walletKind, lookOf, netOf, lastFour, mmyy, holderOf, initia
 // The number stays hidden until you tap Show, and no security code (CVV) is ever kept.
 const GAP = 14, RATIO = 1.586;
 
+/** Words for a card that ends within 30 days. */
+const soonOf = (d: Doc): string => { if (isDead(d)) return ''; const n = statusOf(d).n; return n != null && n >= 0 && n <= 30 ? (n === 0 ? 'ENDS TODAY' : n + (n === 1 ? ' DAY LEFT' : ' DAYS LEFT')) : ''; };
 const isDead = (d: Doc) => { const s = statusOf(d); const st = (d.fx || {}).cstatus; return (s.n != null && s.n < 0) || st === 'Expired' || st === 'Blocked' || st === 'Replaced'; };
 
 function Contactless({ c }: { c: string }) {
@@ -60,8 +62,8 @@ function Frame({ t, w, h, dead, active, children }: { t: Theme; w: number; h: nu
     </View>
   );
 }
-const Pill = ({ t, label, sc }: { t: Theme; label: string; sc: number }) => (
-  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: t.ink, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
+const Pill = ({ t, label, sc, warn }: { t: Theme; label: string; sc: number; warn?: boolean }) => (
+  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: warn ? 'rgba(255,213,147,.95)' : t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: warn ? '#4a2f00' : t.ink, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
 );
 const Eye = ({ t, on, set, sc, what }: { t: Theme; on: boolean; set: (v: boolean) => void; sc: number; what: string }) => (
   <Pressable onPress={() => set(!on)} hitSlop={10} accessibilityLabel={(on ? 'Hide ' : 'Show ') + what}>
@@ -81,7 +83,7 @@ function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: 
             {fx.lmode === 'bank' && d.logo ? <Image source={{ uri: d.logo }} resizeMode="cover" style={{ width: 32 * sc, height: 32 * sc, borderRadius: 8 * sc, marginRight: 9 * sc, backgroundColor: 'rgba(255,255,255,.9)' }} /> : null}
             <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 17 * sc, fontWeight: fx.lstyle === 'Light' ? '400' : '800', letterSpacing: 0.3, textTransform: fx.lstyle === 'Capitals' ? 'uppercase' : 'none' } as any}>{bank}</Text>
           </View>
-          <Pill t={t} sc={sc} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : credit ? 'CREDIT' : 'DEBIT'} />
+          <Pill t={t} sc={sc} warn={!!soonOf(d)} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : soonOf(d) || (credit ? 'CREDIT' : 'DEBIT')} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 * sc }}><Chip /><Contactless c={t.ink} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 'auto' as any }}>
@@ -114,7 +116,7 @@ function MemberFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w
       <View style={{ flex: 1, padding: 20 * sc }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 21 * sc, fontWeight: '800', letterSpacing: 0.2 }}>{org}</Text>
-          <Pill t={t} sc={sc} label={dead ? 'ENDED' : (fx.tier || 'MEMBER').toUpperCase()} />
+          <Pill t={t} sc={sc} warn={!!soonOf(d)} label={dead ? 'ENDED' : soonOf(d) || (fx.tier || 'MEMBER').toUpperCase()} />
         </View>
         <Text style={{ color: t.soft, fontSize: 9.5 * sc, fontWeight: '800', letterSpacing: 1.4, marginTop: 4 * sc }}>MEMBER CARD</Text>
         <View style={{ marginTop: 'auto' as any }}>
@@ -146,7 +148,7 @@ function IdFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: nu
     <Frame t={t} w={w} h={h} dead={dead} active={active}>
       <View style={{ height: 40 * sc, paddingHorizontal: 18 * sc, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.ink === '#ffffff' ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.35)' }}>
         <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', letterSpacing: 1.4 }}>{(d.kind || d.title).toUpperCase()}</Text>
-        {dead ? <Pill t={t} sc={sc} label="ENDED" /> : <Svg width={20 * sc} height={20 * sc} viewBox="0 0 24 24" fill="none" stroke={t.ink} strokeWidth={1.7}><Path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" /></Svg>}
+        {dead || soonOf(d) ? <Pill t={t} sc={sc} warn={!dead} label={dead ? 'ENDED' : soonOf(d)} /> : <Svg width={20 * sc} height={20 * sc} viewBox="0 0 24 24" fill="none" stroke={t.ink} strokeWidth={1.7}><Path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" /></Svg>}
       </View>
       <View style={{ flex: 1, flexDirection: 'row', padding: 16 * sc, gap: 14 * sc, alignItems: 'center' }}>
         <View style={{ width: 70 * sc, height: 84 * sc, borderRadius: 14 * sc, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.18)' : 'rgba(28,32,48,.12)', borderWidth: 1, borderColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.35)' : 'rgba(28,32,48,.25)', alignItems: 'center', justifyContent: 'center' }}>
@@ -244,7 +246,6 @@ export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: Wallet
   const flip = useRef(new Animated.Value(0)).current; const [on, setOn] = useState(false); const [show, setShow] = useState(false);
   const t = lookOf(wk, d); const dead = isDead(d); const st = statusOf(d); const { tx, ty } = useTilt(active && !dead);
   const stamp = dead ? (st.n != null && st.n < 0 ? 'EXPIRED' : ((d.fx || {}).cstatus || 'ENDED').toUpperCase()) : '';
-  const soon = !dead && st.n != null && st.n >= 0 && st.n <= 30 ? (st.n === 0 ? 'ENDS TODAY' : 'ENDS IN ' + st.n + (st.n === 1 ? ' DAY' : ' DAYS')) : '';
   const sc = h / 214;
   const go = (to: boolean) => { setOn(to); Animated.timing(flip, { toValue: to ? 1 : 0, duration: 750, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(); };
   useEffect(() => { if (!active) { if (on) go(false); if (show) setShow(false); } }, [active]);
@@ -256,10 +257,9 @@ export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: Wallet
     <Pressable onPress={() => { if (!active) return; go(!on); }} accessibilityLabel={(on ? 'Turn back ' : 'See details of ') + d.title} style={{ width: w, height: h }}>
       <Animated.View style={{ width: w, height: h, transform: [{ perspective: 900 }, { rotateY: tx.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }, { rotateX: ty.interpolate({ inputRange: [-1, 1], outputRange: ['6deg', '-6deg'] }) }, { scale: lift }] }}>
         <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rf }] }}><Face d={d} t={t} w={w} h={h} show={show} setShow={setShow} active={active && !on && !dead} /></Animated.View>
-        {stamp || soon ? (
+        {stamp ? (
           <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, alignItems: 'center', justifyContent: 'center', opacity: flip.interpolate({ inputRange: [0, 0.4, 0.5], outputRange: [1, 1, 0] }) }}>
             {stamp ? <View style={{ transform: [{ rotate: '-14deg' }], borderWidth: 3 * sc, borderColor: 'rgba(255,107,125,.9)', borderRadius: 10 * sc, paddingVertical: 3 * sc, paddingHorizontal: 14 * sc, backgroundColor: 'rgba(40,6,16,.35)' }}><Text style={{ color: 'rgba(255,120,138,.95)', fontSize: 28 * sc, fontWeight: '900', letterSpacing: 5 * sc }}>{stamp}</Text></View> : null}
-            {soon ? <View style={{ position: 'absolute', top: 6 * sc, paddingVertical: 2 * sc, paddingHorizontal: 9 * sc, borderRadius: 999, backgroundColor: 'rgba(255,213,147,.95)' }}><Text style={{ color: '#4a2f00', fontSize: 8.5 * sc, fontWeight: '900', letterSpacing: 1 }}>{soon}</Text></View> : null}
           </Animated.View>
         ) : null}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderRadius: 22 * (h / 214) + 4, overflow: 'hidden', opacity: flip.interpolate({ inputRange: [0, 0.4, 0.5], outputRange: [1, 1, 0] }), transform: [{ perspective: 1200 }, { rotateY: rf }], backfaceVisibility: 'hidden' }}>
