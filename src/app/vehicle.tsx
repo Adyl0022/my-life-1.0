@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Late } from '../components/Late';
+import { RecordPage } from '../components/RecordHubUi';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
@@ -114,7 +116,11 @@ const Bars = ({ bars, height = 158, noteH = 13 }: { bars: Bar[]; height?: number
   );
 };
 
-export default function Record() {
+export default function Vehicle() {
+  return <Late shell={<RecordPage title="My Vehicle" sub="Mileage, service and road tax" still><View /></RecordPage>}><Record /></Late>;
+}
+
+function Record() {
   useRegion();
   const router = useRouter();
   const [st, setSt] = useStored<Data>('ml_record', EMPTY);
