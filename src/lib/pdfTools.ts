@@ -118,7 +118,9 @@ export async function readInfoB64(b64: string): Promise<PdfInfo> {
       const dict = obj instanceof PDFStream ? obj.dict : obj instanceof PDFDict ? obj : null; if (!dict) return;
       const sub = dict.get(PDFName.of('Subtype')); const typ = dict.get(PDFName.of('Type'));
       if (obj instanceof PDFStream && sub === PDFName.of('Image')) { images++; let len = 0; try { len = (obj as any).getContentsSize ? (obj as any).getContentsSize() : (obj as any).contents.length; } catch (e) { len = 0; } imgBytes += len; imgSize.set(ref, len); const sm = dict.get(PDFName.of('SMask')); if (sm instanceof PDFRef) masks.add(sm); }
-      if (typ === PDFName.of('Font') && sub !== PDFName.of('Type3') && dict.get(PDFName.of('BaseFont'))) {
+      // Phones often write words as "Type 3" fonts (drawn letter shapes). They are real words, so they count as text.
+      if ((typ === PDFName.of('Font') || dict.get(PDFName.of('CharProcs'))) && sub === PDFName.of('Type3')) { fonts.set('Type 3 font', true); return; }
+      if ((typ === PDFName.of('Font') || sub === PDFName.of('Type0') || sub === PDFName.of('TrueType') || sub === PDFName.of('Type1')) && sub !== PDFName.of('Type3') && dict.get(PDFName.of('BaseFont'))) {
         const bf = String(dict.get(PDFName.of('BaseFont')).toString()).replace(/^\//, '').replace(/^[A-Z]{6}\+/, '');
         const fd = look(dict.get(PDFName.of('FontDescriptor'))); let emb = false;
         if (fd instanceof PDFDict) emb = !!(fd.get(PDFName.of('FontFile')) || fd.get(PDFName.of('FontFile2')) || fd.get(PDFName.of('FontFile3')));
