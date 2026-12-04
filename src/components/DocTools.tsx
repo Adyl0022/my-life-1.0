@@ -22,6 +22,7 @@ import { XLANGS, flagOf, xlOk, xlText, useLangPacks } from '../lib/xlate';
 import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/llm';
 import type { Doc } from '../lib/documents';
 import { RecordPage } from './RecordHubUi';
+import { ToolAbout, AI_ABOUT } from './ToolAbout';
 import * as Haptics from '../lib/haptics';
 import { scanDocument, docFromGallery } from '../lib/photo';
 import { scanPhoto } from '../lib/documents';
@@ -34,7 +35,7 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 function Shell({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={title} sub={sub} onBack={onClose} still>{children}</RecordPage>
+      <RecordPage title={title} sub={sub} onBack={onClose} still><ToolAbout what={AI_ABOUT[title]} />{children}</RecordPage>
     </Modal>
   );
 }
@@ -233,7 +234,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
           </View>
         </View>
       ))}
-      <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Scan or upload a paper above and its words are kept on this phone only.'}</Text>
+      <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
 
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}

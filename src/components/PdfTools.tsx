@@ -5,6 +5,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { Tile } from './ColUi';
+import { ToolAbout, PDF_ABOUT } from './ToolAbout';
 import { LineIcon } from './LineIcon';
 import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
@@ -500,6 +501,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
+          {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (
