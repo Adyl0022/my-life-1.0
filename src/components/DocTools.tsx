@@ -145,7 +145,9 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   }, [docs, q, otx]);
   const one = docs.find((d) => d.id === sel[0]); const two = docs.find((d) => d.id === sel[1]);
   const diff = cmp && one && two && words(one) && words(two) ? diffText(words(one), words(two)) : null;
-  const field = (d: Doc) => { const c = findCat(cats, catKeyOf(d)); return { Category: c.name, Title: d.title, Number: d.number ? maskNum(d.number) : '—', 'End date': d.expiry || '—' }; };
+  // A paper just scanned has no category and the list may not hold the catch-all one, so this always gives something to draw.
+  const catOf = (d: Doc): Cat => findCat(cats, catKeyOf(d)) || cats[0] || ({ key: 'x', name: 'Paper', c: '#8ea8ff', icon: 'permit' } as unknown as Cat);
+  const field = (d: Doc) => { const c = catOf(d); return { Category: c.name, Title: d.title, Number: d.number ? maskNum(d.number) : '—', 'End date': d.expiry || '—' }; };
   const wcount = docs0.filter((d) => otx0 && otx0[String(d.id)]).length;
   const aiState = !(smartOk || gemmaOk) ? 'This phone cannot run the AI model.' : !smartReady() ? 'The AI model is not on this phone yet. Download it in My Life Assistant first, then come back.' : '';
   const writeAi = async (d: Doc) => {
@@ -170,7 +172,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     const set = (x: number[]) => { setSel(x); setDone(false); setSaved(false); onPick(x); };
     return (
       <Step n={n} title={title}>
-        {chosen.map((d) => { const c = findCat(cats, catKeyOf(d)); const w = words(d); return (
+        {chosen.map((d) => { const c = catOf(d); const w = words(d); return (
           <View key={d.id} style={{ padding: 12, borderRadius: 16, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.1)', marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={d.id < 0 ? 'permit' : c.icon} c={d.id < 0 ? '#fff' : c.c} size={21} /></View>
@@ -196,7 +198,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             {saved.length ? (
               <>
                 <Pressable onPress={() => { light(); setSaved(!showSaved); }} accessibilityLabel="Use a saved paper" style={{ marginTop: 12 }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{showSaved ? 'Hide saved papers' : 'Or use a saved paper (' + saved.length + ')'}</Text></Pressable>
-                {showSaved ? saved.filter((d) => !sel.includes(d.id)).map((d) => { const c = findCat(cats, catKeyOf(d)); return (
+                {showSaved ? saved.filter((d) => !sel.includes(d.id)).map((d) => { const c = catOf(d); return (
                   <Pressable key={d.id} onPress={() => { light(); set(max === 1 ? [d.id] : [...sel, d.id]); }} accessibilityLabel={d.title}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.05)' }}>
                       <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.c + '22', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={19} /></View>
@@ -303,7 +305,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words in ' + nLines(words(one)) + ' lines', 'Scored each line by how important it looks', 'Picked the best lines']} />
-                  <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', lineHeight: 21 }}>{overviewLine(findCat(cats, catKeyOf(one)).name, words(one))}</Text>
+                  <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', lineHeight: 21 }}>{overviewLine(catOf(one).name, words(one))}</Text>
                   {summarize(words(one), 4).map((l, i) => <Text key={i} style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 19 }}>• {l}</Text>)}
                 </Step>
               ) : null}
@@ -364,7 +366,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
           {q.trim() && !found.length ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
           {found.map(({ d, inWords, inTitle }) => (
             <Pressable key={d.id} onPress={() => { if (d.id < 0) return; close(); onOpen(d); }} accessibilityLabel={'Open ' + d.title}>
-              <View style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{findCat(cats, catKeyOf(d)).name}{inTitle ? ' · in the title' : ''}</Text>{inWords ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>“{inWords}”</Text> : null}</View>
+              <View style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{catOf(d).name}{inTitle ? ' · in the title' : ''}</Text>{inWords ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>“{inWords}”</Text> : null}</View>
             </Pressable>
           ))}
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 14, lineHeight: 16 }}>Only papers with saved words can be searched. The search stays on this phone.</Text>
@@ -384,7 +386,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
                   <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>{one.title}</Text>
-                  {one.id > 0 ? <Row k="Category" v={findCat(cats, catKeyOf(one)).name} /> : null}
+                  {one.id > 0 ? <Row k="Category" v={catOf(one).name} /> : null}
                   {one.number ? <Row k="Number" v={maskNum(one.number)} /> : null}
                   {one.expiry ? <Row k="End date" v={one.expiry} /> : null}
                   {kd.length ? kd.map((x, i) => <Row key={i} k={x.label} v={x.value} />) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No dates, amounts or contacts were found in the words.</Text>}
