@@ -26,7 +26,7 @@ const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedb
 
 function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: number; t: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '30.6%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', opacity: n ? 1 : 0.72 }}>
         <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1, borderColor: c + '99' }}><FileGlyph kind={kind} s={24} /></View>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
@@ -34,6 +34,9 @@ function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: numbe
       </View>
     </Pressable>
   );
+}
+function SeeAll({ t, onPress }: { t: string; onPress: () => void }) {
+  return <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', backgroundColor: 'rgba(143,233,226,.1)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{t}</Text></View></Pressable>;
 }
 function Badge({ r, w, h }: { r: FileRec; w: number; h: number }) {
   if (r.kind === 'image' || r.kind === 'scan') return <Thumb uri={(r.pages && r.pages[0]) || r.uri} w={w} h={h} n={r.pages && r.pages.length > 1 ? r.pages.length : undefined} />;
@@ -275,7 +278,7 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
   const Tile = ({ r }: { r: FileRec }) => {
     const on = sel.includes(r.id);
     return (
-      <Pressable onPress={() => tap(r)} onLongPress={() => hold(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: '30.6%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <Pressable onPress={() => tap(r)} onLongPress={() => hold(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <View style={{ padding: 6, borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? '#b794ff' : 'rgba(255,255,255,.2)', backgroundColor: on ? 'rgba(183,148,255,.18)' : 'rgba(255,255,255,.06)' }}>
           <Badge r={r} w={gw - 14} h={Math.round((gw - 14) * 1.15)} />
           <Text numberOfLines={2} style={{ color: W, fontSize: 11.5, fontWeight: '700', marginTop: 5, minHeight: 28 }}>{r.name}</Text>
@@ -307,7 +310,7 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
 
           {lib.length ? (
             <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>RECENT</Text><Pressable onPress={() => { setBy('date'); setAsc(false); go('all'); }} accessibilityLabel="See all recent files"><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See all</Text></Pressable></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>RECENT</Text><SeeAll t="See all" onPress={() => { setBy('date'); setAsc(false); go('all'); }} /></View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>
                 {lib.slice().sort((x, y) => y.at - x.at).slice(0, 10).map((r) => {
                   const m = kindMeta(r.kind); const pic = r.kind === 'image' || r.kind === 'scan';
@@ -331,20 +334,20 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
             </View>
           ) : null}
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>CATEGORIES</Text><Pressable onPress={() => go('all')} accessibilityLabel="All files"><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{'All files · ' + lib.length}</Text></Pressable></View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>CATEGORIES</Text><SeeAll t={'All files · ' + lib.length} onPress={() => go('all')} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 10 }}>
             {KINDS.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={lib.filter((r) => r.kind === k.k).length} t={k.plural} onPress={() => go('k:' + k.k)} />)}
           </View>
 
           <Text style={{ ...LAB, marginTop: 20 }}>COLLECTIONS</Text>
           {[
-            { k: 'fav', t: 'Favorites', s: lib.filter((r) => r.fav).length + (lib.filter((r) => r.fav).length === 1 ? ' file' : ' files'), i: '★', c: '#ffd24a' },
-            { k: 'folders', t: 'Folders', s: folders.length + (folders.length === 1 ? ' folder' : ' folders'), i: '▤', c: '#fbbf24' },
-            { k: 'bin', t: 'Recently deleted', s: bin.length + (bin.length === 1 ? ' file' : ' files') + (binBytes ? ' · ' + bytesText(binBytes) : ''), i: '⌫', c: '#ff8aa0' },
+            { k: 'fav', t: 'Favorites', s: lib.filter((r) => r.fav).length + (lib.filter((r) => r.fav).length === 1 ? ' file' : ' files'), i: 'star', c: '#ffd24a' },
+            { k: 'folders', t: 'Folders', s: folders.length + (folders.length === 1 ? ' folder' : ' folders'), i: 'folder', c: '#fbbf24' },
+            { k: 'bin', t: 'Recently deleted', s: bin.length + (bin.length === 1 ? ' file' : ' files') + (binBytes ? ' · ' + bytesText(binBytes) : ''), i: 'trash', c: '#ff8aa0' },
           ].map((x) => (
             <Pressable key={x.k} onPress={() => go(x.k)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                <View style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: x.c + '2a', borderWidth: 1, borderColor: x.c + '88' }}><Text style={{ color: '#fff', fontSize: 18 }}>{x.i}</Text></View>
+                <View style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: x.c + '2a', borderWidth: 1, borderColor: x.c + '88' }}><FileGlyph kind={x.i} s={22} /></View>
                 <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{x.t}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>{x.s}</Text></View>
                 <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
               </View>
@@ -380,7 +383,7 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
                 return (
                   <Pressable key={f.id} onPress={() => setFolder(f.id)} accessibilityLabel={'Open ' + f.name} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,210,74,.18)', borderWidth: 1, borderColor: 'rgba(255,210,74,.5)' }}><Text style={{ fontSize: 20 }}>▤</Text></View>
+                      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,210,74,.18)', borderWidth: 1, borderColor: 'rgba(255,210,74,.5)' }}><FileGlyph kind="folder" s={24} /></View>
                       <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{f.name}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{n.length + (n.length === 1 ? ' file' : ' files') + ' · ' + bytesText(n.reduce((s, r) => s + r.size, 0))}</Text></View>
                       <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
                     </View>
