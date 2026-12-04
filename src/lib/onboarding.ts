@@ -57,10 +57,27 @@ export async function shouldShow(user: User): Promise<boolean> {
   } catch (e) { return false; }
 }
 
+// What the Dashboard shows for a brand new account: five modules, the ones they picked first. A sixth can be added in Settings, Modules.
+const DASH_MODS: string[] = ['planner', 'finance', 'habit', 'documents', 'islamic'];            // the order picked modules are listed in
+const FILL: string[] = ['planner', 'finance', 'habit', 'documents', 'record'];                  // fills the empty places. Islamic Hub is only ever shown when it was picked
+const SMALL = ['planner', 'islamic', 'finance', 'record', 'family'];                             // the small cards; Habit & Health and Documents sit together above or below them
+export function dashboardFor(picks: ObPick[]): { hidden: string[]; order: string[]; habitTop: boolean } {
+  const chosen = picks.includes('all') ? DASH_MODS : DASH_MODS.filter((m) => (picks as string[]).indexOf(m) >= 0);
+  const show = [...chosen, ...FILL.filter((m) => chosen.indexOf(m) < 0)].slice(0, 5);
+  const hidden = ['planner', 'islamic', 'finance', 'record', 'habit', 'documents'].filter((m) => show.indexOf(m) < 0);
+  const smallPicked = chosen.filter((m) => SMALL.indexOf(m) >= 0);
+  const big = chosen.filter((m) => m === 'habit' || m === 'documents').length;
+  return { hidden, order: [...smallPicked, ...SMALL.filter((m) => smallPicked.indexOf(m) < 0)], habitTop: big > smallPicked.length };
+}
+async function applyDashboard(picks: ObPick[]) {
+  try { const d = dashboardFor(picks); await setItem('ml_hidden', d.hidden); await setItem('ml_morder', { order: d.order, habitTop: d.habitTop }); } catch (e) { /* the Dashboard keeps its usual modules */ }
+}
+
 /** Saves the answer on this phone first, then on the account in the background. */
 export async function finishOnboarding(user: User, picks: ObPick[]): Promise<void> {
   const rec: ObRec = { uid: user.id, done: true, picks, at: new Date().toISOString() };
   await setItem(OB_KEY, rec);
+  await applyDashboard(picks);
   // Not awaited: the person never waits for the network. If it fails, shouldShow sends it again at the next start.
   writeMeta(rec).then((ok) => { if (ok) setItem(OB_KEY, { ...rec, synced: true }); }).catch(() => {});
 }
