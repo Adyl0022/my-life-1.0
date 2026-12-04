@@ -304,7 +304,7 @@ export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; 
           const ty = x.interpolate({ inputRange: r, outputRange: [10, 0, 10], extrapolate: 'clamp' });
           const ry = x.interpolate({ inputRange: r, outputRange: ['32deg', '0deg', '-32deg'], extrapolate: 'clamp' });
           return (
-            <Animated.View key={d.id} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ perspective: 1000 }, { translateY: ty }, { rotateY: ry }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
+            <Animated.View key={d.id} renderToHardwareTextureAndroid={i !== idx} shouldRasterizeIOS={i !== idx} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ perspective: 1000 }, { translateY: ty }, { rotateY: ry }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
               <WalletCard d={d} wk={kindOf(d)} w={w} h={h} active={i === idx} onOpen={() => onOpen(d)} />
             </Animated.View>
           );
@@ -334,7 +334,7 @@ export function CardPreview({ d, wk }: { d: Doc; wk: WalletKind }) {
   const { width: sw } = useWindowDimensions(); const w = Math.min(Math.min(sw, 520) - 80, 360), h = Math.round(w / RATIO);
   return (
     <View style={{ alignItems: 'center', marginBottom: 14 }}>
-      <View style={{ width: w, height: h, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 }}><WalletCard d={d} wk={wk} w={w} h={h} active /></View>
+      <View style={{ width: w, height: h, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 }}><WalletCard d={d} wk={wk} w={w} h={h} active={false} /></View>
       <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8, textAlign: 'center' }}>This is how your card will look. Tap it to turn it over.</Text>
     </View>
   );
@@ -349,7 +349,7 @@ export function LookPicker({ wk, cat, fx, kind, setFx }: { wk: WalletKind; cat: 
         const on = cur === t.k;
         return (
           <Pressable key={t.k} onPress={() => setFx({ ...fx, theme: t.k })} accessibilityLabel={'Card look ' + t.n} style={{ width: '31%' }}>
-            <View style={{ width: '100%', aspectRatio: RATIO, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
+            <View renderToHardwareTextureAndroid shouldRasterizeIOS style={{ width: '100%', aspectRatio: RATIO, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
               <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
                 <CardPattern id={t.pat} ink={t.ink === '#ffffff' ? '#ffffff' : '#3a2a08'} />
                 <View style={{ position: 'absolute', left: 8, top: 8, width: 16, height: 12, borderRadius: 3, backgroundColor: '#e6c36f' }} />
