@@ -242,7 +242,10 @@ function useTilt(on: boolean) {
 
 export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: WalletKind; w: number; h: number; active: boolean; onOpen?: () => void }) {
   const flip = useRef(new Animated.Value(0)).current; const [on, setOn] = useState(false); const [show, setShow] = useState(false);
-  const t = lookOf(wk, d); const { tx, ty } = useTilt(active);
+  const t = lookOf(wk, d); const dead = isDead(d); const st = statusOf(d); const { tx, ty } = useTilt(active && !dead);
+  const stamp = dead ? (st.n != null && st.n < 0 ? 'EXPIRED' : ((d.fx || {}).cstatus || 'ENDED').toUpperCase()) : '';
+  const soon = !dead && st.n != null && st.n >= 0 && st.n <= 30 ? (st.n === 0 ? 'ENDS TODAY' : 'ENDS IN ' + st.n + (st.n === 1 ? ' DAY' : ' DAYS')) : '';
+  const sc = h / 214;
   const go = (to: boolean) => { setOn(to); Animated.timing(flip, { toValue: to ? 1 : 0, duration: 750, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(); };
   useEffect(() => { if (!active) { if (on) go(false); if (show) setShow(false); } }, [active]);
   const rf = flip.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }), rb = flip.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] });
@@ -252,7 +255,13 @@ export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: Wallet
   return (
     <Pressable onPress={() => { if (!active) return; go(!on); }} accessibilityLabel={(on ? 'Turn back ' : 'See details of ') + d.title} style={{ width: w, height: h }}>
       <Animated.View style={{ width: w, height: h, transform: [{ perspective: 900 }, { rotateY: tx.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }, { rotateX: ty.interpolate({ inputRange: [-1, 1], outputRange: ['6deg', '-6deg'] }) }, { scale: lift }] }}>
-        <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rf }] }}><Face d={d} t={t} w={w} h={h} show={show} setShow={setShow} active={active && !on} /></Animated.View>
+        <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rf }] }}><Face d={d} t={t} w={w} h={h} show={show} setShow={setShow} active={active && !on && !dead} /></Animated.View>
+        {stamp || soon ? (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, alignItems: 'center', justifyContent: 'center', opacity: flip.interpolate({ inputRange: [0, 0.4, 0.5], outputRange: [1, 1, 0] }) }}>
+            {stamp ? <View style={{ transform: [{ rotate: '-14deg' }], borderWidth: 3 * sc, borderColor: 'rgba(255,107,125,.9)', borderRadius: 10 * sc, paddingVertical: 3 * sc, paddingHorizontal: 14 * sc, backgroundColor: 'rgba(40,6,16,.35)' }}><Text style={{ color: 'rgba(255,120,138,.95)', fontSize: 28 * sc, fontWeight: '900', letterSpacing: 5 * sc }}>{stamp}</Text></View> : null}
+            {soon ? <View style={{ position: 'absolute', top: 6 * sc, paddingVertical: 2 * sc, paddingHorizontal: 9 * sc, borderRadius: 999, backgroundColor: 'rgba(255,213,147,.95)' }}><Text style={{ color: '#4a2f00', fontSize: 8.5 * sc, fontWeight: '900', letterSpacing: 1 }}>{soon}</Text></View> : null}
+          </Animated.View>
+        ) : null}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderRadius: 22 * (h / 214) + 4, overflow: 'hidden', opacity: flip.interpolate({ inputRange: [0, 0.4, 0.5], outputRange: [1, 1, 0] }), transform: [{ perspective: 1200 }, { rotateY: rf }], backfaceVisibility: 'hidden' }}>
           <Animated.View style={{ position: 'absolute', top: -20, bottom: -20, width: w * 0.7, left: w * 0.15, transform: [{ translateX: tx.interpolate({ inputRange: [-1, 1], outputRange: [w * 0.5, -w * 0.5] }) }, { skewX: '-18deg' }] }}>
             <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.22)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
