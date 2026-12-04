@@ -329,6 +329,7 @@ export default function Documents() {
   const lk = useDocLock(); const [lmsg, setLmsg] = useState('');
   usePaperLock();
   const router = useRouter();
+  const [ct, setCt] = useStored<{ on: boolean }>('ml_cardtilt', { on: true });
   const [drm0, setDrm] = useStored<DocRem>('ml_docrem', DOCREM_DEFAULT); const drm: DocRem = { ...DOCREM_DEFAULT, ...(drm0 || {}) };
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES); const [fset, setFset] = useStored<{ trash: number }>('ml_files_set', { trash: 30 });
@@ -588,6 +589,13 @@ export default function Documents() {
           <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>The quality every new scan starts with. You can still change it before you save a scan.</Text>
           <View style={{ marginTop: 12 }}><EqPills tabs={SCAN_Q.map((x) => x.n)} index={Math.max(0, SCAN_Q.findIndex((x) => x.k === qk))} onChange={(i) => setQk(SCAN_Q[i].k)} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{SCAN_Q[Math.max(0, SCAN_Q.findIndex((x) => x.k === qk))].note + '. The long side of each page is ' + SCAN_Q[Math.max(0, SCAN_Q.findIndex((x) => x.k === qk))].px + ' pixels.'}</Text>
+        </View>
+
+        <View style={sbox}>
+          <Pressable onPress={() => setCt({ on: !ct.on })} accessibilityLabel="Card tilt" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Card Tilt</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Your cards tilt and shine when you move your phone. It also turns off by itself when your phone is set to reduce motion.</Text></View>
+            <Toggle on={ct.on} colors={['#7c9cff', '#b794ff']} />
+          </Pressable>
         </View>
 
         <View style={sbox}>
