@@ -476,8 +476,9 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
         {fileStep()}
         {ready ? (
           <Step n={2} title="The file's details">
-            {([['TITLE', 'title'], ['AUTHOR', 'author'], ['SUBJECT', 'subject'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords']] as const).map(([l, k]) => (<Field key={k} label={l}><Inp value={meta[k]} onChangeText={(v: string) => { setMeta({ ...meta, [k]: v }); reset(); }} placeholder="Empty" /></Field>))}
-            <Note t="These are stored inside the file and show in other PDF apps. Empty them to remove the details." />
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 2 }}>Every PDF carries hidden labels about itself. They do not change the pages. Other apps show them in the file's properties and use them to find the file.</Text>
+            {([['TITLE', 'title', 'Example: Bank statement, November'], ['AUTHOR', 'author', 'Who made the file'], ['SUBJECT', 'subject', 'What the file is about'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords', 'Example: bank, statement, 2026']] as const).map(([l, k, ph]) => (<Field key={k} label={l}><Inp value={meta[k]} onChangeText={(v: string) => { setMeta({ ...meta, [k]: v }); reset(); }} placeholder={ph} /></Field>))}
+            <Note t="Already filled in? Those are the labels found in your file. Empty a box to remove it, for example to take your name off before you share the file." />
           </Step>
         ) : null}
         {ready ? make(3, 'Save the details', () => run('Saving…', () => one((b) => P.writeMetaB64(b, meta))), false) : null}
