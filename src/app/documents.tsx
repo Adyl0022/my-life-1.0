@@ -229,8 +229,8 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
               <Lab t={'RECORD TYPE'} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {cat.kinds.map((x) => (
-                  <Pressable key={x} onPress={() => set({ kind: x, type: x === 'CIDB Green Card' ? 'cidb' : cat.legacy })} accessibilityLabel={x}>
-                    <View style={{ ...chip(f.kind === x, cat.c), paddingVertical: 9, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View>
+                  <Pressable key={x} onPress={() => set({ kind: x, type: x === 'CIDB Green Card' ? 'cidb' : cat.legacy })} accessibilityLabel={x} style={{ width: '48.5%' }}>
+                    <View style={{ ...chip(f.kind === x, cat.c), minHeight: 46, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', textAlign: 'center', lineHeight: 17 }}>{x}</Text></View>
                   </Pressable>
                 ))}
               </View>

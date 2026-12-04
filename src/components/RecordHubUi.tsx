@@ -201,12 +201,10 @@ export function StillArt() {
           <RadialGradient id="g1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#6c8cff" stopOpacity="0.5" /><Stop offset="1" stopColor="#6c8cff" stopOpacity="0" /></RadialGradient>
           <RadialGradient id="g2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#2fd6c8" stopOpacity="0.38" /><Stop offset="1" stopColor="#2fd6c8" stopOpacity="0" /></RadialGradient>
           <RadialGradient id="g3" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#a47bff" stopOpacity="0.34" /><Stop offset="1" stopColor="#a47bff" stopOpacity="0" /></RadialGradient>
-          <SvgGrad id="bm" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#ffffff" stopOpacity="0" /><Stop offset="0.5" stopColor="#bcd0ff" stopOpacity="0.05" /><Stop offset="1" stopColor="#ffffff" stopOpacity="0" /></SvgGrad>
         </Defs>
         <Circle cx="92%" cy="6%" r="230" fill="url(#g1)" />
         <Circle cx="4%" cy="46%" r="210" fill="url(#g3)" />
         <Circle cx="82%" cy="96%" r="250" fill="url(#g2)" />
-        <Path d="M-40 260 L420 -60 L520 -60 L60 360 Z" fill="url(#bm)" />
         <G fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2}>
           <Circle cx="94%" cy="7%" r="96" /><Circle cx="94%" cy="7%" r="140" strokeDasharray="2 8" /><Circle cx="94%" cy="7%" r="190" strokeOpacity={0.07} />
           <Circle cx="2%" cy="90%" r="110" /><Circle cx="2%" cy="90%" r="160" strokeDasharray="2 8" />
