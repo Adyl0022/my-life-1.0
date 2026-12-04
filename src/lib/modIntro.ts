@@ -22,9 +22,9 @@ export const MOD_INTRO: Record<ModKey, ModIntro> = {
     ['Health Insights', 'A score out of 100 for your week, with a step by step look at how it is worked out.'],
   ] },
   documents: { title: 'My Documents', tag: 'Keep your papers safe and organised.', path: '/documents', first: 'Add your first paper', points: [
-    ['Papers and expiry', 'Passports, cards, warranties and more, with reminders before they expire.'],
-    ['Scan and files', 'Scan a paper, read its text, and keep every file in one File Manager.'],
-    ['PDF tools and lock', 'Merge, split and fill PDFs, and lock a private paper with your phone lock.'],
+    ['Papers and expiry', 'Passports, licences, warranties and more, with reminders before they expire.'],
+    ['Card wallet', 'Bank, member and ID cards in a swipe wallet, each with its own look, logo and expiry.'],
+    ['Scan, files and PDF tools', 'Scan a paper, read its text, keep every file in one File Manager, and merge, split or lock PDFs.'],
   ] },
   assistant: { title: 'My Life Assistant', tag: 'Talk to your app, in your own words.', path: '/assistant', first: 'Say hello', points: [
     ['Ask or tell it', 'Type or speak: "Add a task for Friday", "How much did I spend this week?" and it does it.'],
