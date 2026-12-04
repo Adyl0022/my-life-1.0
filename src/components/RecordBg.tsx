@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing } from 'react-native';
+import { useReduceMotion } from './artMotion';
 import Svg, { Defs, G, Path, Pattern, Rect, Line } from 'react-native-svg';
 
 // My Record background: stacked papers. A very faint tile of little pages (folded corner, two lines of text) in the same quiet style as the Finance and Planner pages,
@@ -32,11 +33,13 @@ const Back = () => (
 // Little stars that fade in and out, each at its own pace, so the page feels alive without moving anything that matters.
 const STARS: [number, number, number, number, number][] = [[88, 9, 5, 3600, 0], [8, 22, 4, 4300, 900], [92, 46, 5, 3900, 1700], [12, 58, 6, 4700, 400], [78, 70, 4, 3500, 2300], [46, 17, 4, 5000, 1300], [30, 90, 5, 4200, 600], [64, 84, 5, 3800, 2000]];
 function Star({ x, y, s, ms, delay }: { x: number; y: number; s: number; ms: number; delay: number }) {
-  const a = useRef(new Animated.Value(0)).current;
+  const a = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
   useEffect(() => {
+    if (calm) return;
     const l = Animated.loop(Animated.sequence([Animated.delay(delay), Animated.timing(a, { toValue: 1, duration: ms / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(a, { toValue: 0, duration: ms / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true })]));
     l.start(); return () => l.stop();
-  }, [a, ms, delay]);
+  }, [a, ms, delay, calm]);
+  if (calm) return null;
   return (
     <Animated.View pointerEvents="none" style={{ position: 'absolute', left: x + '%', top: y + '%', width: s * 2, height: s * 2, opacity: a.interpolate({ inputRange: [0, 1], outputRange: [0.06, 0.7] }), transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1.15] }) }] }}>
       <View style={{ position: 'absolute', left: s - 0.75, top: 0, width: 1.5, height: s * 2, borderRadius: 1, backgroundColor: '#fff' }} />

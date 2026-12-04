@@ -13,18 +13,20 @@ import { Blob } from './Bg';
 import { Collision, Sky } from './AuthScreen';
 import { W } from './Ui';
 import { TOP } from '../lib/layout';
+import { useReduceMotion } from './artMotion';
 
 
 // Slow, quiet motion for the My Record screens.
 function useCycle(dur: number, delay = 0, back = true) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
   useEffect(() => {
+    if (calm) return;
     const a = back
       ? Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true })]))
       : Animated.loop(Animated.sequence([Animated.delay(delay), Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.linear, useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true })]));
     const t = setTimeout(() => a.start(), back ? delay : 0);
     return () => { clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
   return v;
 }
 function Drift({ dx, dy, dur, delay = 0, children }: { dx: number; dy: number; dur: number; delay?: number; children: React.ReactNode }) {
@@ -51,12 +53,13 @@ function Sheen({ delay = 0 }: { delay?: number }) {
 
 // Documents: a thin light line goes down the card like a scanner, then rests.
 function ScanBeam() {
-  const [h, setH] = useState(0);
+  const [h, setH] = useState(0); const calm = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (calm) return;
     const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(9000)]));
     const t = setTimeout(() => a.start(), 6000); return () => { clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
   return (
     <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
       {h > 0 ? <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 26, opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-26, h] }) }] }}>
@@ -81,11 +84,13 @@ function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: 
 }
 // A bright dash that runs along one circuit line of the My Vehicle card.
 function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
   useEffect(() => {
+    if (calm) return;
     const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
     const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
+  if (calm) return null;
   return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
 }
 function Spin({ dur, children, style }: { dur: number; children: React.ReactNode; style?: any }) {
