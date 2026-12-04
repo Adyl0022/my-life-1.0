@@ -13,7 +13,6 @@ import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
 import { BizCardSheet } from './BizCard';
-import { speakUnits, type Unit } from '../lib/readAloud';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
 import { HideInfoSheet } from './HideInfo';
@@ -104,8 +103,6 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
 /** Cuts long words into parts the phone voice can read one after the other. */
-const chunkText = (t: string, max = 3000) => { const out: string[] = []; let cur = ''; (t.match(/[^.!?\n]+[.!?\n]*\s*/g) || [t]).forEach((x) => { if ((cur + x).length > max && cur) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur); return out.flatMap((c) => (c.length > max ? c.match(new RegExp('.{1,' + max + '}', 'g')) || [] : [c])); };
-const VOICE: Record<string, string> = { en: 'en-US', ms: 'ms-MY', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', hi: 'hi-IN', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', id: 'id-ID', th: 'th-TH', ar: 'ar-SA' };
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
@@ -113,7 +110,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
-  const [spk, setSpk] = useState(false); const [spkP, setSpkP] = useState<string[]>([]); const [spkI, setSpkI] = useState(0); const [spkMsg, setSpkMsg] = useState(''); const [rate, setRate] = useState(1); const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
+  const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
   const [fresh, setFresh] = useState<{ id: number; text: string; title: string }[]>([]); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
@@ -133,19 +130,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     setSb(false);
   } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
-  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setSpkMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
-  const stopSpeak = async () => { try { const S = await import('expo-speech'); S.stop(); } catch (e) { /* nothing is playing */ } setSpk(false); };
-  const close = () => { stopSpeak(); setTool(''); };
-  const [spkU, setSpkU] = useState<Unit[]>([]);
-  const startSpeak = async (d: Doc) => {
-    setSpkMsg(''); const text = words(d);
-    try {
-      const S = await import('expo-speech'); const dl = detectLang(text); const units = speakUnits(text, dl);
-      if (!units.length) { setSpkMsg('No words to read in this paper.'); return; }
-      setSpkU(units); setSpkP(units.map((u) => u.t)); setSpkI(0); setSpk(true);
-      units.forEach((u, i) => S.speak(u.t, { language: VOICE[u.lang] || u.lang, rate, onStart: () => setSpkI(i), onDone: () => { if (i === units.length - 1) setSpk(false); else setSpkI(i + 1); }, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for ' + lname(u.lang) + '. Add one in the voice settings of the phone.'); } }));
-    } catch (e) { setSpk(false); setSpkMsg('This device cannot read aloud.'); }
-  };
+  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
+  const close = () => { setTool(''); };
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
     return docs.map((d) => ({ d, inWords: snippetFor(words(d), q), inTitle: (d.title + ' ' + (d.number || '')).toLowerCase().includes(n) })).filter((x) => x.inWords || x.inTitle);
