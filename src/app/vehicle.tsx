@@ -11,7 +11,7 @@ import { Blob } from '../components/Bg';
 import { Inp, DateField, Sheet, SBtn, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { EMPTY_DOCS, statusOf, type DocStore } from '../lib/documents';
-import { EMPTY_COL, worthNow, num, type ColStore } from '../lib/collection';
+import { EMPTY_COL, worthNow, num as numC, type ColStore } from '../lib/collection';
 import { DEBT_EMPTY, remaining, type DebtData } from '../lib/debts';
 import { MaintCard } from '../components/MaintCard';
 import { Ext, ProfileCard, FuelCard, DocsCard, ExportCard, renewStatus } from '../components/RecordExtras';
@@ -252,7 +252,7 @@ export default function Record() {
               <Glass radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>IN YOUR PERSONAL COLLECTION</Text>
                 {linkedItems.map((x) => { const w = worthNow(x); return <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{x.name}</Text><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, fontWeight: '700' }}>{w != null ? 'Worth now ~' + cs() + w.toLocaleString() : x.price ? 'Paid ' + cs() + pn(x.price).toLocaleString() : ''}</Text></View>; })}
-                {linkedItems.map((x) => { const ld = x.loan ? ((dbtS && dbtS.debts) || []).find((d) => d.id === x.loan) : null; const left = ld ? remaining(ld) : 0; if (!ld || !(left > 0)) return null; const wv = worthNow(x) != null ? (worthNow(x) as number) : num(x.price); return <Text key={'l' + x.id} style={{ color: '#ffc46b', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{'Loan left ' + cs() + left.toLocaleString() + (wv > 0 ? ' · Worth minus loan ' + (wv - left < 0 ? '-' : '') + cs() + Math.abs(wv - left).toLocaleString() : '')}</Text>; })}
+                {linkedItems.map((x) => { const ld = x.loan ? ((dbtS && dbtS.debts) || []).find((d) => d.id === x.loan) : null; const left = ld ? remaining(ld) : 0; if (!ld || !(left > 0)) return null; const wv = worthNow(x) != null ? (worthNow(x) as number) : numC(x.price); return <Text key={'l' + x.id} style={{ color: '#ffc46b', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{'Loan left ' + cs() + left.toLocaleString() + (wv > 0 ? ' · Worth minus loan ' + (wv - left < 0 ? '-' : '') + cs() + Math.abs(wv - left).toLocaleString() : '')}</Text>; })}
                 <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 8 }}>Kept in Personal Collection. Tap to open.</Text>
               </Glass>
             </Pressable>
