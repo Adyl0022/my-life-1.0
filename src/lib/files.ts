@@ -312,3 +312,24 @@ export async function wordsOfFile(r: FileRec): Promise<string> {
     const c = await readContent(r); return c ? contentText(c).slice(0, 20000) : '';
   } catch (e) { return ''; }
 }
+
+// ---- Writing text files inside the app ----
+export const MAX_TEXT = 2 * 1048576;
+export const canEdit = (r: { name: string; kind: FKind }) => r.kind !== 'scan' && ['txt', 'md', 'csv'].includes(extOf(r.name));
+/** The name with a text extension: txt, md or csv are kept, anything else gets .txt. */
+export function textName(n: string): string { const c = cleanName(n).replace(/\.+$/, ''); if (!c) return ''; return ['txt', 'md', 'csv'].includes(extOf(c)) ? c : c + '.txt'; }
+export async function readPlain(r: FileRec): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  try { if (r.size > MAX_TEXT) return null; const FS = await import('expo-file-system/legacy'); return await FS.readAsStringAsync(r.uri); } catch (e) { return null; }
+}
+/** Makes a new text file in the library's own folder, or writes over an existing one. Returns its size in bytes. */
+export async function writeText(uri: string, text: string): Promise<number> {
+  const FS = await import('expo-file-system/legacy'); await FS.writeAsStringAsync(uri, text);
+  const i: any = await FS.getInfoAsync(uri); return Number(i && i.size) || text.length;
+}
+export async function newTextFile(name: string, text: string, id: number): Promise<FileRec> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const { d } = await dir(); const nm = textName(name); const uri = d + Date.now() + '-' + Math.floor(Math.random() * 1e4) + '.' + extOf(nm);
+  const size = await writeText(uri, text);
+  return { id, name: nm, kind: kindOf(nm), mime: mimeOf(nm), uri, size, at: Date.now(), src: 'upload' };
+}

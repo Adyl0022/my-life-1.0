@@ -17,7 +17,7 @@ import * as Haptics from '../lib/haptics';
 import {
   EMPTY_FILES, KINDS, kindMeta, extOf, cleanName, cleanFolder, dateText, bytesText, live, trashed, daysLeftIn, usedBy, repoint, syncLibrary, expired,
   arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, openOutside,
-  readContent, wordsOfFile, viewHere, sizeOf, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
+  readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
 } from '../lib/files';
 
 type Props = { menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void };
@@ -79,6 +79,7 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
   const [move, setMove] = useState<number[] | null>(null); const [fd, setFd] = useState<{ id: number; name: string } | null>(null);
   const [dups, setDups] = useState<FileRec[][] | null>(null); const [free, setFree] = useState<{ free: number; total: number } | null>(null);
   const [indexing, setIndexing] = useState(0);
+  const [ed, setEd] = useState<{ id: number; name: string; text: string; first: string; bad: string } | null>(null);
 
   // ---- Keep the library in step with the papers: every picture a paper keeps is listed once, never copied ----
   const docKey = docs.map((d) => [d.photo, ...(d.photos || [])].join('|')).join('#');
@@ -225,6 +226,31 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
     const w = { ...wref.current }; ids.forEach((i) => { delete w[String(i)]; }); wref.current = w; setWords(w); setSel([]); setSelMode(false); setOpen(0);
   }, { title: rs.length === 1 ? 'Delete this file for good?' : 'Delete ' + rs.length + ' files for good?', message: 'It is removed from this phone now. This cannot be undone.', yes: 'Delete for good' });
   const restore = (rs: FileRec[]) => { hap(); upd(rs.map((r) => r.id), (r) => ({ ...r, del: undefined })); setSel([]); setSelMode(false); setOpen(0); };
+
+  // ---- Writing a text file ----
+  const setWord = (id: number, t: string) => { const w = { ...wref.current, [String(id)]: t.slice(0, 20000) }; wref.current = w; setWords(w); };
+  const openEdit = async (r: FileRec) => {
+    setBusy('Opening…'); const t = await readPlain(r); setBusy('');
+    if (t === null) { setMsg(r.size > MAX_TEXT ? 'This file is over 2 MB, so it cannot be edited here.' : Platform.OS === 'web' ? 'Editing files works in the Android app.' : 'This file could not be opened for editing.'); return; }
+    setOpen(0); setEd({ id: r.id, name: r.name, text: t, first: t, bad: '' });
+  };
+  const saveEd = async () => {
+    if (!ed) return; const nm = textName(ed.name);
+    if (!nm) { setEd({ ...ed, bad: 'Not valid. Type a name for the file.' }); return; }
+    if (ed.text.length > MAX_TEXT) { setEd({ ...ed, bad: 'This text is too long. Keep it under 2 MB.' }); return; }
+    setBusy('Saving…');
+    try {
+      if (!ed.id) {
+        const c = ref.current; const rec = await newTextFile(nm, ed.text, c.next); if (folder && sec === 'folders') rec.folder = folder;
+        commit({ ...c, files: [rec, ...c.files], next: c.next + 1 }); setWord(rec.id, ed.text); setMsg('"' + rec.name + '" was saved in Files.');
+      } else {
+        const r = ref.current.files.find((f) => f.id === ed.id); if (!r) throw new Error('gone');
+        const size = await writeText(r.uri, ed.text); upd([r.id], (x) => ({ ...x, size, at: Date.now() })); setWord(r.id, ed.text); setMsg('Saved.');
+      }
+      setBusy(''); setEd(null);
+    } catch (e: any) { setBusy(''); setEd({ ...ed, bad: e && e.message === 'web' ? 'Creating files works in the Android app.' : 'Could not save the file. Please try again.' }); }
+  };
+  const closeEd = () => { if (!ed) return; const changed = ed.text !== ed.first || (!ed.id && !!ed.name.trim()); if (!changed) { setEd(null); return; } confirmDelete('', () => setEd(null), { title: 'Close without saving?', message: 'What you typed will be lost.', yes: 'Discard' }); };
 
   // ---- Folders ----
   const saveFolder = () => {
@@ -423,12 +449,32 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
         </View>
       )}
 
+      {ed ? (
+        <Sheet title={ed.id ? 'Edit file' : 'New text file'} onClose={closeEd}>
+          <View style={BOX}>
+            <Text style={LAB}>FILE NAME</Text>
+            <Inp style={{ marginTop: 8 }} value={ed.name} onChangeText={(x: string) => setEd({ ...ed, name: x, bad: '' })} placeholder="e.g. Shopping list" maxLength={80} />
+            <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Saved as .txt unless you type .md or .csv.</Text>
+            <Text style={{ ...LAB, marginTop: 16 }}>TEXT</Text>
+            <Inp style={{ marginTop: 8, minHeight: 260, textAlignVertical: 'top', paddingTop: 12 }} multiline value={ed.text} onChangeText={(x: string) => setEd({ ...ed, text: x, bad: '' })} placeholder="Start typing…" autoCapitalize="sentences" />
+            <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>{ed.text.length + (ed.text.length === 1 ? ' character' : ' characters')}</Text>
+            {ed.bad ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{ed.bad}</Text> : null}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <Btn flex label="Cancel" onPress={closeEd} />
+            <Btn main flex label="Save" disabled={!!busy} onPress={saveEd} />
+          </View>
+          <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>The file is kept on this phone only. It is not synced or uploaded.</Text>
+        </Sheet>
+      ) : null}
+
       {menu ? (
         <Sheet title="Add to Files" onClose={onMenuClose}>
           <View style={BOX}>
             <Text style={LAB}>CHOOSE HOW</Text>
             <View style={{ gap: 10, marginTop: 10 }}>
               <Btn main label="Add files" onPress={() => { onMenuClose(); addPicked(); }} />
+              <Btn label="New text file" onPress={() => { onMenuClose(); setEd({ id: 0, name: '', text: '', first: '', bad: '' }); }} />
               <Btn label="Scan pages" onPress={() => { onMenuClose(); get('scan'); }} />
               <Btn label="Scan from gallery" onPress={() => { onMenuClose(); fromGallery(); }} />
               <Btn label="New folder" onPress={() => { onMenuClose(); setSec('folders'); setFolder(0); setMsg(''); setFd({ id: 0, name: '' }); }} />
@@ -445,7 +491,7 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
         onMove={() => setMove([cur.id])} onTrash={() => trash([cur])} onForever={() => forever([cur])} onRestore={() => restore([cur])}
         onCopy={async () => { setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); setOpen(0); }}
         onDownload={async () => { const s = await saveToPhone(cur); setMsg(s === 'ok' ? 'Saved in the folder you chose.' : s === 'share' ? '' : s === 'big' ? 'This file is over 40 MB. Use Share instead.' : s === 'fail' ? 'Could not save the file.' : ''); if (s === 'share' && !(await shareFile(cur))) setMsg('Sharing is not available here.'); }}
-        onShare={async () => { if (cur.kind === 'scan') setAsk({ r: cur, name: cur.name }); else if (!(await shareFile(cur))) setMsg('Sharing works in the Android app.'); }}
+        onEdit={() => openEdit(cur)} onShare={async () => { if (cur.kind === 'scan') setAsk({ r: cur, name: cur.name }); else if (!(await shareFile(cur))) setMsg('Sharing works in the Android app.'); }}
         onOutside={async () => { if (!(await openOutside(cur))) setMsg('Opening with another app works in the Android app.'); }}
         onScan={get} onFromGallery={fromGallery} pgMove={pgMove} pgTurn={pgTurn} pgDel={pgDel} msg={msg} /> : null}
 
@@ -569,13 +615,13 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
 function Detail(p: {
   r: FileRec; docs: Doc[]; folders: { id: number; name: string }[]; pg: number; setPg: (n: number) => void; qk: ScanQ; msg: string;
   onClose: () => void; onOpenDoc: (id: number) => void; onRename: (n: string) => void; onFav: () => void; onMove: () => void; onTrash: () => void; onForever: () => void; onRestore: () => void;
-  onCopy: () => void; onDownload: () => void; onShare: () => void; onOutside: () => void; onScan: (how: 'scan' | 'gallery', addTo?: number) => void; onFromGallery: (addTo?: number) => void;
+  onEdit: () => void; onCopy: () => void; onDownload: () => void; onShare: () => void; onOutside: () => void; onScan: (how: 'scan' | 'gallery', addTo?: number) => void; onFromGallery: (addTo?: number) => void;
   pgMove: (r: FileRec, d: number) => void; pgTurn: (r: FileRec) => void; pgDel: (r: FileRec) => void;
 }) {
   const { r } = p; const deleted = !!r.del; const how = viewHere(r);
   const keepExt = r.kind === 'scan' ? '' : extOf(r.name); const baseOf = (n: string) => (keepExt ? n.slice(0, -(keepExt.length + 1)) : n);
   const [nm, setNm] = useState(baseOf(r.name)); const [bad, setBad] = useState(''); const [content, setContent] = useState<Content | null>(null); const [readMsg, setReadMsg] = useState(''); const [reading, setReading] = useState(false); const [bigPic, setBigPic] = useState('');
-  useEffect(() => { setNm(baseOf(r.name)); setContent(null); setReadMsg(''); }, [r.id]);
+  useEffect(() => { setNm(baseOf(r.name)); setContent(null); setReadMsg(''); }, [r.id, r.at]);
   const used = usedBy(r, p.docs); const pages = r.pages && r.pages.length ? r.pages : [r.uri]; const folder = p.folders.find((f) => f.id === r.folder);
   const save = () => { const n = cleanName(nm); if (!n) { setBad('Not valid. Type a name for the file.'); return; } setBad(''); p.onRename(n + (keepExt ? '.' + keepExt : '')); };
   const readHere = async () => { setReading(true); setReadMsg(''); const c = await readContent(r); setReading(false); if (c) setContent(c); else setReadMsg(Platform.OS === 'web' ? 'Reading files here works in the Android app.' : 'This file could not be read here. Use "Open with another app".'); };
@@ -600,6 +646,7 @@ function Detail(p: {
           <Btn main={!how || how === 'image'} flex label="Open with another app" onPress={p.onOutside} />
         </View>
       ) : null}
+      {!deleted && canEdit(r) ? <View style={{ marginTop: 10 }}><Btn label="Edit this file" onPress={p.onEdit} /></View> : null}
       {readMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{readMsg}</Text> : null}
       {content ? (
         <View style={BOX}>
