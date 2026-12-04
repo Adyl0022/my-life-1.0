@@ -21,6 +21,7 @@ import { useName, useStored } from '../../lib/store';
 import { HData, HEMPTY, getDay, cupsGoal } from '../../lib/habit';
 import { THEMES, LINES, periodOf } from '../../lib/theme';
 import { TOP } from '../../lib/layout';
+import { useReduceMotion } from '../../components/artMotion';
 
 const HALO: Record<string, string> = { Planner: '124,156,255', Islamic: '52,211,153', Finance: '255,196,107', Record: '255,143,171', Habit: '183,148,255', Family: '94,231,223', Documents: '86,176,255' };
 const Halo = ({ k }: { k: string }) => (
@@ -39,6 +40,14 @@ function Drift({ dur, delay = 0, children }: { dur: number; delay?: number; chil
     a.start(); return () => a.stop();
   }, [v, dur, delay]);
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, 16] }) }, { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -22] }) }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '24deg'] }) }] }}>{children}</Animated.View>;
+}
+
+// The greeting comes in one piece at a time: each part fades up slowly, one after the other, so the page never appears all at once.
+function Rise({ delay = 0, dy = 16, scale = 1, children, style }: { delay?: number; dy?: number; scale?: number; children: React.ReactNode; style?: any }) {
+  const calm = useReduceMotion();
+  const v = React.useRef(new Animated.Value(calm ? 1 : 0)).current;
+  React.useEffect(() => { if (calm) return; const a = Animated.timing(v, { toValue: 1, duration: 950, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, []);
+  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [dy, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [scale, 1] }) }] }]}>{children}</Animated.View>;
 }
 
 export default function Home() {
@@ -109,17 +118,17 @@ export default function Home() {
         <Halo k={c.k} />
         <Glass style={{ flex: 1 }}>
           <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-          <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 10, bottom: 10, width: '44%', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 10, bottom: 10, width: '42%', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' }}>
             <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{ARTS[c.k]()}</LinearGradient>
           </View>
-          <View style={{ flex: 1, width: '54%', paddingLeft: 18, paddingVertical: 14, justifyContent: 'space-between' }}>
+          <View style={{ flex: 1, width: '57%', paddingLeft: 16, paddingVertical: 10, justifyContent: 'space-between' }}>
             <View>
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k={c.k} /></View>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2, marginTop: 8 }}>{title}</Text>
+              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k={c.k} /></View>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2, marginTop: 5 }}>{title}</Text>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'nowrap', gap: 4, marginTop: 4 }}>
               {sub.split(' · ').map((x) => (
-                <View key={x} style={{ paddingVertical: 4, paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x}</Text></View>))}
+                <View key={x} style={{ flexShrink: 1, paddingVertical: 3, paddingHorizontal: 7, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 10.5, fontWeight: '700' }}>{x}</Text></View>))}
             </View>
           </View>
         </Glass>
@@ -146,11 +155,11 @@ export default function Home() {
         <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: HEAD - UP, paddingBottom: 104 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,.88)' }}>Good {period} · {DAYS[now.getDay()]}, {now.getDate()} {MON[now.getMonth()]} {now.getFullYear()}</Text>
-              <Text style={{ marginTop: 5, fontSize: 21, fontWeight: '800', color: '#fff', letterSpacing: -0.3 }}>{name ? 'Hi ' + name + ',' : 'Hi,'}</Text>
-              <Text style={{ marginTop: 2, fontSize: 13, color: 'rgba(255,255,255,.88)' }}>{LINES[(now.getDate() - 1) % 31]}</Text>
+              <Rise delay={80}><Text style={{ fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,.88)' }}>Good {period} · {DAYS[now.getDay()]}, {now.getDate()} {MON[now.getMonth()]} {now.getFullYear()}</Text></Rise>
+              <Rise delay={260} dy={20}><Text style={{ marginTop: 5, fontSize: 21, fontWeight: '800', color: '#fff', letterSpacing: -0.3 }}>{name ? 'Hi ' + name + ',' : 'Hi,'}</Text></Rise>
+              <Rise delay={460}><Text style={{ marginTop: 2, fontSize: 13, color: 'rgba(255,255,255,.88)' }}>{LINES[(now.getDate() - 1) % 31]}</Text></Rise>
             </View>
-            <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
+            <Rise delay={340} dy={0} scale={0.85} style={{ flexDirection: 'row', gap: 16, alignItems: 'center' }}>
               <Pressable onPress={() => router.push('/assistant')} accessibilityLabel="Ask My Life assistant"><Orb size={42} /></Pressable>
               <Pressable onPress={() => setSm(true)} accessibilityLabel="Search or quick reminder">
               <Glass radius={14} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
@@ -158,15 +167,15 @@ export default function Home() {
               </Glass>
               <View pointerEvents="none" style={{ position: 'absolute', right: -5, top: -5, width: 20, height: 20, borderRadius: 10, backgroundColor: '#ffc46b', borderWidth: 1.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><Bell c="#5a3300" z={11} /></View>
               </Pressable>
-            </View>
+            </Rise>
           </View>
-          <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Rise delay={620} dy={10} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 1, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: '#d9fff9' }}>YOUR LIFE, ALL IN ONE PLACE</Text>
             <LinearGradient colors={['rgba(143,233,226,.6)', 'rgba(143,233,226,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, height: 1, minWidth: 6 }} />
             <Pressable onPress={() => setForce(force === 3 ? -1 : force < 0 ? 0 : force + 1)} accessibilityLabel="Preview time of day" style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', flexShrink: 0, backgroundColor: 'rgba(255,255,255,.14)', paddingVertical: 4, paddingHorizontal: 9, borderRadius: 999 }}>
               <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700', letterSpacing: 0.3 }}>{period}{force >= 0 ? '' : ' · auto'}</Text>
             </Pressable>
-          </View>
+          </Rise>
           <View style={{ flex: 1, gap: 10, marginTop: 10 + UP, justifyContent: 'center' }}>
             {(() => {
               const gridCard = (c: typeof CARDS[number]) => (
@@ -199,7 +208,7 @@ export default function Home() {
                 return c && hid.on(c.k.toLowerCase() as any) ? (isLast ? wideCard(c) : gridCard(c)) : null;
               }).filter(Boolean) as React.ReactElement[];
               const R: React.ReactElement[][] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2));
-              return R.map((row, ri) => <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</View>);
+              return R.map((row, ri) => <Rise key={ri} delay={760 + ri * 170} dy={26} scale={0.97} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</Rise>);
             })()}
           </View>
           <DashCard mins={mins} opens={usage.today.opens} series={usage.series} />
