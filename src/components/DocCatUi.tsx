@@ -11,6 +11,7 @@ import { Inp, DateField, W } from './Ui';
 import { Lab, chip } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { Toggle } from './Toggle';
+import { reliefOptions } from '../lib/taxRelief';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { ymd } from '../lib/documents';
@@ -81,7 +82,7 @@ export function CatFields({ cat, kind, fx, setFx, tried, preview, logos, setLogo
         {lab(f.l)}
         {f.t === 'd' ? <OptDate value={v} onChange={(x) => set(f.k, x)} />
           : f.t === 's' ? <Chips o={f.o || []} v={v} onPick={(x) => set(f.k, x)} />
-          : f.t === 'c' ? (<><Chips o={f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
+          : f.t === 'c' ? (<><Chips o={f.k === 'relief' ? reliefOptions() : f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
           : f.t === 'l' ? <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} multiline maxLength={400} style={{ minHeight: 72, textAlignVertical: 'top' }} />
           : <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} maxLength={f.t === 't' ? 80 : 14} keyboardType={f.t === 'm' || f.t === 'n' ? 'decimal-pad' : undefined} />}
         {p ? err(p) : null}
