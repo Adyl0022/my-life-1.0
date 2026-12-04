@@ -8,7 +8,7 @@ import { SearchField } from './Shine';
 import { Inp, W } from './Ui';
 import { EqPills } from './TabSlide';
 import { exportPdf } from './DocShare';
-import { Btn, Sheet, Thumb, BOX, LAB, dim, ScanIcon } from './FilesUi';
+import { Btn, Sheet, Thumb, BOX, LAB, dim, ScanIcon, FileGlyph } from './FilesUi';
 import { useStored } from '../lib/store';
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { scanPages, pickPages, keepScan, dropScanFiles, picSize, SCAN_Q, type ScanQ } from '../lib/photo';
@@ -24,12 +24,13 @@ type Props = { docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, str
 const GRAD: [string, string] = ['#7c9cff', '#b794ff'];
 const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-function CatTile({ w, c, n, t, onPress }: { w: number; c: string; n: number; t: string; onPress: () => void }) {
+function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: number; t: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '30.6%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ height: 84, borderRadius: 18, padding: 10, justifyContent: 'space-between', backgroundColor: c + '26', borderWidth: 1, borderColor: c + '88' }}>
-        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{n}</Text>
-        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{t}</Text>
+      <View style={{ paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', opacity: n ? 1 : 0.72 }}>
+        <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1, borderColor: c + '99' }}><FileGlyph kind={kind} s={24} /></View>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
+        <Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 1 }}>{n + (n === 1 ? ' file' : ' files')}</Text>
       </View>
     </Pressable>
   );
@@ -38,11 +39,13 @@ function Badge({ r, w, h }: { r: FileRec; w: number; h: number }) {
   if (r.kind === 'image' || r.kind === 'scan') return <Thumb uri={(r.pages && r.pages[0]) || r.uri} w={w} h={h} n={r.pages && r.pages.length > 1 ? r.pages.length : undefined} />;
   const m = kindMeta(r.kind); const e = (extOf(r.name) || m.n).toUpperCase().slice(0, 4);
   return (
-    <View style={{ width: w, height: h, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: m.c + '30', borderWidth: 1, borderColor: m.c + '99' }}>
-      <Text style={{ color: '#fff', fontSize: Math.max(11, Math.min(17, w / 3.6)), fontWeight: '800', letterSpacing: 0.5 }}>{e}</Text>
+    <View style={{ width: w, height: h, borderRadius: 10, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: m.c + '30', borderWidth: 1, borderColor: m.c + '99' }}>
+      <FileGlyph kind={r.kind} s={Math.min(34, Math.round(w * 0.5))} />
+      {h >= 56 ? <Text style={{ color: '#fff', fontSize: Math.max(9.5, Math.min(12, w / 6)), fontWeight: '800', letterSpacing: 0.5 }}>{e}</Text> : null}
     </View>
   );
 }
+const ago = (t: number) => { const d = Math.floor((Date.now() - t) / 86400000); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? d + ' days ago' : dateText(t); };
 const Star = ({ on }: { on?: boolean }) => <Text style={{ color: on ? '#ffd24a' : 'rgba(255,255,255,.4)', fontSize: 17 }}>{on ? '★' : '☆'}</Text>;
 const Chip = ({ t, on, onPress }: { t: string; on?: boolean; onPress: () => void }) => (
   <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? '#b794ff' : 'rgba(255,255,255,.25)', backgroundColor: on ? 'rgba(183,148,255,.28)' : 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{t}</Text></View></Pressable>
@@ -304,22 +307,33 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
 
           {lib.length ? (
             <View>
-              <Text style={{ ...LAB, marginTop: 20 }}>RECENT</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>RECENT</Text><Pressable onPress={() => { setBy('date'); setAsc(false); go('all'); }} accessibilityLabel="See all recent files"><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>See all</Text></Pressable></View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>
-                {lib.slice().sort((x, y) => y.at - x.at).slice(0, 10).map((r) => (
-                  <Pressable key={r.id} onPress={() => tap(r)} accessibilityLabel={'Open ' + r.name} style={{ width: 86 }}>
-                    <Badge r={r} w={86} h={104} />
-                    <Text numberOfLines={2} style={{ color: W, fontSize: 11, fontWeight: '700', marginTop: 5 }}>{r.name}</Text>
-                  </Pressable>
-                ))}
+                {lib.slice().sort((x, y) => y.at - x.at).slice(0, 10).map((r) => {
+                  const m = kindMeta(r.kind); const pic = r.kind === 'image' || r.kind === 'scan';
+                  return (
+                    <Pressable key={r.id} onPress={() => tap(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: 142, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                      <View style={{ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+                        <View style={{ height: 104, alignItems: 'center', justifyContent: 'center', backgroundColor: pic ? '#fff' : m.c + '30' }}>
+                          {pic ? <SafeImage source={{ uri: (r.pages && r.pages[0]) || r.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <FileGlyph kind={r.kind} s={42} />}
+                          <View style={{ position: 'absolute', left: 8, top: 8, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(0,0,0,.55)' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{(pic && r.kind === 'scan' ? 'SCAN' : (extOf(r.name) || m.n).toUpperCase().slice(0, 4))}</Text></View>
+                          {r.fav ? <Text style={{ position: 'absolute', right: 8, top: 6, color: '#ffd24a', fontSize: 15 }}>★</Text> : null}
+                        </View>
+                        <View style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
+                          <Text numberOfLines={1} style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{r.name}</Text>
+                          <Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 1 }}>{bytesText(r.size) + ' · ' + ago(r.at)}</Text>
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </ScrollView>
             </View>
           ) : null}
 
-          <Text style={{ ...LAB, marginTop: 20 }}>CATEGORIES</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>CATEGORIES</Text><Pressable onPress={() => go('all')} accessibilityLabel="All files"><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{'All files · ' + lib.length}</Text></Pressable></View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-            <CatTile w={gw} c="#b794ff" n={lib.length} t="All files" onPress={() => go('all')} />
-            {KINDS.filter((k) => lib.some((r) => r.kind === k.k)).map((k) => <CatTile key={k.k} w={gw} c={k.c} n={lib.filter((r) => r.kind === k.k).length} t={k.plural} onPress={() => go('k:' + k.k)} />)}
+            {KINDS.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={lib.filter((r) => r.kind === k.k).length} t={k.plural} onPress={() => go('k:' + k.k)} />)}
           </View>
 
           <Text style={{ ...LAB, marginTop: 20 }}>COLLECTIONS</Text>
