@@ -42,8 +42,8 @@ function Sheen({ delay = 0 }: { delay?: number }) {
   const v = useCycle(5200, delay, false);
   return (
     <View pointerEvents="none" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
-      {w > 0 ? <Animated.View style={{ position: 'absolute', top: -20, bottom: -20, width: 96, transform: [{ translateX: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-140, w + 70, w + 70] }) }, { skewX: '-18deg' }] }}>
-        <LinearGradient colors={['rgba(255,244,222,0)', 'rgba(255,244,222,.2)', 'rgba(255,248,232,.46)', 'rgba(255,244,222,.2)', 'rgba(255,244,222,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+      {w > 0 ? <Animated.View style={{ position: 'absolute', top: -20, bottom: -20, width: 70, transform: [{ translateX: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-120, w + 60, w + 60] }) }, { skewX: '-18deg' }] }}>
+        <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.14)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
       </Animated.View> : null}
     </View>
   );
