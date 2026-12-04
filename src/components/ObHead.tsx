@@ -29,7 +29,7 @@ export function ObHead({ step, label, lead, accent, tail, sub }: { step: 1 | 2; 
         <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{label.toUpperCase()}</Text>
       </Animated.View>
       <Animated.View style={rise(a[1])}>
-        <Text style={{ color: W, fontSize: 29, lineHeight: 37, ...(soft ? { fontFamily: SOFT_BOLD } : { fontWeight: '800' as const }), letterSpacing: -0.3, marginTop: 14 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: W, fontSize: 29, lineHeight: 37, ...(soft ? { fontFamily: SOFT_BOLD } : { fontWeight: '800' as const }), letterSpacing: -0.3, marginTop: 14 }}>
           {lead}<Text style={{ color: '#9fb6ff' }}>{accent}</Text>{tail || ''}
         </Text>
       </Animated.View>
