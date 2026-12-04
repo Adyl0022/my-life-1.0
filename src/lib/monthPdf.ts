@@ -20,7 +20,7 @@ const CSS = '.cover{height:250mm;display:flex;flex-direction:column;justify-cont
   + '.aw{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.aw div{flex:1 1 44%;border:1px solid #f1dfb0;background:#fff8e6;border-radius:12px;padding:14px 16px;page-break-inside:avoid}.aw .e{display:block;font-size:20px;line-height:1.2;margin-bottom:8px}.aw b{display:block;font-size:13px;line-height:1.35;margin-bottom:4px;color:#1b2140}.aw span.d{display:block;font-size:11.5px;line-height:1.5;color:#667}'
   + '.li{display:flex;gap:9px;margin:7px 0;font-size:12.5px;line-height:1.55;page-break-inside:avoid}.li .k{flex:none;width:20px;height:20px;line-height:20px;text-align:center;border-radius:6px;font-weight:700;font-size:11px}'
   + '.tb{width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0 10px;page-break-inside:avoid}.tb th{background:#26337a;color:#fff;text-align:left;padding:7px 9px;font-weight:600;font-size:11px}.tb td{padding:7px 9px;border-bottom:1px solid #e3e6f5;vertical-align:top}.tb tr:nth-child(even) td{background:#f6f7fd}.tb .r{text-align:right}.cap{font-size:11px;color:#26337a;margin:14px 0 4px;font-weight:700;page-break-after:avoid}.cap i{font-style:normal;color:#4b3bb8}.sig{display:flex;gap:24px;margin-top:26px}.sig div{flex:1;border-top:1px solid #1b2140;padding-top:6px;font-size:11px;color:#667}.rate{display:inline-block;padding:3px 12px;border-radius:999px;color:#fff;font-weight:700;font-size:11.5px}'
-  + '.kt{page-break-inside:avoid;break-inside:avoid}.note{border-left:3px solid #4b3bb8;background:#f3f5fd;padding:10px 14px;font-size:12px;line-height:1.6;color:#232a4d;margin:12px 0;page-break-inside:avoid}';
+  + '.pb{page-break-before:always;break-before:page}.kt{page-break-inside:avoid;break-inside:avoid}.note{border-left:3px solid #4b3bb8;background:#f3f5fd;padding:10px 14px;font-size:12px;line-height:1.6;color:#232a4d;margin:12px 0;page-break-inside:avoid}';
 const G = '#1a9d6f', R = '#d6456b', A = '#d98a1f', P = '#7a50e6', T = '#2fa8c9';
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ul = (a: string[]) => '<ul class="k">' + a.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
@@ -210,7 +210,8 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   body += '<div class="kt"><h1 class="sec"><i>' + num('Conclusion') + '</i>Conclusion</h1>' + concl.map(tx).join('') + '<div class="note">' + esc(s.logged < s.upto * 0.5 ? 'Because entries were made on fewer than half of the days, the results above are a partial picture. More regular entries will make the next report more accurate.' : 'Entries were made on most days, so this report is a fair picture of the period.') + '</div></div>';
 
   // ----- 6 Recommendations -----
-  body += '<div class="kt"><h1 class="sec"><i>' + num('Recommendations') + '</i>Recommendations</h1><h2 class="sub">Advice</h2>' + items(s.advice, P, '•') + '</div><div class="kt"><h2 class="sub">' + (s.partial ? 'Goals for the rest of the month' : 'Goals for next month') + '</h2>' + tx('These goals are written so the next report can check them against what happens.') + items(s.focus, T, '○') + '</div>';
+  // Recommendations always start on a fresh page, with the advice and the goals together, so they are never cut in half.
+  body += '<div class="kt pb"><h1 class="sec" style="margin-top:0"><i>' + num('Recommendations') + '</i>Recommendations</h1><h2 class="sub">Advice</h2>' + items(s.advice, P, '•') + '<h2 class="sub">' + (s.partial ? 'Goals for the rest of the month' : 'Goals for next month') + '</h2>' + tx('These goals are written so the next report can check them against what happens.') + items(s.focus, T, '○') + '</div>';
 
   // ----- Declaration -----
   body += '<div class="kt"><h1 class="sec"><i>' + num('Declaration') + '</i>Declaration</h1>'
@@ -219,7 +220,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
     + '<div class="m" style="margin-top:10px">Reference ' + esc(ref) + ' · Prepared ' + esc(made) + '</div></div>';
 
   // ----- Appendix -----
-  body += '<div class="kt"><h1 class="sec">Appendix A: how this report is worked out</h1>'
+  body += '<div class="kt pb"><h1 class="sec" style="margin-top:0">Appendix A: how this report is worked out</h1>'
     + ul(['Everything here is calculated on your phone from the entries you made. No AI is used and nothing is sent to any server.', 'The overall life score is the average of the scores for each area that has entries: habits (average of water, sleep and steps against your goals), money (savings rate and bills paid) the planner (tasks and events finished) and documents (the share of your dated papers that had not expired by the end of the month). Subscriptions, notes, your collection and open loans are shown for information and are not scored.', 'Percentages compared with the previous month are shown only when the previous month had entries.', 'Patterns are links between things you entered. They show that two things tended to happen together, not that one caused the other.', 'Areas you turned off in My Life 1.0 are left out.'])
     + '<div class="note">This is a personal record. It is not medical, financial or professional advice.</div></div>'
     + '<div class="kt"><h1 class="sec">Appendix B: glossary of terms</h1>' + tbl('Terms used in this report', ['Term', 'Meaning'], [
