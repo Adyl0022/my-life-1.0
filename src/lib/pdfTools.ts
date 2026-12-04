@@ -91,7 +91,9 @@ export async function stampB64(b64: string, img: { b64: string; png: boolean }, 
 export type Meta = { title: string; author: string; subject: string; keywords: string };
 export async function readMetaB64(b64: string): Promise<Meta> { const PDFDocument = await lib(); const d = await PDFDocument.load(b64, { updateMetadata: false }); return { title: d.getTitle() || '', author: d.getAuthor() || '', subject: d.getSubject() || '', keywords: d.getKeywords() || '' }; }
 /** Everything worth knowing about a PDF, read on the phone: pages, size, dates, the app that made it, form boxes. */
-export type PdfInfo = { pages: number; sizeName: string; sizeMm: string; orient: string; version: string; created: string; changed: string; creator: string; producer: string; formBoxes: number };
+export type PdfInfo = { pages: number; sizeName: string; sizeMm: string; orient: string; version: string; created: string; changed: string; creator: string; producer: string; formBoxes: number;
+  kind: 'text' | 'scan' | 'mixed' | 'empty'; images: number; imgBytes: number; fonts: { name: string; embedded: boolean }[]; links: number; attachments: number; bookmarks: boolean; signed: boolean; lang: string; tagged: boolean;
+  perPage: { size: string; orient: string; turned: number; imgBytes: number }[] };
 const B64CH = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const headOf = (b64: string) => { let o = ''; const c = b64.slice(0, 16); for (let i = 0; i + 3 < c.length; i += 4) { const n = (B64CH.indexOf(c[i]) << 18) | (B64CH.indexOf(c[i + 1]) << 12) | (Math.max(0, B64CH.indexOf(c[i + 2])) << 6) | Math.max(0, B64CH.indexOf(c[i + 3])); o += String.fromCharCode((n >> 16) & 255, (n >> 8) & 255, n & 255); } return o; };
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -107,7 +109,40 @@ export async function readInfoB64(b64: string): Promise<PdfInfo> {
   const ori = Array.from(new Set(pg.map((q: any) => (q.width > q.height + 1 ? 'Landscape' : 'Portrait'))));
   let boxes = 0; try { boxes = d.getForm().getFields().length; } catch (e) { boxes = 0; }
   const m = /%PDF-(\d\.\d)/.exec(headOf(b64));
-  return { pages: n, sizeName: uniq.length === 1 ? uniq[0] : 'Mixed (' + uniq.join(', ') + ')', sizeMm: uniq.length === 1 ? mm(first.width) + ' × ' + mm(first.height) + ' mm' : 'Pages differ', orient: ori.length === 1 ? ori[0] : 'Mixed', version: m ? m[1] : '', created: dText(d.getCreationDate()), changed: dText(d.getModificationDate()), creator: d.getCreator() || '', producer: d.getProducer() || '', formBoxes: boxes };
+  const X = await pl(); const { PDFName, PDFDict, PDFArray, PDFStream, PDFRef, PDFString, PDFHexString, PDFNumber, PDFBool } = X as any;
+  const ctx = d.context; const look = (o: any) => (o instanceof PDFRef ? ctx.lookup(o) : o);
+  const nameStr = (o: any) => { try { return o && o.decodeText ? o.decodeText() : o && o.asString ? o.asString() : ''; } catch (e) { return ''; } };
+  let images = 0, imgBytes = 0; const fonts = new Map<string, boolean>(); const imgSize = new Map<any, number>(); const masks = new Set<any>();
+  try {
+    ctx.enumerateIndirectObjects().forEach(([ref, obj]: any) => {
+      const dict = obj instanceof PDFStream ? obj.dict : obj instanceof PDFDict ? obj : null; if (!dict) return;
+      const sub = dict.get(PDFName.of('Subtype')); const typ = dict.get(PDFName.of('Type'));
+      if (obj instanceof PDFStream && sub === PDFName.of('Image')) { images++; let len = 0; try { len = (obj as any).getContentsSize ? (obj as any).getContentsSize() : (obj as any).contents.length; } catch (e) { len = 0; } imgBytes += len; imgSize.set(ref, len); const sm = dict.get(PDFName.of('SMask')); if (sm instanceof PDFRef) masks.add(sm); }
+      if (typ === PDFName.of('Font') && sub !== PDFName.of('Type3') && dict.get(PDFName.of('BaseFont'))) {
+        const bf = String(dict.get(PDFName.of('BaseFont')).toString()).replace(/^\//, '').replace(/^[A-Z]{6}\+/, '');
+        const fd = look(dict.get(PDFName.of('FontDescriptor'))); let emb = false;
+        if (fd instanceof PDFDict) emb = !!(fd.get(PDFName.of('FontFile')) || fd.get(PDFName.of('FontFile2')) || fd.get(PDFName.of('FontFile3')));
+        const kids = look(dict.get(PDFName.of('DescendantFonts'))); if (kids instanceof PDFArray && kids.size()) { const k0 = look(kids.get(0)); if (k0 instanceof PDFDict) { const fd2 = look(k0.get(PDFName.of('FontDescriptor'))); if (fd2 instanceof PDFDict) emb = emb || !!(fd2.get(PDFName.of('FontFile')) || fd2.get(PDFName.of('FontFile2')) || fd2.get(PDFName.of('FontFile3'))); } }
+        fonts.set(bf, (fonts.get(bf) || false) || emb);
+      }
+    });
+  } catch (e) { /* a strange file: show what was found */ }
+  masks.forEach((m: any) => { if (imgSize.has(m)) images--; });
+  let links = 0; const perPage: PdfInfo['perPage'] = [];
+  d.getPages().forEach((page: any, i: number) => {
+    let ib = 0;
+    try { const res = look(page.node.get(PDFName.of('Resources'))); const xo = res instanceof PDFDict ? look(res.get(PDFName.of('XObject'))) : null; if (xo instanceof PDFDict) xo.entries().forEach(([, v]: any) => { ib += imgSize.get(v) || 0; }); } catch (e) { ib = 0; }
+    try { const an = look(page.node.get(PDFName.of('Annots'))); if (an instanceof PDFArray) for (let k = 0; k < an.size(); k++) { const a = look(an.get(k)); if (a instanceof PDFDict && a.get(PDFName.of('Subtype')) === PDFName.of('Link')) links++; } } catch (e) { /* skip */ }
+    const q = pg[i]; perPage.push({ size: nameOf(q.width, q.height), orient: q.width > q.height + 1 ? 'Landscape' : 'Portrait', turned: ((page.getRotation().angle % 360) + 360) % 360, imgBytes: ib });
+  });
+  const cat = d.catalog; let attachments = 0, bookmarks = false, lang = '', tagged = false, signed = false;
+  try { const nm = look(cat.get(PDFName.of('Names'))); if (nm instanceof PDFDict) { const ef = look(nm.get(PDFName.of('EmbeddedFiles'))); if (ef instanceof PDFDict) { const nms = look(ef.get(PDFName.of('Names'))); attachments = nms instanceof PDFArray ? Math.floor(nms.size() / 2) : 0; } } } catch (e) { attachments = 0; }
+  try { bookmarks = !!cat.get(PDFName.of('Outlines')); } catch (e) { bookmarks = false; }
+  try { const l = look(cat.get(PDFName.of('Lang'))); lang = nameStr(l); } catch (e) { lang = ''; }
+  try { const mi = look(cat.get(PDFName.of('MarkInfo'))); tagged = mi instanceof PDFDict && look(mi.get(PDFName.of('Marked'))) === PDFBool.True; } catch (e) { tagged = false; }
+  try { signed = d.getForm().getFields().some((f: any) => f.constructor && f.constructor.name === 'PDFSignature'); } catch (e) { signed = false; }
+  const kind: PdfInfo['kind'] = fonts.size === 0 && images === 0 ? 'empty' : fonts.size === 0 ? 'scan' : images >= n && fonts.size <= 2 && imgBytes > 0 && images >= n * 0.9 && ((): boolean => perPage.every((q) => q.imgBytes > 0))() ? 'mixed' : 'text';
+  return { kind, images, imgBytes, fonts: Array.from(fonts.entries()).map(([name, embedded]) => ({ name, embedded })).sort((a, b) => a.name.localeCompare(b.name)), links, attachments, bookmarks, signed, lang, tagged, perPage, pages: n, sizeName: uniq.length === 1 ? uniq[0] : 'Mixed (' + uniq.join(', ') + ')', sizeMm: uniq.length === 1 ? mm(first.width) + ' × ' + mm(first.height) + ' mm' : 'Pages differ', orient: ori.length === 1 ? ori[0] : 'Mixed', version: m ? m[1] : '', created: dText(d.getCreationDate()), changed: dText(d.getModificationDate()), creator: d.getCreator() || '', producer: d.getProducer() || '', formBoxes: boxes };
 }
 export async function writeMetaB64(b64: string, m: Meta): Promise<{ b64: string; pages: number }> {
   const PDFDocument = await lib(); const d = await PDFDocument.load(b64); d.setTitle(m.title); d.setAuthor(m.author); d.setSubject(m.subject); d.setKeywords(m.keywords ? m.keywords.split(',').map((x) => x.trim()).filter(Boolean) : []);
@@ -318,4 +353,15 @@ export async function convertOnline(b64: string, to: ConvertTo, lang = 'en-US'):
   try { const r = await supabase.functions.invoke('pdf-convert', { body: { pdf: b64, to, lang } }); if (r.error) throw new Error('offline'); data = r.data; } catch (e) { throw new Error('offline'); }
   if (!data || !data.ok || !data.b64) { const w = String((data && data.why) || ''); throw new Error(w === 'user_limit' || w === 'global_limit' || w === 'big' || w === 'notpdf' ? w : 'busy'); }
   return saveFile(String(data.b64), OUT[to].ext, String(data.mime || ''), OUT[to].label);
+}
+
+/** A fingerprint of the file (SHA-256). Two files with the same fingerprint are exactly the same file. */
+export async function fingerprintB64(b64: string): Promise<string> {
+  const Crypto = await import('expo-crypto');
+  const ch = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; const clean = b64.replace(/[^A-Za-z0-9+/]/g, '');
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0; const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let o = 0; for (let i = 0; i < clean.length; i += 4) { const a = ch.indexOf(clean[i]), b = ch.indexOf(clean[i + 1]), c = i + 2 < clean.length ? ch.indexOf(clean[i + 2]) : 0, d = i + 3 < clean.length ? ch.indexOf(clean[i + 3]) : 0; const n = (a << 18) | (b << 12) | (c << 6) | d; out[o++] = (n >> 16) & 255; if (i + 2 < clean.length) out[o++] = (n >> 8) & 255; if (i + 3 < clean.length) out[o++] = n & 255; }
+  void pad;
+  const h = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, out.subarray(0, o));
+  return Array.from(new Uint8Array(h)).map((x) => x.toString(16).padStart(2, '0')).join('');
 }
