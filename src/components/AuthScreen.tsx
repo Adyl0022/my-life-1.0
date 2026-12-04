@@ -342,8 +342,6 @@ export function AuthScreen() {
       <Wallpaper />
       <Sky shooting={false} />
       <Planet />
-      <Collision left="70%" top="9%" ang={24} dur={15000} gap={2500} delay={1200} id="c1" on={!kb} />
-      <Collision left="26%" top="84%" ang={-18} dur={17000} gap={3500} delay={7000} id="c2" on={!kb} />
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-start', paddingBottom: 16 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Animated.View style={{ height: topA }} />
         {kb ? null : (

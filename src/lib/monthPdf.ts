@@ -107,7 +107,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   if (ind.length) findings.push('Summary of indicators'); if (moved) findings.push('How the month moved'); if (health) findings.push('Body and habits'); if (money) findings.push('Money'); if (pos) findings.push('Accounts and debts'); if (others.length) findings.push(list(others.map((x) => x.title))); if (hl) findings.push('Highlights and patterns');
   find.push({ t: 'Introduction', subs: [] }, { t: 'Scope and methodology', subs: [] }, { t: 'Executive summary', subs: [] }, { t: 'Findings', subs: findings });
   if (gc) find.push({ t: 'Review of last month\'s goals', subs: [] });
-  find.push({ t: 'Conclusion', subs: [] }, { t: 'Recommendations', subs: [] }, { t: 'Declaration', subs: [] });
+  find.push({ t: 'Conclusion', subs: [] }, { t: 'Recommendations', subs: [] }, { t: 'About this report', subs: [] });
   const num = (t: string) => find.findIndex((x) => x.t === t) + 1;
 
   // ----- Cover and contents -----
@@ -214,10 +214,9 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   body += '<div class="kt pb"><h1 class="sec" style="margin-top:0"><i>' + num('Recommendations') + '</i>Recommendations</h1><h2 class="sub">Advice</h2>' + items(s.advice, P, '•') + '<h2 class="sub">' + (s.partial ? 'Goals for the rest of the month' : 'Goals for next month') + '</h2>' + tx('These goals are written so the next report can check them against what happens.') + items(s.focus, T, '○') + '</div>';
 
   // ----- Declaration -----
-  body += '<div class="kt"><h1 class="sec"><i>' + num('Declaration') + '</i>Declaration</h1>'
+  body += '<div class="kt"><h1 class="sec"><i>' + num('About this report') + '</i>About this report</h1>'
     + tx('This report was prepared automatically by My Life 1.0 on the phone of the account holder named on the cover page, using only the entries that person made. It has not been audited or verified by any other party.')
-    + '<div class="sig"><div>Account holder<br/>' + esc(name || '') + '</div><div>Signature</div><div>Date</div></div>'
-    + '<div class="m" style="margin-top:10px">Reference ' + esc(ref) + ' · Prepared ' + esc(made) + '</div></div>';
+    + '<div class="m" style="margin-top:10px">Prepared for ' + esc(name || 'the account holder') + '. Reference ' + esc(ref) + ' · Prepared ' + esc(made) + '</div></div>';
 
   // ----- Appendix -----
   body += '<div class="kt pb"><h1 class="sec" style="margin-top:0">Appendix A: how this report is worked out</h1>'

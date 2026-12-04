@@ -86,28 +86,36 @@ function Bar({ label, v, color, delay, trend, on, onPress }: { label: string; v:
 function CalcView({ c, color }: { c: Calc; color: string }) {
   return (
     <Soft>
-      <View style={{ marginTop: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
-        <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>HOW IT IS WORKED OUT</Text>
-        {c.steps.map((st, i) => (
-          <View key={st.t} style={{ marginTop: 12 }}>
-            <Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Step {i + 1}  ·  {st.t}</Text>
-            {st.rows.map((r, j) => (
-              <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 5 }}>
-                <Text style={{ flex: 1, color: DIM, fontSize: 12, lineHeight: 17 }}>{r[0]}</Text>
-                <Text style={{ color: 'rgba(255,255,255,.92)', fontSize: 12, fontWeight: '700', lineHeight: 17, textAlign: 'right', flexShrink: 1, maxWidth: '62%' }}>{r[1]}</Text>
+      <View style={{ marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,.24)' }}>
+        <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6, paddingLeft: 2 }}>HOW IT IS WORKED OUT</Text>
+        {c.steps.map((st, i) => {
+          const k = st.sum ? st.sum.lastIndexOf(' ') : -1; const sl = k > 0 ? st.sum!.slice(0, k) : st.sum || ''; const sv = k > 0 ? st.sum!.slice(k + 1) : '';
+          return (
+            <View key={st.t} style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+                <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: T + '30', borderWidth: 1, borderColor: T + '88', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: T, fontSize: 11.5, fontWeight: '800' }}>{i + 1}</Text></View>
+                <Text style={{ flex: 1, color: W, fontSize: 13, fontWeight: '800' }}>Step {i + 1}  ·  {st.t}</Text>
               </View>
-            ))}
-            {st.sum ? <View style={{ alignSelf: 'flex-end', marginTop: 7, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{st.sum}</Text></View> : null}
-            {st.note ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 5 }}>{st.note}</Text> : null}
-          </View>
-        ))}
-        <View style={{ marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: color + '26', borderWidth: 1, borderColor: color + '88' }}>
+              <View style={{ marginTop: 6 }}>
+                {st.rows.map((r, j) => (
+                  <View key={j} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 7, borderTopWidth: j ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                    <Text style={{ flex: 1, color: DIM, fontSize: 12, lineHeight: 17 }}>{r[0]}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.92)', fontSize: 12, fontWeight: '700', lineHeight: 17, textAlign: 'right', flexShrink: 1, maxWidth: '62%' }}>{r[1]}</Text>
+                  </View>
+                ))}
+              </View>
+              {st.sum ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, paddingTop: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.25)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{'= ' + sl}</Text><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{sv}</Text></View> : null}
+              {st.note ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 7 }}>{st.note}</Text> : null}
+            </View>
+          );
+        })}
+        <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: color + '26', borderWidth: 1, borderColor: color + '88' }}>
           <Text style={{ color, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>RESULT</Text>
           <Text style={{ color, fontSize: 19, fontWeight: '800', marginTop: 2 }}>{c.result}</Text>
           <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, lineHeight: 16, marginTop: 4 }}>{c.note}</Text>
         </View>
         {c.raise && c.raise.length ? (
-          <View style={{ marginTop: 12 }}>
+          <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
             <Text style={{ color: T, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>FASTEST WAY UP</Text>
             <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 3 }}>Clear these and the score rises by about:</Text>
             {c.raise.map((r, j) => (

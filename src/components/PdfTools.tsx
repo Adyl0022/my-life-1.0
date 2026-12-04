@@ -5,6 +5,8 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { Tile } from './ColUi';
+import { ToolAbout, PDF_ABOUT } from './ToolAbout';
+import { copyText } from './DocShare';
 import { LineIcon } from './LineIcon';
 import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
@@ -110,11 +112,13 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
-  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
+  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
   const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
+  // Jump to another tool with the same file already chosen.
+  const goTool = async (k: string) => { light(); const f0 = file, n0 = n, l0 = locked; open(k); setFile(f0); setN(n0); setLocked(l0); if (k === 'form' && f0 && !l0) { try { const b = await P.readB64(f0.uri); const ff0 = await P.formFieldsB64(b); setFf(ff0); const v: Record<string, string> = {}; ff0.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e) { setFf([]); } } };
   const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
@@ -126,7 +130,8 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
     const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
   };
-  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
+  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt') { setPinfo(null); try { setPinfo(await P.readInfoB64(b)); } catch (e5) { setPinfo(null); } }
+ if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); setMore(false); setFp(''); setCpd(''); try { setPinfo(await P.readInfoB64(b)); } catch (e3) { setPinfo(null); } } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
   const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f, olang);
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
@@ -447,8 +452,18 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
-        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' ? <Notice title="Is your paper a scan?" text="A scanned paper is a picture, so it cannot become Word, Excel or slides. Use Make searchable first. To get only the words of a scan, use Export words in AI Studio." /> : null}
+        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' && !file ? <Notice title="Needs a PDF with words" text="This works on a PDF that has words you can select, like one made from a Word file. A scan is only a picture of a paper, with no words inside. Choose your file below and it is checked for you." /> : null}
         {fileStep()}
+        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' && file && !locked && pinfo ? (pinfo!.kind === 'text' || pinfo!.kind === 'mixed' ? (
+          <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}><Text style={{ color: '#5ee7b5', fontSize: 14.5, fontWeight: '800' }}>✓ This PDF has words</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It can be converted.</Text></View>
+        ) : (
+          <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#ffb36b', backgroundColor: 'rgba(255,179,107,.12)' }}>
+            <Text style={{ color: '#ffb36b', fontSize: 14.5, fontWeight: '800' }}>This PDF is a scan</Text>
+            <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It is only pictures of pages, with no words inside, so there is nothing to turn into {tool === 'toword' ? 'Word' : tool === 'toexcel' ? 'Excel' : 'slides'}. Do this first:</Text>
+            <Btn label="1. Make searchable" primary={false} onPress={() => goTool('ocr')} />
+            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>It reads the words and makes a new PDF. Then choose that new PDF here. If you only need the words, open AI Studio and use Export words.</Text>
+          </View>
+        )) : null}
         {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
         {ready && !big && (tool === 'topics' || tool === 'ocr') ? (
           <Step n={2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
@@ -474,13 +489,108 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     body = (
       <>
         {fileStep()}
+        {file && locked ? <Btn label="Open Unlock PDF" primary={false} onPress={() => goTool('unlock')} /> : null}
         {ready ? (
-          <Step n={2} title="The file's details">
-            {([['TITLE', 'title'], ['AUTHOR', 'author'], ['SUBJECT', 'subject'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords']] as const).map(([l, k]) => (<Field key={k} label={l}><Inp value={meta[k]} onChangeText={(v: string) => { setMeta({ ...meta, [k]: v }); reset(); }} placeholder="Empty" /></Field>))}
-            <Note t="These are stored inside the file and show in other PDF apps. Empty them to remove the details." />
+          <Step n={2} title="About this file">
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Read on this phone. Nothing is sent anywhere and nothing is changed.</Text>
+            {(() => {
+              const nm = (file && file.name) || ''; const mb = (v: number) => (v >= 1048576 ? (v / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(v / 1024)) + ' KB');
+              const I = pinfo; const none = (v: string) => v || 'Not set';
+              const kindTxt = !I ? '' : I.kind === 'text' ? 'Has words you can select and search.' : I.kind === 'scan' ? 'Looks like a scan: only pictures of pages, no words you can select.' : I.kind === 'mixed' ? 'Pictures of pages with words added behind them (a searchable scan).' : 'No words or pictures found. The pages may be blank.';
+              const kindCol = !I ? '#8ea8ff' : I.kind === 'scan' ? '#ffb36b' : I.kind === 'empty' ? '#ff8fab' : '#5ee7b5';
+              const kindName = !I ? '' : I.kind === 'text' ? 'Text PDF' : I.kind === 'scan' ? 'Scan' : I.kind === 'mixed' ? 'Searchable scan' : 'Empty';
+              const heavy = I && I.perPage.length ? I.perPage.reduce((m, q, ix) => (q.imgBytes > m.b ? { b: q.imgBytes, i: ix } : m), { b: 0, i: -1 }) : { b: 0, i: -1 };
+              const turned = I ? I.perPage.filter((q) => q.turned).length : 0;
+              const groups: [string, [string, string][]][] = [
+                ['THE FILE', [['Name', nm || 'Not known'], ['Size', file ? P.sizeText(file.size) : 'Not known'], ['Pages', I ? String(I.pages) : String(n)], ...(file && n ? [['Average per page', mb(file.size / n)] as [string, string]] : []), ['PDF version', I && I.version ? I.version : 'Not known']]],
+                ...(I ? [
+                  ['THE PAGES', [['Page size', I.sizeName], ['Size in millimetres', I.sizeMm], ['Direction', I.orient], ['Turned pages', turned ? turned + ' (set to turn when opened)' : 'None'], ['Form boxes', I.formBoxes ? I.formBoxes + ' to fill in' : 'None']]] as [string, [string, string][]],
+                  ['INSIDE THE FILE', [['Pictures', I.images ? I.images + ' · ' + mb(I.imgBytes) : 'None'], ['Heaviest page', heavy.i >= 0 ? 'Page ' + (heavy.i + 1) + ' · ' + mb(heavy.b) : 'Not known'], ['Fonts', I.fonts.length ? String(I.fonts.length) : 'None'], ['Links', I.links ? String(I.links) : 'None'], ['Attached files', I.attachments ? String(I.attachments) : 'None'], ['Bookmarks', I.bookmarks ? 'Yes' : 'None']]] as [string, [string, string][]],
+                  ['SECURITY', [['Password', 'None'], ['Digital signature', I.signed ? 'Yes, signed' : 'None']]] as [string, [string, string][]],
+                  ['MADE', [['Created', none(I.created)], ['Last changed', none(I.changed)], ['Made with', none(I.creator || I.producer)], ['Turned into PDF by', none(I.producer)]]] as [string, [string, string][]],
+                  ['READERS AND LANGUAGE', [['Language', none(I.lang)], ['Made for screen readers', I.tagged ? 'Yes' : 'No']]] as [string, [string, string][]],
+                ] : []),
+                ['LABELS INSIDE THE FILE', [['Title', none(meta0.title)], ['Author', none(meta0.author)], ['Subject', none(meta0.subject)], ['Keywords', none(meta0.keywords)]]],
+              ];
+              const dimv = (v: string) => v === 'Not set' || v === 'None' || v === 'Not known' || v === 'No';
+              const row = (l: string, v: string, i2: number) => (
+                <View key={l} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 8, borderTopWidth: i2 ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)', marginTop: i2 ? 0 : 4 }}>
+                  <Text style={{ color: dim, fontSize: 13 }}>{l}</Text>
+                  <Text numberOfLines={3} selectable style={{ flex: 1, textAlign: 'right', color: dimv(v) ? 'rgba(255,255,255,.4)' : W, fontSize: 13, fontWeight: '700' }}>{v}</Text>
+                </View>
+              );
+              const box = (g: string, kids: React.ReactNode) => (
+                <View key={g} style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>{g}</Text>{kids}
+                </View>
+              );
+              // What to do next, worked out from what was found.
+              const tips: { k: string; t: string; why: string }[] = [];
+              if (I && I.kind === 'scan') tips.push({ k: 'ocr', t: 'Make searchable', why: 'It is a scan, so its words cannot be searched yet.' });
+              if (file && file.size > 5 * 1048576) tips.push({ k: 'compress', t: 'Compress', why: 'The file is ' + P.sizeText(file.size) + '. A smaller file is easier to send.' });
+              if (I && I.formBoxes) tips.push({ k: 'form', t: 'Fill form', why: 'It has ' + I.formBoxes + ' boxes you can fill in.' });
+              if (I && I.pages >= 6) tips.push({ k: 'split', t: 'Split PDF', why: 'It has ' + I.pages + ' pages. Send only the part you need.' });
+              if (turned) tips.push({ k: 'rotate', t: 'Rotate pages', why: turned + (turned === 1 ? ' page is' : ' pages are') + ' set to turn. Check they open the right way up.' });
+              if (I && (I.sizeName.indexOf('Mixed') === 0 || I.orient === 'Mixed')) tips.push({ k: 'size', t: 'Page size', why: 'The pages are not all the same size or direction.' });
+              if (meta0.author) tips.push({ k: 'lock', t: 'Lock PDF', why: 'It names an author. Add a password if the file is private.' });
+              const text = [file ? file.name : '', ...groups.map(([g, rows]) => g + '\n' + rows.map(([l, v]) => l + ': ' + v).join('\n')), I && I.fonts.length ? 'FONTS\n' + I.fonts.map((f) => f.name + (f.embedded ? '' : ' (not stored in the file)')).join('\n') : '', fp ? 'FINGERPRINT (SHA-256)\n' + fp : ''].filter(Boolean).join('\n\n');
+              return (
+                <>
+                  {I ? (
+                    <View style={{ marginTop: 6, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: kindCol, backgroundColor: kindCol + '1f' }}>
+                      <Text style={{ color: kindCol, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>WHAT KIND OF PDF</Text>
+                      <Text style={{ color: kindCol, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{kindName}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{kindTxt}</Text>
+                    </View>
+                  ) : null}
+                  {groups.map(([g, rows]) => box(g, rows.map(([l, v], i2) => row(l, v, i2))))}
+                  {I ? (
+                    <View style={{ marginTop: 10 }}>
+                      <Pressable onPress={() => { light(); setMore(!more); }} accessibilityLabel={more ? 'Hide more details' : 'Show more details'}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{more ? 'Hide more details' : 'More details: fonts and each page'}</Text></View></Pressable>
+                      {more ? (
+                        <>
+                          {box('FONTS', I.fonts.length ? I.fonts.map((f, i2) => row(f.name, f.embedded ? 'Stored in the file' : 'Not stored', i2)) : row('Fonts', 'None', 0))}
+                          <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>A font that is not stored in the file can look different on another phone.</Text>
+                          {box('EACH PAGE', I.perPage.slice(0, 60).map((q, i2) => row('Page ' + (i2 + 1), q.size + ' · ' + q.orient + (q.turned ? ' · turned ' + q.turned + '°' : '') + (q.imgBytes ? ' · ' + mb(q.imgBytes) : ''), i2)))}
+                          {I.perPage.length > 60 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>The first 60 pages are shown.</Text> : null}
+                          {I.lang ? null : <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>No language is set in the file, so a screen reader has to guess.</Text>}
+                        </>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {box('FINGERPRINT', (
+                    <View style={{ paddingBottom: 8 }}>
+                      <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 6 }}>A code worked out from the whole file. If two files have the same code, they are exactly the same file. Good for checking a file was not changed.</Text>
+                      {fp ? <Text selectable style={{ color: W, fontSize: 12, fontWeight: '700', marginTop: 8, letterSpacing: 0.3 }}>{fp}</Text> : <Btn label={busy === 'Working out the fingerprint…' ? 'Working…' : 'Work out the fingerprint'} primary={false} disabled={!!busy || !file} onPress={async () => { if (!file) return; setBusy('Working out the fingerprint…'); try { setFp(await P.fingerprintB64(await P.readB64(file.uri))); } catch (e4) { setMsg('Could not work out the fingerprint.'); } setBusy(''); }} />}
+                    </View>
+                  ))}
+                  {tips.length ? (
+                    <View style={{ marginTop: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }}>
+                      <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 }}>WHAT YOU COULD DO NEXT</Text>
+                      {tips.slice(0, 4).map((t, i2) => (
+                        <Pressable key={t.k} onPress={() => goTool(t.k)} accessibilityLabel={'Open ' + t.t}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: i2 ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: i2 ? 0 : 4 }}>
+                            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{t.t}</Text><Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 1 }}>{t.why}</Text></View>
+                            <Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>Open</Text>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                  <Btn label={cpd || 'Copy these details'} primary={false} onPress={async () => { const ok = await copyText(text); setCpd(ok ? 'Copied. It clears from the clipboard after 1 minute.' : 'Could not copy.'); }} />
+                </>
+              );
+            })()}
+            {!editMeta ? <Btn label="Change these details" primary={false} onPress={() => setEditMeta(true)} /> : null}
           </Step>
         ) : null}
-        {ready ? make(3, 'Save the details', () => run('Saving…', () => one((b) => P.writeMetaB64(b, meta))), false) : null}
+        {ready && editMeta ? (
+          <Step n={3} title="Change the details">
+            {([['TITLE', 'title', 'Example: Bank statement, November', 'The name other apps show for this file.'], ['AUTHOR', 'author', 'Who made the file', 'Empty it to take your name off before you share the file.'], ['SUBJECT', 'subject', 'What the file is about', 'One short line about what is inside.'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords', 'Example: bank, statement, 2026', 'Words that help a search find this file.']] as const).map(([l, k2, ph, why]) => (<Field key={k2} label={l}><Inp value={meta[k2]} onChangeText={(v: string) => { setMeta({ ...meta, [k2]: v }); reset(); }} placeholder={ph} /><Text style={{ color: dim, fontSize: 11.5, marginTop: 5, lineHeight: 16 }}>{why}</Text></Field>))}
+            <Note t="A box you leave empty is removed from the file." />
+          </Step>
+        ) : null}
+        {ready && editMeta ? make(4, 'Save the details', () => run('Saving…', () => one((b) => P.writeMetaB64(b, meta))), false) : null}
       </>
     );
   }
@@ -488,6 +598,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
+          {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (

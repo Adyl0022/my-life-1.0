@@ -85,12 +85,20 @@ export function buildRecordHtml(vehicle: string, d: any, latest: number, owner =
   const score = sc.length ? Math.round((sc.reduce((a, x) => a + pts(x.lv), 0) / sc.length) * 100) : 0;
   const sWord = !sc.length ? '' : score >= 80 ? 'In great shape' : score >= 50 ? 'Needs a little care' : 'Needs attention';
   const sCol = score >= 80 ? '#146c4a' : score >= 50 ? '#9a5b00' : '#b3243f';
+  const ptsSum = sc.reduce((a, x) => a + pts(x.lv), 0);
+  const CR = 46, CC = 2 * Math.PI * CR; const dash = Math.round((score / 100) * CC * 10) / 10;
+  const ring = '<svg width="124" height="124" viewBox="0 0 124 124"><circle cx="62" cy="62" r="' + CR + '" fill="none" stroke="#e9e7f5" stroke-width="12"/><circle cx="62" cy="62" r="' + CR + '" fill="none" stroke="' + sCol + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + Math.round(CC * 10) / 10 + '" transform="rotate(-90 62 62)"/><text x="62" y="62" text-anchor="middle" font-size="30" font-weight="800" fill="#1d1b3a">' + score + '</text><text x="62" y="80" text-anchor="middle" font-size="10" fill="#6b6a85">out of 100</text></svg>';
+  const bx = 'border:1.5px solid #d9d6ee;border-radius:12px;padding:10px 12px;margin-top:10px;background:#fbfaff;';
+  const sh = (n: number, t: string) => '<div style="font-weight:800;font-size:12.5px;color:#4a3fb3;margin-bottom:6px"><span style="display:inline-block;width:20px;height:20px;border-radius:10px;background:#7a50e6;color:#fff;text-align:center;line-height:20px;font-size:11px;margin-right:7px">' + n + '</span>Step ' + n + ' · ' + t + '</div>';
   const scoreHtml = sc.length ? '<div class="sec">' + esc(vehicle) + ' score</div>'
-    + '<div class="blk tbl"><h2>How ' + score + ' is worked out</h2><table><tr><th>Step 1 · Jobs and renewals</th><th>Status</th><th>Points</th></tr>'
-    + sc.map((x) => '<tr><td>' + esc(x.n) + '</td><td>' + esc(x.tx) + ' · ' + (x.lv === 0 ? 'Green' : x.lv === 1 ? 'Yellow' : 'Red') + '</td><td>' + pts(x.lv) + '</td></tr>').join('')
-    + '</table><p class="m">Step 2 · Add the points: ' + sc.reduce((a, x) => a + pts(x.lv), 0) + ' out of ' + sc.length + ' (green 1, yellow half, red 0).</p>'
-    + '<p class="m">Step 3 · Divide and multiply by 100.</p>'
-    + '<div class="hl" style="color:' + sCol + '"><b>Result: ' + score + ' · ' + sWord + '.</b></div></div>' : '';
+    + '<div class="blk" style="display:flex;align-items:center;gap:18px;border:1.5px solid #d9d6ee;border-radius:14px;padding:12px 16px;background:#fff">' + ring
+    + '<div><div style="font-size:20px;font-weight:800;color:' + sCol + '">' + esc(sWord) + '</div><div class="m" style="margin-top:4px">' + sc.length + ' jobs and renewals checked. ' + ptsSum + ' of ' + sc.length + ' points.</div></div></div>'
+    + '<div class="blk"><h2>How ' + score + ' is worked out</h2>'
+    + '<div style="' + bx + '">' + sh(1, 'Jobs and renewals') + '<table><tr><th>Item</th><th>Status</th><th>Points</th></tr>'
+    + sc.map((x) => '<tr><td>' + esc(x.n) + '</td><td>' + esc(x.tx) + ' · ' + (x.lv === 0 ? 'Green' : x.lv === 1 ? 'Yellow' : 'Red') + '</td><td>' + pts(x.lv) + '</td></tr>').join('') + '</table></div>'
+    + '<div style="' + bx + '">' + sh(2, 'Add the points') + '<div>' + ptsSum + ' out of ' + sc.length + '</div><p class="m">Green 1, yellow half, red 0.</p></div>'
+    + '<div style="' + bx + '">' + sh(3, 'Divide and multiply by 100') + '<div>' + ptsSum + ' ÷ ' + sc.length + ' × 100 = ' + score + '</div></div>'
+    + '<div style="margin-top:10px;border:1.5px solid ' + sCol + ';border-radius:12px;padding:10px 14px;background:#f6fff9"><div class="m" style="letter-spacing:1.5px;font-weight:800;color:' + sCol + '">RESULT</div><div style="font-size:18px;font-weight:800;color:' + sCol + '">' + score + ' out of 100 · ' + esc(sWord) + '</div></div></div>' : '';
   const pb = parts.map((p: any) => {
     const used = Math.max(0, latest - n0(p.odo)); const life = n0(p.life) || 1; const pc = Math.min(100, Math.round((used / life) * 100));
     const col = pc >= 100 ? '#e5484d' : pc >= 80 ? '#f5a524' : '#34d399';

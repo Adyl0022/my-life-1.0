@@ -19,7 +19,7 @@ export function DialogHost() {
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => close(cancel)}>
       <Pressable onPress={() => close(cancel)} style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
         <Animated.View style={{ width: '100%', maxWidth: 380, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
-          <Pressable onPress={() => {}}><PopCard tone={d.buttons.some((b) => b.style === 'destructive') ? 'danger' : 'info'}>
+          <Pressable fx={false} onPress={() => {}}><PopCard tone={d.buttons.some((b) => b.style === 'destructive') ? 'danger' : 'info'}>
             <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{d.title}</Text>
             {d.message ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, lineHeight: 21, marginTop: 8, textAlign: 'center' }}>{d.message}</Text> : null}
             <View style={{ flexDirection: stack ? 'column-reverse' : 'row', gap: 10, marginTop: 22 }}>

@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing } from 'react-native';
 import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
 import { View, Modal, ScrollView } from 'react-native';
@@ -20,11 +21,11 @@ export const ScanIcon = ({ s = 22 }: { s?: number }) => (
   <Svg width={s} height={s} viewBox="0 0 24 24"><Path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" {...stroke} /><Rect x="8" y="7" width="8" height="10" rx="1.2" {...stroke} /><Path d="M10 11h4M10 14h3" {...stroke} /></Svg>
 );
 export function Btn({ label, onPress, main, danger, disabled, flex }: { label: string; onPress: () => void; main?: boolean; danger?: boolean; disabled?: boolean; flex?: boolean }) {
-  const inner = <Text style={{ color: main ? '#1a1030' : danger ? '#ffb3c6' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>;
+  const inner = <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: main ? '#1a1030' : danger ? '#ffb3c6' : W, fontSize: 13.5, fontWeight: '800', textAlign: 'center' }}>{label}</Text>;
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={({ pressed }) => ({ flex: flex ? 1 : undefined, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       {main ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>{inner}</LinearGradient>
-        : <View style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.25)', backgroundColor: danger ? 'rgba(255,107,129,.12)' : 'rgba(255,255,255,.08)' }}>{inner}</View>}
+        : <View style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.25)', backgroundColor: danger ? 'rgba(255,107,129,.12)' : 'rgba(255,255,255,.08)' }}>{inner}</View>}
     </Pressable>
   );
 }
@@ -74,5 +75,24 @@ export function FileGlyph({ kind, s = 26, color = '#fff' }: { kind: string; s?: 
         : kind === 'zip' ? <>{page}<Path d="M12 3v2.2M12 7v2M12 11v2" {...p} /><Rect x="10" y="14" width="4" height="4.5" rx="1" {...p} /></>
         : <>{page}</>}
     </Svg>
+  );
+}
+
+// Things in Documents open softly: they fade in and drift up a little, slowly, so nothing pops onto the screen.
+export function Soft({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const a = Animated.timing(v, { toValue: 1, duration: 720, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, []);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>{children}</Animated.View>;
+}
+
+// One back button for every inner page: a glass pill with a chevron and the name of where it goes.
+export function BackChip({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={'Back to ' + label}>
+      <View style={{ height: 44, paddingLeft: 10, paddingRight: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,.28)', backgroundColor: 'rgba(255,255,255,.12)' }}>
+        <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M14.5 5.5L8 12l6.5 6.5" stroke="#8fe9e2" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
+        <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{label}</Text>
+      </View>
+    </Pressable>
   );
 }

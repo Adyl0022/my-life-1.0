@@ -272,11 +272,6 @@ export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: Wallet
             {stamp ? <View style={{ transform: [{ rotate: '-14deg' }], borderWidth: 3 * sc, borderColor: 'rgba(255,107,125,.9)', borderRadius: 10 * sc, paddingVertical: 3 * sc, paddingHorizontal: 14 * sc, backgroundColor: 'rgba(40,6,16,.35)' }}><Text style={{ color: 'rgba(255,120,138,.95)', fontSize: 28 * sc, fontWeight: '900', letterSpacing: 5 * sc }}>{stamp}</Text></View> : null}
           </Animated.View>
         ) : null}
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderRadius: 22 * (h / 214) + 4, overflow: 'hidden', opacity: flip.interpolate({ inputRange: [0, 0.4, 0.5], outputRange: [1, 1, 0] }), transform: [{ perspective: 1200 }, { rotateY: rf }], backfaceVisibility: 'hidden' }}>
-          <Animated.View style={{ position: 'absolute', top: -20, bottom: -20, width: w * 0.7, left: w * 0.15, transform: [{ translateX: tx.interpolate({ inputRange: [-1, 1], outputRange: [w * 0.5, -w * 0.5] }) }, { skewX: '-18deg' }] }}>
-            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.22)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
-          </Animated.View>
-        </Animated.View>
         <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rb }] }}><Back d={d} wk={wk} t={t} w={w} h={h} show={show} onOpen={onOpen} /></Animated.View>
       </Animated.View>
     </Pressable>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing, PanResponder, TextInput, Keyboard, findNodeHandle, Modal, Dimensions } from 'react-native';
+import { View, ScrollView, Animated, LayoutAnimation, Platform, UIManager, Easing, PanResponder, TextInput, Keyboard, findNodeHandle, Modal, Dimensions } from 'react-native';
 import { PopCard } from '../components/PopCard';
 import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';
@@ -258,7 +258,8 @@ const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: 
 type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
 // A finished task: the tick pops, a few sparks and dust drift away, the row fades and folds up, then it moves to Done. Slow on purpose so it feels smooth.
-const SNAP_MS = 1700, SNAP_FOLD = 520;
+try { if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true); } catch (e) {}
+const SNAP_MS = 1500, SNAP_FOLD = 0;
 const SPARK = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ a: (i / 8) * Math.PI * 2, d: 26 + (i % 3) * 8, c: i % 2 ? '#ffd24a' : '#5ee7df' }));
 // Fine dust: many tiny specks of different size that leave one after another, drift up with a little sway and fade, like real dust.
 const rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -267,16 +268,13 @@ function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
   const p = useRef(new Animated.Value(0)).current; const h = useRef(new Animated.Value(1)).current; const [ht, setHt] = useState(0);
   useEffect(() => {
     if (!on) { p.setValue(0); h.setValue(1); return; }
-    const a = Animated.sequence([
-      Animated.timing(p, { toValue: 1, duration: SNAP_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(h, { toValue: 0, duration: SNAP_FOLD, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-    ]); a.start(); return () => a.stop();
+    const a = Animated.timing(p, { toValue: 1, duration: SNAP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }); a.start(); return () => a.stop();
   }, [on]);
-  if (!on) return <>{children}</>;
   return (
-    <Animated.View style={{ overflow: 'hidden', opacity: h, height: ht > 0 ? h.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
-      <Animated.View onLayout={(e) => { if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 0.8, 0.35] }) }}>
+    <Animated.View>
+      <Animated.View onLayout={(e) => { if (!on) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.4, 0.95], outputRange: [1, 0.85, 0] }) }}>
         {children}
+        {on ? <>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 18, backgroundColor: 'rgba(94,231,223,.2)', opacity: p.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [0, 1, 0.4, 0] }) }} />
         {SPARK.map((q, i) => (
           <Animated.View key={'s' + i} pointerEvents="none" style={{ position: 'absolute', left: 38, top: '50%', width: 6, height: 6, borderRadius: 3, backgroundColor: q.c, opacity: p.interpolate({ inputRange: [0, 0.1, 0.6, 1], outputRange: [0, 1, 0.8, 0] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(q.a) * q.d] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(q.a) * q.d] }) }, { scale: p.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1.2, 0.3] }) }] }} />
@@ -284,19 +282,16 @@ function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
         {DUST.map((q, i) => (
           <Animated.View key={'d' + i} pointerEvents="none" style={{ position: 'absolute', left: q.x + '%', top: q.y + '%', width: q.s, height: q.s, borderRadius: q.s / 2, backgroundColor: 'rgba(255,255,255,.9)', opacity: p.interpolate({ inputRange: [0, q.st, q.st + 0.12, 0.85, 1], outputRange: [0, 0, q.o, q.o * 0.25, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, q.st, 1], outputRange: [0, 0, -q.d] }) }, { translateX: p.interpolate({ inputRange: [0, q.st, 0.6, 1], outputRange: [0, 0, q.sw, q.sw * 1.7] }) }, { scale: p.interpolate({ inputRange: [0, q.st, 1], outputRange: [0.6, 1, 0.3] }) }] }} />
         ))}
+        </> : null}
       </Animated.View>
     </Animated.View>
   );
 }
 // A task that has just moved to Done grows in softly instead of appearing all at once.
 function Enter({ on, children }: { on: boolean; children: React.ReactNode }) {
-  const p = useRef(new Animated.Value(on ? 0 : 1)).current; const [ht, setHt] = useState(0); const [run, setRun] = useState(on);
-  useEffect(() => { if (!on) return; setRun(true); p.setValue(0); Animated.timing(p, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => { if (finished) setRun(false); }); }, [on]);
-  return (
-    <Animated.View style={{ overflow: run ? 'hidden' : 'visible', opacity: p, height: run && ht > 0 ? p.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
-      <View onLayout={(e) => { if (!run) setHt(Math.round(e.nativeEvent.layout.height)); else if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }}>{children}</View>
-    </Animated.View>
-  );
+  const p = useRef(new Animated.Value(on ? 0 : 1)).current;
+  useEffect(() => { if (!on) return; p.setValue(0); const a = Animated.timing(p, { toValue: 1, duration: 1100, delay: 350, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [on]);
+  return <Animated.View style={{ opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }, { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] }}>{children}</Animated.View>;
 }
 const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask, onMove }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void; onMove: (ids: number[]) => void }) => {
   const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null); const [moved, setMoved] = useState('');
@@ -815,7 +810,7 @@ export default function Planner() {
   const wk = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n - ((parseD(today).getDay() - weekStart() + 7) % 7)));
   const sd = parseD(sel);
   const [snap, setSnap] = useState<string | null>(null); const [justDone, setJustDone] = useState<string | null>(null);
-  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { setJustDone(key); fn(); setSnap(null); setTimeout(() => setJustDone(null), 1200); }, SNAP_MS + SNAP_FOLD + 40); };
+  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { try { LayoutAnimation.configureNext({ duration: 650, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) {} setJustDone(key); fn(); setSnap(null); setTimeout(() => setJustDone(null), 1800); }, SNAP_MS + 30); };
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
   const doneTk = (x: Tk) => (x.status === 'done' ? toggleTk(x) : snapFn('t' + x.id, () => toggleTk(x)));
   const doneEv = (x: Ev) => (x.done ? toggleEv(x) : snapFn('e' + x.id, () => toggleEv(x)));
@@ -921,7 +916,7 @@ export default function Planner() {
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [], miss: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
   // When your day runs past midnight (shift work), the prayers after midnight, such as Subuh, still belong to this day, so they sit in the line too.
-  if (isToday && bed > 1440 && hid.on('islamic')) pr.tomorrow.filter((t) => t.key !== 'syuruk' && 1440 + t.h * 60 + t.m <= bed).forEach((t) => { const mn = 1440 + t.h * 60 + t.m; tail.push({ key: 'pn' + t.key, cap: 'TOMORROW ' + t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: mn, passed: mn <= nowA }); });
+  if (isToday && bed > 1440 && nowA < 1440 && hid.on('islamic')) pr.tomorrow.filter((t) => t.key !== 'syuruk' && 1440 + t.h * 60 + t.m <= bed).forEach((t) => { const mn = 1440 + t.h * 60 + t.m; tail.push({ key: 'pn' + t.key, cap: 'TOMORROW ' + t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: mn, passed: mn <= nowA }); });
   // Events that passed without being ticked in the last 14 days stay on Today as Missed, until you tick or move them.
   if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => miss.push({ key: 'm' + x.id, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
   dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
@@ -958,7 +953,7 @@ export default function Planner() {
     const per: Record<number, number> = {}; const keepT = new Set<string>();
     [...fut].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepT.size >= 9) return; if (sleepy || (per[sl] || 0) < 2) { keepT.add(t.id); if (!sleepy) per[sl] = (per[sl] || 0) + 1; } });
     fut.filter((t) => keepT.has(t.id)).forEach((t) => {
-      tail.push({ key: 'tip' + t.id, cap: (t.at >= 1440 ? 'TOMORROW ' : '') + time12((String(Math.floor((t.at % 1440) / 60)).padStart(2, '0')) + ':' + String(t.at % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.at, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
+      const ro = t.at - (nowA >= 1440 ? 1440 : 0); tail.push({ key: 'tip' + t.id, cap: (ro >= 1440 ? 'TOMORROW ' : '') + time12((String(Math.floor((ro % 1440) / 60)).padStart(2, '0')) + ':' + String(ro % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: ro, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
   }
   tail.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
@@ -1234,7 +1229,7 @@ export default function Planner() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: x.sug ? 'rgba(94,234,212,.07)' : st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: x.sug || st === 'now' ? 1 : 0, borderStyle: x.sug ? 'dashed' : 'solid', borderColor: x.sug ? 'rgba(94,234,212,.4)' : 'rgba(142,168,255,.5)' }}>
                               {x.check ? <Check on={x.done || snap === x.key} onPress={x.check} /> : null}
                               <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done && !String(x.key).startsWith('m') ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') : x.cap}</Text>
+                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done && !String(x.key).startsWith('m') ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') + (x.min != null && x.cap && x.cap !== 'EVENT' && x.cap !== 'TASK' ? ' · ' + x.cap : '') : x.cap}</Text>
                                 <Text numberOfLines={2} style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 1, opacity: dim ? 0.55 : 1, textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
                                 {x.sub ? <Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: String(x.key).startsWith('m') ? 5 : 1 }}>{x.sub}</Text> : null}
                                 {x.prog ? <View style={{ marginTop: 6 }}><View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }}><View style={{ width: Math.round(x.prog.v * 100) + '%', height: 4, borderRadius: 2, backgroundColor: '#2dd4bf' }} /></View><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 3 }}>{x.prog.t}</Text></View> : null}

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { KbScroll } from '../components/KbScroll';
-import { View, Animated, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler } from 'react-native';
+import { View, Animated, Easing, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -26,7 +26,6 @@ import { EqPills } from '../components/TabSlide';
 import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
 import { RenewGuideSheet } from '../components/RenewGuideSheet';
 import { DocFiles } from '../components/DocFiles';
-import { AiStudio } from '../components/AiStudio';
 import { DocTools } from '../components/DocTools';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
@@ -43,8 +42,8 @@ const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
 function FadeIn({ children }: { children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 360, useNativeDriver: true }).start(); }, []);
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
   const r = 20, C = 2 * Math.PI * r;
@@ -353,7 +352,8 @@ export default function Documents() {
   const catFor = (d: Doc) => findCat(cats, catKeyOf(d));
   const openDet = async (id: number) => { const d = docs.find((x) => x.id === id); if (d && d.lock && !(await askPaper(d.id, 'Open ' + d.title))) return; setDet(id); };
   const openCat = (k: string, from: 'home' | 'all') => { setCatKey(k); setBack(from); setQ(''); };
-  const goTab = (i: number) => { setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
+  const [fhome, setFhome] = useState(0);
+  const goTab = (i: number) => { if (i === 2 && tab === 2) setFhome((n) => n + 1); setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
   // Settings, Files and AI Studio go back to Home first. Only Home leaves to My Record.
   useEffect(() => {
     const h = BackHandler.addEventListener('hardwareBackPress', () => { if (tab !== 0) { goTab(0); return true; } return false; });
@@ -541,8 +541,19 @@ export default function Documents() {
   if (tab === 1) {
     return page('AI Studio', (
       <FadeIn key="ai">
-        <Intro plain title="AI Studio" text="Scan or upload a paper, check it, then save it" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <AiStudio cats={shown} onUse={(r) => { const c = findCat(cats, r.catKey); const dflt = ymd(new Date(Date.now() + 365 * 86400000)); setAuto(''); setF({ ...blank(c), title: r.title, number: r.number, expiry: r.expiry || dflt, noExp: c.exp.mode === 'none' ? true : c.exp.mode === 'req' ? false : !r.expiry, photo: r.photos[0] || '', photos: r.photos.slice(1), ocr: r.text }); }} />
+        <Intro plain title="AI Studio" text="Pick a tool, then scan or upload" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+        <View style={{ marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+          <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>
+            {['Pick a tool', 'Scan or upload inside it', 'Read on this phone', 'See the result'].map((t, k) => (
+              <View key={t} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 2 }}>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
+                <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700', marginTop: 6, textAlign: 'center' }}>{t}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing.</Text>
+        </View>
         <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => openDet(d.id)} />
       </FadeIn>
     ));
@@ -552,7 +563,7 @@ export default function Documents() {
     return page('File Manager', (
       <FadeIn key="files">
         <Intro plain title="File Manager" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <View style={{ marginTop: 8 }}><DocFiles jump={fjump} onJumpDone={() => setFjump('')} menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); openDet(id); }} /></View>
+        <View style={{ marginTop: 8 }}><DocFiles home={fhome} jump={fjump} onJumpDone={() => setFjump('')} menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); openDet(id); }} /></View>
       </FadeIn>
     ));
   }

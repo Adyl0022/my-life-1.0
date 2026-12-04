@@ -10,7 +10,7 @@ import { Text } from './Txt';
 import { KbScroll } from './KbScroll';
 import { Glass } from './Glass';
 import { Blob } from './Bg';
-import { Collision, Sky } from './AuthScreen';
+import { Sky } from './AuthScreen';
 import { W } from './Ui';
 import { TOP } from '../lib/layout';
 import { useReduceMotion } from './artMotion';
@@ -124,12 +124,10 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {art ? <PageArt /> : null}
       {bg}
       {art ? <Sky shooting={false} /> : null}
-      {art ? <Collision left="84%" top="7%" ang={24} dur={15000} gap={2500} delay={1500} id="rc1" soft /> : null}
-      {art ? <Collision left="19%" top="92%" ang={-16} dur={17000} gap={3500} delay={8000} id="rc2" soft /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
       </Gate>
       <SafeAreaView style={{ flex: 1 }}>
-        <KbScroll contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
+        <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
             <View style={{ flex: 1 }}>
