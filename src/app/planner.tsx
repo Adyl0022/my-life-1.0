@@ -259,23 +259,20 @@ type SItem = { id: number | string; name: string; done: boolean; sub: string; ta
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
 // A finished task: the tick pops, a few sparks and dust drift away, the row fades and folds up, then it moves to Done. Slow on purpose so it feels smooth.
 try { if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true); } catch (e) {}
-const SNAP_MS = 950, SNAP_FOLD = 360;
+const SNAP_MS = 1500, SNAP_FOLD = 0;
 const SPARK = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ a: (i / 8) * Math.PI * 2, d: 26 + (i % 3) * 8, c: i % 2 ? '#ffd24a' : '#5ee7df' }));
 // Fine dust: many tiny specks of different size that leave one after another, drift up with a little sway and fade, like real dust.
 const rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
-const DUST = Array.from({ length: 9 }, (_, i) => ({ x: 8 + rnd(i, 1) * 80, y: 20 + rnd(i, 2) * 60, d: 16 + rnd(i, 3) * 34, s: 2 + rnd(i, 4) * 3.4, st: rnd(i, 5) * 0.32, sw: (rnd(i, 6) - 0.5) * 22, o: 0.45 + rnd(i, 7) * 0.4 }));
+const DUST = Array.from({ length: 22 }, (_, i) => ({ x: 8 + rnd(i, 1) * 80, y: 20 + rnd(i, 2) * 60, d: 16 + rnd(i, 3) * 34, s: 2 + rnd(i, 4) * 3.4, st: rnd(i, 5) * 0.32, sw: (rnd(i, 6) - 0.5) * 22, o: 0.45 + rnd(i, 7) * 0.4 }));
 function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
   const p = useRef(new Animated.Value(0)).current; const h = useRef(new Animated.Value(1)).current; const [ht, setHt] = useState(0);
   useEffect(() => {
     if (!on) { p.setValue(0); h.setValue(1); return; }
-    const a = Animated.sequence([
-      Animated.timing(p, { toValue: 1, duration: SNAP_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(h, { toValue: 0, duration: SNAP_FOLD, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-    ]); a.start(); return () => a.stop();
+    const a = Animated.timing(p, { toValue: 1, duration: SNAP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }); a.start(); return () => a.stop();
   }, [on]);
   return (
-    <Animated.View style={{ overflow: on ? 'hidden' : 'visible', opacity: h, height: on && ht > 0 ? h.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
-      <Animated.View onLayout={(e) => { if (!on) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 0.8, 0.35] }) }}>
+    <Animated.View>
+      <Animated.View onLayout={(e) => { if (!on) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.4, 0.95], outputRange: [1, 0.85, 0] }) }}>
         {children}
         {on ? <>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 18, backgroundColor: 'rgba(94,231,223,.2)', opacity: p.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [0, 1, 0.4, 0] }) }} />
@@ -292,13 +289,9 @@ function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
 }
 // A task that has just moved to Done grows in softly instead of appearing all at once.
 function Enter({ on, children }: { on: boolean; children: React.ReactNode }) {
-  const p = useRef(new Animated.Value(on ? 0 : 1)).current; const [ht, setHt] = useState(0); const [run, setRun] = useState(on);
-  useEffect(() => { if (!on) return; setRun(true); p.setValue(0); Animated.timing(p, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => { if (finished) setRun(false); }); }, [on]);
-  return (
-    <Animated.View style={{ overflow: run ? 'hidden' : 'visible', opacity: p, height: run && ht > 0 ? p.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
-      <View onLayout={(e) => { if (!run) setHt(Math.round(e.nativeEvent.layout.height)); else if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }}>{children}</View>
-    </Animated.View>
-  );
+  const p = useRef(new Animated.Value(on ? 0 : 1)).current;
+  useEffect(() => { if (!on) return; p.setValue(0); const a = Animated.timing(p, { toValue: 1, duration: 1100, delay: 350, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [on]);
+  return <Animated.View style={{ opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }, { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] }}>{children}</Animated.View>;
 }
 const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask, onMove }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void; onMove: (ids: number[]) => void }) => {
   const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null); const [moved, setMoved] = useState('');
@@ -817,7 +810,7 @@ export default function Planner() {
   const wk = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n - ((parseD(today).getDay() - weekStart() + 7) % 7)));
   const sd = parseD(sel);
   const [snap, setSnap] = useState<string | null>(null); const [justDone, setJustDone] = useState<string | null>(null);
-  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { try { LayoutAnimation.configureNext({ duration: 320, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) {} setJustDone(key); fn(); setSnap(null); setTimeout(() => setJustDone(null), 900); }, SNAP_MS + SNAP_FOLD + 20); };
+  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { try { LayoutAnimation.configureNext({ duration: 650, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) {} setJustDone(key); fn(); setSnap(null); setTimeout(() => setJustDone(null), 1800); }, SNAP_MS + 30); };
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
   const doneTk = (x: Tk) => (x.status === 'done' ? toggleTk(x) : snapFn('t' + x.id, () => toggleTk(x)));
   const doneEv = (x: Ev) => (x.done ? toggleEv(x) : snapFn('e' + x.id, () => toggleEv(x)));
