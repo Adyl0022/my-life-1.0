@@ -20,7 +20,7 @@ import {
   readContent, wordsOfFile, viewHere, sizeOf, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
 } from '../lib/files';
 
-type Props = { docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void };
+type Props = { menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void };
 const GRAD: [string, string] = ['#7c9cff', '#b794ff'];
 const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
@@ -60,7 +60,7 @@ const Note = ({ title, text }: { title: string; text: string }) => (
   </View>
 );
 
-export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
+export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: Props) {
   const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 36 - 20) / 3);
   const [store, setStore, loaded] = useStored<FileStore>('ml_files', EMPTY_FILES);
   const [old, , oldLoaded] = useStored<{ scans: ScanLike[]; next: number }>('ml_scans', { scans: [], next: 1 });
@@ -422,6 +422,21 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
           )}
         </View>
       )}
+
+      {menu ? (
+        <Sheet title="Add to Files" onClose={onMenuClose}>
+          <View style={BOX}>
+            <Text style={LAB}>CHOOSE HOW</Text>
+            <View style={{ gap: 10, marginTop: 10 }}>
+              <Btn main label="Add files" onPress={() => { onMenuClose(); addPicked(); }} />
+              <Btn label="Scan pages" onPress={() => { onMenuClose(); get('scan'); }} />
+              <Btn label="Scan from gallery" onPress={() => { onMenuClose(); fromGallery(); }} />
+              <Btn label="New folder" onPress={() => { onMenuClose(); setSec('folders'); setFolder(0); setMsg(''); setFd({ id: 0, name: '' }); }} />
+            </View>
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>A file you add here stays in Files. To save a paper with its number and expiry date, use Home.</Text>
+          </View>
+        </Sheet>
+      ) : null}
 
       {/* Detail */}
       {cur ? <Detail r={cur} docs={docs} folders={folders} pg={pg} setPg={setPg} qk={qk}

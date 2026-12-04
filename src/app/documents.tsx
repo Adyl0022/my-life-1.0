@@ -355,6 +355,10 @@ export default function Documents() {
   const plus = (
     <Pressable onPress={() => setAddS(true)} accessibilityLabel="Add document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
   );
+  const [fmenu, setFmenu] = useState(false);
+  const plusF = (
+    <Pressable onPress={() => setFmenu(true)} accessibilityLabel="Add to Files"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
+  );
   const startAdd = (m: 'scan' | 'upload') => { setAddS(false); if (cat) openNew(cat, m); else { setPend(m); setPickCat(true); } };
   const saveCustom = (v: Omit<CustomCat, 'id'>) => {
     if (cc === 'edit' && cat && isCustomKey(cat.key)) { const id = +cat.key.slice(1); setCs({ ...cs, custom: cs.custom.map((x) => (x.id === id ? { ...x, ...v } : x)) }); }
@@ -487,7 +491,7 @@ export default function Documents() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 ? undefined : tab === 2 ? plusF : plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -514,10 +518,10 @@ export default function Documents() {
   }
   // ---- Files ----
   if (tab === 2) {
-    return page('Files', (
+    return page('File Manager', (
       <FadeIn key="files">
-        <Intro plain title="Files" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <View style={{ marginTop: 8 }}><DocFiles docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); setDet(id); }} /></View>
+        <Intro plain title="File Manager" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+        <View style={{ marginTop: 8 }}><DocFiles menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); setDet(id); }} /></View>
       </FadeIn>
     ));
   }
