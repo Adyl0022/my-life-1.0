@@ -23,6 +23,9 @@ import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/l
 import type { Doc } from '../lib/documents';
 import { RecordPage } from './RecordHubUi';
 import * as Haptics from '../lib/haptics';
+import { scanDocument, docFromGallery } from '../lib/photo';
+import { scanPhoto } from '../lib/documents';
+import { Platform } from 'react-native';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { marginTop: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -44,11 +47,22 @@ function Go({ label, onPress, disabled }: { label: string; onPress: () => void; 
   );
 }
 
+type Src = { add: (cam: boolean, max: number, sel: number[], setSel: (x: number[]) => void) => void; busy: boolean; msg: string };
 /** A list of papers to choose from. `max` is how many can be chosen at once. */
-function Pick({ docs, cats, otx, sel, setSel, max }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; sel: number[]; setSel: (x: number[]) => void; max: number }) {
-  if (!docs.length) return <Text style={{ color: dim, fontSize: 13, marginTop: 14, lineHeight: 19 }}>You have no papers yet. Add one in Documents first.</Text>;
+function Pick({ docs, cats, otx, sel, setSel, max, src }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; sel: number[]; setSel: (x: number[]) => void; max: number; src: Src }) {
   return (
     <View style={{ marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        {[['Snap a paper', true], ['Upload a photo', false]].map(([n, cam]) => (
+          <Pressable key={n as string} onPress={() => src.add(!!cam, max, sel, setSel)} disabled={src.busy} accessibilityLabel={n as string} style={({ pressed }) => ({ flex: 1, opacity: src.busy ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <View style={{ height: 52, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(142,168,255,.7)', backgroundColor: 'rgba(142,168,255,.16)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{n as string}</Text></View>
+          </Pressable>
+        ))}
+      </View>
+      {src.busy ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Reading the words…</Text> : null}
+      {src.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{src.msg}</Text> : null}
+      <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>The words are read on this phone only and are not saved. To keep a paper, add it in Documents.</Text>
+      {docs.length ? <Text style={{ color: dim, fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 }}>OR USE A SAVED PAPER</Text> : <Text style={{ color: dim, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>No saved paper has words yet. Snap or upload one above to begin.</Text>}
       {docs.map((d) => {
         const on = sel.includes(d.id); const c = findCat(cats, catKeyOf(d)); const has = !!(otx && otx[String(d.id)]);
         return (
@@ -90,12 +104,29 @@ const chunkText = (t: string, max = 3000) => { const out: string[] = []; let cur
 const VOICE: Record<string, string> = { en: 'en-US', ms: 'ms-MY', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', hi: 'hi-IN', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', id: 'id-ID', th: 'th-TH', ar: 'ar-SA' };
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
-export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
+export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
   const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof askText>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
   const [spk, setSpk] = useState(false); const [spkMsg, setSpkMsg] = useState(''); const [rate, setRate] = useState(1); const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
+  const [fresh, setFresh] = useState<{ id: number; text: string; title: string }[]>([]); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
+  // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
+  const docs = useMemo(() => [...fresh.map((x) => ({ id: x.id, title: x.title, type: 'other', cat: '', number: '', expiry: '' }) as unknown as Doc), ...docs0.filter((d) => otx0 && otx0[String(d.id)])], [fresh, docs0, otx0]);
+  const otx = useMemo(() => { const o: Record<string, string> = { ...(otx0 || {}) }; fresh.forEach((x) => { o[String(x.id)] = x.text; }); return o; }, [fresh, otx0]);
+  const src: Src = { busy: sb, msg: smsg, add: async (cam, max, sel, setSel) => {
+    setSmsg(''); setSb(true);
+    try {
+      const uri = cam ? await scanDocument() : await docFromGallery();
+      if (uri) {
+        const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
+        if (text === null) setSmsg('This phone cannot read words from a photo.');
+        else if (!text.trim()) setSmsg('No words were found in that photo. Try a clearer, brighter photo.');
+        else { const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = (cam ? 'Snap' : 'Photo') + ' · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); setFresh((p) => [{ id, text, title }, ...p]); setSel(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); }
+      }
+    } catch (e) { setSmsg('Could not read that photo. Please try again.'); }
+    setSb(false);
+  } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setSpkMsg(''); setXo(null); setXmsg(''); };
   const stopSpeak = async () => { try { const S = await import('expo-speech'); S.stop(); } catch (e) { /* nothing is playing */ } setSpk(false); };
@@ -113,7 +144,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
   const one = docs.find((d) => d.id === sel[0]); const two = docs.find((d) => d.id === sel[1]);
   const diff = cmp && one && two && words(one) && words(two) ? diffText(words(one), words(two)) : null;
   const field = (d: Doc) => { const c = findCat(cats, catKeyOf(d)); return { Category: c.name, Title: d.title, Number: d.number ? maskNum(d.number) : '—', 'End date': d.expiry || '—' }; };
-  const wcount = docs.filter((d) => words(d)).length;
+  const wcount = docs0.filter((d) => otx0 && otx0[String(d.id)]).length;
   const aiState = !(smartOk || gemmaOk) ? 'This phone cannot run the AI model.' : !smartReady() ? 'The AI model is not on this phone yet. Download it in My Life Assistant first, then come back.' : '';
   const writeAi = async (d: Doc) => {
     const full = words(d); const cap = capFor(); const cut = full.length > cap; setAiBusy(true); setAi(null);
@@ -150,12 +181,12 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Scan or upload a paper above and its words are kept on this phone only.'}</Text>
 
-      {tool === 'hide' ? <HideInfoSheet docs={docs} onClose={close} /> : null}
+      {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
 
       {tool === 'read' ? (
         <Shell title="Read aloud" sub="The phone reads a paper to you" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { stopSpeak(); setSel(x); setSpkMsg(''); }} max={1} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { stopSpeak(); setSel(x); setSpkMsg(''); }} max={1} />
           {one ? (
             words(one) ? (
               <>
@@ -176,7 +207,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close}>
           <Notice title="Have a PDF file?" text="This tool is for the words of a paper you scanned or uploaded here. For a PDF file that keeps its layout, use PDF to Word in PDF Tools." />
           <Lab t="CHOOSE A PAPER" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setXo(null); setXmsg(''); }} max={1} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setXo(null); setXmsg(''); }} max={1} />
           {one ? (
             words(one) ? (
               <>
@@ -200,12 +231,12 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
         </Shell>
       ) : null}
 
-      {tool === 'pdf' ? <PdfToolsSheet docs={docs} otx={otx} onClose={close} /> : null}
+      {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
 
       {tool === 'summary' ? (
         <Shell title="Summary" sub="Main points from the words of a paper" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setAi(null); }} max={1} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setAi(null); }} max={1} />
           {one ? (
             words(one) ? (
               <>
@@ -241,7 +272,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
       {tool === 'translate' ? (
         <Shell title="Translate a paper" sub="Done on this phone" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } }} max={1} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } }} max={1} />
           {!xlOk ? <Notice title="Translation is not available" text="This device cannot translate papers." /> : one ? (
             words(one) ? (
               <>
@@ -275,7 +306,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
           <View style={{ marginTop: 16 }}><SearchField value={q} onChangeText={setQ} placeholder="Search words in your papers…" /></View>
           {q.trim() && !found.length ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
           {found.map(({ d, inWords, inTitle }) => (
-            <Pressable key={d.id} onPress={() => { close(); onOpen(d); }} accessibilityLabel={'Open ' + d.title}>
+            <Pressable key={d.id} onPress={() => { if (d.id < 0) return; close(); onOpen(d); }} accessibilityLabel={'Open ' + d.title}>
               <View style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{findCat(cats, catKeyOf(d)).name}{inTitle ? ' · in the title' : ''}</Text>{inWords ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>“{inWords}”</Text> : null}</View>
             </Pressable>
           ))}
@@ -286,7 +317,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
       {tool === 'details' ? (
         <Shell title="Key details" sub="Found by simple rules, not by AI" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={setSel} max={1} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={setSel} max={1} />
           {one ? (
             <View style={{ ...box, marginTop: 16 }}>
               <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>{one.title}</Text>
@@ -303,7 +334,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
       {tool === 'ask' ? (
         <Shell title="Ask a paper" sub="Search that quotes the paper, not a chat AI" onClose={close}>
           <Lab t="CHOOSE A PAPER" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setAns(null); }} max={1} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setAns(null); }} max={1} />
           <Lab t="YOUR QUESTION" />
           <Inp value={q} onChangeText={(v: string) => { setQ(v); setAns(null); }} placeholder="e.g. When does it end?" />
           <Go label="Find it" disabled={!one || !q.trim()} onPress={() => { light(); setAsked(q.trim()); setAns(one && words(one) ? askText(words(one), q) : []); }} />
@@ -320,7 +351,7 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
       {tool === 'compare' ? (
         <Shell title="Compare two papers" sub="Choose two papers" onClose={close}>
           <Lab t="CHOOSE TWO PAPERS" />
-          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setCmp(false); }} max={2} />
+          <Pick src={src} docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setCmp(false); }} max={2} />
           <Go label="Compare" disabled={sel.length < 2} onPress={() => { light(); setCmp(true); }} />
           {cmp && one && two ? (
             <>
