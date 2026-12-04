@@ -91,25 +91,35 @@ export function OnboardingGate() {
       <LinearGradient colors={['#0a0f2c', '#1b1466', '#0a0f2c']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <Blob size={260} color="rgba(138,123,255,.45)" style={{ left: -80, top: -60 }} />
       <Blob size={220} color="rgba(94,231,223,.28)" style={{ right: -90, top: 260 }} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 28, paddingHorizontal: 20, paddingBottom: 24 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 28, paddingHorizontal: 20, paddingBottom: Math.max(ins.bottom, 14) + 190 }}>
         <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>Welcome to My Life 1.0 {'\u{1F44B}'}</Text>
         <Text style={{ color: DIM, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>Your whole life, all in one place. Let’s get started by choosing what matters most to you.</Text>
         <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginTop: 22 }}>CHOOSE ONE OR MORE</Text>
         {OB_CARDS.map((c, i) => <Card key={c.k} {...c} i={i} on={pick.includes(c.k)} onPress={() => toggle(c.k)} />)}
       </ScrollView>
-      <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(ins.bottom, 14) + 6, backgroundColor: 'rgba(10,15,44,.92)', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
-        <Pressable onPress={() => leave(pick)} disabled={busy} accessibilityRole="button" accessibilityLabel="Get Started" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-          <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{n > 0 ? 'Get Started (' + n + ' chosen)' : 'Get Started'}</Text>}
-          </LinearGradient>
-        </Pressable>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <Pressable onPress={() => leave(['all'])} disabled={busy} accessibilityRole="button" accessibilityLabel="Explore All Features" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.28)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Explore All Features</Text></View>
+      {/* The cards fade out under the footer instead of ending on a hard line. One clear main button, the other two choices are quiet text links. */}
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+        <LinearGradient pointerEvents="none" colors={['rgba(10,15,44,0)', 'rgba(10,15,44,.94)', '#0a0f2c']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 34, paddingBottom: Math.max(ins.bottom, 14) + 4 }}>
+          <Pressable onPress={() => leave(pick)} disabled={busy} accessibilityRole="button" accessibilityLabel="Get Started" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+            <View style={{ borderRadius: 28, shadowColor: '#7c9cff', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 10 }}>
+              <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 56, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, opacity: busy ? 0.7 : 1 }}>
+                {busy ? <ActivityIndicator color="#fff" /> : <>
+                  <Text style={{ color: W, fontSize: 16.5, fontWeight: '800' }}>Get Started</Text>
+                  {n > 0 ? <View style={{ minWidth: 24, height: 24, paddingHorizontal: 6, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{n}</Text></View> : <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h13M13 6l6 6-6 6" stroke="#fff" strokeWidth={2.600} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+                </>}
+              </LinearGradient>
+            </View>
           </Pressable>
-          <Pressable onPress={() => leave([])} disabled={busy} accessibilityRole="button" accessibilityLabel="Skip for Now" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <View style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: DIM, fontSize: 14, fontWeight: '700' }}>Skip for Now</Text></View>
-          </Pressable>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}>
+            <Pressable onPress={() => leave(['all'])} disabled={busy} accessibilityRole="button" accessibilityLabel="Explore All Features" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>Explore All Features</Text>
+            </Pressable>
+            <View style={{ width: 1, height: 16, backgroundColor: 'rgba(255,255,255,.25)' }} />
+            <Pressable onPress={() => leave([])} disabled={busy} accessibilityRole="button" accessibilityLabel="Skip for Now" hitSlop={6} style={({ pressed }) => ({ paddingVertical: 14, paddingHorizontal: 14, opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ color: DIM, fontSize: 14, fontWeight: '700' }}>Skip for Now</Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     </Animated.View>
