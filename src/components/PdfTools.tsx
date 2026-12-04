@@ -29,6 +29,7 @@ const TOOLS: Tool[] = [
   { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#e5405e', c2: '#8a1c3a', group: 'ORGANIZE' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
   { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
+  { k: 'zip', name: 'Make a ZIP', sub: 'Pack files into one', icon: 'zip', c: '#22b8a0', c2: '#0f6b5e', group: 'OPTIMIZE' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
   { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
@@ -37,9 +38,11 @@ const TOOLS: Tool[] = [
   { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#a855f7', c2: '#5a1f9e', group: 'EDIT' },
   { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#c056e8', c2: '#7a1f9e', group: 'EDIT' },
   { k: 'form', name: 'Fill form', sub: 'Fill the boxes of a form', icon: 'form', c: '#7f5af0', c2: '#3b2a96', group: 'EDIT' },
+  { k: 'lock', name: 'Lock PDF', sub: 'Open only with a password', icon: 'lock', c: '#3f7cf0', c2: '#1b3f9c', group: 'PROTECT' },
+  { k: 'unlock', name: 'Unlock PDF', sub: 'Remove the password', icon: 'unlock', c: '#2f9fe8', c2: '#14568f', group: 'PROTECT' },
   { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
 ];
-const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT'];
+const GROUPS = ['ORGANIZE', 'OPTIMIZE', 'CONVERT', 'EDIT', 'PROTECT'];
 const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
 
 function Btn({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
@@ -100,34 +103,39 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp>('move'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
+  const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
   const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
-  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); };
+  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); };
   const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const choose = async (multi: boolean): Promise<PdfPick[]> => {
     reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
     const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
   };
-  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); try { const b = await P.readB64(ok[0].uri); setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
+  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
 
   const fileStep = (title = 'Choose a PDF') => (
-    <Step n={1} title={title}>
-      <Pick icon="permit" title={file ? file.name : 'Choose a PDF file'} sub={file ? n + (n === 1 ? ' page' : ' pages') + ' · ' + P.sizeText(file.size) : 'Up to ' + P.MAX_PDF_MB + ' MB'} disabled={web || !!busy} onPress={choose1} />
-    </Step>
+    <>
+      <Step n={1} title={title}>
+        <Pick icon="permit" title={file ? file.name : 'Choose a PDF file'} sub={file ? (locked ? 'Locked with a password · ' : n + (n === 1 ? ' page · ' : ' pages · ')) + P.sizeText(file.size) : 'Up to ' + P.MAX_PDF_MB + ' MB'} disabled={web || !!busy} onPress={choose1} />
+      </Step>
+      {file && locked && tool !== 'unlock' ? <Notice title="This PDF is locked" text="Use Unlock PDF first, then try again." /> : null}
+      {file && !locked && n > 0 && tool === 'unlock' ? <Notice title="This PDF is not locked" text="It has no password to remove." /> : null}
+    </>
   );
   const make = (n2: number, label: string, onPress: () => void, disabled: boolean) => (<Step n={n2} title="Make it"><Btn label={label} disabled={web || !!busy || disabled} onPress={onPress} />{msg && !out ? <Note warn t={msg} /> : null}</Step>);
-  const ready = !!file && n > 0;
+  const ready = !!file && (tool === 'unlock' ? locked : n > 0);
 
   let body: React.ReactNode = null;
   if (!tool) {
@@ -387,6 +395,43 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
         {ready && ff && ff.length ? make(3, 'Save the filled form', () => run('Saving…', () => one((b) => P.fillFormB64(b, fv))), false) : null}
       </>
     );
+  } else if (tool === 'lock' || tool === 'unlock') {
+    const lk = tool === 'lock';
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title={lk ? 'Choose a password' : 'Type the password'}>
+            <Field label="PASSWORD"><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); reset(); }} placeholder={lk ? 'At least 4 characters' : 'Password of this file'} secureTextEntry autoCapitalize="none" /></Field>
+            {lk ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same password" secureTextEntry autoCapitalize="none" /></Field> : null}
+            {err ? <Note warn t={err} /> : <Note t={lk ? 'Remember it. It cannot be recovered, and it is not saved anywhere. The file opens in any PDF app with this password.' : 'Only unlock files you have the right to open. The new file has no password.'} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, lk ? 'Lock the PDF' : 'Unlock the PDF', () => {
+          if (lk) { if (pw.length < 4) { setErr('Not valid password. Use at least 4 characters.'); return; } if (pw !== pw2) { setErr('The two passwords do not match.'); return; } run('Locking…', () => one((b) => P.lockB64(b, pw))); }
+          else { if (!pw) { setErr('Type the password.'); return; } run('Unlocking…', () => one((b) => P.unlockB64(b, pw))); }
+        }, false) : null}
+        <Note t={lk ? 'The original file is not changed.' : 'Forms and bookmarks may not be kept in the new file. The original is not changed.'} />
+      </>
+    );
+  } else if (tool === 'zip') {
+    const tot = zf.reduce((a, f) => a + f.size, 0);
+    body = (
+      <>
+        <Step n={1} title="Choose the files">
+          {zf.map((f, i) => (
+            <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{f.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(f.size)}</Text></View>
+              <Pressable onPress={() => confirmDelete('this file', () => { setZf(zf.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
+            </View>
+          ))}
+          <View style={{ marginTop: zf.length ? 12 : 0 }}><Pick icon="permit" title={zf.length ? 'Add more files' : 'Choose files'} sub={zf.length ? zf.length + (zf.length === 1 ? ' file · ' : ' files · ') + P.sizeText(tot) : 'Any kind of file, up to ' + P.MAX_ZIP_MB + ' MB in all'} disabled={web || !!busy} onPress={async () => { reset(); try { const got = await P.pickAnyFiles(); if (got.length) setZf([...zf, ...got]); } catch (e) { setMsg('Could not open the file picker.'); } }} /></View>
+        </Step>
+        {make(2, 'Make a ZIP file', () => { if (tot > P.MAX_ZIP_MB * 1048576) { setMsg('The files are more than ' + P.MAX_ZIP_MB + ' MB in all. Choose fewer files.'); return; }
+          run('Packing…', async () => { const items: { name: string; b64: string }[] = []; for (const f of zf) items.push({ name: f.name, b64: await P.readB64(f.uri) }); const o = await P.saveFile(await P.zipB64(items), '.zip', 'application/zip', zf.length + (zf.length === 1 ? ' file' : ' files') + ' in one ZIP'); return o; }); }, !zf.length)}
+        <Note t="The files are packed as they are, nothing is changed." />
+      </>
+    );
   } else if (tool === 'info') {
     body = (
       <>
@@ -419,12 +464,13 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
                       <Pressable onPress={async () => { light(); if (!(await P.sharePdf(pt))) setMsg('Could not open sharing on this phone.'); }} accessibilityLabel={'Share part ' + (i + 1)}><View style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Share</Text></View></Pressable>
                     </View>
                   ))}
+                  <Btn label="Share all as one ZIP" primary={false} onPress={async () => { light(); try { const items: { name: string; b64: string }[] = []; for (let i = 0; i < out.parts!.length; i++) items.push({ name: 'Part ' + (i + 1) + '.pdf', b64: await P.readB64(out.parts![i].uri) }); const z = await P.saveFile(await P.zipB64(items), '.zip', 'application/zip', ''); if (!(await P.sharePdf(z))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the ZIP.'); } }} />
                 </>
               ) : (
                 <>
-              <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.pages} {out.pages === 1 ? 'page' : 'pages'} · {P.sizeText(out.bytes)}</Text>
+              <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')} · {P.sizeText(out.bytes)}</Text>
               {out.before ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{out.bytes < out.before ? 'Before ' + P.sizeText(out.before) + ', now ' + Math.round((1 - out.bytes / out.before) * 100) + '% smaller.' : 'Before ' + P.sizeText(out.before) + '. It did not get smaller. Try the pictures way or a lower quality.'}</Text> : null}
-                  <Btn label="Share the PDF" onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
+                  <Btn label={out.mime ? "Share the ZIP" : "Share the PDF"} onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
                 </>
               )}
               <Note t="The file is named Document-my-life-export and stays in this phone's temporary space until you share or save it." />

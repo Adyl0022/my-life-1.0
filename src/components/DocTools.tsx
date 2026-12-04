@@ -14,11 +14,14 @@ import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
+import { HideInfoSheet } from './HideInfo';
+import { PdfIcon, Notice } from './PdfIcons';
+import * as PT from '../lib/pdfTools';
+import type { PdfOut } from '../lib/pdfTools';
 import { XLANGS, flagOf, xlOk, xlText, useLangPacks } from '../lib/xlate';
 import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/llm';
 import type { Doc } from '../lib/documents';
 import { RecordPage } from './RecordHubUi';
-import { Notice } from './PdfIcons';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -66,18 +69,25 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'pdf';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
-const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] = [
-  { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#38bdf8' },
-  { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6' },
-  { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24' },
-  { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#a78bfa' },
-  { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c' },
-  { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf' },
-  { k: 'pdf', name: 'PDF Tools', sub: '17 tools for PDF files', icon: 'tool', c: '#f2594a' },
+const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
+  { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#22d3ee', g: 'UNDERSTAND' },
+  { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#a78bfa', g: 'UNDERSTAND' },
+  { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6', g: 'UNDERSTAND' },
+  { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24', g: 'UNDERSTAND' },
+  { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
+  { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
+  { k: 'read', name: 'Read aloud', sub: 'The phone reads it out', icon: 'speak', c: '#818cf8', g: 'LANGUAGE', custom: true },
+  { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
+  { k: 'export', name: 'Export words', sub: 'Text or Word file', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
+  { k: 'pdf', name: 'PDF Tools', sub: '20 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
 ];
+const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'PROTECT', 'EXPORT'];
+/** Cuts long words into parts the phone voice can read one after the other. */
+const chunkText = (t: string, max = 3000) => { const out: string[] = []; let cur = ''; (t.match(/[^.!?\n]+[.!?\n]*\s*/g) || [t]).forEach((x) => { if ((cur + x).length > max && cur) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur); return out.flatMap((c) => (c.length > max ? c.match(new RegExp('.{1,' + max + '}', 'g')) || [] : [c])); };
+const VOICE: Record<string, string> = { en: 'en-US', ms: 'ms-MY', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', hi: 'hi-IN', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', id: 'id-ID', th: 'th-TH', ar: 'ar-SA' };
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
@@ -85,9 +95,17 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
+  const [spk, setSpk] = useState(false); const [spkMsg, setSpkMsg] = useState(''); const [rate, setRate] = useState(1); const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
-  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); };
-  const close = () => setTool('');
+  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setSpkMsg(''); setXo(null); setXmsg(''); };
+  const stopSpeak = async () => { try { const S = await import('expo-speech'); S.stop(); } catch (e) { /* nothing is playing */ } setSpk(false); };
+  const close = () => { stopSpeak(); setTool(''); };
+  const startSpeak = async (d: Doc) => {
+    setSpkMsg(''); const text = words(d);
+    try { const S = await import('expo-speech'); const lang = VOICE[detectLang(text)] || detectLang(text); const parts = chunkText(text); setSpk(true);
+      parts.forEach((c, i) => S.speak(c, { language: lang, rate, onDone: i === parts.length - 1 ? () => setSpk(false) : undefined, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for this language.'); } }));
+    } catch (e) { setSpk(false); setSpkMsg('This device cannot read aloud.'); }
+  };
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
     return docs.map((d) => ({ d, inWords: snippetFor(words(d), q), inTitle: (d.title + ' ' + (d.number || '')).toLowerCase().includes(n) })).filter((x) => x.inWords || x.inTitle);
@@ -114,19 +132,72 @@ export function DocTools({ docs, cats, otx, onOpen }: { docs: Doc[]; cats: Cat[]
 
   return (
     <>
-      <Lab t="TOOLS FOR YOUR PAPERS" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-        {TOOLS.map((t) => (
-          <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
-              <LinearGradient colors={[t.c + '44', t.c + '10', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-              <View style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={t.icon as any} c="#fff" size={21} /></View>
-              <View><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      {TGROUPS.map((g) => (
+        <View key={g}>
+          <Lab t={g} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+            {TOOLS.filter((t) => t.g === g).map((t) => (
+              <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
+                  <LinearGradient colors={[t.c + '44', t.c + '10', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                  <View style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={24} /> : <LineIcon name={t.icon as any} c="#fff" size={21} />}</View>
+                  <View><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Scan or upload a paper above and its words are kept on this phone only.'}</Text>
+
+      {tool === 'hide' ? <HideInfoSheet docs={docs} onClose={close} /> : null}
+
+      {tool === 'read' ? (
+        <Shell title="Read aloud" sub="The phone reads a paper to you" onClose={close}>
+          <Lab t="CHOOSE A PAPER" />
+          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { stopSpeak(); setSel(x); setSpkMsg(''); }} max={1} />
+          {one ? (
+            words(one) ? (
+              <>
+                <Lab t="SPEED" />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {([['Slow', 0.8], ['Normal', 1], ['Fast', 1.25]] as const).map(([n, v]) => (<Pressable key={n} onPress={() => { light(); setRate(v); if (spk) stopSpeak(); }} accessibilityLabel={n}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: rate === v ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: rate === v ? 'rgba(142,168,255,.35)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>))}
+                </View>
+                <Go label={spk ? 'Stop' : 'Read aloud'} onPress={() => { light(); if (spk) stopSpeak(); else startSpeak(one); }} />
+                {spkMsg ? <Notice kind="error" title="Could not read aloud" text={spkMsg} /> : null}
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The voice of this phone is used, so nothing is sent online. The language is guessed from the words. If it sounds wrong, change the voice in your phone's settings.</Text>
+              </>
+            ) : <Text style={{ color: dim, fontSize: 13, marginTop: 14, lineHeight: 19 }}>No words are saved for this paper yet. Scan it in AI Studio first.</Text>
+          ) : null}
+        </Shell>
+      ) : null}
+
+      {tool === 'export' ? (
+        <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close}>
+          <Lab t="CHOOSE A PAPER" />
+          <Pick docs={docs} cats={cats} otx={otx} sel={sel} setSel={(x) => { setSel(x); setXo(null); setXmsg(''); }} max={1} />
+          {one ? (
+            words(one) ? (
+              <>
+                <Lab t="FORMAT" />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  {([['Text file', 'txt'], ['Word file', 'doc']] as const).map(([n, v]) => (<Pressable key={v} onPress={() => { light(); setXf(v); setXo(null); }} accessibilityLabel={n}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: xf === v ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: xf === v ? 'rgba(142,168,255,.35)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>))}
+                </View>
+                <Go label="Make the file" onPress={async () => { light(); setXmsg(''); setXo(null); try { setXo(await PT.saveText(one.title, words(one), xf)); } catch (e) { setXmsg('Could not make the file on this device.'); } }} />
+                {xmsg ? <Notice kind="error" title="Could not finish" text={xmsg} /> : null}
+                {xo ? (
+                  <View style={{ ...box, marginTop: 12, borderColor: '#5ee7b5' }}>
+                    <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
+                    <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{xo.label} · {PT.sizeText(xo.bytes)}</Text>
+                    <Go label="Share the file" onPress={async () => { light(); if (!(await PT.sharePdf(xo))) setXmsg('Could not open sharing on this phone.'); }} />
+                  </View>
+                ) : null}
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{xf === 'doc' ? 'The Word file opens in Word and Google Docs. It holds the plain words only, not the layout of the paper. ' : ''}The file holds every word, including private numbers. Use Hide sensitive info first if you need to hide them.</Text>
+              </>
+            ) : <Text style={{ color: dim, fontSize: 13, marginTop: 14, lineHeight: 19 }}>No words are saved for this paper yet. Scan it in AI Studio first.</Text>
+          ) : null}
+        </Shell>
+      ) : null}
 
       {tool === 'pdf' ? <PdfToolsSheet docs={docs} otx={otx} onClose={close} /> : null}
 

@@ -8,7 +8,7 @@ import { fileStamp } from './exporter';
 export const MAX_PDF_MB = 25;
 export const MAX_PAGES = 300;
 export type PdfPick = { uri: string; name: string; size: number };
-export type PdfOut = { uri: string; pages: number; bytes: number };
+export type PdfOut = { uri: string; pages: number; bytes: number; mime?: string; label?: string };
 
 // ---- Pure PDF work on base64 text (also easy to test) ----
 const kb = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
@@ -171,6 +171,47 @@ export async function fillFormB64(b64: string, values: Record<string, string>): 
   try { return { b64: await d.saveAsBase64(), pages: d.getPageCount() }; } catch (e) { throw new Error('latin'); }
 }
 
+/** Lock and unlock use a second copy of pdf-lib that can write and read password protection. It is loaded only when these tools are used. */
+const cl = async () => import('@cantoo/pdf-lib');
+export async function isLockedB64(b64: string): Promise<boolean> {
+  const { PDFDocument } = await cl();
+  try { await PDFDocument.load(b64); return false; } catch (e: any) { return /encrypt/i.test(String(e && e.message)); }
+}
+/** The same pages, protected with a password. Anyone who has the password can open it in any PDF app. */
+export async function lockB64(b64: string, password: string): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument } = await cl(); const d = await PDFDocument.load(b64);
+  d.encrypt({ userPassword: password, ownerPassword: password, permissions: { printing: 'highResolution', copying: true, modifying: false } as any });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
+}
+/** Needs the right password. The result is a copy of the pages with no password. */
+export async function unlockB64(b64: string, password: string): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument } = await cl(); let d: any;
+  try { d = await PDFDocument.load(b64, { password }); } catch (e: any) { throw new Error(/password/i.test(String(e && e.message)) ? 'password' : 'open'); }
+  const out = await PDFDocument.create(); const cp = await out.copyPages(d, d.getPageIndices()); cp.forEach((p: any) => out.addPage(p));
+  return { b64: await out.saveAsBase64(), pages: out.getPageCount() };
+}
+/** ZIP: several files in one. Built in plain JavaScript on the phone. */
+export const MAX_ZIP_MB = 50;
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+export function b64ToU8(b64: string): Uint8Array {
+  const clean = b64.replace(/[^A-Za-z0-9+/]/g, ''); const n = Math.floor((clean.length * 3) / 4); const out = new Uint8Array(n); let o = 0;
+  for (let i = 0; i < clean.length; i += 4) { const a = B64.indexOf(clean[i]), b = B64.indexOf(clean[i + 1]), c = i + 2 < clean.length ? B64.indexOf(clean[i + 2]) : -1, d = i + 3 < clean.length ? B64.indexOf(clean[i + 3]) : -1;
+    if (o < n) out[o++] = (a << 2) | (b >> 4); if (c >= 0 && o < n) out[o++] = ((b & 15) << 4) | (c >> 2); if (d >= 0 && o < n) out[o++] = ((c & 3) << 6) | d; }
+  return out;
+}
+export function u8ToB64(u: Uint8Array): string {
+  let s = ''; for (let i = 0; i < u.length; i += 3) { const a = u[i], b = i + 1 < u.length ? u[i + 1] : 0, c = i + 2 < u.length ? u[i + 2] : 0;
+    s += B64[a >> 2] + B64[((a & 3) << 4) | (b >> 4)] + (i + 1 < u.length ? B64[((b & 15) << 2) | (c >> 6)] : '=') + (i + 2 < u.length ? B64[c & 63] : '='); }
+  return s;
+}
+export async function zipB64(items: { name: string; b64: string }[]): Promise<string> {
+  const F = await import('fflate'); const files: Record<string, Uint8Array> = {}; const used: Record<string, number> = {};
+  for (const it of items) { let name = it.name.replace(/[\\/:*?"<>|]/g, '_') || 'file'; const k = name.toLowerCase();
+    if (used[k]) { const dot = name.lastIndexOf('.'); const stem = dot > 0 ? name.slice(0, dot) : name; const ext = dot > 0 ? name.slice(dot) : ''; name = stem + ' (' + used[k] + ')' + ext; used[k]++; } else used[k] = 1;
+    files[name] = b64ToU8(it.b64); }
+  return u8ToB64(F.zipSync(files, { level: 6 }));
+}
+
 // ---- Phone side: choosing files, shrinking pictures, saving and sharing ----
 export async function pickPdfs(multiple: boolean): Promise<PdfPick[]> {
   const DP = await import('expo-document-picker');
@@ -185,7 +226,7 @@ export async function readB64(uri: string): Promise<string> {
 export async function pdfProblem(p: PdfPick): Promise<string> {
   if (p.size > MAX_PDF_MB * 1048576) return p.name + ' is bigger than ' + MAX_PDF_MB + ' MB.';
   try { const n = await pageCountB64(await readB64(p.uri)); if (n > MAX_PAGES) return p.name + ' has more than ' + MAX_PAGES + ' pages.'; return ''; }
-  catch (e: any) { return /encrypt/i.test(String(e && e.message)) ? p.name + ' is locked with a password. Remove the lock first.' : p.name + ' could not be opened. It may be damaged.'; }
+  catch (e: any) { return /encrypt/i.test(String(e && e.message)) ? '' : p.name + ' could not be opened. It may be damaged.'; } // a locked file is accepted here, each tool says what to do
 }
 export type Q = 'small' | 'medium' | 'high';
 export const QUALITY: { k: Q; name: string; px: number; q: number }[] = [{ k: 'small', name: 'Small file', px: 1000, q: 0.5 }, { k: 'medium', name: 'Balanced', px: 1500, q: 0.7 }, { k: 'high', name: 'Sharp', px: 2200, q: 0.88 }];
@@ -211,7 +252,30 @@ export async function savePdf(b64: string, pages: number, suffix = ''): Promise<
   const info: any = await FS.getInfoAsync(uri); return { uri, pages, bytes: Number(info && info.size) || Math.round((b64.length * 3) / 4) };
 }
 export async function sharePdf(o: PdfOut): Promise<boolean> {
-  try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return false; await SH.shareAsync(o.uri, { mimeType: 'application/pdf', dialogTitle: 'Document-my-life-export', UTI: 'com.adobe.pdf' }); return true; } catch (e) { return false; }
+  try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return false; await SH.shareAsync(o.uri, { mimeType: o.mime || 'application/pdf', dialogTitle: 'Document-my-life-export', UTI: o.mime === 'application/zip' ? 'public.zip-archive' : o.mime === 'text/plain' ? 'public.plain-text' : o.mime === 'application/msword' ? 'com.microsoft.word.doc' : 'com.adobe.pdf' }); return true; } catch (e) { return false; }
+}
+/** Saves any bytes in the app's cache with the module's file name and shares them. Used for ZIP files. */
+export async function saveFile(b64: string, ext: string, mime: string, label: string): Promise<PdfOut> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const FS = await import('expo-file-system/legacy'); const uri = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + ext;
+  await FS.writeAsStringAsync(uri, b64, { encoding: 'base64' as any });
+  const info: any = await FS.getInfoAsync(uri); return { uri, pages: 0, bytes: Number(info && info.size) || Math.round((b64.length * 3) / 4), mime, label };
+}
+/** The words of a paper as a text file or a Word file. The Word file is a simple page that Word and Google Docs open. */
+export async function saveText(title: string, text: string, fmt: 'txt' | 'doc'): Promise<PdfOut> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const body = fmt === 'txt' ? title + '\n\n' + text : '<html><head><meta charset="utf-8"><title>' + esc(title) + '</title></head><body><h2>' + esc(title) + '</h2><p style="white-space:pre-wrap">' + esc(text) + '</p></body></html>';
+  const FS = await import('expo-file-system/legacy'); const uri = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '.' + fmt;
+  await FS.writeAsStringAsync(uri, body);
+  const info: any = await FS.getInfoAsync(uri); return { uri, pages: 0, bytes: Number(info && info.size) || body.length, mime: fmt === 'txt' ? 'text/plain' : 'application/msword', label: fmt === 'txt' ? 'Text file' : 'Word file' };
+}
+/** Files of any kind for the ZIP tool. */
+export async function pickAnyFiles(): Promise<PdfPick[]> {
+  const DP = await import('expo-document-picker');
+  const r: any = await DP.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
+  if (r.canceled || !r.assets) return [];
+  return r.assets.map((a: any) => ({ uri: String(a.uri), name: String(a.name || 'File'), size: Number(a.size) || 0 }));
 }
 /** The saved words of a paper as a plain PDF. */
 export async function wordsToPdf(title: string, text: string): Promise<PdfOut> {

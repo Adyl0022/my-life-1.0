@@ -236,3 +236,14 @@ export function tableFrom(boxes: Box[]): string[][] | null {
   return cells.map((r) => { const row = anchors.map(() => ''); r.forEach((c) => { const k = col(c.left); row[k] = row[k] ? row[k] + ' ' + c.t : c.t; }); return row; });
 }
 export const toCsv = (rows: string[][]) => rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c)).join(',')).join('\n');
+
+/** Which words on a picture look private: numbers, e-mail addresses, web links and long codes. A guess, so the person chooses in the end. */
+export function sensitiveBoxes(boxes: Box[]): number[] {
+  const hit = boxes.map((b) => { const t = b.text; const digits = (t.match(/\d/g) || []).length; const letters = (t.match(/[A-Za-z]/g) || []).length;
+    return digits >= 4 || /@/.test(t) || /^(https?:|www\.)/i.test(t) || (t.length >= 8 && digits >= 2 && letters >= 2); });
+  const out = new Set<number>(); boxes.forEach((b, i) => { if (hit[i]) out.add(i); });
+  // numbers are often split in parts, so a small number next to a private one on the same line is hidden too
+  boxes.forEach((b, i) => { if (hit[i] || !/\d/.test(b.text)) return; const cy = b.top + b.height / 2;
+    const near = boxes.some((o, j) => j !== i && hit[j] && Math.abs(o.top + o.height / 2 - cy) < b.height * 0.6 && (Math.abs(o.left - (b.left + b.width)) < b.height * 1.6 || Math.abs(b.left - (o.left + o.width)) < b.height * 1.6)); if (near) out.add(i); });
+  return Array.from(out).sort((a, b) => a - b);
+}
