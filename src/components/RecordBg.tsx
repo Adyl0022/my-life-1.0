@@ -1,25 +1,34 @@
 import React from 'react';
-import Svg, { Circle, Defs, G, Path, Pattern, Rect } from 'react-native-svg';
+import Svg, { Defs, G, Path, Pattern, Rect, Line } from 'react-native-svg';
 
-// My Record background, in the same quiet style as the Finance and Planner pages: a very faint tile pattern (little cards and dots),
-// a soft silhouette of stacked cards at the bottom, and a few tiny sparkles. Nothing moves and nothing is bright, so text stays easy to read.
+// My Record background: stacked papers. A very faint tile of little pages (folded corner, two lines of text) in the same quiet style as the Finance and Planner pages,
+// and a soft pile of tilted pages at the bottom. Nothing moves and nothing is bright, so text stays easy to read.
+const PAGE = 'M0 4a4 4 0 0 1 4-4h14l8 8v22a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4z';
 export const RecordBg = () => (
   <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
     <Defs>
-      <Pattern id="rgrid" width="44" height="44" patternUnits="userSpaceOnUse">
-        <Rect x="7" y="11" width="30" height="22" rx="5" fill="none" stroke="#fff" strokeWidth=".8" opacity=".08" />
-        <Rect x="12" y="16" width="20" height="12" rx="3" fill="none" stroke="#fff" strokeWidth=".8" opacity=".06" />
-        <Circle cx="22" cy="22" r="1.2" fill="#fff" opacity=".16" />
+      <Pattern id="rpap" width="92" height="92" patternUnits="userSpaceOnUse">
+        <G opacity=".085" stroke="#fff" strokeWidth=".9" fill="none">
+          <Path d={PAGE} transform="translate(10 12) rotate(-8 13 17)" />
+          <Path d="M18 0v8h8" transform="translate(10 12) rotate(-8 13 17)" />
+          <Line x1="6" y1="16" x2="20" y2="16" transform="translate(10 12) rotate(-8 13 17)" />
+          <Line x1="6" y1="22" x2="16" y2="22" transform="translate(10 12) rotate(-8 13 17)" />
+        </G>
+        <G opacity=".065" stroke="#fff" strokeWidth=".9" fill="none">
+          <Path d={PAGE} transform="translate(54 54) rotate(7 13 17)" />
+          <Path d="M18 0v8h8" transform="translate(54 54) rotate(7 13 17)" />
+          <Line x1="6" y1="16" x2="20" y2="16" transform="translate(54 54) rotate(7 13 17)" />
+          <Line x1="6" y1="22" x2="16" y2="22" transform="translate(54 54) rotate(7 13 17)" />
+        </G>
       </Pattern>
     </Defs>
-    <Rect width="390" height="844" fill="url(#rgrid)" />
-    <G fill="#8ea8ff" opacity=".14">
-      <Rect x="14" y="770" width="96" height="64" rx="10" />
-      <Rect x="58" y="752" width="96" height="64" rx="10" opacity=".7" />
-      <Rect x="104" y="776" width="96" height="64" rx="10" opacity=".85" />
-      <Rect x="170" y="758" width="96" height="64" rx="10" opacity=".6" />
-      <Rect x="232" y="780" width="96" height="64" rx="10" />
-      <Rect x="296" y="762" width="96" height="64" rx="10" opacity=".75" />
+    <Rect width="390" height="844" fill="url(#rpap)" />
+    <G fill="#8ea8ff">
+      <Path d={PAGE} transform="translate(12 742) rotate(-12) scale(3.2)" opacity=".1" />
+      <Path d={PAGE} transform="translate(86 728) rotate(7) scale(3.4)" opacity=".13" />
+      <Path d={PAGE} transform="translate(168 750) rotate(-5) scale(3.3)" opacity=".1" />
+      <Path d={PAGE} transform="translate(248 730) rotate(10) scale(3.4)" opacity=".13" />
+      <Path d={PAGE} transform="translate(318 752) rotate(-9) scale(3.2)" opacity=".1" />
     </G>
     <G stroke="#fff" opacity=".35" strokeWidth="1.5" strokeLinecap="round"><Path d="M352 96v10M347 101h10M34 650v8M30 654h8M300 560v6M297 563h6" /></G>
   </Svg>
