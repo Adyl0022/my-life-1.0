@@ -13,6 +13,7 @@ import { useLicense } from '../lib/license';
 import { OB_CARDS, ObPick, finishOnboarding, maybeNew, shouldShow } from '../lib/onboarding';
 import { MOD_INTRO, MAIN_MODS, ModKey, markSeen } from '../lib/modIntro';
 import { Ico } from './ObIcons';
+import { ObRegion } from './ObRegion';
 
 const ND = Platform.OS !== 'web';
 const DIM = 'rgba(255,255,255,.74)';
@@ -115,10 +116,11 @@ export function OnboardingGate() {
   const gated = !!user && lic.status === 'active' && maybeNew(user);
   const [res, setRes] = useState<{ uid: string; phase: Phase } | null>(null);
   const [pick, setPick] = useState<ObPick[]>([]); const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<'region' | 'pick'>('region');   // step 1 is the country, step 2 the modules
   const [gl, setGl] = useState<ModKey[] | null>(null);   // the modules explained in step 2, or null while still choosing
   const fade = useRef(new Animated.Value(1)).current; const was = useRef(false); const body = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    let alive = true; setPick([]); setBusy(false); setGl(null); was.current = false; fade.setValue(1); body.setValue(0);
+    let alive = true; setPick([]); setBusy(false); setGl(null); setStep('region'); was.current = false; fade.setValue(1); body.setValue(0);
     if (!gated || !user) return;
     // The check may never take long: after a few seconds the person simply goes to Home.
     const timer = setTimeout(() => { if (alive) setRes((r) => (r && r.uid === uid ? r : { uid, phase: 'hide' })); }, 7000);
@@ -152,6 +154,8 @@ export function OnboardingGate() {
     try { await finishOnboarding(user, picks); } catch (e) { /* saved again at the next start */ }
     setRes({ uid, phase: 'hide' });
   };
+  // The country page fades away slowly, then the module page fades in.
+  const toPick = () => Animated.timing(body, { toValue: 0, duration: 320, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => { setStep('pick'); Animated.timing(body, { toValue: 1, duration: 560, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); });
   const toggle = (k: ObPick) => setPick((p) => (k === 'all' ? (p.includes('all') ? [] : ['all']) : p.includes(k) ? p.filter((x) => x !== k) : [...p.filter((x) => x !== 'all'), k]));
   const n = pick.filter((x) => x !== 'all').length;
   const showBody = phase === 'show' || (phase === 'hide' && was.current);
@@ -162,11 +166,11 @@ export function OnboardingGate() {
       {phase === 'check' ? <LateSpin /> : null}
       {showBody ? (
         <Animated.View style={{ flex: 1, opacity: body }}>
-          {gl ? <Guide list={gl} ins={ins} onDone={done} /> : <>
+          {gl ? <Guide list={gl} ins={ins} onDone={done} /> : step === 'region' ? <ObRegion ins={ins} onNext={toPick} /> : <>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 26, paddingHorizontal: 20, paddingBottom: Math.max(ins.bottom, 14) + 172 }}>
             <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>Welcome to My Life 1.0 {'\u{1F44B}'}</Text>
             <Text style={{ color: DIM, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>Your whole life, all in one place. Let’s get started by choosing what matters most to you.</Text>
-            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginTop: 20 }}>CHOOSE ONE OR MORE</Text>
+            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginTop: 20 }}>STEP 2 OF 2  ·  CHOOSE ONE OR MORE</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
               {OB_CARDS.map((c, i) => <Card key={c.k} {...c} i={i} on={pick.includes(c.k)} onPress={() => toggle(c.k)} />)}
             </View>
