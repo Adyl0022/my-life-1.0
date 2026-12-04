@@ -2,7 +2,7 @@
 // Everything is made on this phone. It is a record for you, not tax advice.
 import { Platform } from 'react-native';
 import { PDF_CSS, pdfFooter, escHtml as esc, deliverPdf, deliver, fileStamp } from './exporter';
-import { summarise, docYear, normGroup } from './taxRelief';
+import { summarise, docYear, normGroup, isMy } from './taxRelief';
 import { curCode, cs } from './region';
 import type { Doc } from './documents';
 

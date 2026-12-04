@@ -31,8 +31,20 @@ const GEN: RGroup[] = [
   { k: 'Medical' }, { k: 'Education' }, { k: 'Insurance' }, { k: 'Retirement savings' }, { k: 'Home' }, { k: 'Donation' }, { k: 'Work expense' }, { k: 'Other' },
 ];
 
+// Other countries have their own groups, so Malaysia's groups never show there. No fixed limits: the person sets their own
+// because limits differ by year, income and rules. Any country not listed here gets the simple list above.
+const N = (...k: string[]): RGroup[] => k.map((x) => ({ k: x }));
+const BY_CC: Record<string, RGroup[]> = {
+  SG: N('Course fees', 'CPF top-up', 'Life insurance', 'Parent care', 'Child care', 'Supplementary Retirement Scheme (SRS)', 'Donation', 'Work expense', 'Other'),
+  ID: N('Zakat and donation', 'BPJS and insurance', 'Pension contribution', 'Medical', 'Education', 'Home', 'Work expense', 'Other'),
+  GB: N('Pension contribution', 'Gift Aid donation', 'Work expense', 'Professional fees and subscriptions', 'Childcare', 'Medical', 'Education', 'Other'),
+  US: N('Medical and dental', 'Charity donation', 'Mortgage interest', 'State and local taxes', 'Education and tuition', 'Retirement account (IRA or 401k)', 'Childcare', 'Business expense', 'Other'),
+  CA: N('Medical expense', 'Charity donation', 'Tuition', 'RRSP contribution', 'Childcare', 'Work expense', 'Home office', 'Other'),
+  AU: N('Work-related expense', 'Gift or donation', 'Self-education', 'Tax agent fee', 'Income protection insurance', 'Medical', 'Other'),
+  IN: N('Section 80C (insurance, PPF, ELSS)', 'Section 80D (health insurance)', 'Section 80G (donation)', 'Home loan interest', 'Education loan interest', 'NPS contribution', 'Medical', 'Other'),
+};
 export const isMy = () => regionCountry().cc === 'MY';
-export const reliefGroups = (): RGroup[] => (isMy() ? MY : GEN);
+export const reliefGroups = (): RGroup[] => (isMy() ? MY : BY_CC[regionCountry().cc] || GEN);
 export const reliefOptions = (): string[] => reliefGroups().map((g) => g.k);
 
 // Receipts saved with the older group names still land in the right group.
@@ -71,6 +83,7 @@ export function summarise(receipts: Doc[], year: string, limits: Record<string, 
 
 // Reads a scanned receipt: shop name (first clear line), purchase date and total. Reading can be wrong, so the person checks it.
 const MON: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, ogos: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, dis: 12 };
+const MONTH_FIRST = ['US', 'PH', 'CA'];
 const p2 = (n: number) => (n < 10 ? '0' : '') + n;
 const okDate = (y: number, m: number, d: number) => { if (y < 100) y += 2000; if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return ''; const t = new Date(y, m - 1, d); return t.getMonth() === m - 1 && t.getFullYear() === y ? y + '-' + p2(m) + '-' + p2(d) : ''; };
 export function readReceipt(text: string): { merchant: string; pdate: string; amount: string } {
@@ -79,7 +92,7 @@ export function readReceipt(text: string): { merchant: string; pdate: string; am
   for (const l of lines.slice(0, 6)) { if (/[A-Za-z]{3,}/.test(l) && !/receipt|invoice|tax|cash|bill|resit|tel|phone|www\.|http|@|\d{5,}/i.test(l) && l.length <= 40) { merchant = l.replace(/\s+/g, ' '); break; } }
   let pdate = '';
   for (const l of lines) {
-    let m = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})\b/); if (m) { pdate = okDate(+m[3], +m[2], +m[1]); if (pdate) break; }
+    let m = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})\b/); if (m) { const a = +m[1], b = +m[2]; const mf = b > 12 ? true : a > 12 ? false : MONTH_FIRST.indexOf(regionCountry().cc) >= 0; pdate = mf ? okDate(+m[3], a, b) : okDate(+m[3], b, a); if (pdate) break; }
     m = l.match(/\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/); if (m) { pdate = okDate(+m[1], +m[2], +m[3]); if (pdate) break; }
     m = l.match(/\b(\d{1,2})\s*([A-Za-z]{3,4})[a-z]*\.?,?\s*(\d{2,4})\b/); if (m && MON[m[2].toLowerCase()]) { pdate = okDate(+m[3], MON[m[2].toLowerCase()], +m[1]); if (pdate) break; }
   }
@@ -98,18 +111,25 @@ export function readReceipt(text: string): { merchant: string; pdate: string; am
 
 // Suggests a relief group from the shop name and the words on the receipt. Only a suggestion: the person can change it.
 const RULES: [RegExp, string, string][] = [
-  [/pharmac|farmasi|clinic|klinik|hospital|dental|dentist|optic|vaccin|medical|guardian|watsons|caring|doctor|lab/i, 'Medical and health', 'Medical'],
-  [/book|popular|mph|kinokuniya|bookstore|stationer|computer|laptop|smartphone|internet|broadband|unifi|maxis|celcom|digi|courses?|tuition|university|college|school/i, 'Lifestyle', 'Education'],
-  [/gym|fitness|sport|decathlon|badminton|futsal|yoga|swim/i, 'Sports', 'Other'],
-  [/insurance|takaful|aia|prudential|great eastern|allianz|etiqa/i, 'Life insurance and EPF', 'Insurance'],
-  [/prs|private retirement|ssp?n|epf|kwsp/i, 'Private retirement (PRS)', 'Retirement savings'],
-  [/zakat/i, 'Zakat', 'Donation'],
-  [/donat|derma|charity|foundation|yayasan|wakaf/i, 'Donation', 'Donation'],
-  [/kindergarten|tadika|nursery|taska|childcare/i, 'Childcare and kindergarten', 'Education'],
-  [/charging|chargepoint|gentari|\bev\b/i, 'EV charging and composting', 'Other'],
+  [/pharmac|farmasi|clinic|klinik|hospital|dental|dentist|optic|vaccin|medical|guardian|watsons|caring|doctor|apotek|rumah sakit|cvs|walgreens|boots|lab\b/i, 'Medical and health', 'med'],
+  [/book|popular|mph|kinokuniya|bookstore|stationer|computer|laptop|smartphone|internet|broadband|unifi|maxis|celcom|digi/i, 'Lifestyle', 'work'],
+  [/courses?|tuition|university|college|school|academy|universitas|sekolah/i, 'Education', 'edu'],
+  [/gym|fitness|sport|decathlon|badminton|futsal|yoga|swim/i, 'Sports', 'none'],
+  [/insurance|takaful|aia|prudential|great eastern|allianz|etiqa|bpjs/i, 'Life insurance and EPF', 'ins'],
+  [/prs|private retirement|ssp?n|epf|kwsp|pension|retirement|401k|ira\b|rrsp|nps|cpf|srs\b/i, 'Private retirement (PRS)', 'ret'],
+  [/zakat/i, 'Zakat', 'don'],
+  [/donat|derma|charity|foundation|yayasan|wakaf|gift aid/i, 'Donation', 'don'],
+  [/kindergarten|tadika|nursery|taska|childcare|daycare/i, 'Childcare and kindergarten', 'child'],
+  [/charging|chargepoint|gentari|\bev\b/i, 'EV charging and composting', 'none'],
 ];
+// Words that identify each kind of group by name in any country's list.
+const KIND: Record<string, RegExp> = { med: /medical|health|dental/i, edu: /educat|tuition|course|self-education/i, ins: /insurance|bpjs/i, ret: /pension|retire|rrsp|ira|401k|nps|cpf|srs/i, don: /donat|charity|gift|zakat|80g/i, child: /child/i, work: /work|business|professional/i };
 export function suggestGroup(shop: string, text = ''): string {
   const hay = (shop + ' ' + text).slice(0, 600); const have = reliefGroups().map((g) => g.k);
-  for (const [re, my, gen] of RULES) { if (re.test(hay)) { const g = isMy() ? my : gen; if (have.indexOf(g) >= 0) return g; } }
+  for (const [re, my, kind] of RULES) {
+    if (!re.test(hay)) continue;
+    if (isMy()) { if (have.indexOf(my) >= 0) return my; continue; }
+    const re2 = KIND[kind]; const g = re2 ? have.find((x) => re2.test(x)) : ''; if (g) return g;
+  }
   return '';
 }
