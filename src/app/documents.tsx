@@ -491,7 +491,7 @@ export default function Documents() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 ? undefined : tab === 2 ? plusF : plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
