@@ -702,7 +702,7 @@ export default function Documents() {
           {(() => {
             const wkOf = (d: Doc) => { if (d.lock) return null; const c = findCat(cats, catKeyOf(d)); return walletKind(c.key, kindOf(d, c)); };
             const ws = docs.filter((d) => wkOf(d));
-            return ws.length ? <CardWallet title="MY WALLET" docs={ws} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null;
+            return ws.length ? <CardWallet title="MY ID & CARDS" docs={ws} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null;
           })()}
           {head('My Categories', 'other', 'Manage', () => setHp(true))}
           <View style={{ marginTop: 10 }}>
