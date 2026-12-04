@@ -3,7 +3,7 @@ import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { cu, cs, useRegion } from '../lib/region';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Image, Platform } from 'react-native';
+import { View, Image, Platform, Linking } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -20,7 +20,7 @@ import { tryForm, numberError } from '../lib/num';
 import { takePhoto } from '../lib/photo';
 import { statusOf, validDate, ymd, typeOf, EMPTY_DOCS, type DocStore } from '../lib/documents';
 import { ColArt } from '../components/ColArt';
-import { CATS, ACC, BTN, EMPTY_COL, hasWorth, kindIcon, kindEmoji, num, rm, dmy, photosOf, worthNow, worthMine, warrantyBar, CONDS, type ColStore, type Item, type ItemCat } from '../lib/collection';
+import { CATS, ACC, BTN, EMPTY_COL, hasWorth, kindIcon, kindEmoji, num, rm, dmy, photosOf, worthNow, worthMine, assetNow, priceQuery, warrantyBar, CONDS, type ColStore, type Item, type ItemCat } from '../lib/collection';
 
 type Form = Omit<Item, 'id'> & { id: number; noBought: boolean; noW: boolean };
 const blank = (cat: ItemCat): Form => ({ id: 0, cat, kind: CATS[cat].kinds[0][0], name: '', price: '', bought: ymd(new Date()), warranty: ymd(new Date(Date.now() + 365 * 86400000)), photo: '', photos: [], docIds: [], worth: '', cond: 'good', note: '', noBought: true, noW: true });
@@ -75,7 +75,11 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
         <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Know the price it sells for now? Type it. If you leave it empty, My Life 1.0 makes a guess from the price, age, kind, brand and condition.</Text>
       </>) : null}
-      {f.cat === 'property' ? (<>
+      {f.cat === 'lifestyle' ? (<>
+        <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Know what it sells for now? Type it, and My Accounts uses it. If you leave it empty, a slow drop of 15 percent a year is used, down to 30 percent of the price.</Text>
+      </>) : null}
+      {f.cat === 'property' && f.kind !== 'Rent' ? (<>
         <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Prices of houses and land often go up. Type what it is worth now, and My Accounts uses it. If you leave it empty, the price you paid is used.</Text>
       </>) : null}
@@ -99,9 +103,9 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
         <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Is this the vehicle you keep records for in My Vehicle? Pick it so the two stay together. Nothing is copied or entered twice.</Text>
         {vehs.map((v) => { const on = f.veh === v; return <View key={v}>{check(on, v, () => set(on ? { veh: '' } : { veh: v, name: f.name.trim() ? f.name : v }))}</View>; })}
       </>) : null}
-      {f.cat === 'vehicle' && loans.length ? (<>
+      {f.kind !== 'Rent' && loans.length ? (<>
         <Lab t="LOAN (OPTIONAL)" />
-        <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Bought with a loan? Pick it from Commitments to see what you still owe here. Leave it empty if you paid cash.</Text>
+        <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Bought with a loan or instalments? Pick it from Commitments to see what you still owe here. Leave it empty if you paid cash.</Text>
         {loans.map((l) => { const on = f.loan === l.id; return <View key={l.id}>{check(on, l.name + ' · ' + rm(l.left) + ' left', () => set({ loan: on ? undefined : l.id }))}</View>; })}
       </>) : null}
       <Lab t="LINK PAPERS (OPTIONAL)" />
@@ -140,7 +144,7 @@ export default function Screen() {
   useEffect(() => { if (pn) setF({ ...blank(cat), name: String(pn), price: pp ? String(pp) : '', kind: CATS[cat].kinds.some((k) => k[0] === pk) ? String(pk) : CATS[cat].kinds[0][0], bought: pd && validDate(String(pd)) ? String(pd) : ymd(new Date()), noBought: !(pd && validDate(String(pd))) }); }, [pn]);
   const openEdit = (x: Item) => setF({ ...x, cond: x.cond || 'good', worth: x.worth || '', photos: photosOf(x), docIds: (x.docIds || []).filter((i) => docs.some((d) => d.id === i)), noBought: !x.bought, noW: !x.warranty, bought: x.bought || ymd(new Date()), warranty: x.warranty || ymd(new Date(Date.now() + 365 * 86400000)) });
   const save = () => {
-    if (!f) return; const { noBought, noW, ...rest } = f; const it: Item = { ...rest, name: f.name.trim(), price: f.price.trim(), bought: noBought ? '' : f.bought, warranty: !C.warranty || noW ? '' : f.warranty, note: f.note.trim(), photos: (f.photos || []).slice(0, 5), photo: (f.photos || [])[0] || '', docIds: f.docIds || [], worth: hasWorth(f.cat) || f.cat === 'property' ? (f.worth || '').trim() : '', cond: hasWorth(f.cat) ? f.cond || 'good' : undefined };
+    if (!f) return; const { noBought, noW, ...rest } = f; const it: Item = { ...rest, name: f.name.trim(), price: f.price.trim(), bought: noBought ? '' : f.bought, warranty: !C.warranty || noW ? '' : f.warranty, note: f.note.trim(), photos: (f.photos || []).slice(0, 5), photo: (f.photos || [])[0] || '', docIds: f.docIds || [], worth: hasWorth(f.cat) || f.cat === 'property' || f.cat === 'lifestyle' ? (f.worth || '').trim() : '', cond: hasWorth(f.cat) ? f.cond || 'good' : undefined };
     if (it.id) setSt({ ...st, items: all.map((x) => (x.id === it.id ? it : x)) });
     else setSt({ ...st, items: [...all, { ...it, id: st.next }], next: st.next + 1 });
     setF(null);
@@ -182,6 +186,7 @@ export default function Screen() {
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{wb.left >= 0 ? 'You get a reminder 30 days before it ends.' : 'The warranty has ended.'}</Text>
             </View>
           ) : null}
+          {!hasWorth(cur.cat) && (cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && num(cur.worth || '') > 0 ? <Text style={{ color: dim, fontSize: 12, marginTop: 12, lineHeight: 17 }}>{'Worth now: ' + rm(num(cur.worth || '')) + ', the number you typed.'}</Text> : null}
           {hasWorth(cur.cat) && worthNow(cur) != null ? <Text style={{ color: dim, fontSize: 12, marginTop: 12, lineHeight: 17 }}>{worthMine(cur) > 0 ? 'Worth now: ' + rm(worthNow(cur) as number) + ', the number you typed.' : 'Worth now, a guess: about ' + rm(worthNow(cur) as number) + '. It is only an estimate from the price, age, kind, brand and condition.'}</Text> : null}
           {linked.length ? (
             <View style={{ marginTop: 16 }}>
@@ -194,7 +199,15 @@ export default function Screen() {
               ))}
             </View>
           ) : null}
-          {cur.cat === 'vehicle' && cur.loan ? (() => { const ld = allDebts.find((d) => d.id === cur.loan); if (!ld) return null; const left = remaining(ld); if (!(left > 0)) return null; const wv = worthNow(cur) != null ? (worthNow(cur) as number) : num(cur.price); return (
+          {cur.kind !== 'Rent' ? (
+            <View style={{ marginTop: 16 }}>
+              <Pressable onPress={() => { try { Linking.openURL('https://www.google.com/search?q=' + encodeURIComponent(priceQuery(cur))); } catch (e) {} }} accessibilityLabel="Check price online" style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', flexDirection: 'row', alignItems: 'center', gap: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Check price online</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>Opens a search in your browser. Then type the price you find as the worth now.</Text></View>
+                <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Search</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {cur.loan && cur.kind !== 'Rent' ? (() => { const ld = allDebts.find((d) => d.id === cur.loan); if (!ld) return null; const left = remaining(ld); if (!(left > 0)) return null; const wv = assetNow(cur); return (
             <View style={{ marginTop: 16 }}>
               <Text style={{ color: '#ffe3c2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>LOAN</Text>
               <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
