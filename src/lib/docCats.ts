@@ -185,7 +185,8 @@ export const isCustomKey = (k: string) => /^c\d+$/.test(k);
 const LEGACY: Record<string, string> = { passport: 'passport', mykad: 'idcard', idother: 'idcard', cidb: 'education', permit: 'visa', bank: 'financial', member: 'members', warranty: 'warranty', insurance: 'insurance', agreement: 'legal', certificate: 'education', property: 'property', other: 'otherpapers' };
 export const catKeyOf = (d: Doc): string => d.cat || LEGACY[d.type] || 'otherpapers';
 export const findCat = (cats: Cat[], key: string): Cat => cats.find((c) => c.key === key) || (cats.find((c) => c.key === 'otherpapers') as Cat);
-export const kindOf = (d: Doc, c: Cat): string => (d.kind && c.kinds.includes(d.kind) ? d.kind : c.kinds[0]);
+// An older Bank card (saved before kinds existed) is a card, so it shows as a Debit card in the wallet instead of a plain bank paper.
+export const kindOf = (d: Doc, c: Cat): string => (d.kind && c.kinds.includes(d.kind) ? d.kind : !d.kind && d.type === 'bank' && c.key === 'financial' ? 'Debit card' : c.kinds[0]);
 /** Old papers keep their old type name as the record type, so they still read as before. */
 export const legacyKindLabel = (d: Doc): string => ({ passport: 'Passport', mykad: 'MyKad', idother: 'Other ID', cidb: 'CIDB', permit: 'Permit', bank: 'Bank card', member: 'Member card', warranty: 'Warranty', insurance: 'Insurance', agreement: 'Agreement', certificate: 'Certificate', property: 'Property', other: 'Paper' } as Record<string, string>)[d.type] || 'Paper';
 
