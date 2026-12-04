@@ -1,7 +1,7 @@
 // My Record > Documents: the kinds of paper, how much time is left, and reading a photo of a passport, MyKad, card or letter.
 export type DocTab = 'identity' | 'cards' | 'warranty' | 'other';
 export type Remind = 'off' | '1w' | '1m' | '3m' | '6m';
-export type Doc = { id: number; type: string; title: string; number?: string; expiry?: string; remind: Remind; photo?: string; photos?: string[]; note?: string; country?: 'MY' | 'other' };
+export type Doc = { id: number; type: string; title: string; number?: string; expiry?: string; remind: Remind; photo?: string; photos?: string[]; logo?: string; nlogo?: string; note?: string; country?: 'MY' | 'other'; cat?: string; kind?: string; fx?: Record<string, string>; at?: number; up?: number; lock?: boolean };
 export type DocStore = { docs: Doc[]; next: number };
 export const EMPTY_DOCS: DocStore = { docs: [], next: 1 };
 
@@ -28,6 +28,10 @@ export const TABS: { k: DocTab; n: string; title: string; text: string }[] = [
   { k: 'warranty', n: 'Warranty', title: 'Warranty', text: 'Know how long things last' },
   { k: 'other', n: 'Other', title: 'Other papers', text: 'Certificates, insurance and agreements' },
 ];
+/** Settings > Expiry Reminders: which days before a paper ends you are reminded, and at what time. Kept on this phone. */
+export type DocRem = { on: boolean; days: number[]; day0: boolean; time: string };
+export const DOCREM_DEFAULT: DocRem = { on: true, days: [90, 30, 14, 7], day0: true, time: '09:00' };
+export const REM_DAYS = [90, 30, 14, 7];
 export const REMINDS: { k: Remind; n: string; days: number }[] = [
   { k: 'off', n: 'None', days: 0 }, { k: '1w', n: '1 week', days: 7 }, { k: '1m', n: '1 month', days: 30 }, { k: '3m', n: '3 months', days: 90 }, { k: '6m', n: '6 months', days: 180 },
 ];
@@ -44,7 +48,7 @@ export function statusOf(d: Doc, now = new Date()): Status {
   const n = daysLeft(d.expiry, now);
   if (n < 0) return { n, txt: 'Expired ' + -n + (n === -1 ? ' day ago' : ' days ago'), col: '#ff9aa9', val: 'Late', ring: 1, hot: true };
   const left = n === 0 ? 'Ends today' : n < 60 ? n + (n === 1 ? ' day left' : ' days left') : n < 365 ? Math.round(n / 30.4) + ' months left' : (() => { const y = Math.floor(n / 365), m = Math.round((n - y * 365) / 30.4); return y + (y === 1 ? ' year' : ' years') + (m >= 1 && m < 12 ? ' ' + m + (m === 1 ? ' month' : ' months') : '') + ' left'; })();
-  const col = n <= 14 ? '#ff9aa9' : n <= 180 ? '#ffd593' : '#5ee7b5';
+  const col = n <= 30 ? '#ffd593' : '#5ee7b5';
   const val = n < 60 ? n + 'd' : n < 365 ? Math.round(n / 30.4) + 'm' : Math.floor(n / 365) + 'y';
   return { n, txt: left, col, val, ring: Math.min(n, 365) / 365, hot: n <= 7 };
 }
@@ -104,6 +108,7 @@ export function guessType(text: string): { type: string; sure: boolean } | null 
   const T = text.toUpperCase();
   if (readPassport(text)) return { type: 'passport', sure: true };
   if (/\bP[<«]\s*[A-Z]{3}/.test(T.replace(/\s+/g, ''))) return { type: 'passport', sure: false };
+  if (/\bPASSPORT\b|\bPASPOT\b|\bPASPORT\b/.test(T)) return { type: 'passport', sure: false };
   if (/KAD PENGENALAN|MYKAD|WARGANEGARA/.test(T) || /\b\d{6}[-\s]\d{2}[-\s]\d{4}\b/.test(T)) return { type: 'mykad', sure: /KAD PENGENALAN|MYKAD/.test(T) };
   if (/\bCIDB\b|PEMBANGUNAN INDUSTRI BINAAN|GREEN CARD|KAD HIJAU/.test(T)) return { type: 'cidb', sure: true };
   if (/WARRANTY|WARANTI|JAMINAN|PROOF OF PURCHASE/.test(T)) return { type: 'warranty', sure: true };
@@ -122,10 +127,10 @@ export function readText(type: string, text: string): Read | null {
   return readPaper(text);
 }
 /** Reads the words in a photo on the phone itself. Nothing is sent anywhere. Returns null when it cannot (web, or the reader is missing). */
-export async function scanPhoto(uri: string): Promise<string | null> {
+export async function scanPhoto(uri: string, script?: string): Promise<string | null> {
   try {
     const M: any = await import('@react-native-ml-kit/text-recognition');
-    const r = await (M.default || M).recognize(uri);
+    const r = await (M.default || M).recognize(uri, script || 'Latin');
     return r && r.text ? String(r.text) : '';
   } catch (e) { return null; }
 }

@@ -4,7 +4,10 @@ import { HData, HDay, getDay, dateOf, keyOfDate, cupsGoal, hoursBetween, hasAnyD
 export type Sev = 'info' | 'care' | 'important';
 export type Alert = { id: string; sev: Sev; title: string; body: string; tip: string; go?: 'today' | 'planner' };
 export type Outlook = { id: string; sev: Sev; title: string; body: string };
-export type Watch = { score: number | null; sub: { sleep: number | null; body: number | null; mind: number | null }; enough: boolean; outlook: Outlook[]; steady: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
+export type CalcStep = { t: string; rows: [string, string][]; sum?: string; note?: string };
+export type Calc = { steps: CalcStep[]; result: string; note: string; raise?: [string, string][] };
+export type Learn = { id: string; title: string; body: string };
+export type Watch = { calc: { score: Calc | null; sleep: Calc | null; body: Calc | null; mind: Calc | null }; trend: { sleep: number | null; body: number | null; mind: number | null }; learn: Learn[]; score: number | null; sub: { sleep: number | null; body: number | null; mind: number | null }; enough: boolean; outlook: Outlook[]; steady: boolean; days: number; level: 0 | 1 | 2; head: string; line: string; alerts: Alert[]; modes: string };
 export type TaskLite = { status: string; doneAt?: string; due?: string };
 export type Ctx = { spends?: { date: string; amt: number; cat?: string }[]; income?: number };
 
@@ -14,6 +17,33 @@ const hm = (h: number) => Math.floor(h) + 'h ' + String(Math.round((h % 1) * 60)
 // Which kind of sleep a night was, from the time of going to bed.
 export const modeOf = (bed: string): 'night' | 'morning' | 'afternoon' | null => { const b = mins(bed); if (b == null) return null; if (b >= 1200 || b < 180) return 'night'; if (b < 780) return 'morning'; return 'afternoon'; };
 const MODE_TXT = { night: 'night sleep', morning: 'morning sleep after a shift', afternoon: 'afternoon sleep' };
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MOODN = ['Awful', 'Low', 'Okay', 'Good', 'Great'];
+const ENN = ['Energetic', 'Normal', 'Tired', 'Exhausted'];
+const dayName = (o: number) => { const d = dateOf(o); return WD[d.getDay()] + ' ' + d.getDate(); };
+const cl = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+
+// How far the middle of the sleep moved from one night to the next.
+function swingsOf(days: { o: number; x: HDay }[]) {
+  const mids: { o: number; m: number; mode: string }[] = [];
+  days.forEach((d) => { const b = mins(d.x.bed), len = d.x.bed && d.x.wake ? hoursBetween(d.x.bed, d.x.wake) * 60 : 0; if (b != null && len > 0) mids.push({ o: d.o, m: (b + len / 2) % 1440, mode: modeOf(d.x.bed as string) || '' }); });
+  let swings = 0, big = 0; for (let i = 1; i < mids.length; i++) { const g = circ(mids[i].m, mids[i - 1].m); if (g >= 360) swings++; if (g > big) big = g; }
+  return { mids, swings, big };
+}
+// Sleep, Body and Mind for the 7 days ending at `end` (0 = today, -7 = the week before). The same numbers feed the score and the "how it is worked out" steps.
+function subParts(h: HData, end: number, cg: number, need: number) {
+  const ds: { o: number; x: HDay }[] = []; for (let o = end - 6; o <= end; o++) ds.push({ o, x: getDay(h, o) });
+  const sl = ds.filter((d) => d.x.sleep > 0); const avg = sl.length ? sl.reduce((t, d) => t + d.x.sleep, 0) / sl.length : 0;
+  const sw = swingsOf(ds).swings; const raw = Math.min(avg / need, 1) * 100;
+  const sleep = sl.length ? cl(raw - sw * 8) : null;
+  const goal = h.goal || 8000;
+  const br = ds.filter((d) => d.x.cups > 0 || d.x.steps > 0).map((d) => { const w = Math.min(d.x.cups / cg, 1); const st = d.x.steps > 0 ? Math.min(d.x.steps / goal, 1) : null; return { o: d.o, cups: d.x.cups, steps: d.x.steps, w, st, v: st == null ? w : (w + st) / 2 }; });
+  const body = br.length ? cl(br.reduce((t, r) => t + r.v, 0) / br.length * 100) : null;
+  const mr = ds.map((d) => { const a: number[] = []; const mo = d.x.mood >= 0 ? d.x.mood : null; const en = d.x.en != null && d.x.en >= 0 ? d.x.en : null; if (mo != null) a.push(mo / 4); if (en != null) a.push((3 - en) / 3); return a.length ? { o: d.o, mo, en, v: a.reduce((t, v) => t + v, 0) / a.length } : null; }).filter(Boolean) as { o: number; mo: number | null; en: number | null; v: number }[];
+  const mind = mr.length ? cl(mr.reduce((t, r) => t + r.v, 0) / mr.length * 100) : null;
+  return { ds, sl, avg, sw, raw, sleep, goal, br, body, mr, mind };
+}
+
 
 export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Watch {
   const days: { o: number; x: HDay }[] = []; for (let o = -6; o <= 0; o++) days.push({ o, x: getDay(h, o) });
@@ -37,9 +67,7 @@ export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Wa
   if (slept.length >= 4 && debt >= 10) add({ id: 'debt', sev: debt >= 16 ? 'important' : 'care', title: 'Sleep debt is building', body: 'Over the last ' + slept.length + ' nights you are about ' + Math.round(debt) + ' hours short of the ' + hm(need) + ' that suits you' + (good.length >= 5 ? ' (taken from your energetic days).' : '.'), tip: 'You cannot repay it in one night. Add 30 to 60 minutes for several nights rather than one long lie-in.', go: 'today' });
 
   // Shift swings: the middle of the sleep moving a long way from one night to the next, and sleeping at different times of day.
-  const mids: { o: number; m: number; mode: string }[] = [];
-  days.forEach((d) => { const b = mins(d.x.bed), len = d.x.bed && d.x.wake ? hoursBetween(d.x.bed, d.x.wake) * 60 : 0; if (b != null && len > 0) mids.push({ o: d.o, m: (b + len / 2) % 1440, mode: modeOf(d.x.bed as string) || '' }); });
-  let swings = 0, big = 0; for (let i = 1; i < mids.length; i++) { const g = circ(mids[i].m, mids[i - 1].m); if (g >= 360) swings++; if (g > big) big = g; }
+  const { mids, swings, big } = swingsOf(days);
   const kinds = Array.from(new Set(mids.map((m) => m.mode).filter(Boolean))) as ('night' | 'morning' | 'afternoon')[];
   if (swings >= 1) add({ id: 'swing', sev: swings >= 2 ? 'important' : 'care', title: swings >= 2 ? 'Your sleep time keeps jumping' : 'Your sleep time jumped', body: 'The middle of your sleep moved about ' + Math.round(big / 60) + ' hours' + (swings >= 2 ? ', ' + swings + ' times this week.' : ' between two nights.') + ' Fast changes like this are tiring for the body.', tip: 'When you change shift, move your sleep 1 to 2 hours a day if you can, and keep the first sleep after the change long.', go: 'today' });
   else if (kinds.length >= 2) add({ id: 'mixed', sev: 'info', title: 'You slept at different times of day', body: 'This week you had ' + kinds.map((k) => MODE_TXT[k]).join(' and ') + '. Your body clock has to keep adjusting.', tip: 'Choose one anchor sleep, the one you keep every day, and fit the others around it.' });
@@ -101,15 +129,51 @@ export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Wa
   if (steady) outlook.push({ id: 'o-ok', sev: 'info', title: 'The next 3 days look steady', body: 'If you keep this rhythm and your plans stay as they are, nothing in your records points to strain.' });
 
   // A simple 0 to 100 picture of the week. Start at 100 and take points off for each warning, so it moves when your habits move.
-  const pen = out.reduce((t, a) => t + (a.sev === 'important' ? 22 : a.sev === 'care' ? 10 : 3), 0);
+  const ptsOf = (a: Alert) => (a.sev === 'important' ? 22 : a.sev === 'care' ? 10 : 3);
+  const pen = out.reduce((t, a) => t + ptsOf(a), 0);
   const score = enough ? Math.max(8, 100 - pen) : null;
-  const cl = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
-  const bodyRows = days.filter((d) => d.x.cups > 0 || d.x.steps > 0);
-  const bodyV = bodyRows.length ? bodyRows.reduce((t, d) => t + (d.x.steps > 0 ? (Math.min(d.x.cups / cg, 1) + Math.min(d.x.steps / (h.goal || 8000), 1)) / 2 : Math.min(d.x.cups / cg, 1)), 0) / bodyRows.length * 100 : null;
-  const mindRows = days.map((d) => { const a: number[] = []; if (d.x.mood >= 0) a.push(d.x.mood / 4); if (d.x.en != null && d.x.en >= 0) a.push((3 - d.x.en) / 3); return a.length ? a.reduce((t, v) => t + v, 0) / a.length : null; }).filter((v) => v != null) as number[];
-  const sub = { sleep: slept.length ? cl((Math.min(avg / need, 1)) * 100 - swings * 8) : null, body: bodyV == null ? null : cl(bodyV), mind: mindRows.length ? cl(mindRows.reduce((t, v) => t + v, 0) / mindRows.length * 100) : null };
+  const cur = subParts(h, 0, cg, need); const prev = subParts(h, -7, cg, need);
+  const sub = { sleep: cur.sleep, body: cur.body, mind: cur.mind };
+  const dl = (a: number | null, b: number | null) => (a != null && b != null ? a - b : null);
+  const trend = { sleep: dl(cur.sleep, prev.sleep), body: dl(cur.body, prev.body), mind: dl(cur.mind, prev.mind) };
+
+  // What the records say about this person in particular, over 30 days. These never change the score.
+  const learn: Learn[] = [];
+  const long: { x: HDay; v: number | null }[] = []; for (let o = -29; o <= 0; o++) { const x = getDay(h, o); if (x.sleep <= 0) continue; const a: number[] = []; if (x.mood >= 0) a.push(x.mood / 4); if (x.en != null && x.en >= 0) a.push((3 - x.en) / 3); long.push({ x, v: a.length ? a.reduce((t, v) => t + v, 0) / a.length : null }); }
+  const shortN = long.filter((d) => d.x.sleep < 6 && d.v != null), restN = long.filter((d) => d.x.sleep >= 7 && d.v != null);
+  if (shortN.length >= 3 && restN.length >= 3) { const sa = shortN.reduce((t, d) => t + (d.v as number), 0) / shortN.length * 100, ra = restN.reduce((t, d) => t + (d.v as number), 0) / restN.length * 100; if (ra - sa >= 12) learn.push({ id: 'l-mood', title: 'Short sleep shows in your mood', body: 'On your ' + shortN.length + ' nights under 6 hours, mood and energy averaged ' + Math.round(sa) + '%. After 7 hours or more (' + restN.length + ' nights) it averaged ' + Math.round(ra) + '%.' }); }
+  const bym: Record<string, number[]> = {}; for (let o = -29; o <= 0; o++) { const x = getDay(h, o); const m = x.bed ? modeOf(x.bed) : null; if (m && x.sleep > 0) (bym[m] = bym[m] || []).push(x.sleep); }
+  const ms = Object.keys(bym).filter((k) => bym[k].length >= 2).map((k) => ({ k: k as 'night' | 'morning' | 'afternoon', a: bym[k].reduce((t, v) => t + v, 0) / bym[k].length, n: bym[k].length })).sort((p, q) => q.a - p.a);
+  if (ms.length >= 2 && ms[0].a - ms[ms.length - 1].a >= 1) learn.push({ id: 'l-mode', title: 'Your longest sleep is ' + MODE_TXT[ms[0].k], body: 'It averages ' + hm(ms[0].a) + ' (' + ms[0].n + ' nights), against ' + hm(ms[ms.length - 1].a) + ' for ' + MODE_TXT[ms[ms.length - 1].k] + ' (' + ms[ms.length - 1].n + ' nights).' });
+  const wetD = long.filter((d) => d.x.cups > 0 && d.v != null); const wOk = wetD.filter((d) => d.x.cups >= cg), wLow = wetD.filter((d) => d.x.cups < cg / 2);
+  if (wOk.length >= 3 && wLow.length >= 3) { const a1 = wOk.reduce((t, d) => t + (d.v as number), 0) / wOk.length * 100, a2 = wLow.reduce((t, d) => t + (d.v as number), 0) / wLow.length * 100; if (a1 - a2 >= 12) learn.push({ id: 'l-water', title: 'Water and your energy go together', body: 'On days you reached your ' + cg + ' glasses, mood and energy averaged ' + Math.round(a1) + '%. On days under half, ' + Math.round(a2) + '%.' }); }
+
+  // The steps shown when someone taps a number: every figure is taken from their own records, in the order it is worked out.
+  const nm = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
+  const nI = out.filter((a) => a.sev === 'important').length, nC = out.filter((a) => a.sev === 'care').length, nN = out.length - nI - nC;
+  const lp = nI * 3 + nC; const headT = level === 2 ? 'High load on your body' : level === 1 ? 'Moderate load' : 'Light load';
+  const scoreCalc: Calc | null = score == null ? null : { steps: [
+    { t: 'Start at 100', rows: [['A week with no warnings', '100']], sum: 'Start  100' },
+    { t: 'Take off points for each warning', rows: out.length ? out.map((a) => [a.title, '−' + ptsOf(a)] as [string, string]) : [['No warnings this week', '0']], sum: 'Taken off  −' + pen, note: 'Important warnings take off 22, Watch 10, Note 3.' },
+    ...(100 - pen < 8 ? [{ t: 'Keep a floor', rows: [['The score never shows lower than', '8']] as [string, string][], sum: 'Floor  8' }] : []),
+    { t: 'Name the load', rows: [[nm(nI, 'Important warning') + ' × 3', String(nI * 3)], [nm(nC, 'Watch warning') + ' × 1', String(nC)], [nm(nN, 'Note') + ' × 0', '0']], sum: 'Load points  ' + lp, note: '3 or more is High load, 1 to 2 is Moderate load, 0 is Light load.' },
+  ], result: score + ' out of 100  ·  ' + headT, note: '100 − ' + pen + (100 - pen < 8 ? ' is below the floor, so 8 is shown.' : ' = ' + score + '.') + ' Warnings come from your last 7 days, plus 14 to 30 days for blood pressure and weight.', raise: out.filter((a) => a.sev !== 'info').slice(0, 3).map((a) => [a.title, '+' + Math.min(ptsOf(a), 100 - score)] as [string, string]) };
+  const sleepCalc: Calc | null = cur.sleep == null ? null : { steps: [
+    { t: 'Your nights', rows: cur.sl.map((d) => [dayName(d.o), hm(d.x.sleep)] as [string, string]), sum: 'Average  ' + hm(cur.avg) + ' over ' + nm(cur.sl.length, 'night'), note: 'Only nights you logged count.' },
+    { t: 'Your sleep need', rows: [[good.length >= 5 ? 'Middle of your ' + good.length + ' energetic nights (30 days)' : 'Not enough energetic nights yet (needs 5), so the usual', hm(need)]], sum: 'Need  ' + hm(need), note: 'Always kept between 6 and 9 hours.' },
+    { t: 'Compare', rows: [['Average ÷ need', hm(cur.avg) + ' ÷ ' + hm(need)], ['Share of your need (up to 100%)', Math.round(cur.raw) + '%']], sum: 'Share  ' + Math.round(cur.raw) + '%' },
+    ...(cur.sw ? [{ t: 'Jumping sleep times', rows: [[nm(cur.sw, 'big jump') + ' of 6 hours or more × 8', '−' + cur.sw * 8]] as [string, string][], sum: 'Taken off  −' + cur.sw * 8 }] : []),
+  ], result: cur.sleep + '%', note: 'Sleep is how close your average comes to the sleep you need, less a few points when your sleep time keeps jumping.' };
+  const bodyCalc: Calc | null = cur.body == null ? null : { steps: [
+    { t: 'Score each day', rows: cur.br.map((r) => [dayName(r.o), 'Water ' + r.cups + '/' + cg + (r.st == null ? '' : '  ·  Steps ' + r.steps.toLocaleString() + '/' + cur.goal.toLocaleString()) + '  =  ' + Math.round(r.v * 100) + '%'] as [string, string]), note: 'A day is your water share and your steps share, divided by 2. If steps were not logged, water alone counts.' },
+    { t: 'Average the days', rows: [['Days with water or steps', String(cur.br.length)], ['Average of those days', cur.body + '%']], sum: 'Average  ' + cur.body + '%' },
+  ], result: cur.body + '%', note: 'Body follows your water and steps against your own goals (' + cg + ' glasses, ' + cur.goal.toLocaleString() + ' steps).' };
+  const mindCalc: Calc | null = cur.mind == null ? null : { steps: [
+    { t: 'Score each day', rows: cur.mr.map((r) => [dayName(r.o), (r.mo != null ? 'Mood ' + MOODN[r.mo] : '') + (r.mo != null && r.en != null ? '  ·  ' : '') + (r.en != null ? ENN[r.en] : '') + '  =  ' + Math.round(r.v * 100) + '%'] as [string, string]), note: 'Mood counts from Awful 0% to Great 100%, energy from Exhausted 0% to Energetic 100%. A day with both uses the average.' },
+    { t: 'Average the days', rows: [['Days with mood or energy', String(cur.mr.length)], ['Average of those days', cur.mind + '%']], sum: 'Average  ' + cur.mind + '%' },
+  ], result: cur.mind + '%', note: 'Mind only follows what you logged for mood and energy.' };
   const head = !enough ? 'Not enough records yet' : level === 2 ? 'High load on your body' : level === 1 ? 'Moderate load' : 'Light load';
   const line = !enough ? 'Log sleep, water or mood on at least 3 of the last 7 days and this card starts to watch for you.' : level === 2 ? 'Your records show strain this week. Start with the first item below.' : level === 1 ? 'A few things to watch this week.' : 'Nothing worrying in your records this week. Keep your rhythm.';
   const modes = kinds.length ? kinds.map((k) => MODE_TXT[k]).join(' · ') : '';
-  return { score, sub, enough, outlook: enough ? outlook : [], steady, days: logged.length, level: level as 0 | 1 | 2, head, line, alerts: enough ? out : [], modes };
+  return { calc: { score: scoreCalc, sleep: sleepCalc, body: bodyCalc, mind: mindCalc }, trend, learn: enough ? learn : [], score, sub, enough, outlook: enough ? outlook : [], steady, days: logged.length, level: level as 0 | 1 | 2, head, line, alerts: enough ? out : [], modes };
 }

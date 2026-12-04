@@ -31,6 +31,7 @@ import { markSeen, useAnnouncement } from '../../lib/announcement';
 import { useSession, signOut, checkPassword, setNewPassword, deleteAccount } from '../../lib/auth';
 import { call as famCall } from '../../lib/family';
 import { syncNow, syncState, wipeCloud } from '../../lib/sync';
+import { GuideReplay } from '../../components/GuideReplay';
 import { PRIVACY, TERMS, COPYRIGHT, WHATS_NEW, LICENCES, HOWTO, FAQ, SUPPORT_EMAIL, SUPPORT_EMAIL2, PRIVACY_URL, Sec } from '../../lib/legal';
 import { TOP } from '../../lib/layout';
 import { useLock, setPin, patchLock, disableLock, bioReady, AFTER } from '../../lib/lock';
@@ -212,6 +213,7 @@ export default function Settings() {
       say('Sent. It will appear in 3 seconds');
     } catch (e) { say('Could not send a test notification'); }
   };
+  const [guide, setGuide] = useState(false);
   const [dlgState, setDlg0] = useState<'' | 'out' | 'reset' | 'delete' | 'pw' | 'fb' | 'privacy' | 'terms' | 'new' | 'lic' | 'backup' | 'log' | 'howto' | 'faq' | 'copy' | 'done' | 'restore' | 'confirm'>('');
   const dlg = dlgState; const setDlg = (v: typeof dlgState) => { dlgR.current = v; setDlg0(v); };
   const [bk, setBk] = useState<Backup | null>(null); const [bkErr, setBkErr] = useState('');
@@ -394,6 +396,7 @@ export default function Settings() {
                 <Row t="Open-source licences" last onPress={() => setDlg('lic')} right={<Chev />} />
               </Glass>
               <Glass style={{ paddingHorizontal: 16 }}>
+                <Row t="Getting Started guide" onPress={() => setGuide(true)} right={<Chev />} />
                 <Row t="How to use My Life 1.0" onPress={() => setDlg('howto')} right={<Chev />} />
                 <Row t="Help and FAQ" onPress={() => setDlg('faq')} right={<Chev />} />
                 <Row t="Report a problem" onPress={() => mail('My Life 1.0: problem report', 'What happened?\n\n\nWhat did you expect?\n\n\n' + info)} right={<Chev />} />
@@ -486,6 +489,7 @@ export default function Settings() {
             </View>
           </PopCard></Overlay>
         )}
+        <GuideReplay open={guide} onClose={() => setGuide(false)} />
         {dlg === 'howto' && <Doc title="How to use My Life 1.0" secs={HOWTO} onClose={close} />}
         {dlg === 'faq' && <Doc title="Help and FAQ" secs={FAQ} onClose={close} />}
         {dlg === 'lic' && <Doc title="Open-source licences" secs={LICENCES} onClose={close} />}

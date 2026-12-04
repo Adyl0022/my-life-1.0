@@ -104,13 +104,13 @@ export function DateField({ value, onChange, style, past }: { value: string; onC
 // "17:30" -> "5:30 PM"
 export const time12 = (v: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(v || ''); if (!m) return ''; const h = +m[1]; return ((h % 12) || 12) + ':' + m[2] + ' ' + (h < 12 ? 'AM' : 'PM'); };
 // An optional time of day, as "HH:MM". Empty means no time was set.
-export function TimeField({ value, onChange, style }: { value: string; onChange: (v: string) => void; style?: any }) {
+export function TimeField({ value, onChange, style, required }: { value: string; onChange: (v: string) => void; style?: any; required?: boolean }) {
   const pad2 = (n: number) => String(n).padStart(2, '0');
   const fmt = (x: Date) => pad2(x.getHours()) + ':' + pad2(x.getMinutes());
   const m = /^(\d{1,2}):(\d{2})$/.exec(value || '');
   const d = new Date(); d.setHours(m ? +m[1] : 12, m ? +m[2] : 0, 0, 0);
   const box = { paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(0,0,0,.28)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', justifyContent: 'center' as const };
-  const clr = value ? (
+  const clr = value && !required ? (
     <Pressable onPress={() => onChange('')} hitSlop={8} accessibilityLabel="Clear the time">
       <View style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>No time</Text></View>
     </Pressable>

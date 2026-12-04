@@ -36,7 +36,7 @@ export function SubChargeCard({ subs, setSubs, spends, nextId, addSpend, today, 
         {warn ? <Text style={{ color: '#ffc46b', fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>{warn}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <Pressable onPress={add} accessibilityLabel={an ? 'Take ' + s.name + ' off ' + an : 'Add ' + s.name + ' to my spending'} style={({ pressed }) => ({ flex: 1.5, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-            <View style={{ height: 44, borderRadius: 14, backgroundColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0f2a22', fontSize: 14, fontWeight: '800' }}>{an ? 'Yes, take off ' + an : 'Add to my spending'}</Text></View>
+            <View style={{ height: 44, borderRadius: 14, backgroundColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0f2a22', fontSize: 14, fontWeight: '800' }}>{an ? 'Yes, take off' : 'Add to my spending'}</Text></View>
           </Pressable>
           <Pressable onPress={skip} accessibilityLabel={'Not charged this time: ' + s.name} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
             <View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.28)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13.5, fontWeight: '700' }}>Not this time</Text></View>

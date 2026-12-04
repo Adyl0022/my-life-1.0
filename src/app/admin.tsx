@@ -21,7 +21,8 @@ const GOLD = '#f5c76b'; const EM = '#5ee7b5'; const CARD = '#14231f'; const LINE
 const GR = ['#f5c76b', '#5ee7b5'] as [string, string];   // gold to emerald: the admin colours
 const day = (s?: string | null) => s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 type Ov = { users: number; active: number; codes_unused: number; codes_used: number; new_7d: number; income: number; income_month: number; sold_month: number; free_total: number };
-type U = { id: string; email: string; name?: string; created_at: string; last_sign_in_at?: string; active: boolean; confirmed: boolean };
+type U = { id: string; email: string; name?: string; created_at: string; last_sign_in_at?: string; active: boolean; confirmed: boolean; expires_at?: string | null; kind?: 'lifetime' | 'play' | 'timed' | 'none' };
+const KIND: Record<string, { n: string; c: string }> = { lifetime: { n: 'LIFETIME', c: '#b794ff' }, play: { n: 'GOOGLE PLAY YEARLY', c: '#5ee7b5' }, timed: { n: 'TIMED CODE', c: '#ffd24a' }, none: { n: 'NO ACCESS', c: '#ffc46b' } };
 type Dv = { user_id: string; n: number; last_at: string };
 type Gr = { days: { d: string; n: number }[]; active7: number };
 type Fb = { id: number; email?: string; msg: string; created_at: string };
@@ -64,7 +65,7 @@ export default function Admin() {
   const [fresh, setFresh] = useState<string[]>([]); const [tab, setTab] = useState<'users' | 'codes' | 'inbox' | 'log'>('users');
   const [gr, setGr] = useState<Gr | null>(null); const [fb, setFb] = useState<Fb[]>([]); const [att, setAtt] = useState<At[]>([]); const [adm, setAdm] = useState<Record<string, boolean>>({}); const [dv, setDv] = useState<Record<string, Dv>>({}); const [ann, setAnn] = useState(''); const [tmp, setTmp] = useState<{ id: string; pw: string } | null>(null); const [annText, setAnnText] = useState('');
   const [free, setFree] = useState(false); const [price, setPrice] = useState(''); const [method, setMethod] = useState('DuitNow');
-  const [q, setQ] = useState(''); const [open, setOpen] = useState(''); const [ask, setAsk] = useState('');
+  const [kf, setKf] = useState(0); const [q, setQ] = useState(''); const [open, setOpen] = useState(''); const [ask, setAsk] = useState('');
   const [gate, setGate] = useState<'loading' | 'set' | 'enter' | 'open'>('loading'); const [pin, setPin] = useState(''); const [pin1, setPin1] = useState(''); const [gmsg, setGmsg] = useState('');
   const [calm, setCalm] = useState(false);
   // Fingerprint or face: the admin code is kept in the phone's keystore and only handed over after the phone says it is you. The code itself is still checked by the server.
@@ -149,7 +150,7 @@ export default function Admin() {
     setErr(''); load();
   };
   const csv = (rows: (string | number | null | undefined)[][], name: string) => Share.share({ title: name, message: rows.map((r) => r.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n') });
-  const exportUsers = () => csv([['Email', 'Name', 'Joined', 'Last sign in', 'Active', 'Email confirmed'], ...users.map((u) => [u.email, u.name, day(u.created_at), day(u.last_sign_in_at), u.active ? 'yes' : 'no', u.confirmed ? 'yes' : 'no'])], 'my-life-users.csv');
+  const exportUsers = () => csv([['Email', 'Name', 'Joined', 'Last sign in', 'Active', 'Access', 'Ends on', 'Email confirmed'], ...users.map((u) => [u.email, u.name, day(u.created_at), day(u.last_sign_in_at), u.active ? 'yes' : 'no', u.kind ? KIND[u.kind].n.toLowerCase() : '', u.expires_at ? day(u.expires_at) : '', u.confirmed ? 'yes' : 'no'])], 'my-life-users.csv');
   const exportCodes = () => csv([['Code', 'Note', 'Price (RM)', 'Method', 'Free', 'Made', 'Used on', 'Used by'], ...codes.map((c) => [c.code, c.note, c.price, c.method, c.free ? 'yes' : '', day(c.created_at), c.redeemed_at ? day(c.redeemed_at) : '', c.used_by || (c.redeemed_at ? 'deleted account' : '')])], 'my-life-codes.csv');
   const publish = async (text: string) => { setBusy(true); const r = await adminCall<boolean>('admin_announce', { p_msg: text }); setBusy(false); if (!r.ok) { if (r.err === 'admin_locked') { setGate('enter'); return; } setErr(r.err); return; } setErr(''); setAnnText(''); setAnn(text.trim().slice(0, 300)); };
   const resetPw = async (id: string) => {
@@ -269,8 +270,9 @@ export default function Admin() {
 
             <View style={{ marginTop: 26 }}><SlidePills tabs={[('Users (' + users.length + ')'), ('Codes (' + codes.length + ')'), ('Inbox (' + fb.length + ')'), ('Log (' + att.length + ')')]} index={['users', 'codes', 'inbox', 'log'].indexOf(tab)} onChange={(i) => setTab((['users', 'codes', 'inbox', 'log'] as const)[i])} colors={[GOLD, GOLD]} textOn="#0b1512" fontSize={13} padX={14} /></View>
             {tab === 'users' ? <View style={{ marginTop: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or email" autoCapitalize="none" /></View><Pill t="Export" on={false} onPress={exportUsers} /></View> : null}
+            {tab === 'users' && users.some((u) => u.kind) ? <View style={{ marginTop: 10 }}><SlidePills tabs={['All ' + users.length, 'Lifetime ' + users.filter((u) => u.kind === 'lifetime').length, 'Play ' + users.filter((u) => u.kind === 'play').length, 'No access ' + users.filter((u) => u.kind === 'none').length]} index={kf} onChange={setKf} colors={['#5ee7b5', '#5ee7b5']} textOn="#0b1512" fontSize={12} padX={10} /></View> : null}
             {tab === 'codes' ? <View style={{ marginTop: 12, flexDirection: 'row' }}><Pill t="Export all codes" on={false} onPress={exportCodes} /></View> : null}
-            {tab === 'users' ? [...users].sort((a, b) => (adm[b.id] ? 1 : 0) - (adm[a.id] ? 1 : 0)).filter((u) => !q.trim() || (u.email + ' ' + (u.name || '')).toLowerCase().includes(q.trim().toLowerCase())).map((u) => (
+            {tab === 'users' ? [...users].sort((a, b) => (adm[b.id] ? 1 : 0) - (adm[a.id] ? 1 : 0)).filter((u) => kf === 0 || u.kind === (['', 'lifetime', 'play', 'none'] as const)[kf]).filter((u) => !q.trim() || (u.email + ' ' + (u.name || '')).toLowerCase().includes(q.trim().toLowerCase())).map((u) => (
               <Pressable key={u.id} onPress={() => { setOpen(open === u.id ? '' : u.id); setAsk(''); }} style={{ marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: CARD, borderWidth: 1, borderColor: open === u.id ? 'rgba(245,199,107,.55)' : 'rgba(255,255,255,.09)', overflow: 'hidden', ...RAISED }}>
                 <Shine h={36} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -283,6 +285,7 @@ export default function Admin() {
                     </View>
                     <Text style={{ color: dim, fontSize: 12, marginTop: 2 }} numberOfLines={1}>{u.email}</Text>
                     <Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{'Joined ' + day(u.created_at) + '  ·  Last sign in ' + day(u.last_sign_in_at)}</Text>
+                    {u.kind ? <Text style={{ color: KIND[u.kind].c, fontSize: 11.5, fontWeight: '800', marginTop: 2 }}>{KIND[u.kind].n + (u.kind === 'play' || u.kind === 'timed' ? (u.expires_at ? '  ·  until ' + day(u.expires_at) : '') : '')}</Text> : null}
                     {dv[u.id] ? <Text style={{ color: dv[u.id].n > 3 ? '#ffb86b' : dim, fontSize: 11.5, marginTop: 1 }}>{dv[u.id].n + (dv[u.id].n === 1 ? ' device' : ' devices') + ' signed in  ·  last active ' + day(dv[u.id].last_at)}</Text> : null}
                     {!u.confirmed ? <Text style={{ color: '#ffc46b', fontSize: 11.5, fontWeight: '700', marginTop: 2 }}>Email not confirmed</Text> : null}
                   </View>

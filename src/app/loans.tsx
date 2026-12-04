@@ -5,6 +5,7 @@ import { Pressable } from '../components/Press';
 import * as Haptics from '../lib/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
+import { ColArt } from '../components/ColArt';
 import { RecordPage, Intro } from '../components/RecordHubUi';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
@@ -14,7 +15,6 @@ import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { tryForm, pn, numberError } from '../lib/num';
 import { validDate } from '../lib/documents';
-import { ColArt } from '../components/ColArt';
 import { ACC, BTN, EMPTY_COL, dueOf, dmy, num, rm, today, politeAsk, paidOf, leftOf, type ColStore, type Loan } from '../lib/collection';
 
 const g = BTN;

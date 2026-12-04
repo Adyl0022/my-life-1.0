@@ -16,7 +16,7 @@ import { useHidden, modOnName } from '../lib/hidden';
 import { useStored } from '../lib/store';
 
 import { SearchField } from '../components/Shine';
-const MODS = ['All', 'Planner', 'Islamic', 'Finance', 'Record', 'Habit', 'Family', 'System'];
+const MODS = ['All', 'Planner', 'Islamic', 'Finance', 'Record', 'Documents', 'Habit', 'Family', 'System'];
 
 export default function Search() {
   const router = useRouter();

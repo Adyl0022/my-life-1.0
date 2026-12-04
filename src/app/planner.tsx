@@ -257,6 +257,35 @@ const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: 
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
 type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
+// A finished task: the tick pops, a few sparks and dust drift away, the row fades and folds up, then it moves to Done. Slow on purpose so it feels smooth.
+const SNAP_MS = 1700, SNAP_FOLD = 520;
+const SPARK = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ a: (i / 8) * Math.PI * 2, d: 26 + (i % 3) * 8, c: i % 2 ? '#ffd24a' : '#5ee7df' }));
+const DUST = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 20 + i * 14, d: 18 + (i % 3) * 10, s: 4 + (i % 2) * 2 }));
+function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const p = useRef(new Animated.Value(0)).current; const h = useRef(new Animated.Value(1)).current; const [ht, setHt] = useState(0);
+  useEffect(() => {
+    if (!on) { p.setValue(0); h.setValue(1); return; }
+    const a = Animated.sequence([
+      Animated.timing(p, { toValue: 1, duration: SNAP_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(h, { toValue: 0, duration: SNAP_FOLD, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
+    ]); a.start(); return () => a.stop();
+  }, [on]);
+  if (!on) return <>{children}</>;
+  return (
+    <Animated.View style={{ overflow: 'hidden', opacity: h, height: ht > 0 ? h.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
+      <Animated.View onLayout={(e) => { if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.85, 0.3] }), transform: [{ scale: p.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.015, 0.97] }) }, { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 10] }) }] }}>
+        {children}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 18, backgroundColor: 'rgba(94,231,223,.2)', opacity: p.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [0, 1, 0.4, 0] }) }} />
+        {SPARK.map((q, i) => (
+          <Animated.View key={'s' + i} pointerEvents="none" style={{ position: 'absolute', left: 38, top: '50%', width: 6, height: 6, borderRadius: 3, backgroundColor: q.c, opacity: p.interpolate({ inputRange: [0, 0.1, 0.6, 1], outputRange: [0, 1, 0.8, 0] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(q.a) * q.d] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(q.a) * q.d] }) }, { scale: p.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1.2, 0.3] }) }] }} />
+        ))}
+        {DUST.map((q, i) => (
+          <Animated.View key={'d' + i} pointerEvents="none" style={{ position: 'absolute', left: 60 + q.x * 2, bottom: 10, width: q.s, height: q.s, borderRadius: q.s / 2, backgroundColor: 'rgba(255,255,255,.7)', opacity: p.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.8, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -q.d] }) }] }} />
+        ))}
+      </Animated.View>
+    </Animated.View>
+  );
+}
 const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask, onMove }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void; onMove: (ids: number[]) => void }) => {
   const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null); const [moved, setMoved] = useState('');
   useEffect(() => { if (!moved) return; const t = setTimeout(() => setMoved(''), 3200); return () => clearTimeout(t); }, [moved]);
@@ -673,7 +702,7 @@ export default function Planner() {
             ...(isP(x.prio || '') ? [infoRow('p', 'Priority', 'Yes', PC)] : []),
             infoRow('r', 'Reminder', remText(x.remind)),
             ...(!x.done && dt ? [infoRow('s', 'Status', dt, dc || undefined)] : []),
-          ], [actBtn('Edit', () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }), true)])}</Expand>
+          ], [actBtn('Edit', () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }), true), actBtn('Delete', () => confirmDelete('this event', () => setD({ ...d, events: d.events.filter((y) => y.id !== x.id) }), { title: 'Delete this event?', message: 'This event is removed from your planner.', yes: 'Delete' }), false, true)])}</Expand>
         </View>
       </View>
     );
@@ -773,7 +802,11 @@ export default function Planner() {
   const pullLate = () => { const ids = new Set(late.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: today } : x)) }); say('Moved to today'); };
   const wk = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n - ((parseD(today).getDay() - weekStart() + 7) % 7)));
   const sd = parseD(sel);
+  const [snap, setSnap] = useState<string | null>(null);
+  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { fn(); setSnap(null); }, SNAP_MS + SNAP_FOLD + 40); };
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
+  const doneTk = (x: Tk) => (x.status === 'done' ? toggleTk(x) : snapFn('t' + x.id, () => toggleTk(x)));
+  const doneEv = (x: Ev) => (x.done ? toggleEv(x) : snapFn('e' + x.id, () => toggleEv(x)));
   const toggleEv = (x: Ev) => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) });
   const Check = ({ on, onPress, warn, gold }: { on: boolean; onPress: () => void; warn?: boolean; gold?: boolean }) => (
     <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={on ? 'Mark not done' : 'Mark done'}>
@@ -876,9 +909,9 @@ export default function Planner() {
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [], miss: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
   // Events that passed without being ticked in the last 14 days stay on Today as Missed, until you tick or move them.
-  if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => miss.push({ key: 'm' + x.id, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
-  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
-  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => miss.push({ key: 'm' + x.id, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => doneTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
   // Daily tips, worked out from when you woke up. They never sit within an hour of something you planned for a time.
   const [tipSt, setTipSt] = useStored<{ off: boolean; hide: string[] }>('ml_plan_tips', { off: false, hide: [] });
@@ -911,7 +944,7 @@ export default function Planner() {
     const per: Record<number, number> = {}; const keepT = new Set<string>();
     [...fut].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepT.size >= 9) return; if (sleepy || (per[sl] || 0) < 2) { keepT.add(t.id); if (!sleepy) per[sl] = (per[sl] || 0) + 1; } });
     fut.filter((t) => keepT.has(t.id)).forEach((t) => {
-      tail.push({ key: 'tip' + t.id, cap: time12((String(Math.floor((t.at % 1440) / 60)).padStart(2, '0')) + ':' + String(t.at % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.at, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
+      tail.push({ key: 'tip' + t.id, cap: (t.at >= 1440 ? 'TOMORROW ' : '') + time12((String(Math.floor((t.at % 1440) / 60)).padStart(2, '0')) + ':' + String(t.at % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.at, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
   }
   tail.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
@@ -921,9 +954,10 @@ export default function Planner() {
   // What is shown: finished and passed things fold into one row, and a long list shows the next few things plus the nearest tip.
   const [doneOpen, setDoneOpen] = useState(false); const [moreOpen, setMoreOpen] = useState(false);
   const headShow: TI[] = head.length >= 2 && !doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: head.length + (head.length === 1 ? ' item' : ' items') + ' finished or passed', sub: 'Tap to show them', ic: '✓', done: true, tap: () => setDoneOpen(true) }] : head.length >= 2 && doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: 'Hide earlier items', sub: 'Tap to fold them away', ic: '↑', done: true, tap: () => setDoneOpen(false) }, ...head] : head;
-  const body: TI[] = [...mid, ...tail];
+  // Everything after now sits in one time order, so a tip that falls after midnight never jumps in before the evening prayers.
+  const body: TI[] = [...mid, ...tail].map((x, i) => ({ x, i })).sort((a, b) => (a.x.min == null ? -1 : a.x.min) - (b.x.min == null ? -1 : b.x.min) || a.i - b.i).map((z) => z.x);
   let bodyShow = body;
-  if (body.length > 5 && !moreOpen) { const pend = body.filter((x) => !x.sug).slice(0, 4); const tp = body.filter((x) => x.sug).slice(0, 5 - pend.length); const keep = new Set([...pend, ...tp].map((x) => x.key)); bodyShow = body.filter((x) => keep.has(x.key)); }
+  if (body.length > 5 && !moreOpen) bodyShow = body.slice(0, 5);
   const hiddenN = body.length - bodyShow.length;
   const view: TI[] = [...miss, ...headShow, ...bodyShow];
   const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= miss.length + headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
@@ -981,12 +1015,12 @@ export default function Planner() {
       <Text style={{ flex: 1, textAlign: 'right', color: col || W, fontSize: 13, fontWeight: '700', lineHeight: 18 }}>{val}</Text>
     </View>
   );
-  const actBtn = (label: string, onPress: () => void, primary?: boolean) => (
+  const actBtn = (label: string, onPress: () => void, primary?: boolean, danger?: boolean) => (
     <Pressable key={label} buzz onPress={onPress} accessibilityLabel={label} style={{ flex: 1 }}>
       {primary ? (
         <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></LinearGradient>
       ) : (
-        <View style={{ height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>
+        <View style={{ height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? 'rgba(255,107,129,.16)' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.6)' : 'rgba(255,255,255,.22)' }}><Text style={{ color: danger ? '#ff9aa9' : W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>
       )}
     </Pressable>
   );
@@ -1035,7 +1069,7 @@ export default function Planner() {
       <View style={{ paddingVertical: 12, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : near ? 'rgba(255,210,74,.55)' : 'rgba(255,255,255,.22)' }}>
         <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Check on={dn} warn={od} gold={near} onPress={() => toggleTk(x)} />
+          <Check on={dn || snap === 't' + x.id} warn={od} gold={near} onPress={() => doneTk(x)} />
           <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
             <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 15, fontWeight: '800', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 9 }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={0} /> : null}</View>
@@ -1045,7 +1079,7 @@ export default function Planner() {
         <Expand open={isOpen}>{panel(rows, [actBtn('Edit', () => setEdit(editOf(x)), true), actBtn('Move', () => setMoveFor(x))])}</Expand>
       </View>
     );
-    return swipe ? <SwipeRow key={x.id} onDone={() => toggleTk(x)} onMove={() => setMoveFor(x)}>{body}</SwipeRow> : <View key={x.id}>{body}</View>;
+    return swipe ? <SwipeRow key={x.id} onDone={() => doneTk(x)} onMove={() => setMoveFor(x)}><Snap on={snap === 't' + x.id}>{body}</Snap></SwipeRow> : <View key={x.id}><Snap on={snap === 't' + x.id}>{body}</Snap></View>;
   };
   const moveTo = (x: Tk, due: string) => { setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, due, time: moveTime || undefined } : y)) }); setMoveFor(null); say('Moved to ' + (due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : dueText(due))); };
   const quickBar = () => (
@@ -1149,7 +1183,7 @@ export default function Planner() {
                   <View style={{ marginTop: 6 }}>
                     {late.slice(0, 3).map((x, k) => (
                       <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.12)' }}>
-                        <Check on={false} warn onPress={() => toggleTk(x)} />
+                        <Check on={snap === 't' + x.id} warn onPress={() => doneTk(x)} />
                         <Pressable onPress={() => setEdit(editOf(x))} accessibilityLabel={'Open ' + x.name} style={{ flex: 1 }}>
                           <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{x.name}</Text>
                           <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'Late since ' + dueText(x.due)}</Text>
@@ -1176,7 +1210,7 @@ export default function Planner() {
                       const fillTop = nowIdx >= 0 && i <= nowIdx, fillBot = nowIdx >= 0 && i < nowIdx;
                       const dim = x.done || x.passed;
                       return (
-                        <View key={x.key} style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                        <Snap key={x.key} on={snap === x.key}><View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
                           <View style={{ width: 30, alignItems: 'center' }}>
                             <View style={{ flex: 1, width: 3, backgroundColor: i === 0 ? 'transparent' : fillTop ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
                             <TNode s={st} ic={x.ic} />
@@ -1184,7 +1218,7 @@ export default function Planner() {
                           </View>
                           <Pressable disabled={!x.go && !x.tap} onPress={() => (x.tap ? x.tap() : x.go && router.push(x.go as any))} style={{ flex: 1, paddingVertical: 4, paddingLeft: 8 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: x.sug ? 'rgba(94,234,212,.07)' : st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: x.sug || st === 'now' ? 1 : 0, borderStyle: x.sug ? 'dashed' : 'solid', borderColor: x.sug ? 'rgba(94,234,212,.4)' : 'rgba(142,168,255,.5)' }}>
-                              {x.check ? <Check on={x.done} onPress={x.check} /> : null}
+                              {x.check ? <Check on={x.done || snap === x.key} onPress={x.check} /> : null}
                               <View style={{ flex: 1, minWidth: 0 }}>
                                 <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done && !String(x.key).startsWith('m') ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') : x.cap}</Text>
                                 <Text numberOfLines={2} style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 1, opacity: dim ? 0.55 : 1, textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
@@ -1196,7 +1230,7 @@ export default function Planner() {
                               {x.dismiss ? <Ic t="✕" label="Hide this tip" onPress={x.dismiss} /> : null}
                             </View>
                           </Pressable>
-                        </View>
+                        </View></Snap>
                       );
                     })}
                     {hiddenN > 0 || (moreOpen && body.length > 5) ? (
@@ -1383,6 +1417,11 @@ export default function Planner() {
                     </View>
                   );
                 })}
+                {evOn(calSel).some((x) => x.done) ? (
+                  <Pressable buzz onPress={() => confirmDelete('done events', () => setD({ ...d, events: d.events.filter((x) => !(x.date === calSel && x.done)) }), { title: 'Clear done events?', message: 'All done events on this day are removed.', yes: 'Clear' })} accessibilityLabel="Clear done events" hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 8 }}>
+                    <View style={{ paddingVertical: 6, paddingHorizontal: 13, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.45)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Clear done</Text></View>
+                  </Pressable>
+                ) : null}
                 <View style={{ gap: 0 }}>
                   {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <View key={x.id} style={{ marginTop: 10 }}>{EventRow({ x })}</View>)}
                 </View>

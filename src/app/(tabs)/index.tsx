@@ -10,7 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Bg, Blob } from '../../components/Bg';
 import { Glass } from '../../components/Glass';
 import { useHidden, useModOrder } from '../../lib/hidden';
-import { PlannerArt, IslamicArt, FinanceArt, RecordArt, HabitArt, HabitBanner, FamilyArt, ChipIcon, CARDS } from '../../components/dashArt';
+import { PlannerArt, IslamicArt, FinanceArt, RecordArt, DocumentsArt, HabitArt, HabitBanner, FamilyArt, ChipIcon, CARDS } from '../../components/dashArt';
 import { SkyArt } from '../../components/SkyArt';
 import { Orb, OrbSvg } from '../../components/Orb';
 import { useUsage } from '../../lib/usage';
@@ -22,13 +22,13 @@ import { HData, HEMPTY, getDay, cupsGoal } from '../../lib/habit';
 import { THEMES, LINES, periodOf } from '../../lib/theme';
 import { TOP } from '../../lib/layout';
 
-const HALO: Record<string, string> = { Planner: '124,156,255', Islamic: '52,211,153', Finance: '255,196,107', Record: '255,143,171', Habit: '183,148,255', Family: '94,231,223' };
+const HALO: Record<string, string> = { Planner: '124,156,255', Islamic: '52,211,153', Finance: '255,196,107', Record: '255,143,171', Habit: '183,148,255', Family: '94,231,223', Documents: '86,176,255' };
 const Halo = ({ k }: { k: string }) => (
   <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => <View key={i} style={{ position: 'absolute', left: -i * 2.2, right: -i * 2.2, top: -i * 1.4 + 2, bottom: -i * 3.2, borderRadius: 24 + i * 2.4, backgroundColor: 'rgba(' + HALO[k] + ',0.017)' }} />)}
   </View>
 );
-const ARTS: Record<string, () => React.ReactElement> = { Planner: PlannerArt, Islamic: IslamicArt, Finance: FinanceArt, Record: RecordArt, Habit: HabitArt, Family: FamilyArt };
+const ARTS: Record<string, () => React.ReactElement> = { Planner: PlannerArt, Islamic: IslamicArt, Finance: FinanceArt, Record: RecordArt, Habit: HabitArt, Family: FamilyArt, Documents: DocumentsArt };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -46,35 +46,61 @@ export default function Home() {
   const hid = useHidden(); const mord = useModOrder();
   const name = useName();
   const [hd] = useStored<HData>('ml_habit', HEMPTY); const ht = getDay(hd, 0); const hcg = cupsGoal(hd);
-  const go = (k: string) => { const r = ({ Planner: '/planner', Islamic: '/islamic', Finance: '/finance', Record: '/record', Habit: '/habit', Family: '/family' } as Record<string, string>)[k]; if (r) router.push(r as any); };
+  const go = (k: string) => { const r = ({ Planner: '/planner', Islamic: '/islamic', Finance: '/finance', Record: '/record', Habit: '/habit', Family: '/family', Documents: '/documents' } as Record<string, string>)[k]; if (r) router.push(r as any); };
   const usage = useUsage(16);
   const mins = Math.floor(usage.today.sec / 60);
   const now = new Date();
   const [force, setForce] = React.useState(-1);
   const [sm, setSm] = React.useState(false); const [qr, setQr] = React.useState(false); const [toast, setToast] = React.useState('');
   const insets = useSafeAreaInsets();
-  const habitBanner = (hid.on('habit') ? <Pressable onPress={() => go('Habit')} style={({ pressed }) => ({ marginTop: 0, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-              <Halo k="Habit" />
-              <Glass style={{ height: 132 }}>
-                <LinearGradient colors={['rgba(183,148,255,.55)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-                <View pointerEvents="none" style={{ position: 'absolute', right: 8, top: 0, bottom: 0, width: '36%' }}>{HabitBanner()}</View>
-                <View style={{ flex: 1, width: '62%', paddingLeft: 20, paddingVertical: 16, justifyContent: 'space-between' }}>
-                  <View>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Habit" /></View>
-                      <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Habit & Health</Text>
-                    </View>
-                    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8 }}>Mood · Sleep · Water · Goals</Text>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 5 }}>
-                    {[['💧', ht.cups + '/' + hcg], ['🌙', ht.sleep > 0 ? ht.sleep.toFixed(1) + 'h' : '–'], ['👟', ht.steps > 0 ? ht.steps.toLocaleString('en-MY') : '–']].map((x) => (
-                      <View key={x[0]} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}>
-                        <Text style={{ fontSize: 11 }}>{x[0]}</Text><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>{x[1]}</Text>
-                      </View>))}
-                  </View>
-                </View>
-              </Glass>
-            </Pressable> : null);
+  // Documents never joins the grid of small cards. It sits beside Habit & Health in the bottom row, so the Dashboard keeps its shape.
+  const docOn = hid.on('documents'); const habOn = hid.on('habit');
+  // Beside each other, Habit & Health and My Documents are built exactly like the four cards above: picture, then a footer with name, short line and icon.
+  const tile = (k: 'Habit' | 'Documents', title: string, sub: string, art: React.ReactElement) => {
+    const c = CARDS.find((x) => x.k === k)!;
+    return (
+      <Pressable key={k} onPress={() => go(k)} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
+        <Halo k={k} />
+        <Glass style={{ flex: 1 }}>
+          <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{art}</LinearGradient>
+          <View style={{ height: 42, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>{title}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: 'rgba(255,255,255,.72)', fontSize: 11, marginTop: 0 }}>{sub}</Text>
+            </View>
+            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k={k} /></View>
+          </View>
+        </Glass>
+      </Pressable>
+    );
+  };
+  const habitHalf0 = habOn ? tile('Habit', 'Habit & Health', 'Mood · Sleep · Water', <View pointerEvents="none" style={{ flex: 1, paddingVertical: 4 }}>{HabitBanner()}</View>) : null;
+  // When Habit & Health sits alone on the last row it is long, and it gets its original long design: title and today's numbers on the left, the picture on the right.
+  const habitWide = habOn ? (
+    <Pressable key="Habit" onPress={() => go('Habit')} accessibilityLabel="Open Habit and Health" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <Halo k="Habit" />
+      <Glass style={{ flex: 1 }}>
+        <LinearGradient colors={['rgba(183,148,255,.55)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', right: 8, top: 0, bottom: 0, width: '36%' }}>{HabitBanner()}</View>
+        <View style={{ flex: 1, width: '62%', paddingLeft: 20, paddingVertical: 16, justifyContent: 'space-between' }}>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Habit" /></View>
+              <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Habit & Health</Text>
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8 }}>Mood · Sleep · Water · Goals</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            {[['💧', ht.cups + '/' + hcg], ['🌙', ht.sleep > 0 ? ht.sleep.toFixed(1) + 'h' : '–'], ['👟', ht.steps > 0 ? ht.steps.toLocaleString('en-MY') : '–']].map((x) => (
+              <View key={x[0]} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}>
+                <Text style={{ fontSize: 11 }}>{x[0]}</Text><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>{x[1]}</Text>
+              </View>))}
+          </View>
+        </View>
+      </Glass>
+    </Pressable>
+  ) : null;
+  const docCard = docOn ? tile('Documents', 'My Documents', 'Papers · Expiry', DocumentsArt()) : null;
   const HEAD = insets.top > 0 ? insets.top + 30 : 56;
   const UP = Platform.OS === 'web' ? 12 : 0; // web (iPhone) only: lift the header a little away from the cards
   const NAMES = ['Morning', 'Afternoon', 'Evening', 'Night'] as const;
@@ -116,10 +142,8 @@ export default function Home() {
             </Pressable>
           </View>
           <View style={{ flex: 1, gap: 10, marginTop: 10 + UP, justifyContent: 'center' }}>
-            {mord.habitTop ? habitBanner : null}
-            {(() => { const L = mord.order.map((k) => CARDS.find((c) => c.k.toLowerCase() === k)!).filter((c) => c && hid.on(c.k.toLowerCase() as any)); const R: typeof L[] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2)); return R; })().map((row, ri) => (
-              <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 100, maxHeight: 236 }}>
-            {row.map((c) => (
+            {(() => {
+              const gridCard = (c: typeof CARDS[number]) => (
               <Pressable key={c.k} onPress={() => go(c.k)} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
                 <Halo k={c.k} />
                 <Glass style={{ flex: 1 }}>
@@ -135,10 +159,14 @@ export default function Home() {
                   </View>
                 </Glass>
               </Pressable>
-            ))}
-              </View>
-            ))}
-            {!mord.habitTop ? habitBanner : null}
+              );
+              const keys = mord.habitTop ? ['Habit', 'Documents', ...mord.order] : [...mord.order, 'Habit', 'Documents'];
+              const live = keys.filter((k) => k === 'Habit' ? habOn : k === 'Documents' ? docOn : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return !!c && hid.on(c.k.toLowerCase() as any); })());
+              const habWide = habOn && live.length % 2 === 1 && live[live.length - 1] === 'Habit';
+              const L = keys.map((k) => k === 'Habit' ? (habOn ? (habWide ? habitWide : habitHalf0) : null) : k === 'Documents' ? (docOn ? docCard : null) : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return c && hid.on(c.k.toLowerCase() as any) ? gridCard(c) : null; })()).filter(Boolean) as React.ReactElement[];
+              const R: React.ReactElement[][] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2));
+              return R.map((row, ri) => <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</View>);
+            })()}
           </View>
           <DashCard mins={mins} opens={usage.today.opens} series={usage.series} />
         </View>

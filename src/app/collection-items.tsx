@@ -3,29 +3,30 @@ import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { cu, cs, useRegion } from '../lib/region';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Image, Platform } from 'react-native';
+import { View, Image, Platform, Linking } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
-import { RecordPage, Intro } from '../components/RecordHubUi';
+import { ColArt } from '../components/ColArt';
+import { RecordPage, Intro, StillArt } from '../components/RecordHubUi';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
-import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard } from '../components/ColUi';
+import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard, SecHead, ActionCard } from '../components/ColUi';
 import { EqPills } from '../components/TabSlide';
 import { useStored } from '../lib/store';
+import { DEBT_EMPTY, remaining, type DebtData } from '../lib/debts';
 import { confirmDelete } from '../lib/dialog';
 import { tryForm, numberError } from '../lib/num';
 import { takePhoto } from '../lib/photo';
 import { statusOf, validDate, ymd, typeOf, EMPTY_DOCS, type DocStore } from '../lib/documents';
-import { ColArt } from '../components/ColArt';
-import { CATS, ACC, BTN, EMPTY_COL, hasWorth, kindIcon, kindEmoji, num, rm, dmy, photosOf, worthNow, worthMine, warrantyBar, CONDS, type ColStore, type Item, type ItemCat } from '../lib/collection';
+import { CATS, ACC, BTN, EMPTY_COL, hasWorth, kindIcon, kindEmoji, num, rm, dmy, photosOf, worthNow, worthMine, assetNow, priceQuery, warrantyBar, CONDS, type ColStore, type Item, type ItemCat } from '../lib/collection';
 
 type Form = Omit<Item, 'id'> & { id: number; noBought: boolean; noW: boolean };
 const blank = (cat: ItemCat): Form => ({ id: 0, cat, kind: CATS[cat].kinds[0][0], name: '', price: '', bought: ymd(new Date()), warranty: ymd(new Date(Date.now() + 365 * 86400000)), photo: '', photos: [], docIds: [], worth: '', cond: 'good', note: '', noBought: true, noW: true });
 const wStatus = (x: Item) => (x.warranty ? statusOf({ id: 0, type: '', title: '', expiry: x.warranty, remind: 'off' }) : null);
 
-function Sheet({ f, setF, onSave, onDelete, onClose, docs }: { docs: DocStore['docs']; f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
+function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loans: { id: number; name: string; left: number }[]; vehs: string[]; docs: DocStore['docs']; f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
   const C = CATS[f.cat]; const g = BTN; const ac = ACC[f.cat === 'gadget' ? 'gadget' : f.cat]; const [tried, setTried] = useState(false); const [msg, setMsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const pick = async (cam: boolean) => { setMsg(''); try { const cur = f.photos || []; if (cur.length >= 5) { setMsg('You can add up to 5 photos.'); return; } const u = await takePhoto(cam); if (u) set({ photos: [...cur, u] }); } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings, or choose a photo instead.' : 'Could not open the photo. Please try again.'); } };
@@ -74,7 +75,11 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs }: { docs: DocStore['d
         <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Know the price it sells for now? Type it. If you leave it empty, My Life 1.0 makes a guess from the price, age, kind, brand and condition.</Text>
       </>) : null}
-      {f.cat === 'property' ? (<>
+      {f.cat === 'lifestyle' ? (<>
+        <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Know what it sells for now? Type it, and My Accounts uses it. If you leave it empty, a slow drop of 15 percent a year is used, down to 30 percent of the price.</Text>
+      </>) : null}
+      {f.cat === 'property' && f.kind !== 'Rent' ? (<>
         <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Prices of houses and land often go up. Type what it is worth now, and My Accounts uses it. If you leave it empty, the price you paid is used.</Text>
       </>) : null}
@@ -93,10 +98,20 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs }: { docs: DocStore['d
       <Lab t="NOTE (OPTIONAL)" />
       <Inp value={f.note} onChangeText={(x: string) => set({ note: x })} placeholder={f.cat === 'vehicle' ? 'e.g. Plate number, road tax end date, insurance' : f.cat === 'property' ? 'e.g. Rent ' + cs() + '1,200 a month, agent phone, what to check' : 'e.g. Serial number, shop, how it was bought'} maxLength={500} multiline style={{ minHeight: 84, textAlignVertical: 'top' }} />
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 5, textAlign: 'right' }}>{f.note.length} / 500</Text>
+      {f.cat === 'vehicle' && vehs.length ? (<>
+        <Lab t="MY VEHICLE (OPTIONAL)" />
+        <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Is this the vehicle you keep records for in My Vehicle? Pick it so the two stay together. Nothing is copied or entered twice.</Text>
+        {vehs.map((v) => { const on = f.veh === v; return <View key={v}>{check(on, v, () => set(on ? { veh: '' } : { veh: v, name: f.name.trim() ? f.name : v }))}</View>; })}
+      </>) : null}
+      {f.kind !== 'Rent' && loans.length ? (<>
+        <Lab t="LOAN (OPTIONAL)" />
+        <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Bought with a loan or instalments? Pick it from Commitments to see what you still owe here. Leave it empty if you paid cash.</Text>
+        {loans.map((l) => { const on = f.loan === l.id; return <View key={l.id}>{check(on, l.name + ' · ' + rm(l.left) + ' left', () => set({ loan: on ? undefined : l.id }))}</View>; })}
+      </>) : null}
       <Lab t="LINK PAPERS (OPTIONAL)" />
       {docs.length ? (<>
         <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Pick the receipt or warranty paper from Documents, so you can open it from here.</Text>
-        {docs.slice(0, 40).map((d) => { const on = (f.docIds || []).indexOf(d.id) >= 0; return <View key={d.id}>{check(on, d.title + ' · ' + typeOf(d.type).label, () => set({ docIds: on ? (f.docIds || []).filter((i) => i !== d.id) : [...(f.docIds || []), d.id] }))}</View>; })}
+        {docs.filter((d) => ['warranty', 'insurance', 'agreement', 'certificate', 'property', 'other'].indexOf(d.type) >= 0).slice(0, 40).map((d) => { const on = (f.docIds || []).indexOf(d.id) >= 0; return <View key={d.id}>{check(on, d.title + ' · ' + typeOf(d.type).label, () => set({ docIds: on ? (f.docIds || []).filter((i) => i !== d.id) : [...(f.docIds || []), d.id] }))}</View>; })}
       </>) : <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>Nothing to link yet. Add a receipt or warranty paper in My Record, Documents, then come back.</Text>}
       <BigBtn t="Save" onPress={save} a11y="Save item" />
       {onDelete ? <BigBtn t="Delete" outline="#ff8da1" onPress={onDelete} a11y="Delete item" /> : null}
@@ -110,6 +125,8 @@ export default function Screen() {
   const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';
   const C = CATS[cat]; const g = BTN; const ac = ACC[cat];
   const [st, setSt] = useStored<ColStore>('ml_collection', EMPTY_COL);
+  const [dbt] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const allDebts = ((dbt && dbt.debts) || []).filter((d) => !d.fixed);
+  const [vrec] = useStored<{ cats: string[] }>('ml_record', { cats: [] }); const vehs = (vrec && vrec.cats) || [];
   const router = useRouter();
   const [dst] = useStored<DocStore>('ml_documents', EMPTY_DOCS); const docs = (dst && dst.docs) || [];
   const [views, setViews] = useStored<Record<string, string>>('ml_colview', {}); const grid = (views && views[cat]) === 'grid';
@@ -127,7 +144,7 @@ export default function Screen() {
   useEffect(() => { if (pn) setF({ ...blank(cat), name: String(pn), price: pp ? String(pp) : '', kind: CATS[cat].kinds.some((k) => k[0] === pk) ? String(pk) : CATS[cat].kinds[0][0], bought: pd && validDate(String(pd)) ? String(pd) : ymd(new Date()), noBought: !(pd && validDate(String(pd))) }); }, [pn]);
   const openEdit = (x: Item) => setF({ ...x, cond: x.cond || 'good', worth: x.worth || '', photos: photosOf(x), docIds: (x.docIds || []).filter((i) => docs.some((d) => d.id === i)), noBought: !x.bought, noW: !x.warranty, bought: x.bought || ymd(new Date()), warranty: x.warranty || ymd(new Date(Date.now() + 365 * 86400000)) });
   const save = () => {
-    if (!f) return; const { noBought, noW, ...rest } = f; const it: Item = { ...rest, name: f.name.trim(), price: f.price.trim(), bought: noBought ? '' : f.bought, warranty: !C.warranty || noW ? '' : f.warranty, note: f.note.trim(), photos: (f.photos || []).slice(0, 5), photo: (f.photos || [])[0] || '', docIds: f.docIds || [], worth: hasWorth(f.cat) || f.cat === 'property' ? (f.worth || '').trim() : '', cond: hasWorth(f.cat) ? f.cond || 'good' : undefined };
+    if (!f) return; const { noBought, noW, ...rest } = f; const it: Item = { ...rest, name: f.name.trim(), price: f.price.trim(), bought: noBought ? '' : f.bought, warranty: !C.warranty || noW ? '' : f.warranty, note: f.note.trim(), photos: (f.photos || []).slice(0, 5), photo: (f.photos || [])[0] || '', docIds: f.docIds || [], worth: hasWorth(f.cat) || f.cat === 'property' || f.cat === 'lifestyle' ? (f.worth || '').trim() : '', cond: hasWorth(f.cat) ? f.cond || 'good' : undefined };
     if (it.id) setSt({ ...st, items: all.map((x) => (x.id === it.id ? it : x)) });
     else setSt({ ...st, items: [...all, { ...it, id: st.next }], next: st.next + 1 });
     setF(null);
@@ -141,7 +158,7 @@ export default function Screen() {
   return (
     <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} bg={<ColArt />}>
       <Intro plain title={C.title} text={C.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-      <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + C.title.toLowerCase()} /></View>
+      <View style={{ marginTop: 12 }}><SearchField big value={q} onChangeText={setQ} placeholder={'Search ' + C.title.toLowerCase()} /></View>
       {mine.length ? <Sums a={[HW ? 'YOU PAID' : 'VALUE', rm(total)]} b={HW ? ['WORTH NOW', guessed ? '~ ' + rm(worth) : '—'] : undefined} /> : null}
       {mine.length && C.warranty ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{inW + ' of ' + mine.length + ' still in warranty. '}{guessed ? 'Worth now uses the number you typed, or a guess from the price, age, kind, brand and condition.' + (missing ? ' ' + missing + (missing === 1 ? ' item has' : ' items have') + ' no date bought, so ' + (missing === 1 ? 'it is' : 'they are') + ' counted at the price you paid.' : ' A guess can be different from real prices.') : 'To see what your gadgets are worth now, add the price and the date bought to each one, or type the worth yourself.'}</Text> : null}
       {mine.length && HW && !C.warranty ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{guessed ? 'Worth now uses the number you typed, or a guess from the price, age, kind and condition.' + (missing ? ' ' + missing + (missing === 1 ? ' vehicle has' : ' vehicles have') + ' no date bought, so ' + (missing === 1 ? 'it is' : 'they are') + ' counted at the price you paid.' : ' A guess can be different from real prices.') : 'To see what your vehicles are worth now, add the price and the date bought to each one, or type the worth yourself.'}</Text> : null}
@@ -157,7 +174,7 @@ export default function Screen() {
           status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />;
       })) : <Empty e={q.trim() ? 'search' : C.e} t={q.trim() ? 'Nothing found' : 'Nothing here yet'} s={q.trim() ? 'Try another word.' : 'Tap + to add your first ' + C.one + '.'} />}
       {cur && !f ? (
-        <Detail label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
+        <Detail still art={<StillArt />} hero={(hasWorth(cur.cat) || cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && assetNow(cur) > 0 ? { label: 'WORTH NOW', value: rm(assetNow(cur)), sub: hasWorth(cur.cat) && worthMine(cur) <= 0 && worthNow(cur) != null ? 'A guess from the price, age, kind, brand and condition.' : num(cur.worth || '') > 0 ? 'The number you typed.' : cur.cat === 'lifestyle' ? 'A slow drop each year from the price you paid.' : 'Counted at the price you paid.', c: '#8fe9e2' } : undefined} label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
           lines={[...(cur.price ? [['Price', rm(num(cur.price))] as [string, string]] : []), ...(cur.bought ? [['Bought', dmy(cur.bought)] as [string, string]] : []), ...(C.warranty ? [['Warranty ends', cur.warranty ? dmy(cur.warranty) : 'No warranty'] as [string, string]] : []), ...(cur.note ? [['Note', cur.note] as [string, string]] : [])]}
           status={C.warranty && ws ? (ws.n != null && ws.n < 0 ? 'Warranty ended' : 'Warranty ' + ws.txt) : undefined} statusCol={ws ? ws.col : undefined} hot={!!(ws && ws.hot)} onClose={() => setDet(0)}>
           <PhotoStrip photos={photosOf(cur)} />
@@ -169,22 +186,38 @@ export default function Screen() {
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{wb.left >= 0 ? 'You get a reminder 30 days before it ends.' : 'The warranty has ended.'}</Text>
             </View>
           ) : null}
-          {hasWorth(cur.cat) && worthNow(cur) != null ? <Text style={{ color: dim, fontSize: 12, marginTop: 12, lineHeight: 17 }}>{worthMine(cur) > 0 ? 'Worth now: ' + rm(worthNow(cur) as number) + ', the number you typed.' : 'Worth now, a guess: about ' + rm(worthNow(cur) as number) + '. It is only an estimate from the price, age, kind, brand and condition.'}</Text> : null}
           {linked.length ? (
-            <View style={{ marginTop: 16 }}>
-              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>PAPERS</Text>
-              {linked.map((d) => (
-                <Pressable key={d.id} onPress={() => { setDet(0); router.push('/documents' as any); }} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 6, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{typeOf(d.type).label + (d.expiry ? ' · ends ' + dmy(d.expiry) : '')}</Text></View>
-                  <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Open</Text>
-                </Pressable>
-              ))}
+            <View style={{ marginTop: 22 }}>
+              <SecHead t="PAPERS" />
+              {linked.map((d) => <ActionCard key={d.id} icon="photo" c="#8fe9e2" title={d.title} sub={typeOf(d.type).label + (d.expiry ? ' · ends ' + dmy(d.expiry) : '')} onPress={() => { setDet(0); router.push('/documents' as any); }} a11y={'Open ' + d.title} />)}
+            </View>
+          ) : null}
+          {cur.loan && cur.kind !== 'Rent' ? (() => { const ld = allDebts.find((d) => d.id === cur.loan); if (!ld) return null; const left = remaining(ld); if (!(left > 0)) return null; const wv = assetNow(cur); return (
+            <View style={{ marginTop: 22 }}>
+              <SecHead t="LOAN" c="#ffc46b" />
+              <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+                <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                <View style={{ padding: 16 }}>
+                  <Text numberOfLines={1} style={{ color: dim, fontSize: 12 }}>{ld.name + ' · from Commitments'}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}><Text style={{ color: dim, fontSize: 13.5 }}>Loan left</Text><Text style={{ color: '#ffc46b', fontSize: 18, fontWeight: '800' }}>{rm(left)}</Text></View>
+                  {wv > 0 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}><Text style={{ color: dim, fontSize: 13.5 }}>Worth minus loan</Text><Text style={{ color: wv - left < 0 ? '#ff8fab' : '#8fe9e2', fontSize: 18, fontWeight: '800' }}>{(wv - left < 0 ? '-' : '') + rm(Math.abs(wv - left))}</Text></View> : null}
+                  <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Pay your instalments in Commitments. This number follows it.</Text>
+                </View>
+              </View>
+            </View>); })() : null}
+          {cur.kind !== 'Rent' || cur.veh ? (
+            <View style={{ marginTop: 22 }}>
+              <SecHead t="MORE" c="#b9a6ff" />
+              {cur.kind !== 'Rent' ? <ActionCard icon="search" c="#b9a6ff" title="Check price online" sub="Opens a search in your browser. Then type the price you find as the worth now." go="Search" onPress={() => { try { Linking.openURL('https://www.google.com/search?q=' + encodeURIComponent(priceQuery(cur))); } catch (e) {} }} a11y="Check price online" /> : null}
+              {cur.veh ? (vehs.indexOf(cur.veh) >= 0
+                ? <ActionCard icon="motorcycle" c="#ffb86b" title={cur.veh} sub="My Vehicle: mileage, fuel, servicing and parts" onPress={() => { setDet(0); router.push(('/vehicle?v=' + encodeURIComponent(cur.veh as string)) as any); }} a11y={'Open ' + cur.veh + ' in My Vehicle'} />
+                : <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10 }}>The linked vehicle was removed from My Vehicle. Edit this item to link another.</Text>) : null}
             </View>
           ) : null}
           <BigBtn t="Edit" onPress={() => { setDet(0); openEdit(cur); }} a11y="Edit item" />
         </Detail>
       ) : null}
-      {f ? <Sheet docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {f ? <Sheet loans={allDebts.filter((d) => remaining(d) > 0 || (f && f.loan === d.id)).map((d) => ({ id: d.id, name: d.name, left: remaining(d) }))} vehs={vehs} docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </RecordPage>
   );
 }

@@ -1,3 +1,4 @@
+import { CATS as DOC_CATS, catKeyOf } from './docCats';
 import { Platform } from 'react-native';
 import { getText, DEFAULT_NAME } from './store';
 import { calcLeft, commitFor, MONTHS as MN3 } from './moneyLeft';
@@ -24,7 +25,7 @@ export const MODS = [
   { k: 'islamic', name: 'Islamic Hub', sub: 'Fasting log, Tasbih counts, bookmarks and reading progress', keys: ['ml_islamic', 'ml_tasbih', 'ml_puasa'] },
   { k: 'finance', name: 'My Finance', sub: 'Income, spending, savings goals and commitments', keys: ['ml_finance', 'ml_debts', 'ml_savings', 'ml_subs', 'ml_accounts'] },
   { k: 'record', name: 'My Record', sub: 'Vehicle mileage, fuel and services', keys: ['ml_record'] },
-  { k: 'docs', name: 'Documents', sub: 'Passport, cards, warranty and other papers', keys: ['ml_documents'] },
+  { k: 'docs', name: 'Documents', sub: 'Passport, cards, warranty and other papers', keys: ['ml_documents', 'ml_doccats'] },
   { k: 'collection', name: 'Personal Collection', sub: 'Gadgets, lifestyle, property, vehicles, lent and borrowed, life lessons', keys: ['ml_collection'] },
   { k: 'habit', name: 'Habit and Health', sub: 'Mood, sleep, water and steps', keys: ['ml_habit'] },
   { k: 'usage', name: 'App usage history', sub: 'Time spent and opens from Stats', keys: ['ml_usage_v1'] },
@@ -154,8 +155,8 @@ export async function buildReport(sel: string[], per: number): Promise<Report> {
   }
   if (sel.includes('docs')) {
     const dd = g('docs', 'ml_documents'); const rows: (string | number)[][] = [];
-    ((dd && dd.docs) || []).forEach((d: any) => { const t = typeOf(d.type); const st = statusOf(d); const rem = REMINDS.find((x) => x.k === d.remind); rows.push([t.label, d.title || '', d.number || '', d.expiry || 'No expiry', st.txt, d.expiry ? (rem ? rem.n : '') : 'No reminder', d.note || '']); });
-    if (rows.length) sheets.push({ name: 'Documents', head: ['Type', 'Name', 'Number', 'Expiry or warranty ends', 'Status', 'Reminder', 'Note'], rows });
+    ((dd && dd.docs) || []).forEach((d: any) => { const t = typeOf(d.type); const st = statusOf(d); const rem = REMINDS.find((x) => x.k === d.remind); rows.push([d.kind || t.label, (docCatName(d)), d.title || '', d.number || '', d.expiry || 'No expiry', st.txt, d.expiry ? (rem ? rem.n : '') : 'No reminder', d.note || '']); });
+    if (rows.length) sheets.push({ name: 'Documents', head: ['Type', 'Category', 'Name', 'Number', 'Expiry or warranty ends', 'Status', 'Reminder', 'Note'], rows });
     totals.push(['Documents', String(rows.length)]);
   }
   if (sel.includes('collection')) {
@@ -311,3 +312,5 @@ export async function deliverPdf(html: string, name = 'my-life-report.pdf'): Pro
   try { const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + name; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original name */ }
   await Sh.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: name }); return true;
 }
+
+const docCatName = (d: any): string => { const k = catKeyOf(d); const c = DOC_CATS.find((x) => x.key === k); return c ? c.name : k; };

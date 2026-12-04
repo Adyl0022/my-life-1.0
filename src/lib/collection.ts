@@ -6,7 +6,7 @@ export const CONDS: { k: Cond; n: string; f: number }[] = [{ k: 'new', n: 'Like 
 export type ItemCat = 'gadget' | 'lifestyle' | 'property' | 'vehicle';
 /** Gadgets and vehicles keep a worth-now guess and a condition. */
 export const hasWorth = (c: ItemCat) => c === 'gadget' || c === 'vehicle';
-export type Item = { id: number; cat: ItemCat; kind: string; name: string; price: string; bought: string; warranty: string; photo: string; photos?: string[]; docIds?: number[]; worth?: string; cond?: Cond; note: string };
+export type Item = { id: number; cat: ItemCat; kind: string; name: string; price: string; bought: string; warranty: string; photo: string; photos?: string[]; docIds?: number[]; worth?: string; cond?: Cond; note: string; veh?: string; loan?: number };
 export type Loan = { id: number; dir: 'lent' | 'borrowed'; what: 'money' | 'thing'; who: string; title: string; amount: string; date: string; due: string; done: boolean; doneAt: string; note: string; remind?: 'off' | 'day' | '3d'; pays?: { d: string; a: number }[] };
 export type Lesson = { id: number; title: string; text: string; date: string; tag: string };
 export type ColStore = { items: Item[]; loans: Loan[]; lessons: Lesson[]; next: number };
@@ -71,7 +71,7 @@ export function worthNow(x: Item, now = new Date()): number | null {
 
 /** What a thing counts for in My Accounts. Gadgets use the worth-now guess. Lifestyle things lose value every year, down to 30 percent. Vehicles lose value by their kind and age, down to 20 percent. Property uses the worth you type, or what you paid, because houses and land rarely go down. Rent is not owned, so it counts for nothing. Only a guess, not a market price. */
 export function assetNow(x: Item, now = new Date()): number {
-  const price = num(x.price); if (x.cat === 'property' && num(x.worth || '') > 0 && x.kind !== 'Rent') return num(x.worth || ''); if (!(price > 0)) return 0;
+  const price = num(x.price); if ((x.cat === 'property' || x.cat === 'lifestyle') && num(x.worth || '') > 0 && x.kind !== 'Rent') return num(x.worth || ''); if (!(price > 0)) return 0;
   if (hasWorth(x.cat)) { const w = worthNow(x, now); return w != null ? w : price; }
   if (x.cat === 'property') { const w = num(x.worth || ''); return x.kind === 'Rent' ? 0 : w > 0 ? w : price; }
   const cf = (CONDS.find((c) => c.k === (x.cond || 'good')) || CONDS[1]).f;
@@ -103,3 +103,9 @@ export function politeAsk(l: Loan): string {
 /** Money already paid back, and what is still owed. */
 export const paidOf = (l: Loan): number => (l.what === 'money' ? (l.pays || []).reduce((t, p) => t + (p.a > 0 ? p.a : 0), 0) : 0);
 export const leftOf = (l: Loan): number => (l.what === 'money' ? Math.max(0, num(l.amount) - paidOf(l)) : 0);
+
+/** The words to search online for what this item sells for now. Nothing is sent by the app: it only opens the phone's browser. */
+export function priceQuery(x: { cat: ItemCat; kind: string; name: string; bought: string }): string {
+  const y = x.bought && /^\d{4}/.test(x.bought) ? x.bought.slice(0, 4) : '';
+  return x.cat === 'property' ? [x.name, x.kind, 'price'].join(' ') : [x.name, y, 'used price'].filter(Boolean).join(' ');
+}

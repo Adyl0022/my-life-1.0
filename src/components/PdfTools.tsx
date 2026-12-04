@@ -1,0 +1,519 @@
+import React, { useState } from 'react';
+import { View, Modal, Platform, ActivityIndicator } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable } from './Press';
+import { Text } from './Txt';
+import { SafeImage } from './SafeImage';
+import { LineIcon } from './LineIcon';
+import { PdfIcon, Notice } from './PdfIcons';
+import { Inp, W } from './Ui';
+import { RecordPage } from './RecordHubUi';
+import { EqPills } from './TabSlide';
+import { confirmDelete } from '../lib/dialog';
+import { pickPages } from '../lib/photo';
+import * as P from '../lib/pdfTools';
+import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
+import type { Doc } from '../lib/documents';
+import * as Haptics from '../lib/haptics';
+
+const dim = 'rgba(255,255,255,.62)';
+const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+type Out = PdfOut & { before?: number; parts?: PdfOut[] };
+type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
+const TOOLS: Tool[] = [
+  { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'topics', name: 'PDF to pictures', sub: 'JPG or PNG, one per page', icon: 'topics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'ocr', name: 'Make searchable', sub: 'Read the words of a scan', icon: 'ocr', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
+  { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
+  { k: 'zip', name: 'Make a ZIP', sub: 'Pack files into one', icon: 'zip', c: '#22b8a0', c2: '#0f6b5e', group: 'OPTIMIZE' },
+  { k: 'merge', name: 'Merge PDF', sub: 'Join files into one', icon: 'merge', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
+  { k: 'split', name: 'Split PDF', sub: 'Make several files', icon: 'split', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
+  { k: 'extract', name: 'Extract pages', sub: 'Keep chosen pages', icon: 'extract', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
+  { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
+  { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
+  { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
+  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#a855f7', c2: '#5a1f9e', group: 'EDIT' },
+  { k: 'form', name: 'Fill form', sub: 'Fill the boxes of a form', icon: 'form', c: '#7f5af0', c2: '#3b2a96', group: 'EDIT' },
+  { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
+  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
+  { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
+  { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#c056e8', c2: '#7a1f9e', group: 'EDIT' },
+  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
+  { k: 'lock', name: 'Lock PDF', sub: 'Open only with a password', icon: 'lock', c: '#3f7cf0', c2: '#1b3f9c', group: 'PROTECT' },
+  { k: 'unlock', name: 'Unlock PDF', sub: 'Remove the password', icon: 'unlock', c: '#2f9fe8', c2: '#14568f', group: 'PROTECT' },
+];
+const GROUPS = ['CONVERT', 'OPTIMIZE', 'ORGANIZE', 'EDIT', 'PROTECT'];
+const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
+
+function Btn({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
+  const t = <Text style={{ color: W, fontSize: primary ? 16 : 14, fontWeight: '800' }}>{label}</Text>;
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 12, opacity: disabled ? 0.45 : 1 }}>
+      {primary ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>{t}</LinearGradient>
+        : <View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}>{t}</View>}
+    </Pressable>
+  );
+}
+const Note = ({ t, warn }: { t: string; warn?: boolean }) => warn
+  ? <Notice kind="error" title="Could not finish" text={t} />
+  : <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{t}</Text>;
+/** One numbered step, so every tool reads the same way: choose, set, make. */
+function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ ...card, marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(142,168,255,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{n}</Text></View>
+        <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+function Chips<T extends string | number>({ items, value, onChange }: { items: { k: T; name: string }[]; value: T; onChange: (k: T) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {items.map((x) => (<Pressable key={String(x.k)} onPress={() => { light(); onChange(x.k); }} accessibilityLabel={x.name}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: value === x.k ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: value === x.k ? 'rgba(142,168,255,.35)' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x.name}</Text></View></Pressable>))}
+    </View>
+  );
+}
+const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (<View style={{ marginTop: 12 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>{label}</Text>{children}</View>);
+function Pick({ icon, title, sub, onPress, disabled }: { icon: string; title: string; sub?: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={title} style={{ opacity: disabled ? 0.5 : 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(142,168,255,.08)' }}>
+        <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(142,168,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={icon as any} c="#fff" size={21} /></View>
+        <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{title}</Text>{sub ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{sub}</Text> : null}</View>
+        <Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>{disabled ? '' : 'Choose'}</Text>
+      </View>
+    </Pressable>
+  );
+}
+const num = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && +v >= lo && +v <= hi;
+
+/** AI Studio, part 4: PDF tools made on the phone. */
+export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void }) {
+  const [tool, setTool] = useState(''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
+  const [files, setFiles] = useState<PdfPick[]>([]); const [file, setFile] = useState<PdfPick | null>(null); const [n, setN] = useState(0);
+  const [rng, setRng] = useState(''); const [err, setErr] = useState('');
+  const [pics, setPics] = useState<string[]>([]); const [q, setQ] = useState<Q>('medium'); const [cmode, setCmode] = useState(0); const [wd, setWd] = useState(0);
+  const [deg, setDeg] = useState<90 | 180 | 270>(90); const [allp, setAllp] = useState(0);
+  const [npos, setNpos] = useState<NumPos>('center'); const [nstart, setNstart] = useState('1'); const [ntot, setNtot] = useState(0);
+  const [wm, setWm] = useState('CONFIDENTIAL'); const [wop, setWop] = useState(0.25); const [cp, setCp] = useState(5);
+  const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
+  const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp>('move'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
+  const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
+  const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
+  const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
+  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
+  const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
+
+  const reset = () => { setMsg(''); setOut(null); setErr(''); };
+  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
+  const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
+  const run = async (label: string, f: () => Promise<Out>) => {
+    setBusy(label); setMsg(''); setOut(null); setErr('');
+    try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
+    setBusy('');
+  };
+  const choose = async (multi: boolean): Promise<PdfPick[]> => {
+    reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
+    const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
+  };
+  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
+  const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
+  const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f, olang);
+  const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
+  const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
+
+  const fileStep = (title = 'Choose a PDF') => (
+    <>
+      <Step n={1} title={title}>
+        <Pick icon="permit" title={file ? file.name : 'Choose a PDF file'} sub={file ? (locked ? 'Locked with a password · ' : n + (n === 1 ? ' page · ' : ' pages · ')) + P.sizeText(file.size) : 'Up to ' + P.MAX_PDF_MB + ' MB'} disabled={web || !!busy} onPress={choose1} />
+      </Step>
+      {file && locked && tool !== 'unlock' ? <Notice title="This PDF is locked" text="Use Unlock PDF first, then try again." /> : null}
+      {file && !locked && n > 0 && tool === 'unlock' ? <Notice title="This PDF is not locked" text="It has no password to remove." /> : null}
+    </>
+  );
+  const make = (n2: number, label: string, onPress: () => void, disabled: boolean) => (<Step n={n2} title="Make it"><Btn label={label} disabled={web || !!busy || disabled} onPress={onPress} />{msg && !out ? <Note warn t={msg} /> : null}</Step>);
+  const ready = !!file && (tool === 'unlock' ? locked : n > 0);
+
+  let body: React.ReactNode = null;
+  if (!tool) {
+    body = (
+      <>
+        {web ? <Notice title="PDF tools are not available" text="This device cannot make PDF files." /> : null}
+        {GROUPS.map((g) => (
+          <View key={g}>
+            <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
+              {TOOLS.filter((t) => t.group === g).map((t, i, arr) => (
+                <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: arr.length % 2 === 1 && i === arr.length - 1 ? '100%' : '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <View style={{ height: 122, borderRadius: 24, borderWidth: 1.2, borderColor: t.c + 'cc', overflow: 'hidden', padding: 13, justifyContent: 'space-between' }}>
+                    <LinearGradient colors={[t.c + 'e6', t.c2 + 'f2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,14,40,.18)' }} />
+                    <LinearGradient colors={['rgba(255,255,255,.12)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 56 }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.16 }}><PdfIcon k={t.icon} size={96} /></View>
+                    <View style={{ width: 46, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.5)', backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><PdfIcon k={t.icon} size={30} /></View>
+                    <View><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.85)', fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
+        <Note t="Everything is made on this phone and nothing is uploaded, except PDF to Word, Excel, PowerPoint and pictures, and Make searchable. Those send the file online to be converted, and ask you first." />
+      </>
+    );
+  } else if (tool === 'merge') {
+    body = (
+      <>
+        <Step n={1} title="Choose the PDF files">
+          {files.map((f, i) => (
+            <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{i + 1}. {f.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(f.size)}</Text></View>
+              <Pressable onPress={() => { light(); move(i, -1); }} accessibilityLabel="Move up"><Text style={{ color: i ? W : dim, fontSize: 20, paddingHorizontal: 6 }}>↑</Text></Pressable>
+              <Pressable onPress={() => { light(); move(i, 1); }} accessibilityLabel="Move down"><Text style={{ color: i < files.length - 1 ? W : dim, fontSize: 20, paddingHorizontal: 6 }}>↓</Text></Pressable>
+              <Pressable onPress={() => confirmDelete('this file', () => { setFiles(files.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
+            </View>
+          ))}
+          <View style={{ marginTop: files.length ? 12 : 0 }}><Pick icon="permit" title={files.length ? 'Add more PDF files' : 'Choose PDF files'} sub="Joined in the order shown" disabled={web || !!busy} onPress={async () => { const ok = await choose(true); if (ok.length) setFiles([...files, ...ok]); }} /></View>
+        </Step>
+        {make(2, 'Merge into one PDF', () => run('Merging…', async () => { const list: string[] = []; for (const f of files) list.push(await P.readB64(f.uri)); const r = await P.mergeB64(list); return P.savePdf(r.b64, r.pages); }), files.length < 2)}
+        {files.length === 1 ? <Note t="Choose at least two files." /> : null}
+      </>
+    );
+  } else if (tool === 'extract' || tool === 'remove') {
+    const rm = tool === 'remove';
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title={rm ? 'Pages to remove' : 'Pages to keep'}>
+            <Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); reset(); }} placeholder="e.g. 1-3, 5" />
+            {err ? <Note warn t={err} /> : <Note t={rm ? 'Type the pages to take out. The others stay.' : 'Type the pages to keep. They are put in the order you type, so 3, 1 puts page 3 first.'} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, rm ? 'Remove the pages' : 'Make a new PDF', () => { const r = P.parseRanges(rng, n); if (typeof r === 'string') { setErr(r); return; } const keep = rm ? P.keepPages(r, n) : r; if (!keep.length) { setMsg('That would leave no pages.'); return; } run('Making the PDF…', () => one((b) => P.extractB64(b, keep))); }, false) : null}
+        <Note t="The original file is not changed." />
+      </>
+    );
+  } else if (tool === 'rotate') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="How to turn it">
+            <Chips items={[{ k: 90 as const, name: '90° right' }, { k: 180 as const, name: 'Upside down' }, { k: 270 as const, name: '90° left' }]} value={deg} onChange={setDeg} />
+            <Field label="WHICH PAGES"><EqPills tabs={['All pages', 'Some pages']} index={allp} onChange={(i: number) => { setAllp(i); setErr(''); }} colors={['#8ea8ff', '#b794ff']} fontSize={12.5} /></Field>
+            {allp ? <Field label="PAGES"><Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); }} placeholder="e.g. 2, 4-5" />{err ? <Note warn t={err} /> : null}</Field> : null}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Rotate', () => { let pg: number[] | 'all' = 'all'; if (allp) { const r = P.parseRanges(rng, n); if (typeof r === 'string') { setErr(r); return; } pg = r; } run('Turning the pages…', () => one((b) => P.rotateB64(b, deg, pg))); }, false) : null}
+      </>
+    );
+  } else if (tool === 'compress') {
+    body = (
+      <>
+        <View><EqPills tabs={['From pictures', 'From a PDF']} index={cmode} onChange={(i: number) => { setCmode(i); reset(); }} colors={['#7df0c6', '#8ea8ff']} fontSize={12.5} /></View>
+        {cmode === 0 ? (
+          <>
+            <Step n={1} title="Choose the pictures"><Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Scans or photos of your pages" disabled={web || !!busy} onPress={pickPics} /></Step>
+            <Step n={2} title="How sharp should it stay?"><Chips items={P.QUALITY.map((x) => ({ k: x.k, name: x.name }))} value={q} onChange={setQ} /></Step>
+            {make(3, 'Make a smaller PDF', () => run('Shrinking…', async () => { const FS = await import('expo-file-system/legacy'); let before = 0; for (const p of pics) { const i: any = await FS.getInfoAsync(p); before += Number(i && i.size) || 0; } const r = await P.picturesToPdf(pics, q); return { ...(await P.savePdf(r.b64, r.pages)), before }; }), !pics.length)}
+          </>
+        ) : (
+          <>
+            {fileStep()}
+            <Note t="This saves the PDF again in a tidier way and removes its author and title. Pictures inside it are not shrunk, so a scanned PDF may stay about the same size. For a big saving, use the pictures way." />
+            {ready ? make(2, 'Tidy the PDF', () => run('Working…', async () => { const r = await P.tidyB64(await P.readB64(file!.uri)); return { ...(await P.savePdf(r.b64, r.pages)), before: file!.size }; }), false) : null}
+          </>
+        )}
+      </>
+    );
+  } else if (tool === 'pics') {
+    body = (
+      <>
+        <Step n={1} title="Choose the pictures">
+          <Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Each picture becomes one page" disabled={web || !!busy} onPress={pickPics} />
+          {pics.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{pics.slice(0, 8).map((u, i) => (<SafeImage key={u + i} source={{ uri: u }} style={{ width: 54, height: 72, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)' }} resizeMode="cover" />))}</View> : null}
+        </Step>
+        {make(2, 'Make a PDF', () => run('Making the PDF…', async () => { const r = await P.picturesToPdf(pics, 'high'); return P.savePdf(r.b64, r.pages); }), !pics.length)}
+      </>
+    );
+  } else if (tool === 'words') {
+    body = withDocs.length ? (
+      <>
+        <Step n={1} title="Choose a paper">
+          {withDocs.map((d) => (<Pressable key={d.id} onPress={() => { light(); setWd(d.id); reset(); }} accessibilityLabel={d.title}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: wd === d.id ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: wd === d.id ? 'rgba(142,168,255,.25)' : 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text></View></Pressable>))}
+        </Step>
+        {make(2, 'Make a PDF of the words', () => run('Making the PDF…', async () => { const d = docs.find((x) => x.id === wd)!; return P.wordsToPdf(d.title, otx[String(d.id)] || ''); }), !wd)}
+      </>
+    ) : <Note warn t="No words are saved yet. Scan a paper in AI Studio first." />;
+  } else if (tool === 'numbers') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="Where and from which number">
+            <Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={npos} onChange={setNpos} />
+            <Field label="FIRST PAGE NUMBER"><Inp value={nstart} onChangeText={(v: string) => { setNstart(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
+            <Field label="STYLE"><EqPills tabs={['1, 2, 3', '1 / 3']} index={ntot} onChange={setNtot} colors={['#8ea8ff', '#b794ff']} fontSize={12.5} /></Field>
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Add page numbers', () => { if (!num(nstart, 1, 9999)) { setErr('Not valid number. Use 1 to 9999.'); return; } run('Numbering…', () => one((b) => P.numbersB64(b, { pos: npos, start: +nstart, ofTotal: !!ntot }))); }, false) : null}
+      </>
+    );
+  } else if (tool === 'mark') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="The watermark">
+            <Field label="TEXT"><Inp value={wm} onChangeText={(v: string) => { setWm(v.slice(0, 24)); setErr(''); }} placeholder="e.g. COPY" autoCapitalize="characters" />{err ? <Note warn t={err} /> : null}</Field>
+            <Field label="HOW STRONG"><Chips items={[{ k: 0.15, name: 'Light' }, { k: 0.25, name: 'Medium' }, { k: 0.45, name: 'Strong' }]} value={wop} onChange={setWop} /></Field>
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Add the watermark', () => { if (!wm.trim()) { setErr('Type the words to show.'); return; } run('Adding…', () => one((b) => P.watermarkB64(b, wm.trim(), wop))); }, false) : null}
+      </>
+    );
+  } else if (tool === 'crop') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (<Step n={2} title="How much to trim from each edge"><Chips items={[{ k: 3, name: 'A little' }, { k: 5, name: 'Some' }, { k: 8, name: 'More' }, { k: 12, name: 'A lot' }]} value={cp} onChange={setCp} /><Note t="The same amount is trimmed from all four sides of every page. Nothing is deleted from the file, the edges are only hidden." /></Step>) : null}
+        {ready ? make(3, 'Crop the pages', () => run('Cropping…', () => one((b) => P.cropB64(b, cp))), false) : null}
+      </>
+    );
+  } else if (tool === 'sign') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <>
+            <Step n={2} title="Choose the picture">
+              <Pick icon="photo" title={sig ? 'Picture chosen' : 'Choose a picture'} sub="A signature, stamp or logo. A picture with a clear background looks best." disabled={!!busy} onPress={async () => { reset(); try { const g = await pickPages(); if (g[0]) setSig(g[0]); } catch (e) { setMsg('Could not open the picture.'); } }} />
+              {sig ? <View style={{ marginTop: 12 }}><SafeImage source={{ uri: sig }} style={{ width: 120, height: 64, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.9)' }} resizeMode="contain" /></View> : null}
+            </Step>
+            <Step n={3} title="Where to put it">
+              <Field label="PAGE"><Inp value={spage} onChangeText={(v: string) => { setSpage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
+              <Field label="CORNER"><Chips items={[{ k: 'tl' as const, name: 'Top left' }, { k: 'tr' as const, name: 'Top right' }, { k: 'bl' as const, name: 'Bottom left' }, { k: 'br' as const, name: 'Bottom right' }]} value={scorner} onChange={setScorner} /></Field>
+              <Field label="SIZE"><Chips items={[{ k: 15, name: 'Small' }, { k: 25, name: 'Medium' }, { k: 40, name: 'Large' }]} value={ssize} onChange={setSsize} /></Field>
+            </Step>
+            {make(4, 'Put it on the page', () => { if (!num(spage, 1, n)) { setErr('Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.')); return; } run('Adding…', async () => { const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(sig).resize({ width: 800 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG }); const img = { b64: await P.readB64(o.uri), png: true }; return one((b) => P.stampB64(b, img, { page: +spage, corner: scorner, widthPct: ssize })); }); }, !sig)}
+            <Note t="This puts a picture on the page. It is not a legally certified digital signature." />
+          </>
+        ) : null}
+      </>
+    );
+  } else if (tool === 'split') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="How to split">
+            <Chips items={[{ k: 1, name: 'Every page' }, { k: 2, name: 'Every 2 pages' }, { k: 5, name: 'Every 5 pages' }, { k: 0, name: 'My own groups' }]} value={sev} onChange={(k) => { setSev(k); setErr(''); reset(); }} />
+            {sev === 0 ? <Field label="PAGES FOR EACH FILE"><Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); }} placeholder="e.g. 1-3, 4-6, 7" />{err ? <Note warn t={err} /> : <Note t="Each part between commas becomes its own file." />}</Field>
+              : <Note t={n + (n === 1 ? ' page makes ' : ' pages make ') + P.groupsEvery(n, sev).length + (P.groupsEvery(n, sev).length === 1 ? ' file.' : ' files.')} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Split the PDF', () => {
+          let g: number[][]; if (sev === 0) { const r = P.groupsFromText(rng, n); if (typeof r === 'string') { setErr(r); return; } g = r; } else g = P.groupsEvery(n, sev);
+          if (g.length > P.MAX_PARTS) { setMsg('That would make ' + g.length + ' files. The most is ' + P.MAX_PARTS + '. Choose bigger groups.'); return; }
+          run('Splitting…', async () => { const res = await P.splitB64(await P.readB64(file!.uri), g); const parts: PdfOut[] = []; for (let i = 0; i < res.length; i++) parts.push(await P.savePdf(res[i].b64, res[i].pages, '-part-' + (i + 1))); return { ...parts[0], parts }; });
+        }, false) : null}
+        <Note t="The original file is not changed." />
+      </>
+    );
+  } else if (tool === 'organize') {
+    const lab = oop === 'move' ? 'PAGE TO MOVE' : oop === 'copy' ? 'PAGE TO COPY' : 'ADD AFTER PAGE (0 = AT THE START)';
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="What to do">
+            <Chips items={[{ k: 'move' as const, name: 'Move a page' }, { k: 'copy' as const, name: 'Copy a page' }, { k: 'blank' as const, name: 'Add blank page' }, { k: 'reverse' as const, name: 'Reverse order' }]} value={oop} onChange={(k) => { setOop(k); setErr(''); reset(); }} />
+            {oop !== 'reverse' ? <Field label={lab}><Inp value={oa} onChangeText={(v: string) => { setOa(v); setErr(''); }} placeholder="e.g. 2" keyboardType="number-pad" /></Field> : null}
+            {oop === 'move' ? <Field label="MOVE IT TO POSITION"><Inp value={ob} onChangeText={(v: string) => { setOb(v); setErr(''); }} placeholder="e.g. 5" keyboardType="number-pad" /></Field> : null}
+            {err ? <Note warn t={err} /> : <Note t={oop === 'reverse' ? 'The last page becomes the first.' : oop === 'move' ? 'The page goes to that place and the others shift.' : oop === 'copy' ? 'The copy is put right after the page.' : 'A blank page the same size is added.'} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Make a new PDF', () => {
+          const bad = 'Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.');
+          if (oop === 'move' && (!num(oa, 1, n) || !num(ob, 1, n))) { setErr(bad); return; }
+          if (oop === 'copy' && !num(oa, 1, n)) { setErr(bad); return; }
+          if (oop === 'blank' && !num(oa, 0, n)) { setErr('Not valid number. Use 0 to ' + n + '.'); return; }
+          const order = P.orderFor(oop, n, +oa, +ob); run('Making the PDF…', () => one((b) => P.arrangeB64(b, order)));
+        }, false) : null}
+        <Note t="The original file is not changed." />
+      </>
+    );
+  } else if (tool === 'size') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="Page size">
+            <Chips items={P.SIZES.map((x) => ({ k: x.k, name: x.name }))} value={psz} onChange={setPsz} />
+            <Field label="SPACE AROUND THE PAGE"><Chips items={[{ k: 0, name: 'None' }, { k: 18, name: 'Small' }, { k: 36, name: 'Medium' }]} value={pmg} onChange={setPmg} /></Field>
+            <Note t="Each page is fitted whole inside the new size. Wide pages stay wide. Nothing is cut off." />
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Change the page size', () => run('Resizing…', () => one((b) => P.resizeB64(b, psz, pmg))), false) : null}
+      </>
+    );
+  } else if (tool === 'headfoot') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="The text">
+            <Field label="HEADER (TOP OF EVERY PAGE)"><Inp value={hh} onChangeText={(v: string) => { setHh(v.slice(0, 80)); setErr(''); }} placeholder="Empty" /></Field>
+            <Field label="FOOTER (BOTTOM OF EVERY PAGE)"><Inp value={hf} onChangeText={(v: string) => { setHf(v.slice(0, 80)); setErr(''); }} placeholder="Empty" /></Field>
+            <Field label="WHERE"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={hpos} onChange={setHpos} /></Field>
+            {err ? <Note warn t={err} /> : <Note t="Letters, numbers and common signs only." />}
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Add the text', () => { if (!hh.trim() && !hf.trim()) { setErr('Type a header or a footer.'); return; } run('Adding…', () => one((b) => P.headFootB64(b, { header: hh.trim(), footer: hf.trim(), pos: hpos }))); }, false) : null}
+      </>
+    );
+  } else if (tool === 'form') {
+    body = (
+      <>
+        {fileStep('Choose a form')}
+        {ready && ff && !ff.length ? <Notice title="No fill-in boxes" text="This PDF has no boxes to fill. A scanned form is a picture, so it cannot be filled." /> : null}
+        {ready && ff && ff.length ? (
+          <Step n={2} title="Fill the boxes">
+            {ff.map((f) => (
+              <Field key={f.name} label={f.name.toUpperCase().slice(0, 40)}>
+                {f.kind === 'text' ? <Inp value={fv[f.name] || ''} onChangeText={(v: string) => { setFv({ ...fv, [f.name]: v }); reset(); }} placeholder="Empty" />
+                  : <Chips items={f.options.map((o) => ({ k: o, name: o }))} value={fv[f.name] || ''} onChange={(k) => { setFv({ ...fv, [f.name]: k }); reset(); }} />}
+              </Field>
+            ))}
+            <Note t={'Up to ' + P.MAX_FIELDS + ' boxes are shown. Typing uses letters, numbers and common signs only.'} />
+          </Step>
+        ) : null}
+        {ready && ff && ff.length ? make(3, 'Save the filled form', () => run('Saving…', () => one((b) => P.fillFormB64(b, fv))), false) : null}
+      </>
+    );
+  } else if (tool === 'lock' || tool === 'unlock') {
+    const lk = tool === 'lock';
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title={lk ? 'Choose a password' : 'Type the password'}>
+            <Field label="PASSWORD"><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); reset(); }} placeholder={lk ? 'At least 4 characters' : 'Password of this file'} secureTextEntry autoCapitalize="none" /></Field>
+            {lk ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same password" secureTextEntry autoCapitalize="none" /></Field> : null}
+            {err ? <Note warn t={err} /> : <Note t={lk ? 'Remember it. It cannot be recovered, and it is not saved anywhere. The file opens in any PDF app with this password.' : 'Only unlock files you have the right to open. The new file has no password.'} />}
+          </Step>
+        ) : null}
+        {ready ? make(3, lk ? 'Lock the PDF' : 'Unlock the PDF', () => {
+          if (lk) { if (pw.length < 4) { setErr('Not valid password. Use at least 4 characters.'); return; } if (pw !== pw2) { setErr('The two passwords do not match.'); return; } run('Locking…', () => one((b) => P.lockB64(b, pw))); }
+          else { if (!pw) { setErr('Type the password.'); return; } run('Unlocking…', () => one((b) => P.unlockB64(b, pw))); }
+        }, false) : null}
+        <Note t={lk ? 'The original file is not changed.' : 'Forms and bookmarks may not be kept in the new file. The original is not changed.'} />
+      </>
+    );
+  } else if (tool === 'zip') {
+    const tot = zf.reduce((a, f) => a + f.size, 0);
+    body = (
+      <>
+        <Step n={1} title="Choose the files">
+          {zf.map((f, i) => (
+            <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{f.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(f.size)}</Text></View>
+              <Pressable onPress={() => confirmDelete('this file', () => { setZf(zf.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
+            </View>
+          ))}
+          <View style={{ marginTop: zf.length ? 12 : 0 }}><Pick icon="permit" title={zf.length ? 'Add more files' : 'Choose files'} sub={zf.length ? zf.length + (zf.length === 1 ? ' file · ' : ' files · ') + P.sizeText(tot) : 'Any kind of file, up to ' + P.MAX_ZIP_MB + ' MB in all'} disabled={web || !!busy} onPress={async () => { reset(); try { const got = await P.pickAnyFiles(); if (got.length) setZf([...zf, ...got]); } catch (e) { setMsg('Could not open the file picker.'); } }} /></View>
+        </Step>
+        {make(2, 'Make a ZIP file', () => { if (tot > P.MAX_ZIP_MB * 1048576) { setMsg('The files are more than ' + P.MAX_ZIP_MB + ' MB in all. Choose fewer files.'); return; }
+          run('Packing…', async () => { const items: { name: string; b64: string }[] = []; for (const f of zf) items.push({ name: f.name, b64: await P.readB64(f.uri) }); const o = await P.saveFile(await P.zipB64(items), '.zip', 'application/zip', zf.length + (zf.length === 1 ? ' file' : ' files') + ' in one ZIP'); return o; }); }, !zf.length)}
+        <Note t="The files are packed as they are, nothing is changed." />
+      </>
+    );
+  } else if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt' || tool === 'topics' || tool === 'ocr') {
+    const fmt: P.ConvertTo = tool === 'toword' ? 'docx' : tool === 'toexcel' ? 'xlsx' : tool === 'toppt' ? 'pptx' : tool === 'topics' ? pfmt : 'ocr';
+    const what = tool === 'toword' ? 'Word file' : tool === 'toexcel' ? 'Excel file' : tool === 'toppt' ? 'PowerPoint file' : tool === 'topics' ? 'pictures' : 'searchable PDF';
+    const big = !!file && file.size > P.MAX_CONVERT_MB * 1048576;
+    const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
+    body = (
+      <>
+        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' ? <Notice title="Is your paper a scan?" text="A scanned paper is a picture, so it cannot become Word, Excel or slides. Use Make searchable first. To get only the words of a scan, use Export words in AI Studio." /> : null}
+        {fileStep()}
+        {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
+        {ready && !big && (tool === 'topics' || tool === 'ocr') ? (
+          <Step n={2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
+            {tool === 'topics' ? <Chips items={[{ k: 'jpeg' as const, name: 'JPG' }, { k: 'png' as const, name: 'PNG' }]} value={pfmt} onChange={(v: 'jpeg' | 'png') => { setPfmt(v); reset(); }} />
+              : <Chips items={P.OCR_LANGS.map((x) => ({ k: x.k, name: x.name }))} value={olang} onChange={(v: string) => { setOlang(v); reset(); }} />}
+            {tool === 'ocr' ? <Note t="Other languages may not be read well." /> : null}
+          </Step>
+        ) : null}
+        {ready && !big ? (
+          <Step n={tool === 'topics' || tool === 'ocr' ? 3 : 2} title="Before you start">
+            <Notice title="This file goes online" text={'To make the ' + what + ', the PDF is sent over the internet to Adobe, through our server. It is used only for this and is not kept. Do not use it for papers you do not want to leave this phone.'} />
+            <Pressable onPress={() => { light(); setOkSend(!okSend); reset(); }} accessibilityLabel="I agree to send this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+              <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: okSend ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: okSend ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{okSend ? <Text style={{ color: '#0b1430', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
+              <Text style={{ color: W, fontSize: 13.5, flex: 1, lineHeight: 19 }}>I agree to send this file online to be converted</Text>
+            </Pressable>
+          </Step>
+        ) : null}
+        {ready && !big ? make(tool === 'topics' || tool === 'ocr' ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend) : null}
+        <Note t={hint + 'Each person can convert a few files a day. The original is not changed.'} />
+      </>
+    );
+  } else if (tool === 'info') {
+    body = (
+      <>
+        {fileStep()}
+        {ready ? (
+          <Step n={2} title="The file's details">
+            {([['TITLE', 'title'], ['AUTHOR', 'author'], ['SUBJECT', 'subject'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords']] as const).map(([l, k]) => (<Field key={k} label={l}><Inp value={meta[k]} onChangeText={(v: string) => { setMeta({ ...meta, [k]: v }); reset(); }} placeholder="Empty" /></Field>))}
+            <Note t="These are stored inside the file and show in other PDF apps. Empty them to remove the details." />
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Save the details', () => run('Saving…', () => one((b) => P.writeMetaB64(b, meta))), false) : null}
+      </>
+    );
+  }
+
+  return (
+    <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
+      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
+          {body}
+          {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
+          {out ? (
+            <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5' }}>
+              <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
+              {out.parts ? (
+                <>
+                  <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.parts.length} {out.parts.length === 1 ? 'file' : 'files'}</Text>
+                  {out.parts.map((pt, i) => (
+                    <View key={pt.uri} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: i ? 0 : 8 }}>
+                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Part {i + 1}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>{pt.pages} {pt.pages === 1 ? 'page' : 'pages'} · {P.sizeText(pt.bytes)}</Text></View>
+                      <Pressable onPress={async () => { light(); if (!(await P.sharePdf(pt))) setMsg('Could not open sharing on this phone.'); }} accessibilityLabel={'Share part ' + (i + 1)}><View style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Share</Text></View></Pressable>
+                    </View>
+                  ))}
+                  <Btn label="Share all as one ZIP" primary={false} onPress={async () => { light(); try { const items: { name: string; b64: string }[] = []; for (let i = 0; i < out.parts!.length; i++) items.push({ name: 'Part ' + (i + 1) + '.pdf', b64: await P.readB64(out.parts![i].uri) }); const z = await P.saveFile(await P.zipB64(items), '.zip', 'application/zip', ''); if (!(await P.sharePdf(z))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the ZIP.'); } }} />
+                </>
+              ) : (
+                <>
+              <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')} · {P.sizeText(out.bytes)}</Text>
+              {out.before ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{out.bytes < out.before ? 'Before ' + P.sizeText(out.before) + ', now ' + Math.round((1 - out.bytes / out.before) * 100) + '% smaller.' : 'Before ' + P.sizeText(out.before) + '. It did not get smaller. Try the pictures way or a lower quality.'}</Text> : null}
+                  <Btn label={out.mime === 'application/zip' ? 'Share the ZIP' : out.mime && out.mime !== 'application/pdf' ? 'Share the file' : 'Share the PDF'} onPress={async () => { light(); if (!(await P.sharePdf(out))) setMsg('Could not open sharing on this phone.'); }} />
+                </>
+              )}
+              <Note t="The file is named Document-my-life-export and stays in this phone's temporary space until you share or save it." />
+              {msg ? <Note warn t={msg} /> : null}
+            </View>
+          ) : null}
+      </RecordPage>
+    </Modal>
+  );
+}
