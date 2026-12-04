@@ -5,7 +5,7 @@ import { useSway } from './artMotion';
 
 // My Record background: an "asanoha" lattice (the Japanese woodwork pattern of tiny stars) in thin champagne gold. It fills the bottom, and a patch of it sits in the top right corner.
 // It is alive: a wave of light sweeps across it every few seconds, a few cells glow in two groups that take turns, gold dust twinkles on the star corners, and the corner patch sways a little. Lines only, so the text on top stays easy to read.
-const GOLD = '#ecd49a';
+const GOLD = '#f6d060';
 const SZ = 30, H3 = (Math.sqrt(3) / 2) * SZ;
 const fadeY = (y: number) => Math.pow(Math.max(0, Math.min(1, (y - 560) / 260)), 0.8);
 let seed = 17;
@@ -59,7 +59,7 @@ const star = (pts: { x: number; y: number }[]) => pts.map((p, i) => (
 const lines = (list: Cell[], hot: boolean) => list.map((c, i) => (
   <React.Fragment key={i}>
     {hot && <Polygon points={c.poly} fill={GOLD} fillOpacity={0.1 * c.f} />}
-    <Path d={c.d} fill="none" stroke={GOLD} strokeWidth={0.5} strokeOpacity={0.52 * c.f} />
+    <Path d={c.d} fill="none" stroke={GOLD} strokeWidth={0.7} strokeOpacity={0.98 * c.f} />
   </React.Fragment>
 ));
 const FILL = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
@@ -71,7 +71,7 @@ const cornerSvg = (children: React.ReactNode) => (
 );
 function Band({ t, dc, children }: { t: Animated.Value; dc: number; children: React.ReactNode }) {
   const pk = ((dc - W0) / (W1 - W0)) * SWEEP;
-  const o = t.interpolate({ inputRange: [pk - 0.12, pk - 0.05, pk, pk + 0.05, pk + 0.12], outputRange: [0.55, 0.7, 1, 0.7, 0.55], extrapolate: 'clamp' });
+  const o = t.interpolate({ inputRange: [pk - 0.12, pk - 0.05, pk, pk + 0.05, pk + 0.12], outputRange: [0.32, 0.6, 1, 0.6, 0.32], extrapolate: 'clamp' });
   return <Animated.View style={{ ...FILL, opacity: o }}>{children}</Animated.View>;
 }
 // A sparkle group: dark most of the time, then a short flash.
