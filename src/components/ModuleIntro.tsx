@@ -9,6 +9,7 @@ import { GP, W } from './Ui';
 import { Ico } from './ObIcons';
 import { useSession } from '../lib/auth';
 import { useStored } from '../lib/store';
+import { OrbSvg } from './Orb';
 import { OB_CARDS, OB_KEY, ObRec } from '../lib/onboarding';
 import { MOD_INTRO, ROUTE_MOD, SEEN_KEY, Seen, ModKey, markSeen, modColor } from '../lib/modIntro';
 
@@ -42,7 +43,9 @@ export function ModuleIntro() {
         <LinearGradient colors={[c + '33', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 120 }} />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 20, paddingBottom: Math.max(ins.bottom, 14) + 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={show} c="#fff" size={28} /></View>
+            {show === 'assistant'
+              ? <View style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}><OrbSvg size={52} uid="midorb" spin={7} /></View>
+              : <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={show} c="#fff" size={28} /></View>}
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.6 }}>WELCOME TO</Text>
               <Text style={{ color: W, fontSize: 21, fontWeight: '800', marginTop: 1 }}>{m.title}</Text>

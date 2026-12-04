@@ -15,6 +15,8 @@ import { MOD_INTRO, MAIN_MODS, EXTRAS, ModKey, markSeen, modColor, isExtra } fro
 import { Ico } from './ObIcons';
 import { ObRegion } from './ObRegion';
 import { ObHead } from './ObHead';
+import { OrbSvg } from './Orb';
+import { SOFT_BOLD, SOFT_MED, useSoftFont } from '../lib/softFont';
 
 const ND = Platform.OS !== 'web';
 const DIM = 'rgba(255,255,255,.74)';
@@ -47,7 +49,7 @@ function Card({ k, name, sub, c, on, onPress, i }: { k: ObPick; name: string; su
 
 // Step 2: one page for each module the person chose. What it is for, the three things worth knowing, and a button to try it now.
 export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: number; bottom: number }; onDone: (path?: string, seen?: ModKey[]) => void }) {
-  const [w, setW] = useState(0); const [i, setI] = useState(0); const ref = useRef<any>(null); const max = useRef(0);
+  const soft = useSoftFont(); const [w, setW] = useState(0); const [i, setI] = useState(0); const ref = useRef<any>(null); const max = useRef(0);
   const last = i === list.length - 1; const m = MOD_INTRO[list[i]]; const col = modColor(list[i]);
   const go = (n: number) => { if (!w) return; ref.current && ref.current.scrollTo({ x: n * w, animated: true }); setI(n); max.current = Math.max(max.current, n); };
   const seen = () => list.slice(0, max.current + 1);
@@ -63,9 +65,11 @@ export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: numbe
             const mi = MOD_INTRO[k]; const c = modColor(k);
             return (
               <ScrollView key={k} style={{ width: w }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: Math.max(ins.bottom, 14) + 200 }}>
-                <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={k} c="#fff" size={38} /></View>
-                <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 18 }}>{mi.title}</Text>
-                <Text style={{ color: DIM, fontSize: 15, lineHeight: 21, marginTop: 6 }}>{mi.tag}</Text>
+                {k === 'assistant'
+                  ? <View style={{ width: 76, height: 76, alignItems: 'center', justifyContent: 'center' }}><OrbSvg size={72} uid="gdorb" spin={7} /></View>
+                  : <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={k} c="#fff" size={38} /></View>}
+                <Text style={{ color: W, fontSize: 29, lineHeight: 36, ...(soft ? { fontFamily: SOFT_BOLD } : { fontWeight: '800' as const }), marginTop: 18 }}>{mi.title}</Text>
+                <Text style={{ color: DIM, fontSize: 15.5, lineHeight: 22, marginTop: 6, ...(soft ? { fontFamily: SOFT_MED } : null) }}>{mi.tag}</Text>
                 {mi.points.map((pt, j) => (
                   <View key={pt[0]} style={{ flexDirection: 'row', gap: 12, marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
                     <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c + '38', borderWidth: 1, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{j + 1}</Text></View>

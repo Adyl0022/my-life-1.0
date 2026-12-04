@@ -3,6 +3,7 @@ import { View, Animated, Easing, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { GP, W } from './Ui';
+import { SOFT_BOLD, SOFT_MED, useSoftFont } from '../lib/softFont';
 
 const ND = Platform.OS !== 'web';
 const DIM = 'rgba(255,255,255,.72)';
@@ -10,6 +11,7 @@ const DIM = 'rgba(255,255,255,.72)';
 // The top of each Getting Started page: a two-part progress bar, a small label, a large title with one coloured word, and a short line under it.
 // Each part slides in one after the other, slowly.
 export function ObHead({ step, label, lead, accent, tail, sub }: { step: 1 | 2; label: string; lead: string; accent: string; tail?: string; sub: string }) {
+  const soft = useSoftFont();
   const a = useRef([0, 1, 2, 3].map(() => new Animated.Value(0))).current; const bar = useRef(new Animated.Value(step === 1 ? 0.5 : 0)).current;
   useEffect(() => {
     Animated.stagger(90, a.map((v) => Animated.timing(v, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: ND }))).start();
@@ -27,12 +29,12 @@ export function ObHead({ step, label, lead, accent, tail, sub }: { step: 1 | 2; 
         <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{label.toUpperCase()}</Text>
       </Animated.View>
       <Animated.View style={rise(a[1])}>
-        <Text style={{ color: W, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.8, marginTop: 14 }}>
+        <Text style={{ color: W, fontSize: 29, lineHeight: 37, ...(soft ? { fontFamily: SOFT_BOLD } : { fontWeight: '800' as const }), letterSpacing: -0.3, marginTop: 14 }}>
           {lead}<Text style={{ color: '#9fb6ff' }}>{accent}</Text>{tail || ''}
         </Text>
       </Animated.View>
       <Animated.View style={rise(a[2])}>
-        <Text style={{ color: DIM, fontSize: 15, lineHeight: 22, marginTop: 8 }}>{sub}</Text>
+        <Text style={{ color: DIM, fontSize: 15.5, lineHeight: 23, marginTop: 8, ...(soft ? { fontFamily: SOFT_MED } : null) }}>{sub}</Text>
       </Animated.View>
     </View>
   );
