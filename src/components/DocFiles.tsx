@@ -24,6 +24,16 @@ type Props = { docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, str
 const GRAD: [string, string] = ['#7c9cff', '#b794ff'];
 const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
+function CatTile({ w, c, n, t, onPress }: { w: number; c: string; n: number; t: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '30.6%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <View style={{ height: 84, borderRadius: 18, padding: 10, justifyContent: 'space-between', backgroundColor: c + '26', borderWidth: 1, borderColor: c + '88' }}>
+        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{n}</Text>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{t}</Text>
+      </View>
+    </Pressable>
+  );
+}
 function Badge({ r, w, h }: { r: FileRec; w: number; h: number }) {
   if (r.kind === 'image' || r.kind === 'scan') return <Thumb uri={(r.pages && r.pages[0]) || r.uri} w={w} h={h} n={r.pages && r.pages.length > 1 ? r.pages.length : undefined} />;
   const m = kindMeta(r.kind); const e = (extOf(r.name) || m.n).toUpperCase().slice(0, 4);
@@ -56,7 +66,7 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
   const commit = (n: FileStore) => { ref.current = n; setStore(n); };
   const files = ref.current.files; const folders = ref.current.folders || [];
 
-  const [view, setView] = useState(0); const [folder, setFolder] = useState(0);
+  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0);
   const [q, setQ] = useState(''); const [by, setBy] = useState<SortBy>('date'); const [asc, setAsc] = useState(false); const [flt, setFlt] = useState<FileFilter>(NO_FILTER); const [fsheet, setFsheet] = useState(false);
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState<number[]>([]);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(0);
@@ -81,6 +91,7 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
 
   // ---- Read the words of files, only once the person searches, so the battery is not used for nothing ----
   const searching = !!q.trim();
+  const eff = sec || (searching ? 'all' : ''); const view = eff === 'bin' ? 3 : eff === 'folders' ? 1 : eff === 'fav' ? 2 : 0; const isHome = !eff;
   useEffect(() => {
     if (!searching || !loaded || !wLoaded) return; let off = false;
     (async () => {
@@ -100,10 +111,13 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
 
   // ---- What is shown ----
   const lib = live(ref.current); const bin = trashed(ref.current);
-  const base = view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : view === 1 ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
-  const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, words || {}, docText), [store, view, folder, by, asc, flt, q, words, docKey]);
-  const inFolders = view === 1 && !folder;
+  const base = sec.startsWith('k:') ? lib.filter((r) => r.kind === sec.slice(2)) : view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : sec === 'folders' ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
+  const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, words || {}, docText), [store, sec, view, folder, by, asc, flt, q, words, docKey]);
   const curFolder = folders.find((f) => f.id === folder) || null;
+  const inFolders = view === 1 && !folder;
+  const title = searching && !sec ? 'Search results' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
+  const go = (s: string) => { setSec(s); setFolder(0); setSelMode(false); setSel([]); };
+  const back = () => { if (sec === 'folders' && folder) { setFolder(0); return; } if (searching && !sec) { setQ(''); return; } go(''); };
   const cur = files.find((r) => r.id === open) || null;
   const [a, b] = [usage(lib), lib.reduce((s, r) => s + r.size, 0)];
   const binBytes = bin.reduce((s, r) => s + r.size, 0);
@@ -258,7 +272,7 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
   const Tile = ({ r }: { r: FileRec }) => {
     const on = sel.includes(r.id);
     return (
-      <Pressable onPress={() => tap(r)} onLongPress={() => hold(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: gw, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <Pressable onPress={() => tap(r)} onLongPress={() => hold(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: '30.6%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
         <View style={{ padding: 6, borderRadius: 16, borderWidth: on ? 2 : 1, borderColor: on ? '#b794ff' : 'rgba(255,255,255,.2)', backgroundColor: on ? 'rgba(183,148,255,.18)' : 'rgba(255,255,255,.06)' }}>
           <Badge r={r} w={gw - 14} h={Math.round((gw - 14) * 1.15)} />
           <Text numberOfLines={2} style={{ color: W, fontSize: 11.5, fontWeight: '700', marginTop: 5, minHeight: 28 }}>{r.name}</Text>
@@ -270,97 +284,125 @@ export function DocFiles({ docs, setDocs, otx, onOpenDoc }: Props) {
     );
   };
 
-  const empties = view === 3 ? ['Nothing deleted', 'Files you delete wait here for 30 days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
+  const empties = sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for 30 days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
 
   return (
     <View>
-      {/* Add */}
-      <View style={{ ...BOX, marginTop: 4 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <LinearGradient colors={GRAD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 52, height: 52, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}><ScanIcon s={26} /></LinearGradient>
-          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Add a file</Text><Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>Any file type. Each file is kept once, and your papers and AI Studio use that same file.</Text></View>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-          <Btn main flex label="Add files" onPress={addPicked} />
-          <Btn flex label="Scan pages" onPress={() => get('scan')} />
-        </View>
-        <View style={{ marginTop: 10 }}><Btn label="Scan from gallery" onPress={() => fromGallery()} /></View>
-        {msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
-      </View>
+      {/* Search is always on top, like other file apps */}
+      <View style={{ marginTop: 4 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or words inside" /></View>
+      {searching && indexing > 0 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{'Reading the words of ' + indexing + (indexing === 1 ? ' file' : ' files') + ' on this phone…'}</Text> : null}
+      {searching ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>PDF files are found by name. Their inside words are not read.</Text> : null}
+      {msg && !fd ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
 
-      <View style={{ marginTop: 12 }}><EqPills tabs={['All', 'Folders', 'Favorites', 'Deleted']} index={view} onChange={(i) => { setView(i); setFolder(0); setSelMode(false); setSel([]); }} colors={GRAD} fontSize={12.5} /></View>
-
-      {/* Storage overview (All Files only) */}
-      {view === 0 ? (
-        <View style={BOX}>
-          <Text style={LAB}>STORAGE OVERVIEW</Text>
-          <Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: 6 }}>{bytesText(b)}</Text>
-          <Text style={{ color: dim, fontSize: 12.5, marginTop: 2 }}>{lib.length + (lib.length === 1 ? ' file' : ' files') + ' in Files' + (binBytes ? ' · ' + bytesText(binBytes) + ' in Recently Deleted' : '') + (free ? ' · ' + bytesText(free.free) + ' free on this phone' : '')}</Text>
-          {b > 0 ? <View style={{ flexDirection: 'row', height: 10, borderRadius: 6, overflow: 'hidden', marginTop: 12, backgroundColor: 'rgba(255,255,255,.1)' }}>{a.map((u) => <View key={u.kind} style={{ flex: Math.max(u.bytes, 1), backgroundColor: kindMeta(u.kind).c }} />)}</View> : null}
-          {a.map((u) => <View key={u.kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: kindMeta(u.kind).c }} /><Text style={{ flex: 1, color: W, fontSize: 12.5, fontWeight: '700' }}>{kindMeta(u.kind).plural}</Text><Text style={{ color: dim, fontSize: 12 }}>{u.n + ' · ' + bytesText(u.bytes)}</Text></View>)}
-          <View style={{ marginTop: 14 }}><Btn label="Find copies of the same file" onPress={scanDups} /></View>
-          <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Files with the same content are found by comparing them on your phone. Nothing is uploaded.</Text>
-        </View>
-      ) : null}
-
-      {/* Folder header */}
-      {view === 1 && curFolder ? (
-        <View style={{ ...BOX, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable onPress={() => setFolder(0)} accessibilityLabel="All folders"><Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>‹ Folders</Text></Pressable>
-          <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 16, fontWeight: '800', textAlign: 'center' }}>{curFolder.name}</Text>
-          <Pressable onPress={() => setFd({ id: curFolder.id, name: curFolder.name })} accessibilityLabel="Rename folder"><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Rename</Text></Pressable>
-          <Pressable onPress={() => delFolder(curFolder)} accessibilityLabel="Delete folder"><Text style={{ color: '#ffb3c6', fontSize: 13, fontWeight: '800' }}>Delete</Text></Pressable>
-        </View>
-      ) : null}
-
-      {inFolders ? (
+      {isHome ? (
         <View>
-          <View style={{ marginTop: 12 }}><Btn main label="New folder" onPress={() => { setMsg(''); setFd({ id: 0, name: '' }); }} /></View>
-          {folders.length ? folders.map((f) => {
-            const n = lib.filter((r) => r.folder === f.id);
-            return (
-              <Pressable key={f.id} onPress={() => setFolder(f.id)} accessibilityLabel={'Open ' + f.name} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,210,74,.18)', borderWidth: 1, borderColor: 'rgba(255,210,74,.5)' }}><Text style={{ fontSize: 20 }}>▤</Text></View>
-                  <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{f.name}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{n.length + (n.length === 1 ? ' file' : ' files') + ' · ' + bytesText(n.reduce((s, r) => s + r.size, 0))}</Text></View>
-                  <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
-                </View>
-              </Pressable>
-            );
-          }) : <View style={{ marginTop: 26, alignItems: 'center', paddingHorizontal: 20 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>No folders yet</Text><Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>Make a folder to group files, like Car, House or Work. A file stays one file, the folder only points to it.</Text></View>}
-        </View>
-      ) : (
-        <View>
-          {/* Search, filter, sort, view */}
-          <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or words inside" /></View>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-            <View style={{ flex: 1 }}><Btn label={filterOn(flt) ? 'Filter & Sort · On' : 'Filter & Sort'} onPress={() => setFsheet(true)} /></View>
-            <View style={{ flex: 1 }}><Btn label={grid ? 'List view' : 'Grid view'} onPress={() => { hap(); setGrid(!grid); }} /></View>
-            <View style={{ flex: 1 }}><Btn label={selMode ? 'Cancel' : 'Select'} onPress={() => { setSelMode(!selMode); setSel([]); }} /></View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <Btn main flex label="Add files" onPress={addPicked} />
+            <Btn flex label="Scan pages" onPress={() => get('scan')} />
+            <Btn flex label="Gallery" onPress={() => fromGallery()} />
           </View>
-          {searching && indexing > 0 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{'Reading the words of ' + indexing + (indexing === 1 ? ' file' : ' files') + ' on this phone…'}</Text> : null}
-          {searching ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>PDF files are found by name. Their inside words are not read.</Text> : null}
-          {view === 3 && bin.length ? <View style={{ marginTop: 10 }}><Btn danger label="Empty Recently Deleted" onPress={() => forever(bin)} /></View> : null}
 
-          {selMode ? (
-            <View style={BOX}>
-              <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{sel.length + ' selected'}</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <Btn flex label="Select all" onPress={() => setSel(shown.map((x) => x.r.id))} />
-                {view === 3 ? <Btn flex label="Restore" disabled={!sel.length} onPress={() => restore(selRecs)} /> : <Btn flex label="Favorite" disabled={!sel.length} onPress={() => { const all = selRecs.every((r) => r.fav); upd(sel, (r) => ({ ...r, fav: !all })); setSel([]); setSelMode(false); }} />}
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                {view !== 3 ? <Btn flex label="Move" disabled={!sel.length} onPress={() => setMove(sel)} /> : null}
-                <Btn flex danger label={view === 3 ? 'Delete for good' : 'Delete'} disabled={!sel.length} onPress={() => (view === 3 ? forever(selRecs) : trash(selRecs))} />
-              </View>
+          {lib.length ? (
+            <View>
+              <Text style={{ ...LAB, marginTop: 20 }}>RECENT</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>
+                {lib.slice().sort((x, y) => y.at - x.at).slice(0, 10).map((r) => (
+                  <Pressable key={r.id} onPress={() => tap(r)} accessibilityLabel={'Open ' + r.name} style={{ width: 86 }}>
+                    <Badge r={r} w={86} h={104} />
+                    <Text numberOfLines={2} style={{ color: W, fontSize: 11, fontWeight: '700', marginTop: 5 }}>{r.name}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             </View>
           ) : null}
 
-          {shown.length ? (grid
-            ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>{shown.map((x) => <Tile key={x.r.id} r={x.r} />)}</View>
-            : shown.map((x) => <Row key={x.r.id} r={x.r} hit={x.hit} />))
-            : <View style={{ marginTop: 26, alignItems: 'center', paddingHorizontal: 20 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{empties[0]}</Text><Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>{empties[1]}</Text></View>}
-          {view === 0 && lib.length ? <Note title="THIS PHONE ONLY" text="Files are kept on this phone only. They are not synced or uploaded. The pictures inside your papers keep working as before." /> : null}
+          <Text style={{ ...LAB, marginTop: 20 }}>CATEGORIES</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+            <CatTile w={gw} c="#b794ff" n={lib.length} t="All files" onPress={() => go('all')} />
+            {KINDS.filter((k) => lib.some((r) => r.kind === k.k)).map((k) => <CatTile key={k.k} w={gw} c={k.c} n={lib.filter((r) => r.kind === k.k).length} t={k.plural} onPress={() => go('k:' + k.k)} />)}
+          </View>
+
+          <Text style={{ ...LAB, marginTop: 20 }}>COLLECTIONS</Text>
+          {[
+            { k: 'fav', t: 'Favorites', s: lib.filter((r) => r.fav).length + (lib.filter((r) => r.fav).length === 1 ? ' file' : ' files'), i: '★', c: '#ffd24a' },
+            { k: 'folders', t: 'Folders', s: folders.length + (folders.length === 1 ? ' folder' : ' folders'), i: '▤', c: '#fbbf24' },
+            { k: 'bin', t: 'Recently deleted', s: bin.length + (bin.length === 1 ? ' file' : ' files') + (binBytes ? ' · ' + bytesText(binBytes) : ''), i: '⌫', c: '#ff8aa0' },
+          ].map((x) => (
+            <Pressable key={x.k} onPress={() => go(x.k)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: x.c + '2a', borderWidth: 1, borderColor: x.c + '88' }}><Text style={{ color: '#fff', fontSize: 18 }}>{x.i}</Text></View>
+                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{x.t}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>{x.s}</Text></View>
+                <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
+              </View>
+            </Pressable>
+          ))}
+
+          <View style={BOX}>
+            <Text style={LAB}>STORAGE</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{bytesText(b)}</Text><Text style={{ color: dim, fontSize: 12.5 }}>{'used by ' + lib.length + (lib.length === 1 ? ' file' : ' files')}</Text></View>
+            {free ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 2 }}>{bytesText(free.free) + ' free on this phone'}</Text> : null}
+            {b > 0 ? <View style={{ flexDirection: 'row', height: 10, borderRadius: 6, overflow: 'hidden', marginTop: 12, backgroundColor: 'rgba(255,255,255,.1)' }}>{a.map((u) => <View key={u.kind} style={{ flex: Math.max(u.bytes, 1), backgroundColor: kindMeta(u.kind).c }} />)}</View> : null}
+            {a.map((u) => <View key={u.kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: kindMeta(u.kind).c }} /><Text style={{ flex: 1, color: W, fontSize: 12.5, fontWeight: '700' }}>{kindMeta(u.kind).plural}</Text><Text style={{ color: dim, fontSize: 12 }}>{u.n + ' · ' + bytesText(u.bytes)}</Text></View>)}
+            <View style={{ marginTop: 14 }}><Btn label="Find copies of the same file" onPress={scanDups} /></View>
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Files with the same content are found by comparing them on your phone. Nothing is uploaded.</Text>
+          </View>
+          <Note title="THIS PHONE ONLY" text="Files are kept on this phone only. They are not synced or uploaded. The pictures inside your papers keep working as before." />
+        </View>
+      ) : (
+        <View>
+          {/* A section: back, title, then the list */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+            <Pressable onPress={back} accessibilityLabel="Back"><View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '800' }}>{'‹ ' + (sec === 'folders' && folder ? 'Folders' : 'Files')}</Text></View></Pressable>
+            <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800' }}>{title}</Text>{!inFolders ? <Text style={{ color: dim, fontSize: 12 }}>{shown.length + (shown.length === 1 ? ' file' : ' files')}</Text> : null}</View>
+            {view === 1 && curFolder ? <Pressable onPress={() => setFd({ id: curFolder.id, name: curFolder.name })} accessibilityLabel="Rename folder"><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Rename</Text></Pressable> : null}
+            {view === 1 && curFolder ? <Pressable onPress={() => delFolder(curFolder)} accessibilityLabel="Delete folder"><Text style={{ color: '#ffb3c6', fontSize: 13, fontWeight: '800' }}>Delete</Text></Pressable> : null}
+          </View>
+
+          {inFolders ? (
+            <View>
+              <View style={{ marginTop: 12 }}><Btn main label="New folder" onPress={() => { setMsg(''); setFd({ id: 0, name: '' }); }} /></View>
+              {folders.length ? folders.map((f) => {
+                const n = lib.filter((r) => r.folder === f.id);
+                return (
+                  <Pressable key={f.id} onPress={() => setFolder(f.id)} accessibilityLabel={'Open ' + f.name} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+                      <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,210,74,.18)', borderWidth: 1, borderColor: 'rgba(255,210,74,.5)' }}><Text style={{ fontSize: 20 }}>▤</Text></View>
+                      <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{f.name}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{n.length + (n.length === 1 ? ' file' : ' files') + ' · ' + bytesText(n.reduce((s, r) => s + r.size, 0))}</Text></View>
+                      <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
+                    </View>
+                  </Pressable>
+                );
+              }) : <View style={{ marginTop: 26, alignItems: 'center', paddingHorizontal: 20 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>No folders yet</Text><Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>Make a folder to group files, like Car, House or Work. A file stays one file, the folder only points to it.</Text></View>}
+            </View>
+          ) : (
+            <View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                <View style={{ flex: 1 }}><Btn label={filterOn(flt) ? 'Filter & Sort · On' : 'Filter & Sort'} onPress={() => setFsheet(true)} /></View>
+                <View style={{ flex: 1 }}><Btn label={grid ? 'List view' : 'Grid view'} onPress={() => { hap(); setGrid(!grid); }} /></View>
+                <View style={{ flex: 1 }}><Btn label={selMode ? 'Cancel' : 'Select'} onPress={() => { setSelMode(!selMode); setSel([]); }} /></View>
+              </View>
+              {view === 3 && bin.length ? <View style={{ marginTop: 10 }}><Btn danger label="Empty Recently deleted" onPress={() => forever(bin)} /></View> : null}
+
+              {selMode ? (
+                <View style={BOX}>
+                  <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{sel.length + ' selected'}</Text>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                    <Btn flex label="Select all" onPress={() => setSel(shown.map((x) => x.r.id))} />
+                    {view === 3 ? <Btn flex label="Restore" disabled={!sel.length} onPress={() => restore(selRecs)} /> : <Btn flex label="Favorite" disabled={!sel.length} onPress={() => { const all = selRecs.every((r) => r.fav); upd(sel, (r) => ({ ...r, fav: !all })); setSel([]); setSelMode(false); }} />}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                    {view !== 3 ? <Btn flex label="Move" disabled={!sel.length} onPress={() => setMove(sel)} /> : null}
+                    <Btn flex danger label={view === 3 ? 'Delete for good' : 'Delete'} disabled={!sel.length} onPress={() => (view === 3 ? forever(selRecs) : trash(selRecs))} />
+                  </View>
+                </View>
+              ) : null}
+
+              {shown.length ? (grid
+                ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>{shown.map((x) => <Tile key={x.r.id} r={x.r} />)}</View>
+                : shown.map((x) => <Row key={x.r.id} r={x.r} hit={x.hit} />))
+                : <View style={{ marginTop: 26, alignItems: 'center', paddingHorizontal: 20 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{empties[0]}</Text><Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>{empties[1]}</Text></View>}
+            </View>
+          )}
         </View>
       )}
 
