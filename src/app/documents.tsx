@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { KbScroll } from '../components/KbScroll';
-import { View, Animated, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler } from 'react-native';
+import { View, Animated, Easing, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -42,8 +42,8 @@ const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
 function FadeIn({ children }: { children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 360, useNativeDriver: true }).start(); }, []);
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
   const r = 20, C = 2 * Math.PI * r;
@@ -352,7 +352,8 @@ export default function Documents() {
   const catFor = (d: Doc) => findCat(cats, catKeyOf(d));
   const openDet = async (id: number) => { const d = docs.find((x) => x.id === id); if (d && d.lock && !(await askPaper(d.id, 'Open ' + d.title))) return; setDet(id); };
   const openCat = (k: string, from: 'home' | 'all') => { setCatKey(k); setBack(from); setQ(''); };
-  const goTab = (i: number) => { setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
+  const [fhome, setFhome] = useState(0);
+  const goTab = (i: number) => { if (i === 2 && tab === 2) setFhome((n) => n + 1); setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
   // Settings, Files and AI Studio go back to Home first. Only Home leaves to My Record.
   useEffect(() => {
     const h = BackHandler.addEventListener('hardwareBackPress', () => { if (tab !== 0) { goTab(0); return true; } return false; });
@@ -562,7 +563,7 @@ export default function Documents() {
     return page('File Manager', (
       <FadeIn key="files">
         <Intro plain title="File Manager" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <View style={{ marginTop: 8 }}><DocFiles jump={fjump} onJumpDone={() => setFjump('')} menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); openDet(id); }} /></View>
+        <View style={{ marginTop: 8 }}><DocFiles home={fhome} jump={fjump} onJumpDone={() => setFjump('')} menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); openDet(id); }} /></View>
       </FadeIn>
     ));
   }

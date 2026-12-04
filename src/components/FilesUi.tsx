@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing } from 'react-native';
 import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
 import { View, Modal, ScrollView } from 'react-native';
@@ -74,5 +75,24 @@ export function FileGlyph({ kind, s = 26, color = '#fff' }: { kind: string; s?: 
         : kind === 'zip' ? <>{page}<Path d="M12 3v2.2M12 7v2M12 11v2" {...p} /><Rect x="10" y="14" width="4" height="4.5" rx="1" {...p} /></>
         : <>{page}</>}
     </Svg>
+  );
+}
+
+// Things in Documents open softly: they fade in and drift up a little, slowly, so nothing pops onto the screen.
+export function Soft({ children, delay = 0 }: { children: React.ReactNode; delay?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const a = Animated.timing(v, { toValue: 1, duration: 720, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, []);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] }}>{children}</Animated.View>;
+}
+
+// One back button for every inner page: a glass pill with a chevron and the name of where it goes.
+export function BackChip({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={'Back to ' + label}>
+      <View style={{ height: 44, paddingLeft: 10, paddingRight: 16, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: 'rgba(255,255,255,.28)', backgroundColor: 'rgba(255,255,255,.12)' }}>
+        <Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M14.5 5.5L8 12l6.5 6.5" stroke="#8fe9e2" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" /></Svg>
+        <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{label}</Text>
+      </View>
+    </Pressable>
   );
 }

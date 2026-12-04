@@ -8,7 +8,7 @@ import { SearchField } from './Shine';
 import { Inp, W } from './Ui';
 import { EqPills } from './TabSlide';
 import { exportPdf } from './DocShare';
-import { Btn, Sheet, Thumb, BOX, LAB, dim, ScanIcon, FileGlyph } from './FilesUi';
+import { Btn, Soft, BackChip, Sheet, Thumb, BOX, LAB, dim, ScanIcon, FileGlyph } from './FilesUi';
 import { useStored } from '../lib/store';
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { scanPages, pickPages, keepScan, dropScanFiles, picSize, SCAN_Q, type ScanQ } from '../lib/photo';
@@ -21,7 +21,7 @@ import {
   getTrashDays, readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
 } from '../lib/files';
 
-type Props = { jump: string; onJumpDone: () => void; menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void };
+type Props = { jump: string; onJumpDone: () => void; menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void; home?: number };
 const GRAD: [string, string] = ['#7c9cff', '#b794ff'];
 const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
@@ -65,7 +65,7 @@ const Note = ({ title, text }: { title: string; text: string }) => (
   </View>
 );
 
-export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: Props) {
+export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, otx, onOpenDoc, home }: Props) {
   const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 36 - 20) / 3);
   const [store, setStore, loaded] = useStored<FileStore>('ml_files', EMPTY_FILES);
   const [old, , oldLoaded] = useStored<{ scans: ScanLike[]; next: number }>('ml_scans', { scans: [], next: 1 });
@@ -136,6 +136,9 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const inFolders = view === 1 && !folder;
   const title = searching && !sec ? 'Search results' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
   const go = (s: string) => { setSec(s); setFolder(0); setSelMode(false); setSel([]); };
+  // Tapping the Files tab again, while inside a section, goes straight back to the Files home.
+  const homeSeen = useRef(home || 0);
+  useEffect(() => { if ((home || 0) === homeSeen.current) return; homeSeen.current = home || 0; setQ(''); go(''); }, [home]);
   const back = () => { if (sec === 'folders' && folder) { setFolder(0); return; } if (searching && !sec) { setQ(''); return; } go(''); };
   const cur = files.find((r) => r.id === open) || null;
   const [a, b] = [usage(lib), lib.reduce((s, r) => s + r.size, 0)];
@@ -338,7 +341,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       {searching ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>PDF files are found by name. Their inside words are not read.</Text> : null}
       {msg && !fd ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
 
-      {isHome ? (
+      <Soft key={isHome ? 'home' : sec + '|' + folder}>{isHome ? (
         <View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             <Btn main flex label="Add files" onPress={addPicked} />
@@ -424,7 +427,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
         <View>
           {/* A section: back, title, then the list */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
-            <Pressable onPress={back} accessibilityLabel="Back"><View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '800' }}>{'‹ ' + (sec === 'folders' && folder ? 'Folders' : 'Files')}</Text></View></Pressable>
+            <BackChip label={sec === 'folders' && folder ? 'Folders' : 'Files'} onPress={back} />
             <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800' }}>{title}</Text>{!inFolders ? <Text style={{ color: dim, fontSize: 12 }}>{shown.length + (shown.length === 1 ? ' file' : ' files')}</Text> : null}</View>
             {view === 1 && curFolder ? <Pressable onPress={() => setFd({ id: curFolder.id, name: curFolder.name })} accessibilityLabel="Rename folder"><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Rename</Text></Pressable> : null}
             {view === 1 && curFolder ? <Pressable onPress={() => delFolder(curFolder)} accessibilityLabel="Delete folder"><Text style={{ color: '#ffb3c6', fontSize: 13, fontWeight: '800' }}>Delete</Text></Pressable> : null}
@@ -476,7 +479,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
             </View>
           )}
         </View>
-      )}
+      )}</Soft>
 
       {ed ? (
         <Sheet title={ed.id ? 'Edit file' : 'New text file'} onClose={closeEd}>
