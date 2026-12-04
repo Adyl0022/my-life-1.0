@@ -1,0 +1,50 @@
+// Make a scanned PDF searchable on this phone, with nothing sent online. Most scans keep one JPEG picture per page inside the PDF.
+// That picture is taken out, its words are read by the phone (ML Kit, Latin letters: English, Malay and many others), and the words
+// are put back on the page where they were found, in invisible text. The page looks the same, but its words can be searched and copied.
+import { Platform } from 'react-native';
+import { u8ToB64, savePdf, type PdfOut } from './pdfTools';
+
+export const MAX_OCR_PAGES = 40;
+
+export async function ocrOnPhone(b64: string, onProgress: (done: number, total: number) => void): Promise<PdfOut> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const PL: any = await import('pdf-lib'); const { PDFDocument, PDFName, PDFRawStream, PDFDict, StandardFonts } = PL;
+  const FS: any = await import('expo-file-system/legacy'); const M: any = await import('@react-native-ml-kit/text-recognition'); const rec = (M.default || M);
+  const doc = await PDFDocument.load(b64); const pages = doc.getPages(); const total = pages.length;
+  if (total > MAX_OCR_PAGES) throw new Error('pages');
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const clean = (t: string) => t.replace(/[^\x20-\x7E -ÿ]/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  let done = 0, skipped = 0, empty = 0; let k = 0;
+  for (const page of pages) {
+    k++; onProgress(k - 1, total);
+    try {
+      if (page.getRotation().angle !== 0) { skipped++; continue; }
+      const res = page.node.Resources(); const xo = res && res.lookupMaybe(PDFName.of('XObject'), PDFDict);
+      let best: any = null;
+      if (xo) for (const [, ref] of xo.entries()) {
+        const o = doc.context.lookup(ref);
+        if (!(o instanceof PDFRawStream)) continue;
+        const sub = o.dict.get(PDFName.of('Subtype')); const fl = o.dict.get(PDFName.of('Filter'));
+        if (!sub || String(sub) !== '/Image' || !fl || String(fl).indexOf('DCTDecode') < 0 || String(fl).indexOf('FlateDecode') >= 0) continue;
+        const w = Number(o.dict.lookup(PDFName.of('Width')).asNumber()); const h = Number(o.dict.lookup(PDFName.of('Height')).asNumber());
+        if (!best || w * h > best.w * best.h) best = { bytes: o.contents as Uint8Array, w, h };
+      }
+      if (!best) { skipped++; continue; }
+      const uri = (FS.cacheDirectory || '') + 'ocr-page-' + k + '.jpg';
+      await FS.writeAsStringAsync(uri, u8ToB64(best.bytes), { encoding: 'base64' });
+      const r = await rec.recognize(uri, 'Latin'); try { await FS.deleteAsync(uri, { idempotent: true }); } catch (e) { /* ignore */ }
+      const { width: pw, height: ph } = page.getSize(); const sx = pw / best.w; const sy = ph / best.h; let n = 0;
+      for (const b of (r && r.blocks) || []) for (const ln of b.lines || []) {
+        const t = clean(String(ln.text || '')); const f = ln.frame; if (!t || !f) continue;
+        let size = Math.max(3, f.height * sy * 0.85); const w1 = font.widthOfTextAtSize(t, 1); if (w1 > 0) size = Math.min(size, (f.width * sx) / w1);
+        page.drawText(t, { x: f.left * sx, y: ph - (f.top + f.height) * sy + f.height * sy * 0.15, size, font, opacity: 0 }); n++;
+      }
+      if (n) done++; else empty++;
+    } catch (e) { skipped++; }
+  }
+  onProgress(total, total);
+  if (!done) throw new Error(skipped >= total ? 'notscan' : 'nowords');
+  const out = await doc.saveAsBase64();
+  const o = await savePdf(out, total, '-searchable');
+  return { ...o, label: done + (done === 1 ? ' page' : ' pages') + ' made searchable' + (skipped + empty ? '. ' + (skipped + empty) + ' could not be read.' : '') };
+}

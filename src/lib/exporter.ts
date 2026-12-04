@@ -261,6 +261,8 @@ export const PDF_CSS = '*{-webkit-print-color-adjust:exact;print-color-adjust:ex
 export const pdfFooter = (name?: string) => '<div class="f"><b>My Life 1.0</b><span>' + (name ? 'Prepared for ' + esc(name) + '. ' : '') + 'Made privately on this phone.</span><span>Keep this file safe, it may contain personal details.</span></div>';
 // Cards go two to a row and a row never splits across two pages, so a chart is never cut in half.
 export const cardRows = (cards: string[]) => { let o = ''; for (let i = 0; i < cards.length; i += 2) o += '<div class="cr">' + cards.slice(i, i + 2).join('') + '</div>'; return o; };
+// The Charts heading and its charts move together to the next page when they do not fit, in groups of four, so a group is never cut in half.
+export const chartBlock = (cards: string[]) => { let o = ''; for (let i = 0; i < cards.length; i += 4) o += '<div class="cs" style="page-break-inside:avoid;break-inside:avoid">' + (i === 0 ? '<div class="sec">Charts</div>' : '') + cardRows(cards.slice(i, i + 4)) + '</div>'; return o; };
 export { esc as escHtml, PAL, fmtN, chartSvg };
 export function toHtml(r: Report) {
   const tcol = ['#eef1ff', '#e9fbf4', '#fff4e3', '#ffeef3', '#f3edff', '#e8fbfa'];
@@ -270,7 +272,7 @@ export function toHtml(r: Report) {
     s.rows.slice(0, 600).map((x) => '<tr>' + x.map((c, ci) => '<td>' + esc(typeof c === 'number' ? (s.head[ci].indexOf('(' + cu() + ')') >= 0 ? c.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtN(c)) : c) + '</td>').join('') + '</tr>').join('') + '</table>' + (s.rows.length > 600 ? '<p class="m">Showing the first 600 of ' + s.rows.length + ' rows. Use Excel for everything.</p>' : '') + '</div>').join('');
 
   return '<html><head><meta charset="utf-8"><style>' + PDF_CSS + '</style></head><body><div class="ban"><h1>My Life 1.0</h1><div class="s">' + (r.name ? 'Personal report for ' + esc(r.name) : 'Personal report') + '</div><span class="pill">Period: ' + esc(r.period) + '</span><span class="pill">Created: ' + esc(r.created) + '</span></div>'
-    + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + (cards.length ? '<div class="sec">Charts</div><div class="cs">' + cardRows(cards) + '</div>' : '') + (tabs ? '<div class="sec">Details</div>' + tabs : '<p>No data saved yet for this period.</p>')
+    + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + (cards.length ? chartBlock(cards) : '') + (tabs ? '<div class="sec">Details</div>' + tabs : '<p>No data saved yet for this period.</p>')
     + pdfFooter(r.name)+'</body></html>';
 }
 

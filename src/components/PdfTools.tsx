@@ -15,6 +15,7 @@ import { RecordPage } from './RecordHubUi';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { pickPages } from '../lib/photo';
+import { ocrOnPhone, MAX_OCR_PAGES } from '../lib/pdfOcr';
 import * as P from '../lib/pdfTools';
 import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
@@ -113,7 +114,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
-  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
+  const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
@@ -124,7 +125,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const choose = async (multi: boolean): Promise<PdfPick[]> => {
@@ -175,7 +176,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             </View>
           </View>
         ))}
-        <Note t="Everything is made on this phone and nothing is uploaded, except PDF to Word, Excel, PowerPoint and pictures, and Make searchable. Those send the file online to be converted, and ask you first." />
+        <Note t="Everything is made on this phone and nothing is uploaded, except PDF to Word, Excel, PowerPoint and pictures, and Make searchable when you choose Online. Those send the file online to be converted, and ask you first." />
       </>
     );
   } else if (tool === 'merge') {
@@ -466,15 +467,21 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           </View>
         )) : null}
         {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
-        {ready && !big && (tool === 'topics' || tool === 'ocr') ? (
-          <Step n={2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
-            {tool === 'topics' ? <Chips items={[{ k: 'jpeg' as const, name: 'JPG' }, { k: 'png' as const, name: 'PNG' }]} value={pfmt} onChange={(v: 'jpeg' | 'png') => { setPfmt(v); reset(); }} />
-              : <Chips items={P.OCR_LANGS.map((x) => ({ k: x.k, name: x.name }))} value={olang} onChange={(v: string) => { setOlang(v); reset(); }} />}
-            {tool === 'ocr' ? <Note t="Other languages may not be read well." /> : null}
+        {ready && !big && tool === 'ocr' ? (
+          <Step n={2} title="Where to read it">
+            <EqPills tabs={['On this phone', 'Online (Adobe)']} index={omode} onChange={(i: number) => { setOmode(i); reset(); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
+            <Note t={omode === 0 ? 'Nothing leaves this phone. Works for scans with one picture on each page, up to ' + MAX_OCR_PAGES + ' pages. It reads Latin letters, so English, Malay and many other languages.' : 'Sent online to Adobe. Works on more kinds of scans and other languages, but the file leaves this phone.'} />
           </Step>
         ) : null}
-        {ready && !big ? (
-          <Step n={tool === 'topics' || tool === 'ocr' ? 3 : 2} title="Before you start">
+        {ready && !big && (tool === 'topics' || (tool === 'ocr' && omode === 1)) ? (
+          <Step n={tool === 'ocr' ? 3 : 2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
+            {tool === 'topics' ? <Chips items={[{ k: 'jpeg' as const, name: 'JPG' }, { k: 'png' as const, name: 'PNG' }]} value={pfmt} onChange={(v: 'jpeg' | 'png') => { setPfmt(v); reset(); }} />
+              : <Chips items={P.OCR_LANGS.map((x) => ({ k: x.k, name: x.name }))} value={olang} onChange={(v: string) => { setOlang(v); reset(); }} />}
+            {tool === 'ocr' && omode === 1 ? <Note t="Other languages may not be read well." /> : null}
+          </Step>
+        ) : null}
+        {ready && !big && !(tool === 'ocr' && omode === 0) ? (
+          <Step n={tool === 'ocr' ? 4 : tool === 'topics' ? 3 : 2} title="Before you start">
             <Notice title="This file goes online" text={'To make the ' + what + ', the PDF is sent over the internet to Adobe, through our server. It is used only for this and is not kept. Do not use it for papers you do not want to leave this phone.'} />
             <Pressable onPress={() => { light(); setOkSend(!okSend); reset(); }} accessibilityLabel="I agree to send this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
               <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: okSend ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: okSend ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{okSend ? <Text style={{ color: '#0b1430', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
@@ -482,7 +489,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             </Pressable>
           </Step>
         ) : null}
-        {ready && !big ? make(tool === 'topics' || tool === 'ocr' ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend) : null}
+        {ready && !big ? (tool === 'ocr' && omode === 0 ? make(3, 'Make the searchable PDF', () => run('Reading page 1…', async () => ocrOnPhone(await P.readB64(file!.uri), (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : make(tool === 'ocr' ? 5 : tool === 'topics' ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend)) : null}
         <Note t={hint + 'Each person can convert a few files a day. The original is not changed.'} />
       </>
     );
