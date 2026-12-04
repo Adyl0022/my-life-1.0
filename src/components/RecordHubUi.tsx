@@ -176,7 +176,7 @@ export function StillBg() {
     </>
   );
 }
-function StillArt() {
+export function StillArt() {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
       <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>

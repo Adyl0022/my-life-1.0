@@ -182,12 +182,12 @@ export function SheetFrame({ title, sub, onClose, children, noNote, finance }: {
 }
 
 /** Detail page: optional photo, a box of lines, then action buttons. */
-export function Detail({ label, title, tile, photo, lines, status, statusCol, hot, onClose, children, art, hero }: { art?: React.ReactNode; hero?: { label: string; value: string; sub?: string; c?: string }; label: string; title: string; tile: React.ReactNode; photo?: string; lines: [string, string][]; status?: string; statusCol?: string; hot?: boolean; onClose: () => void; children: React.ReactNode }) {
+export function Detail({ label, title, tile, photo, lines, status, statusCol, hot, onClose, children, art, hero, still }: { still?: boolean; art?: React.ReactNode; hero?: { label: string; value: string; sub?: string; c?: string }; label: string; title: string; tile: React.ReactNode; photo?: string; lines: [string, string][]; status?: string; statusCol?: string; hot?: boolean; onClose: () => void; children: React.ReactNode }) {
   const [big, setBig] = useState(false);
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : '#1b0f26' }}>
+        <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={still ? { x: 0.2, y: 0 } : undefined} end={still ? { x: 0.8, y: 1 } : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         {art}
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

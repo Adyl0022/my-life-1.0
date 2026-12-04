@@ -8,7 +8,7 @@ import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
-import { RecordPage, Intro } from '../components/RecordHubUi';
+import { RecordPage, Intro, StillArt } from '../components/RecordHubUi';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
 import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard, SecHead, ActionCard } from '../components/ColUi';
@@ -19,7 +19,6 @@ import { confirmDelete } from '../lib/dialog';
 import { tryForm, numberError } from '../lib/num';
 import { takePhoto } from '../lib/photo';
 import { statusOf, validDate, ymd, typeOf, EMPTY_DOCS, type DocStore } from '../lib/documents';
-import { ColArt } from '../components/ColArt';
 import { CATS, ACC, BTN, EMPTY_COL, hasWorth, kindIcon, kindEmoji, num, rm, dmy, photosOf, worthNow, worthMine, assetNow, priceQuery, warrantyBar, CONDS, type ColStore, type Item, type ItemCat } from '../lib/collection';
 
 type Form = Omit<Item, 'id'> & { id: number; noBought: boolean; noW: boolean };
@@ -156,7 +155,7 @@ export default function Screen() {
   const wb = cur ? warrantyBar(cur) : null;
   const linked = cur ? docs.filter((d) => (cur.docIds || []).indexOf(d.id) >= 0) : [];
   return (
-    <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} bg={<ColArt />}>
+    <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} still>
       <Intro plain title={C.title} text={C.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
       <View style={{ marginTop: 12 }}><SearchField big value={q} onChangeText={setQ} placeholder={'Search ' + C.title.toLowerCase()} /></View>
       {mine.length ? <Sums a={[HW ? 'YOU PAID' : 'VALUE', rm(total)]} b={HW ? ['WORTH NOW', guessed ? '~ ' + rm(worth) : '—'] : undefined} /> : null}
@@ -174,7 +173,7 @@ export default function Screen() {
           status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />;
       })) : <Empty e={q.trim() ? 'search' : C.e} t={q.trim() ? 'Nothing found' : 'Nothing here yet'} s={q.trim() ? 'Try another word.' : 'Tap + to add your first ' + C.one + '.'} />}
       {cur && !f ? (
-        <Detail art={<ColArt />} hero={(hasWorth(cur.cat) || cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && assetNow(cur) > 0 ? { label: 'WORTH NOW', value: rm(assetNow(cur)), sub: hasWorth(cur.cat) && worthMine(cur) <= 0 && worthNow(cur) != null ? 'A guess from the price, age, kind, brand and condition.' : num(cur.worth || '') > 0 ? 'The number you typed.' : cur.cat === 'lifestyle' ? 'A slow drop each year from the price you paid.' : 'Counted at the price you paid.', c: '#8fe9e2' } : undefined} label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
+        <Detail still art={<StillArt />} hero={(hasWorth(cur.cat) || cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && assetNow(cur) > 0 ? { label: 'WORTH NOW', value: rm(assetNow(cur)), sub: hasWorth(cur.cat) && worthMine(cur) <= 0 && worthNow(cur) != null ? 'A guess from the price, age, kind, brand and condition.' : num(cur.worth || '') > 0 ? 'The number you typed.' : cur.cat === 'lifestyle' ? 'A slow drop each year from the price you paid.' : 'Counted at the price you paid.', c: '#8fe9e2' } : undefined} label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
           lines={[...(cur.price ? [['Price', rm(num(cur.price))] as [string, string]] : []), ...(cur.bought ? [['Bought', dmy(cur.bought)] as [string, string]] : []), ...(C.warranty ? [['Warranty ends', cur.warranty ? dmy(cur.warranty) : 'No warranty'] as [string, string]] : []), ...(cur.note ? [['Note', cur.note] as [string, string]] : [])]}
           status={C.warranty && ws ? (ws.n != null && ws.n < 0 ? 'Warranty ended' : 'Warranty ' + ws.txt) : undefined} statusCol={ws ? ws.col : undefined} hot={!!(ws && ws.hot)} onClose={() => setDet(0)}>
           <PhotoStrip photos={photosOf(cur)} />
