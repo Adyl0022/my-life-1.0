@@ -79,13 +79,13 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(ins.bottom, 10) + 6 }}>
       <View style={{ borderRadius: 36, shadowColor: '#05061a', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}>
         <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 6, borderRadius: 36, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
-          <BlurView intensity={70} tint="dark" pointerEvents="none" style={full()} />
-          <View pointerEvents="none" style={full({ backgroundColor: 'rgba(22,18,56,.5)' })} />
+          <BlurView intensity={40} tint="dark" pointerEvents="none" style={full()} />
+          <View pointerEvents="none" style={full({ backgroundColor: 'rgba(22,18,56,.18)' })} />
           <LinearGradient colors={['rgba(190,170,255,.2)', 'rgba(255,255,255,.03)', 'rgba(94,231,223,.1)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={full()} />
           {iw ? (
             <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: iw, borderRadius: 30, transform: [{ translateX: Animated.multiply(pos, iw) }, { scaleX: stretch.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }) }, { scaleY: stretch.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] }) }], shadowColor: '#9a86ff', shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
               <View style={{ flex: 1, borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.34)' }}>
-                <LinearGradient colors={['rgba(170,150,255,.55)', 'rgba(110,140,255,.42)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+                <LinearGradient colors={['rgba(170,150,255,.42)', 'rgba(110,140,255,.3)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
                 <LinearGradient colors={['rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} pointerEvents="none" style={full()} />
               </View>
             </Animated.View>
