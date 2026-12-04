@@ -252,7 +252,7 @@ export async function savePdf(b64: string, pages: number, suffix = ''): Promise<
   const info: any = await FS.getInfoAsync(uri); return { uri, pages, bytes: Number(info && info.size) || Math.round((b64.length * 3) / 4) };
 }
 export async function sharePdf(o: PdfOut): Promise<boolean> {
-  try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return false; await SH.shareAsync(o.uri, { mimeType: o.mime || 'application/pdf', dialogTitle: 'Document-my-life-export', UTI: o.mime === 'application/zip' ? 'public.zip-archive' : o.mime === 'text/plain' ? 'public.plain-text' : o.mime === 'application/msword' ? 'com.microsoft.word.doc' : 'com.adobe.pdf' }); return true; } catch (e) { return false; }
+  try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return false; await SH.shareAsync(o.uri, { mimeType: o.mime || 'application/pdf', dialogTitle: 'Document-my-life-export', UTI: o.mime === 'application/zip' ? 'public.zip-archive' : o.mime && o.mime.indexOf('wordprocessingml') > 0 ? 'org.openxmlformats.wordprocessingml.document' : o.mime && o.mime.indexOf('spreadsheetml') > 0 ? 'org.openxmlformats.spreadsheetml.sheet' : o.mime === 'text/plain' ? 'public.plain-text' : o.mime === 'application/msword' ? 'com.microsoft.word.doc' : 'com.adobe.pdf' }); return true; } catch (e) { return false; }
 }
 /** Saves any bytes in the app's cache with the module's file name and shares them. Used for ZIP files. */
 export async function saveFile(b64: string, ext: string, mime: string, label: string): Promise<PdfOut> {
@@ -284,4 +284,17 @@ export async function wordsToPdf(title: string, text: string): Promise<PdfOut> {
   const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '.pdf';
   await FS.deleteAsync(to, { idempotent: true }).catch(() => {}); await FS.copyAsync({ from: r.uri, to });
   const info: any = await FS.getInfoAsync(to); return { uri: to, pages: 1, bytes: Number(info && info.size) || 0 };
+}
+
+// ---- PDF to Word / Excel: the only tools that send the file out. It goes through our own server to Adobe PDF Services and is not kept. ----
+export const MAX_CONVERT_MB = 8;
+export type ConvertTo = 'docx' | 'xlsx';
+export async function convertOnline(b64: string, to: ConvertTo): Promise<PdfOut> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const { supabase } = await import('./supabase'); const { getSession } = await import('./auth');
+  if (!getSession()) throw new Error('login');
+  let data: any = null;
+  try { const r = await supabase.functions.invoke('pdf-convert', { body: { pdf: b64, to } }); if (r.error) throw new Error('offline'); data = r.data; } catch (e) { throw new Error('offline'); }
+  if (!data || !data.ok || !data.b64) { const w = String((data && data.why) || ''); throw new Error(w === 'user_limit' || w === 'global_limit' || w === 'big' || w === 'notpdf' ? w : 'busy'); }
+  return saveFile(String(data.b64), '.' + to, String(data.mime || ''), to === 'docx' ? 'Word file' : 'Excel file');
 }

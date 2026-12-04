@@ -32,6 +32,8 @@ const TOOLS: Tool[] = [
   { k: 'zip', name: 'Make a ZIP', sub: 'Pack files into one', icon: 'zip', c: '#22b8a0', c2: '#0f6b5e', group: 'OPTIMIZE' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
   { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
+  { k: 'toword', name: 'PDF to Word', sub: 'Make a Word file', icon: 'toword', c: '#f98f1d', c2: '#9e4a08', group: 'CONVERT' },
+  { k: 'toexcel', name: 'PDF to Excel', sub: 'Make an Excel file', icon: 'toexcel', c: '#fba81a', c2: '#a85b00', group: 'CONVERT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
   { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
@@ -104,16 +106,16 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
-  const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
+  const [okSend, setOkSend] = useState(false); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' });
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
-  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); };
+  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
   const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const choose = async (multi: boolean): Promise<PdfPick[]> => {
@@ -122,6 +124,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   };
   const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'info') setMeta(await P.readMetaB64(b)); if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
+  const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f);
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
 
@@ -161,7 +164,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             </View>
           </View>
         ))}
-        <Note t="Everything is made on this phone and nothing is uploaded. Locking or unlocking a PDF with a password, and turning a PDF into Word, Excel or pictures, need tools this phone does not have, so they are not offered." />
+        <Note t="Everything is made on this phone and nothing is uploaded, except PDF to Word and PDF to Excel. Those send the file online to be converted, and ask you first." />
       </>
     );
   } else if (tool === 'merge') {
@@ -432,6 +435,25 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
         <Note t="The files are packed as they are, nothing is changed." />
       </>
     );
+  } else if (tool === 'toword' || tool === 'toexcel') {
+    const w = tool === 'toword'; const fmt: P.ConvertTo = w ? 'docx' : 'xlsx'; const big = !!file && file.size > P.MAX_CONVERT_MB * 1048576;
+    body = (
+      <>
+        {fileStep()}
+        {big ? <Notice title="This file is too big" text={'This tool takes files up to ' + P.MAX_CONVERT_MB + ' MB.'} /> : null}
+        {ready && !big ? (
+          <Step n={2} title="Before you start">
+            <Notice title="This file goes online" text={'To make the ' + (w ? 'Word' : 'Excel') + ' file, the PDF is sent over the internet to Adobe, through our server. It is used only for this and is not kept. Do not use it for papers you do not want to leave this phone.'} />
+            <Pressable onPress={() => { light(); setOkSend(!okSend); reset(); }} accessibilityLabel="I agree to send this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+              <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: okSend ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: okSend ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{okSend ? <Text style={{ color: '#0b1430', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
+              <Text style={{ color: W, fontSize: 13.5, flex: 1, lineHeight: 19 }}>I agree to send this file online to be converted</Text>
+            </Pressable>
+          </Step>
+        ) : null}
+        {ready && !big ? make(3, w ? 'Make the Word file' : 'Make the Excel file', () => run('Converting… this can take a minute', async () => convertOne(fmt)), !okSend) : null}
+        <Note t={(w ? 'Works best on PDFs made from a document. ' : 'Works best on PDFs with tables. ') + 'A scanned paper (a picture) does not turn into text. For that, use Export words in AI Studio. Each person can convert a few files a day. The original is not changed.'} />
+      </>
+    );
   } else if (tool === 'info') {
     body = (
       <>
@@ -449,7 +471,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
 
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
-      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone, nothing is uploaded'} onBack={back} still>
+      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (

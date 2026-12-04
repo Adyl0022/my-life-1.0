@@ -82,7 +82,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'read', name: 'Read aloud', sub: 'The phone reads it out', icon: 'speak', c: '#818cf8', g: 'LANGUAGE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
   { k: 'export', name: 'Export words', sub: 'Text or Word file', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
-  { k: 'pdf', name: 'PDF Tools', sub: '20 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
+  { k: 'pdf', name: 'PDF Tools', sub: '22 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'PROTECT', 'EXPORT'];
 /** Cuts long words into parts the phone voice can read one after the other. */
