@@ -206,9 +206,9 @@ export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose
       <Pressable onPress={() => { tap(); onNew(); }} accessibilityLabel="New category" style={{ marginTop: 12 }}>
         <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>+  New category</Text></LinearGradient>
       </Pressable>
-      <View style={{ marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14 }}>
+      <View style={{ marginTop: 4 }}>
         {secs.map((x) => (
-          <View key={x.k}>
+          <View key={x.k} style={{ marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14, paddingBottom: 4 }}>
             <Pressable onPress={() => { tap(); setShut(shut.includes(x.k) ? shut.filter((y) => y !== x.k) : [...shut, x.k]); }} accessibilityLabel={(shut.includes(x.k) ? 'Open ' : 'Close ') + x.n}>
               <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 14, paddingBottom: 4 }}>
                 <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{x.n + '  ·  ' + x.rows.length}</Text>
