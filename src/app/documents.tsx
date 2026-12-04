@@ -33,6 +33,9 @@ import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, 
 import { Chevron } from '../components/Chevron';
 import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
+import { TaxRelief } from '../components/TaxRelief';
+import { readReceipt, suggestGroup } from '../lib/taxRelief';
+import { syncTaxReminder } from '../lib/taxRemind';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
@@ -40,6 +43,15 @@ import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, DOCREM_DEFAULT, REM_DAYS, type Do
 
 const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
+// The moving background art is heavy to draw, so it comes in after the page has opened and fades in. The page itself opens at once, without lag.
+function LateArt({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(false); const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const t = setTimeout(() => { setOn(true); Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, 450);
+    return () => clearTimeout(t);
+  }, []);
+  return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: v }}>{children}</Animated.View> : null;
+}
 function FadeIn({ children }: { children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
@@ -194,6 +206,13 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
       const uri = camera ? await scanDocument() : await docFromGallery();
       if (uri) {
         const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
+        if (text != null && cat.key === 'tax' && f.kind === 'Receipt') {
+          const rc = readReceipt(text); const got = rc.merchant || rc.pdate || rc.amount; const fx0 = f.fx || {};
+          const sg0 = fx0.relief ? '' : suggestGroup(rc.merchant, text); const fx1 = { ...fx0, ...(sg0 ? { relief: sg0 } : {}), ...(rc.merchant && !fx0.merchant ? { merchant: rc.merchant } : {}), ...(rc.pdate && !fx0.pdate ? { pdate: rc.pdate } : {}), ...(rc.amount && !fx0.amount ? { amount: rc.amount } : {}) };
+          setF({ ...f, photo: uri, title: f.title.trim() ? f.title : rc.merchant || f.title, fx: fx1 });
+          setMsg(got ? 'I filled in what I could read: ' + [rc.merchant ? 'shop' : '', rc.pdate ? 'date' : '', rc.amount ? 'amount' : ''].filter(Boolean).join(', ') + (sg0 ? '. I also picked the group ' + sg0 + ' as a guess' : '') + '. Reading can be wrong, so please check each one before you save.' : 'Could not read this receipt. Try again in good light, or type it in.');
+          setBusy(false); return;
+        }
         const fresh = !f.id && !f.title.trim() && !f.number.trim();
         const g0 = text && fresh ? guessType(text) : null; const gk = g0 ? catKeyOf({ type: g0.type } as Doc) : ''; const sw = g0 && gk !== f.cat && cats.some((c) => c.key === gk) ? gk : '';
         const g = g0 && !sw ? g0 : null; const pre = sw ? 'This looks like a ' + typeOf(g0!.type).label.toLowerCase() + ', so it moved to ' + findCat(cats, sw).name + '. ' : ''; const ty = sw ? g0!.type : f.type;
@@ -229,8 +248,8 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
               <Lab t={'RECORD TYPE'} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {cat.kinds.map((x) => (
-                  <Pressable key={x} onPress={() => set({ kind: x, type: x === 'CIDB Green Card' ? 'cidb' : cat.legacy })} accessibilityLabel={x}>
-                    <View style={{ ...chip(f.kind === x, cat.c), paddingVertical: 9, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View>
+                  <Pressable key={x} onPress={() => set({ kind: x, type: x === 'CIDB Green Card' ? 'cidb' : cat.legacy })} accessibilityLabel={x} style={{ width: '48.5%' }}>
+                    <View style={{ ...chip(f.kind === x, cat.c), minHeight: 46, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', textAlign: 'center', lineHeight: 17 }}>{x}</Text></View>
                   </Pressable>
                 ))}
               </View>
@@ -329,6 +348,9 @@ export default function Documents() {
   usePaperLock();
   const router = useRouter();
   const [ct, setCt] = useStored<{ on: boolean }>('ml_cardtilt', { on: true });
+  const [rc, setRc] = useStored<{ on: boolean }>('ml_files_recent', { on: true });
+  const [trm, setTrm] = useStored<{ on: boolean }>('ml_tax_remind', { on: false });
+  useEffect(() => { syncTaxReminder(!!(trm && trm.on)); }, [trm && trm.on]);
   const [drm0, setDrm] = useStored<DocRem>('ml_docrem', DOCREM_DEFAULT); const drm: DocRem = { ...DOCREM_DEFAULT, ...(drm0 || {}) };
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES); const [fset, setFset] = useStored<{ trash: number }>('ml_files_set', { trash: 30 });
@@ -374,6 +396,7 @@ export default function Documents() {
     if (!f) return;
     const c = findCat(cats, f.cat);
     const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
+    if (c.key === 'tax' && fxv.pdate && !fxv.year) fxv.year = fxv.pdate.slice(0, 4);
     const noExp = c.exp.mode === 'none' || f.noExp; const old = f.id ? docs.find((d) => d.id === f.id) : undefined; const now = Date.now();
     const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, logo: f.fx.lmode === 'bank' && f.logo ? f.logo : undefined, nlogo: f.fx.lmode === 'net' && f.nlogo ? f.nlogo : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
@@ -404,7 +427,7 @@ export default function Documents() {
   const nav = <DocNav tab={tab} setTab={goTab} />;
   if (lk.locked) {
     return (
-      <RecordPage title="Documents" sub="Locked" bg={<DocArt />}>
+      <RecordPage title="Documents" sub="Locked" bg={<LateArt><DocArt /></LateArt>}>
         <View style={{ marginTop: 26, padding: 26, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', alignItems: 'center' }}>
           <View style={{ width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="idother" c="#fff" size={34} w={1.6} /></View>
           <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 14 }}>Documents are locked</Text>
@@ -491,7 +514,7 @@ export default function Documents() {
       {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r, up: Date.now() } : x)) })} /> : null}
       {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
       {cc ? <CustomCatSheet cat={cc === 'edit' && cat && isCustomKey(cat.key) ? (cs.custom.find((x) => 'c' + x.id === cat.key) || null) : null} count={cat ? countOf(cat.key) : 0} onSave={saveCustom} onDelete={cc === 'edit' ? delCustom : undefined} onClose={() => setCc('')} /> : null}
-      {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} onClose={() => setMg(false)} /> : null}
+      {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} counts={Object.fromEntries(ordered.map((c) => [c.key, countOf(c.key)]))} onNew={() => { setMg(false); setCc('new'); }} onEditOwn={(k) => { setMg(false); openCat(k, 'all'); setCc('edit'); }} onClose={() => setMg(false)} /> : null}
       {hp ? <HomePick cats={shown} home={homeKeys} setHome={(x) => setCs({ ...cs, home: x })} onClose={() => setHp(false)} /> : null}
       {fs ? <FilterSheet f={flt} setF={setFlt} cats={shown} onClose={() => setFs(false)} /> : null}
       {addS ? <AddSheet onScan={() => startAdd('scan')} onUpload={() => startAdd('upload')} onClose={() => setAddS(false)} /> : null}
@@ -522,6 +545,7 @@ export default function Documents() {
       <FadeIn key={cat.key}>
         {crumb(back === 'all' ? 'All categories' : 'Home', () => setCatKey(''))}
         <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
+        {cat.key === 'tax' ? <TaxRelief receipts={docs.filter((d) => catKeyOf(d) === 'tax' && kindOf(d, cat) === 'Receipt')} onOpen={(d) => openDet(d.id)} /> : null}
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
         {(() => {
           const wkOf = (d: Doc) => (d.lock ? null : walletKind(cat.key, kindOf(d, cat)));
@@ -544,11 +568,17 @@ export default function Documents() {
         <Intro plain title="AI Studio" text="Pick a tool, then scan or upload" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
         <View style={{ marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
           <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
-          <View style={{ flexDirection: 'row', marginTop: 12 }}>
-            {['Pick a tool', 'Scan or upload inside it', 'Read on this phone', 'See the result'].map((t, k) => (
-              <View key={t} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 2 }}>
-                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
-                <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700', marginTop: 6, textAlign: 'center' }}>{t}</Text>
+          <View style={{ marginTop: 14 }}>
+            {([['Pick a tool', 'Choose what you want to do from the list below.'], ['Scan or upload', 'Do it inside the tool you picked.'], ['Read on this phone', 'The words are read on your phone, nothing is sent away.'], ['See the result', 'Check it, then save it or copy it.']] as const).map(([t, d], k, a) => (
+              <View key={t} style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ alignItems: 'center', width: 30 }}>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
+                  {k < a.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 14, marginVertical: 3, borderRadius: 1, backgroundColor: 'rgba(142,168,255,.35)' }} /> : null}
+                </View>
+                <View style={{ flex: 1, paddingBottom: k < a.length - 1 ? 14 : 0, paddingTop: 2 }}>
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{t}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, lineHeight: 17, marginTop: 2 }}>{d}</Text>
+                </View>
               </View>
             ))}
           </View>
@@ -599,6 +629,20 @@ export default function Documents() {
           <Pressable onPress={() => setCt({ on: !ct.on })} accessibilityLabel="Card tilt" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Card Tilt</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Your cards tilt and shine when you move your phone. It also turns off by itself when your phone is set to reduce motion.</Text></View>
             <Toggle on={ct.on} colors={['#7c9cff', '#b794ff']} />
+          </Pressable>
+        </View>
+
+        <View style={sbox}>
+          <Pressable onPress={() => setTrm({ on: !(trm && trm.on) })} accessibilityLabel="Tax receipt reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Tax receipt reminder</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Two reminders at the end of each year to add your tax receipts. Planned on this phone only.</Text></View>
+            <Toggle on={!!(trm && trm.on)} colors={['#7c9cff', '#b794ff']} />
+          </Pressable>
+        </View>
+
+        <View style={sbox}>
+          <Pressable onPress={() => setRc({ on: !(rc && rc.on !== false) })} accessibilityLabel="Show Recent in Files" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Show Recent in Files</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Shows your newest files at the top of Files. Turn it off for a cleaner page.</Text></View>
+            <Toggle on={!rc || rc.on !== false} colors={['#7c9cff', '#b794ff']} />
           </Pressable>
         </View>
 

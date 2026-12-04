@@ -94,7 +94,7 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
             </Animated.View>
           ) : null}
           {ITEMS.map((x, i) => (
-            <Pressable key={x.k} onPress={() => { if (i !== tab) { tap(); setTab(i); } }} accessibilityLabel={x.n} style={{ flex: 1 }}>
+            <Pressable key={x.k} onPress={() => { if (i !== tab) tap(); setTab(i); }} accessibilityLabel={x.n} style={{ flex: 1 }}>
               <Animated.View style={{ height: 56, alignItems: 'center', justifyContent: 'center', gap: 3, transform: [{ scale: pop[i].interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }}>
                 <LineIcon name={x.ic} c={tab === i ? '#fff' : 'rgba(255,255,255,.62)'} size={22} w={tab === i ? 2 : 1.6} />
                 <Text numberOfLines={1} style={{ color: tab === i ? W : 'rgba(255,255,255,.62)', fontSize: 10.5, fontWeight: tab === i ? '800' : '600', letterSpacing: 0.2 }}>{x.n}</Text>

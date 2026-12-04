@@ -78,11 +78,11 @@ export const CATS: Cat[] = [
   },
   {
     key: 'tax', name: 'Tax Records', group: 'special', icon: 'money', c: '#ffd593', legacy: 'other', desc: 'Income papers and receipts for each tax year', blurb: 'Income records and receipts by year',
-    kinds: ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document', 'Receipt'], exp: { mode: 'none', label: '' }, remind: 'off', sensitive: 'A receipt is only a record. Whether it counts for relief is for you to check against the official rules of that tax year.',
+    kinds: ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document', 'Receipt'], exp: { mode: 'none', label: '' }, remind: 'off', sensitive: 'A receipt is only a record. Whether it counts for relief is for you to check against the official rules of that tax year. The Relief summary above adds up your receipts by group, and it is only a record.',
     sections: [
       { h: 'TAX YEAR', fs: [T('year', 'Tax year', 'e.g. 2026')] },
       { h: 'INCOME', fs: [T('payer', 'Employer or payer', undefined, ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document']), T('tin', 'Tax identification number', undefined, ['EA form', 'EC form', 'PCB statement']), M('gross', 'Gross income', ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document']), M('pcb', 'Tax deducted (PCB)', ['EA form', 'EC form', 'PCB statement']), D('docDate', 'Document date', ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document'])] },
-      { h: 'RECEIPT', fs: [T('merchant', 'Merchant name', undefined, ['Receipt']), T('receiptNo', 'Receipt number (optional)', undefined, ['Receipt']), D('pdate', 'Purchase date', ['Receipt']), M('amount', 'Amount', ['Receipt']), C('cur', 'Currency', CUR, ['Receipt']), C('relief', 'Tax relief group I think it fits', ['Individual and dependant', 'Medical', 'Education', 'Lifestyle', 'Insurance or Takaful', 'EPF or retirement', 'Other'], ['Receipt']), S('elig', 'Eligibility', ['Not checked yet', 'I checked, it qualifies', 'I checked, it does not qualify'], ['Receipt'])] },
+      { h: 'RECEIPT', fs: [T('merchant', 'Merchant name', undefined, ['Receipt']), T('receiptNo', 'Receipt number (optional)', undefined, ['Receipt']), D('pdate', 'Purchase date', ['Receipt']), M('amount', 'Amount', ['Receipt']), C('cur', 'Currency', CUR, ['Receipt']), C('relief', 'Relief or deduction group', [], ['Receipt']), S('elig', 'Eligibility', ['Not checked yet', 'I checked, it qualifies', 'I checked, it does not qualify'], ['Receipt'])] },
     ],
   },
   {
@@ -167,7 +167,7 @@ export const CATS: Cat[] = [
 // ---- Custom categories: a name, an icon, a short note and a few simple boxes ----
 export type CustomField = { k: string; l: string; t: 't' | 'd' | 'm' };
 export type CustomCat = { id: number; name: string; icon: string; desc: string; fields: CustomField[] };
-export type CatStore = { custom: CustomCat[]; hidden: string[]; order: string[]; next: number; home?: string[] };
+export type CatStore = { custom: CustomCat[]; hidden: string[]; order: string[]; next: number; home?: string[]; ren?: Record<string, { name?: string; icon?: string }> };
 export const EMPTY_CATS: CatStore = { custom: [], hidden: [], order: [], next: 1 };
 export const HOME_DEFAULT = ['idcard', 'passport', 'driving'];
 export const CUSTOM_ICONS = ['other', 'bag', 'house', 'car', 'bank', 'bulb', 'tool', 'gift', 'cal', 'chart', 'money', 'play'];
@@ -178,7 +178,8 @@ export const customAsCat = (c: CustomCat): Cat => ({
   num: { l: 'Reference number (optional)', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '3m',
   sections: c.fields.length ? [{ h: 'DETAILS', fs: c.fields.map((f): Field => ({ k: f.k, l: f.l, t: f.t === 'd' ? 'd' : f.t === 'm' ? 'm' : 't' })) }] : [],
 });
-export const allCats = (st: CatStore | null | undefined): Cat[] => [...CATS, ...((st && st.custom) || []).map(customAsCat)];
+// Built-in categories can be renamed or given another icon. Only the name and icon change, never the boxes inside.
+export const allCats = (st: CatStore | null | undefined): Cat[] => { const r = (st && st.ren) || {}; return [...CATS.map((c) => (r[c.key] ? { ...c, name: r[c.key].name || c.name, icon: r[c.key].icon || c.icon } : c)), ...((st && st.custom) || []).map(customAsCat)]; };
 export const isCustomKey = (k: string) => /^c\d+$/.test(k);
 
 /** Which category an older paper belongs to. Nothing is changed in the saved data; this is only used to show it. */
@@ -210,3 +211,13 @@ export const numberProblem = (c: Cat, v: string, kind?: string): string => {
 };
 export const maskNum = (v: string) => { const s = v.trim(); return s.length <= 4 ? '••••' : '•••• ' + s.slice(-4); };
 export const fieldsFor = (c: Cat, kind: string): Section[] => c.sections.map((s) => ({ h: s.h, fs: s.fs.filter((f) => !f.for || f.for.includes(kind)) })).filter((s) => s.fs.length);
+
+// Sections shown in Manage categories. Each category always stays in its own section; your own categories go in My Own.
+export const SECTIONS: { k: string; n: string; keys: string[] }[] = [
+  { k: 'id', n: 'IDENTITY', keys: ['idcard', 'passport', 'driving', 'birth', 'visa'] },
+  { k: 'money', n: 'MONEY', keys: ['tax', 'insurance', 'employment', 'financial'] },
+  { k: 'home', n: 'HOME AND HEALTH', keys: ['property', 'medical', 'warranty', 'address'] },
+  { k: 'study', n: 'STUDY AND LEGAL', keys: ['education', 'legal'] },
+  { k: 'more', n: 'MORE', keys: ['members', 'otherpapers'] },
+];
+export const sectionOf = (key: string): string => (isCustomKey(key) ? 'own' : (SECTIONS.find((x) => x.keys.includes(key)) || { k: 'more' }).k);

@@ -72,6 +72,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const [words, setWords, wLoaded] = useStored<Record<string, string>>('ml_filetext', {});
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [grid, setGrid] = useStored<boolean>('ml_files_grid', false);
+  const [recentSet] = useStored<{ on: boolean }>('ml_files_recent', { on: true }); const recentOn = !recentSet || recentSet.on !== false;
   usePaperLock();
   { const m = new Map<string, number[]>(); docs.forEach((d) => { if (d.lock) [d.photo, ...(d.photos || [])].forEach((u) => { if (u) m.set(u, (m.get(u) || []).concat(d.id)); }); }); LOCKED = m; }
   const ref = useRef<FileStore>(store); ref.current = (store && store.files ? store : EMPTY_FILES);
@@ -349,7 +350,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
             <Btn flex label="Gallery" onPress={() => fromGallery()} />
           </View>
 
-          {lib.length ? (
+          {lib.length && recentOn ? (
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>RECENT</Text><SeeAll t="See all" onPress={() => { setBy('date'); setAsc(false); go('all'); }} /></View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>

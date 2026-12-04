@@ -5,6 +5,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { Tile } from './ColUi';
+import { MoveBtn } from './MoveBtn';
 import { ToolAbout, PDF_ABOUT } from './ToolAbout';
 import { copyText } from './DocShare';
 import { LineIcon } from './LineIcon';
@@ -184,8 +185,8 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           {files.map((f, i) => (
             <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{i + 1}. {f.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(f.size)}</Text></View>
-              <Pressable onPress={() => { light(); move(i, -1); }} accessibilityLabel="Move up"><Text style={{ color: i ? W : dim, fontSize: 20, paddingHorizontal: 6 }}>↑</Text></Pressable>
-              <Pressable onPress={() => { light(); move(i, 1); }} accessibilityLabel="Move down"><Text style={{ color: i < files.length - 1 ? W : dim, fontSize: 20, paddingHorizontal: 6 }}>↓</Text></Pressable>
+              <MoveBtn dir="up" on={i > 0} onPress={() => { light(); move(i, -1); }} label="Move up" />
+              <MoveBtn dir="down" on={i < files.length - 1} onPress={() => { light(); move(i, 1); }} label="Move down" />
               <Pressable onPress={() => confirmDelete('this file', () => { setFiles(files.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
             </View>
           ))}
@@ -261,7 +262,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
         </Step>
         {make(2, 'Make a PDF of the words', () => run('Making the PDF…', async () => { const d = docs.find((x) => x.id === wd)!; return P.wordsToPdf(d.title, otx[String(d.id)] || ''); }), !wd)}
       </>
-    ) : <Note warn t="No words are saved yet. Scan a paper in AI Studio first." />;
+    ) : <Notice title="No saved words yet" text="This tool turns the saved words of a paper into a PDF. No paper has saved words yet. In AI Studio, scan or upload a paper and its words are saved, then come back here." />;
   } else if (tool === 'numbers') {
     body = (
       <>
@@ -452,9 +453,9 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
     const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
-        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' && !file ? <Notice title="Needs a PDF with words" text="This works on a PDF that has words you can select, like one made from a Word file. A scan is only a picture of a paper, with no words inside. Choose your file below and it is checked for you." /> : null}
+        {(tool === 'toword' || tool === 'toexcel' || tool === 'toppt') && !file ? <Notice title="Needs a PDF with words" text="This works on a PDF that has words you can select, like one made from a Word file. A scan is only a picture of a paper, with no words inside. Choose your file below and it is checked for you." /> : null}
         {fileStep()}
-        {tool === 'toword' || tool === 'toexcel' || tool === 'toppt' && file && !locked && pinfo ? (pinfo!.kind === 'text' || pinfo!.kind === 'mixed' ? (
+        {(tool === 'toword' || tool === 'toexcel' || tool === 'toppt') && file && !locked && pinfo ? (pinfo!.kind === 'text' || pinfo!.kind === 'mixed' ? (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}><Text style={{ color: '#5ee7b5', fontSize: 14.5, fontWeight: '800' }}>✓ This PDF has words</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It can be converted.</Text></View>
         ) : (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#ffb36b', backgroundColor: 'rgba(255,179,107,.12)' }}>

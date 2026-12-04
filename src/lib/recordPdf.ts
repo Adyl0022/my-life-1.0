@@ -1,4 +1,4 @@
-import { PDF_CSS, pdfFooter, escHtml as esc, fmtN, chartSvg, stamp, Chart } from './exporter';
+import { PDF_CSS, pdfFooter, escHtml as esc, fmtN, chartSvg, cardRows, stamp, Chart } from './exporter';
 import { cs, cu } from './region';
 import { partsOf } from './partsOf';
 import { taskState } from './maintTasks';
@@ -105,7 +105,7 @@ export function buildRecordHtml(vehicle: string, d: any, latest: number, owner =
     return '<div class="pb"><div class="h"><b>' + esc(p.name) + '</b><span>' + k(used) + ' of ' + k(life) + ' km · ' + pc + '%</span></div><div class="tr"><div style="width:' + Math.max(pc, 2) + '%;background:' + col + '"></div></div></div>';
   }).join('');
 
-  const cards = charts.map((c) => '<div class="c"><h3>' + esc(c.title) + (c.unit ? ' <small>(' + esc(c.unit) + ')</small>' : '') + '</h3>' + chartSvg(c) + '</div>').join('');
+  const cards = charts.map((c) => '<div class="c"><h3>' + esc(c.title) + (c.unit ? ' <small>(' + esc(c.unit) + ')</small>' : '') + '</h3>' + chartSvg(c) + '</div>');
   const sub = [(d.profile && d.profile.model) || '', (d.profile && d.profile.plate) || ''].filter(Boolean).join(' · ');
   const dmk = Object.keys(dm).filter((m) => dm[m] > 0); const hiM = dmk.sort((a, b) => dm[b] - dm[a])[0]; const loM = dmk.sort((a, b) => dm[a] - dm[b])[0];
   const hl = (mTot + fTot > 0 || dist > 0) ? '<div class="hl"><b>Highlights.</b> ' + (dist > 0 ? 'You rode ' + k(dist) + ' km since your first odometer reading (' + k(Math.min(...odos)) + ' km), which is why this is lower than your latest odometer. ' : '') + (dmk.length > 1 ? 'Your longest month was ' + ml(hiM) + ' (' + k(dm[hiM]) + ' km) and your shortest was ' + ml(loM) + ' (' + k(dm[loM]) + ' km). ' : '') + (mTot + fTot > 0 ? 'You spent ' + rm(mTot + fTot) + ' in total' + (cpk > 0 ? ', about ' + cs() + cpk.toFixed(2) + ' per km' : '') + '. ' : '') + (kml > 0 ? 'Your fuel economy is about ' + kml.toFixed(1) + ' km/L.' : '') + '</div>' : '';
@@ -115,7 +115,7 @@ export function buildRecordHtml(vehicle: string, d: any, latest: number, owner =
     + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + hl
     + '<div class="sec">Renewals</div><div class="rn">' + rn + '</div>'
     + scoreHtml
-    + (cards ? '<div class="sec">Charts</div><div class="cs">' + cards + '</div>' : '')
+    + (cards.length ? '<div class="sec">Charts</div><div class="cs">' + cardRows(cards) + '</div>' : '')
     + (pb ? '<div class="sec">Parts life</div>' + pb : '')
     + '<div class="sec">Details</div>'
     + tbl('Odometer readings', ['Date', 'Odometer'], rd.slice().reverse().map((r) => [fd(r.date), k(n0(r.odo)) + ' km']))

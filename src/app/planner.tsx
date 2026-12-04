@@ -969,7 +969,7 @@ export default function Planner() {
   if (body.length > 5 && !moreOpen) bodyShow = body.slice(0, 5);
   const hiddenN = body.length - bodyShow.length;
   const view: TI[] = [...miss, ...headShow, ...bodyShow];
-  const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= miss.length + headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
+  const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= miss.length + headShow.length); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
   // Story day: after midnight on a late waking day it summarises the day that is still going on (yesterday's date), otherwise today.
   const sOff = nowA >= 1440 ? -1 : 0; const sDate = sOff ? addDays(today, -1) : today; const sTmr = sOff ? today : tmr;
