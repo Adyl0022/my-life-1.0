@@ -8,6 +8,7 @@ import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
+import { ColArt } from '../components/ColArt';
 import { RecordPage, Intro, StillArt } from '../components/RecordHubUi';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
@@ -155,7 +156,7 @@ export default function Screen() {
   const wb = cur ? warrantyBar(cur) : null;
   const linked = cur ? docs.filter((d) => (cur.docIds || []).indexOf(d.id) >= 0) : [];
   return (
-    <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} still>
+    <RecordPage title={C.title} sub={mine.length + (mine.length === 1 ? ' item' : ' items')} right={plus} bg={<ColArt />}>
       <Intro plain title={C.title} text={C.text} colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
       <View style={{ marginTop: 12 }}><SearchField big value={q} onChangeText={setQ} placeholder={'Search ' + C.title.toLowerCase()} /></View>
       {mine.length ? <Sums a={[HW ? 'YOU PAID' : 'VALUE', rm(total)]} b={HW ? ['WORTH NOW', guessed ? '~ ' + rm(worth) : '—'] : undefined} /> : null}

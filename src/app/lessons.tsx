@@ -3,6 +3,7 @@ import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
+import { ColArt } from '../components/ColArt';
 import { RecordPage, Intro } from '../components/RecordHubUi';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
@@ -55,7 +56,7 @@ export default function Screen() {
   const del = () => { if (!f || !f.id) return; confirmDelete('this lesson', () => { setSt({ ...st, lessons: all.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this lesson?', message: 'It will be removed from this phone. This cannot be undone.' }); };
   const plus = <Pressable onPress={() => setF({ id: 0, title: '', text: '', date: today(), tag: 'Self' })} accessibilityLabel="Add lesson"><LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 28, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>;
   return (
-    <RecordPage title="Life Lessons" sub={all.length + (all.length === 1 ? ' lesson' : ' lessons')} right={plus} still>
+    <RecordPage title="Life Lessons" sub={all.length + (all.length === 1 ? ' lesson' : ' lessons')} right={plus} bg={<ColArt />}>
       <Intro plain title="So you do not forget" text="Write down what life taught you" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
       <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder="Search lessons" /></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
