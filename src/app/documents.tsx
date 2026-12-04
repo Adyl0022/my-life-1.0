@@ -34,6 +34,8 @@ import { Chevron } from '../components/Chevron';
 import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
+import { DocBackup } from '../components/DocBackup';
+import { Late, SkelPage } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -336,14 +338,9 @@ const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const niceD = (v: string) => { const p = v.split('-'); return p.length === 3 ? +p[2] + ' ' + MON3[+p[1] - 1] + ' ' + p[0] : v; };
 const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same red, yellow and green the Planner uses
 
-// Opens in two steps so the screen slides in at once: a light page first, the heavy content a moment later.
+// Opens in two steps so the screen slides in at once: soft placeholders first, the real content a moment later.
 export default function Documents() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setReady(true), 420); return () => clearTimeout(t); }, []);
-  const fade = useRef(new Animated.Value(0)).current;
-  useEffect(() => { if (ready) Animated.timing(fade, { toValue: 1, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [ready]);
-  if (!ready) return <RecordPage title="Documents" sub="Your Personal Document Vault" still><View /></RecordPage>;
-  return <Animated.View style={{ flex: 1, opacity: fade }}><DocumentsInner /></Animated.View>;
+  return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault"><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
 }
 
 function DocumentsInner() {
@@ -641,6 +638,8 @@ function DocumentsInner() {
             <Toggle on={ct.on} colors={['#7c9cff', '#b794ff']} />
           </Pressable>
         </View>
+
+        <DocBackup st={st} setSt={setSt} cs={cs} box={sbox} />
 
         <View style={sbox}>
           <Pressable onPress={() => setTrm({ on: !(trm && trm.on) })} accessibilityLabel="Tax receipt reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

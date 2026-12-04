@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Late } from '../components/Late';
+import { Late, SkelPage } from '../components/Late';
 import { RecordPage } from '../components/RecordHubUi';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -117,7 +117,7 @@ const Bars = ({ bars, height = 158, noteH = 13 }: { bars: Bar[]; height?: number
 };
 
 export default function Vehicle() {
-  return <Late shell={<RecordPage title="My Vehicle" sub="Mileage, service and road tax" still><View /></RecordPage>}><Record /></Late>;
+  return <Late shell={<RecordPage title="My Vehicle" sub="Mileage, service and road tax"><SkelPage /></RecordPage>}><Record /></Late>;
 }
 
 function Record() {

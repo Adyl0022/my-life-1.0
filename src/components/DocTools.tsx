@@ -12,7 +12,8 @@ import { LineIcon } from './LineIcon';
 import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
-import { speakUnits, type Unit } from '../lib/readAloud';
+import { SmartChatSheet } from './SmartChatSheet';
+import { BizCardSheet } from './BizCard';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
 import { HideInfoSheet } from './HideInfo';
@@ -86,7 +87,7 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
@@ -96,15 +97,13 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#22d3ee', g: 'UNDERSTAND' },
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
-  { k: 'read', name: 'Read aloud', sub: 'The phone reads it out', icon: 'speak', c: '#818cf8', g: 'LANGUAGE', custom: true },
+  { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'member', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
   { k: 'pdf', name: 'PDF Tools', sub: '25 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
 ];
-const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'PROTECT', 'EXPORT'];
+const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
 /** Cuts long words into parts the phone voice can read one after the other. */
-const chunkText = (t: string, max = 3000) => { const out: string[] = []; let cur = ''; (t.match(/[^.!?\n]+[.!?\n]*\s*/g) || [t]).forEach((x) => { if ((cur + x).length > max && cur) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur); return out.flatMap((c) => (c.length > max ? c.match(new RegExp('.{1,' + max + '}', 'g')) || [] : [c])); };
-const VOICE: Record<string, string> = { en: 'en-US', ms: 'ms-MY', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', hi: 'hi-IN', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', id: 'id-ID', th: 'th-TH', ar: 'ar-SA' };
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
@@ -112,7 +111,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
-  const [spk, setSpk] = useState(false); const [spkP, setSpkP] = useState<string[]>([]); const [spkI, setSpkI] = useState(0); const [spkMsg, setSpkMsg] = useState(''); const [rate, setRate] = useState(1); const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
+  const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
   const [fresh, setFresh] = useState<{ id: number; text: string; title: string }[]>([]); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
@@ -132,19 +131,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     setSb(false);
   } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
-  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setSpkMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
-  const stopSpeak = async () => { try { const S = await import('expo-speech'); S.stop(); } catch (e) { /* nothing is playing */ } setSpk(false); };
-  const close = () => { stopSpeak(); setTool(''); };
-  const [spkU, setSpkU] = useState<Unit[]>([]);
-  const startSpeak = async (d: Doc) => {
-    setSpkMsg(''); const text = words(d);
-    try {
-      const S = await import('expo-speech'); const dl = detectLang(text); const units = speakUnits(text, dl);
-      if (!units.length) { setSpkMsg('No words to read in this paper.'); return; }
-      setSpkU(units); setSpkP(units.map((u) => u.t)); setSpkI(0); setSpk(true);
-      units.forEach((u, i) => S.speak(u.t, { language: VOICE[u.lang] || u.lang, rate, onStart: () => setSpkI(i), onDone: () => { if (i === units.length - 1) setSpk(false); else setSpkI(i + 1); }, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for ' + lname(u.lang) + '. Add one in the voice settings of the phone.'); } }));
-    } catch (e) { setSpk(false); setSpkMsg('This device cannot read aloud.'); }
-  };
+  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
+  const close = () => { setTool(''); };
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
     return docs.map((d) => ({ d, inWords: snippetFor(words(d), q), inTitle: (d.title + ' ' + (d.number || '')).toLowerCase().includes(n) })).filter((x) => x.inWords || x.inTitle);
@@ -155,7 +143,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const catOf = (d: Doc): Cat => findCat(cats, catKeyOf(d)) || cats[0] || ({ key: 'x', name: 'Paper', c: '#8ea8ff', icon: 'permit' } as unknown as Cat);
   const field = (d: Doc) => { const c = catOf(d); return { Category: c.name, Title: d.title, Number: d.number ? maskNum(d.number) : '—', 'End date': d.expiry || '—' }; };
   const wcount = docs0.filter((d) => otx0 && otx0[String(d.id)]).length;
-  const aiState = !(smartOk || gemmaOk) ? 'This phone cannot run the AI model.' : !smartReady() ? 'The AI model is not on this phone yet. Download it in My Life Assistant first, then come back.' : '';
+  const [dlAi, setDlAi] = useState(false);
+  const aiState = !(smartOk || gemmaOk) ? 'This phone cannot run the AI model.' : !smartReady() ? 'The AI model is not on this phone yet.' : '';
   const writeAi = async (d: Doc) => {
     const full = words(d); const cap = capFor(); const cut = full.length > cap; setAiBusy(true); setAi(null);
     const sys = 'You write short summaries of documents. Use ONLY facts that are written in the text. Do not add, guess or explain anything else. Write 3 to 5 short sentences in ' + aiLang + '. Copy numbers, dates and names exactly as written. If the text is unclear, say so.';
@@ -241,37 +230,12 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
 
+      <SmartChatSheet visible={dlAi} onClose={() => setDlAi(false)} />
+      {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
 
-      {tool === 'read' ? (
-        <Shell title="Read aloud" sub="The phone reads a paper to you" onClose={close}>
-          {paper(1, 'Choose your paper', 1, () => { stopSpeak(); setSpkMsg(''); })}
-          {one && words(one) ? (
-            <>
-              <Step n={2} title="Reading speed">
-                <View style={{ flexDirection: 'row', gap: 8 }}>{([['Slow', 0.8], ['Normal', 1], ['Fast', 1.25]] as const).map(([nm, v]) => <Chip key={nm} on={rate === v} label={nm} onPress={() => { setRate(v); if (spk) stopSpeak(); }} />)}</View>
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The voice of this phone is used, so nothing is sent online. The language is guessed from the words.</Text>
-              </Step>
-              <Step n={3} title="Read it"><Go label={spk ? 'Stop' : 'Read aloud'} onPress={() => { light(); if (spk) stopSpeak(); else startSpeak(one); }} />{spkMsg ? <Notice kind="error" title="Could not read aloud" text={spkMsg} /> : null}</Step>
-              {spk ? (
-                <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Language found: ' + lname(detectLang(words(one))) + (spkU.some((u) => u.lang !== spkU[0].lang) ? ' and more' : '')]} />
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>{'SENTENCE ' + Math.min(spkI + 1, spkP.length) + ' OF ' + spkP.length}</Text>
-                  <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><View style={{ width: Math.round(((spkI + 1) / Math.max(spkP.length, 1)) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#5ee7b5' }} /></View>
-                  {spkP.slice(Math.max(0, spkI - 1), spkI + 3).map((t, k) => { const idx = Math.max(0, spkI - 1) + k; const now = idx === spkI; const past = idx < spkI; return (
-                    <View key={idx} style={{ marginTop: 8, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: now ? '#5ee7b5' : 'rgba(255,255,255,.12)', backgroundColor: now ? 'rgba(94,231,181,.16)' : 'rgba(255,255,255,.04)' }}>
-                      <Text style={{ color: now ? '#5ee7b5' : dim, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{(now ? 'READING NOW' : past ? 'READ' : 'NEXT') + (spkU[idx] ? '  ·  ' + lname(spkU[idx].lang).toUpperCase() : '')}</Text>
-                      <Text numberOfLines={now ? undefined : 2} style={{ color: W, opacity: past ? 0.5 : now ? 1 : 0.7, fontSize: 13.5, lineHeight: 20, marginTop: 3, fontWeight: now ? '700' : '500' }}>{t.trim()}</Text>
-                    </View>
-                  ); })}
-                  <Text style={{ color: '#5ee7b5', fontSize: 13.5, fontWeight: '800', marginTop: 12 }}>The phone is reading now. Tap Stop to end it.</Text>
-                </Step>
-              ) : null}
-            </>
-          ) : null}
-        </Shell>
-      ) : null}
+
 
       {tool === 'export' ? (
         <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close}>
@@ -319,7 +283,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{sumMode === 'rules' ? 'Picks the most important lines by simple rules. Every line is copied from the paper, so nothing is made up. Works on every phone.' : 'An AI model on this phone rewrites the paper in simple words. It only works if you downloaded the AI model in My Life Assistant. Nothing is sent online.'}</Text>
               </Step>
               <Step n={3} title="Make the summary">
-                {sumMode === 'ai' && aiState ? <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text> : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
+                {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
               </Step>
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">

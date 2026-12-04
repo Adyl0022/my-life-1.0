@@ -14,7 +14,7 @@ import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
-import { pickPages } from '../lib/photo';
+import { pickPages, scanPages } from '../lib/photo';
 import { ocrOnPhone, MAX_OCR_PAGES } from '../lib/pdfOcr';
 import * as P from '../lib/pdfTools';
 import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
@@ -134,6 +134,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   };
   const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt') { setPinfo(null); try { setPinfo(await P.readInfoB64(b)); } catch (e5) { setPinfo(null); } }
  if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); setMore(false); setFp(''); setCpd(''); try { setPinfo(await P.readInfoB64(b)); } catch (e3) { setPinfo(null); } } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
+  const scanPics = async () => { reset(); try { const g = await scanPages(30 - pics.length); if (g.length) setPics([...pics, ...g].slice(0, 30)); } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings to scan.' : 'Could not open the scanner.'); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
   const convertOne = async (f: P.ConvertTo) => P.convertOnline(await P.readB64(file!.uri), f, olang);
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
@@ -250,6 +251,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
       <>
         <Step n={1} title="Choose the pictures">
           <Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Each picture becomes one page" disabled={web || !!busy} onPress={pickPics} />
+          <View style={{ marginTop: 10 }}><Pick icon="scan" title="Scan pages with the camera" sub="Several pages in a row, with filters" disabled={web || !!busy} onPress={scanPics} /></View>
           {pics.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{pics.slice(0, 8).map((u, i) => (<SafeImage key={u + i} source={{ uri: u }} style={{ width: 54, height: 72, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)' }} resizeMode="cover" />))}</View> : null}
         </Step>
         {make(2, 'Make a PDF', () => run('Making the PDF…', async () => { const r = await P.picturesToPdf(pics, 'high'); return P.savePdf(r.b64, r.pages); }), !pics.length)}

@@ -123,9 +123,10 @@ export function OnboardingGate() {
   const [pick, setPick] = useState<ObPick[]>([]); const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'region' | 'pick'>('region');   // step 1 is the country, step 2 the modules
   const [gl, setGl] = useState<ModKey[] | null>(null);   // the modules explained in step 2, or null while still choosing
+  const closing = useRef(false);   // a second tap while the screen is fading out must do nothing
   const fade = useRef(new Animated.Value(1)).current; const was = useRef(false); const body = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    let alive = true; setPick([]); setBusy(false); setGl(null); setStep('region'); was.current = false; fade.setValue(1); body.setValue(0);
+    let alive = true; closing.current = false; setPick([]); setBusy(false); setGl(null); setStep('region'); was.current = false; fade.setValue(1); body.setValue(0);
     if (!gated || !user) return;
     // The check may never take long: after a few seconds the person simply goes to Home.
     const timer = setTimeout(() => { if (alive) setRes((r) => (r && r.uid === uid ? r : { uid, phase: 'hide' })); }, 7000);
@@ -152,12 +153,13 @@ export function OnboardingGate() {
     body.setValue(0); setGl([...chosen, ...EXTRAS]); setBusy(false);
   };
   const done = (path?: string, seen?: ModKey[]) => {
+    if (closing.current) return; closing.current = true;
     markSeen(uid, seen || []).catch(() => {});
     setRes({ uid, phase: 'hide' });
     if (path) setTimeout(() => { try { router.push(path as any); } catch (e) { /* stays on Home */ } }, 380);
   };
   const leave = async (picks: ObPick[]) => {
-    if (busy) return; setBusy(true);
+    if (busy || closing.current) return; closing.current = true; setBusy(true);
     try { await finishOnboarding(user, picks); } catch (e) { /* saved again at the next start */ }
     setRes({ uid, phase: 'hide' });
   };
@@ -168,7 +170,7 @@ export function OnboardingGate() {
   const showBody = phase === 'show' || (phase === 'hide' && was.current);
 
   return (
-    <Animated.View pointerEvents={phase === 'hide' ? 'none' : 'auto'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 52, backgroundColor: '#0a0f2c', opacity: fade, overflow: 'hidden' }}>
+    <Animated.View pointerEvents="auto" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 52, backgroundColor: '#0a0f2c', opacity: fade, overflow: 'hidden' }}>
       <StillBg />
       {phase === 'check' ? <LateSpin /> : null}
       {showBody ? (
