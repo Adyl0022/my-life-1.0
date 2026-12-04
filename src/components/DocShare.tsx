@@ -1,4 +1,5 @@
 import { Toggle } from './Toggle';
+import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
 import { fileStamp } from '../lib/exporter';
 import React, { useEffect, useRef, useState } from 'react';
@@ -63,8 +64,8 @@ export function ShareSheet({ pages, title, onClose }: { pages: string[]; title: 
   };
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
+        <StillBg />
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>

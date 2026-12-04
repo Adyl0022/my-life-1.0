@@ -1,4 +1,5 @@
 import React from 'react';
+import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
 import { View, Modal, ScrollView } from 'react-native';
 import { Pressable } from './Press';
@@ -30,8 +31,8 @@ export function Btn({ label, onPress, main, danger, disabled, flex }: { label: s
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
+        <StillBg />
         <SafeAreaView style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 6 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" {...stroke} /></Svg></View></Pressable>

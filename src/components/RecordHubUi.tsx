@@ -167,6 +167,15 @@ export function ModCard({ e, title, sub, chip, colors, pat, onPress }: { e: stri
 // Quiet decoration behind the hub: a faint grid at the top and dots fading up from the bottom.
 // A calm wallpaper that never moves: soft glows, thin rings, a light beam, a quiet wave and still stars.
 const DOTS: [number, number, number, number][] = [[6, 8, 1.6, .5], [18, 4, 1, .35], [31, 11, 1.4, .45], [44, 6, 1, .3], [58, 13, 1.8, .55], [72, 5, 1.2, .4], [86, 10, 1.5, .5], [94, 20, 1, .3], [10, 24, 1.1, .3], [26, 33, 1.7, .45], [40, 27, 1, .3], [66, 31, 1.3, .35], [80, 38, 1.8, .5], [92, 46, 1.1, .3], [5, 48, 1.4, .4], [20, 58, 1, .3], [48, 52, 1.5, .35], [74, 60, 1, .3], [88, 68, 1.6, .45], [12, 74, 1.7, .5], [34, 82, 1, .3], [56, 76, 1.3, .35], [70, 88, 1.8, .5], [90, 92, 1.1, .35], [22, 94, 1.4, .4], [46, 96, 1, .3]];
+/** The calm page background of PDF Tools (blue gradient with fine line art). Used behind every full screen sheet of Documents. */
+export function StillBg() {
+  return (
+    <>
+      <LinearGradient colors={['#0b1430', '#13234a', '#0b3546']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <StillArt />
+    </>
+  );
+}
 function StillArt() {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
