@@ -218,13 +218,13 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {TGROUPS.map((g) => (
         <View key={g}>
           <Lab t={g} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-            {TOOLS.filter((t) => t.g === g).map((t) => (
-              <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
-                  <LinearGradient colors={[t.c + '44', t.c + '10', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                  <View style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={24} /> : <LineIcon name={t.icon as any} c="#fff" size={21} />}</View>
-                  <View><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(40,34,92,.78)', overflow: 'hidden' }}>
+            {TOOLS.filter((t) => t.g === g).map((t, ix) => (
+              <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
+                  <View style={{ width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}</View>
+                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
+                  <Chevron dir="right" />
                 </View>
               </Pressable>
             ))}
