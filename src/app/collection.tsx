@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { LineIcon } from '../components/LineIcon';
 import { RecordPage, Intro } from '../components/RecordHubUi';
+import { Late } from '../components/Late';
 import { CollectionCarousel } from '../components/CollectionCarousel';
 import { Tile } from '../components/ColUi';
 import { ColArt } from '../components/ColArt';
@@ -34,7 +35,11 @@ function Card({ icon, title, sub, c, wide, onPress }: { icon: ColIconName; title
   );
 }
 
-export default function Screen() {
+export default function Collection() {
+  return <Late shell={<RecordPage title="Personal Collection" sub="Know what you own and what it is worth" still><View /></RecordPage>}><CollectionInner /></Late>;
+}
+
+function CollectionInner() {
   useRegion(); // follows the chosen currency
   const router = useRouter();
   const go = (p: string) => router.push(p as any);
