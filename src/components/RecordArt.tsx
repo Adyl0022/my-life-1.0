@@ -62,17 +62,23 @@ const lines = (list: Cell[], hot: boolean) => list.map((c, i) => (
     <Path d={c.d} fill="none" stroke={GOLD} strokeWidth={0.5} strokeOpacity={0.52 * c.f} />
   </React.Fragment>
 ));
+// The same lines again, in bright yellow gold. They only show while the wave of light passes over them.
+const glowLines = (list: Cell[]) => list.map((c, i) => <Path key={i} d={c.d} fill="none" stroke="#ffd24d" strokeWidth={0.9} strokeOpacity={0.95 * c.f} />);
 const FILL = { position: 'absolute' as const, left: 0, top: 0, right: 0, bottom: 0 };
 const bottomSvg = (list: Cell[], hot: boolean) => (
   <Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{lines(list, hot)}</Svg>
 );
+const glowSvg = (list: Cell[]) => (
+  <Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{glowLines(list)}</Svg>
+);
 const cornerSvg = (children: React.ReactNode) => (
   <Svg width="100%" height={340} viewBox="0 -60 450 340" preserveAspectRatio="xMaxYMin slice" style={{ position: 'absolute', right: 0, top: 0 }}>{children}</Svg>
 );
-function Band({ t, dc, children }: { t: Animated.Value; dc: number; children: React.ReactNode }) {
+function Band({ t, dc, children, glow }: { t: Animated.Value; dc: number; children: React.ReactNode; glow?: React.ReactNode }) {
   const pk = ((dc - W0) / (W1 - W0)) * SWEEP;
+  const g = t.interpolate({ inputRange: [pk - 0.1, pk - 0.03, pk, pk + 0.03, pk + 0.1], outputRange: [0, 0.6, 1, 0.6, 0], extrapolate: 'clamp' });
   const o = t.interpolate({ inputRange: [pk - 0.12, pk - 0.05, pk, pk + 0.05, pk + 0.12], outputRange: [0.55, 0.7, 1, 0.7, 0.55], extrapolate: 'clamp' });
-  return <Animated.View style={{ ...FILL, opacity: o }}>{children}</Animated.View>;
+  return <><Animated.View style={{ ...FILL, opacity: o }}>{children}</Animated.View>{glow ? <Animated.View style={{ ...FILL, opacity: g }}>{glow}</Animated.View> : null}</>;
 }
 // A sparkle group: dark most of the time, then a short flash.
 function Dust({ sec, delay, children }: { sec: number; delay: number; children: React.ReactNode }) {
@@ -90,11 +96,11 @@ export function RecordArt() {
   return (
     <View pointerEvents="none" style={{ ...FILL, overflow: 'hidden' }}>
       <Animated.View style={{ ...FILL, bottom: -12, transform: [{ translateY: dy }] }}>
-        {BOTTOM_BANDS.map((bd) => <Band key={bd.dc} t={t} dc={bd.dc}>{bottomSvg(bd.cells, false)}</Band>)}
+        {BOTTOM_BANDS.map((bd) => <Band key={bd.dc} t={t} dc={bd.dc} glow={glowSvg(bd.cells)}>{bottomSvg(bd.cells, false)}</Band>)}
         {DUST_B.map((g, i) => <Dust key={i} sec={9 + i * 2.3} delay={i * 1.3}><Svg width="100%" height="100%" viewBox="0 0 390 820" preserveAspectRatio="xMidYMax slice" style={FILL}>{star(g)}</Svg></Dust>)}
       </Animated.View>
       <Animated.View style={{ position: 'absolute', right: -60, top: -60, width: W + 60, height: 340, transform: [{ translateX: W - (W + 60) / 2 }, { translateY: 60 - 170 }, { rotate: rot }, { translateX: -(W - (W + 60) / 2) }, { translateY: -(60 - 170) }] }}>
-        {CORNER_BANDS.map((bd) => <Band key={bd.dc} t={t} dc={bd.dc}>{cornerSvg(lines(bd.cells, false))}</Band>)}
+        {CORNER_BANDS.map((bd) => <Band key={bd.dc} t={t} dc={bd.dc} glow={cornerSvg(glowLines(bd.cells))}>{cornerSvg(lines(bd.cells, false))}</Band>)}
         {DUST_C.map((g, i) => <Dust key={i} sec={10 + i * 2.5} delay={i * 1.7}>{cornerSvg(star(g))}</Dust>)}
       </Animated.View>
     </View>
