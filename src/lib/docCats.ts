@@ -87,7 +87,7 @@ export const CATS: Cat[] = [
   },
   {
     key: 'insurance', name: 'Insurance & Protection', group: 'special', icon: 'insurance', c: '#ffd24a', legacy: 'insurance', desc: 'Insurance and Takaful policies', blurb: 'Policies, premiums and claims',
-    kinds: ['Life insurance', 'Medical insurance', 'Health insurance', 'Motor insurance', 'Home insurance', 'Travel insurance', 'Personal accident insurance', 'Family protection', 'Takaful policy', 'Other protection policy'], num: { l: 'Policy number', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '1m', pages: ['Policy', 'Payment receipt', 'Other file'],
+    kinds: ['Life insurance', 'Medical insurance', 'Health insurance', 'Motor insurance', 'Home insurance', 'Travel insurance', 'Personal accident insurance', 'Family protection', 'Takaful policy', 'Insurance card', 'Other protection policy'], num: { l: 'Policy number', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '1m', pages: ['Policy', 'Payment receipt', 'Other file'],
     sections: [
       { h: 'POLICY', fs: [T('provider', 'Insurance or Takaful provider'), T('holder', 'Policyholder'), T('insured', 'Insured person'), T('benef', 'Beneficiary (optional)'), T('agent', 'Agent or contact (optional)'), S('status', 'Policy status', ['Active', 'Lapsed', 'Expired', 'Renewed', 'Cancelled'])] },
       { h: 'COVERAGE', fs: [L('cover', 'Coverage description'), M('sum', 'Sum insured'), M('covAmt', 'Coverage amount'), M('premium', 'Premium amount'), C('freq', 'Payment frequency', FREQ), C('cur', 'Currency', CUR)] },
@@ -106,7 +106,7 @@ export const CATS: Cat[] = [
   },
   {
     key: 'medical', name: 'Medical & Health', group: 'special', icon: 'heart', c: '#ff9aa9', legacy: 'other', desc: 'Health papers for you and your family', blurb: 'Reports, prescriptions and vaccines',
-    kinds: ['Medical report', 'Laboratory report', 'Vaccination record', 'Prescription', 'Hospital discharge summary', 'Medical certificate', 'Dental record', 'Health screening', 'Other medical document'], num: { l: 'Reference number (optional)', secret: true, max: 40 }, exp: { mode: 'optional', label: 'Follow-up date' }, remind: '1w', sensitive: 'This keeps your papers in order. It is not a medical record system, and results are only what you type in.',
+    kinds: ['Medical report', 'Laboratory report', 'Vaccination record', 'Prescription', 'Hospital discharge summary', 'Medical certificate', 'Dental record', 'Health screening', 'Health card', 'Other medical document'], num: { l: 'Reference number (optional)', secret: true, max: 40 }, exp: { mode: 'optional', label: 'Follow-up date' }, remind: '1w', sensitive: 'This keeps your papers in order. It is not a medical record system, and results are only what you type in.',
     sections: [
       { h: 'PATIENT', fs: [T('patient', 'Patient name'), C('rel', 'Relationship to me', ['Myself', 'Spouse', 'Child', 'Father', 'Mother', 'Sibling', 'Other']), D('dob', 'Date of birth')] },
       { h: 'DOCUMENT', fs: [T('place', 'Hospital or clinic'), T('doctor', 'Doctor or provider (optional)'), D('visit', 'Visit date'), D('docDate', 'Document date')] },
@@ -115,7 +115,7 @@ export const CATS: Cat[] = [
   },
   {
     key: 'employment', name: 'Employment & Income', group: 'special', icon: 'agreement', c: '#8ea8ff', legacy: 'agreement', desc: 'Contracts, letters and salary slips', blurb: 'Contracts, letters and pay slips',
-    kinds: ['Employment contract', 'Offer letter', 'Appointment letter', 'Salary slip', 'Resignation letter', 'Promotion letter', 'Employment confirmation', 'Income statement', 'Commission statement', 'Other employment document'], num: { l: 'Employee ID (optional)', max: 30 }, exp: { mode: 'optional', label: 'Contract end date' }, remind: '1m',
+    kinds: ['Employment contract', 'Offer letter', 'Appointment letter', 'Salary slip', 'Resignation letter', 'Promotion letter', 'Employment confirmation', 'Income statement', 'Commission statement', 'Employee ID card', 'Other employment document'], num: { l: 'Employee ID (optional)', max: 30 }, exp: { mode: 'optional', label: 'Contract end date' }, remind: '1m',
     sections: [
       { h: 'EMPLOYMENT', fs: [T('employer', 'Employer name'), T('reg', 'Company registration number (optional)'), T('employee', 'Employee name'), T('job', 'Job title'), T('dept', 'Department'), C('etype', 'Employment type', ['Permanent', 'Contract', 'Part-time', 'Intern', 'Freelance']), S('estatus', 'Employment status', ['Active', 'Ended', 'Resigned'])] },
       { h: 'DATES', fs: [D('start', 'Start date'), D('resign', 'Resignation date')] },

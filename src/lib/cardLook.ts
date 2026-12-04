@@ -11,6 +11,9 @@ export function walletKind(cat: string, kind: string): WalletKind | null {
   if (cat === 'members') return 'member';
   if (cat === 'idcard' || cat === 'driving') return 'id';
   if (cat === 'education') return ['CIDB Green Card', 'Competency card', 'Student card'].indexOf(kind) >= 0 ? 'id' : null;
+  if (cat === 'insurance') return kind === 'Insurance card' ? 'id' : null;
+  if (cat === 'medical') return kind === 'Health card' ? 'id' : null;
+  if (cat === 'employment') return kind === 'Employee ID card' ? 'id' : null;
   if (cat === 'visa') return ['Residence permit', 'Permanent residence', 'Work permit', 'Employment pass', 'Dependant pass'].indexOf(kind) >= 0 ? 'id' : null;
   return null;
 }
@@ -56,14 +59,14 @@ export const netOf = (d: Doc): Net => NET[(d.fx && d.fx.ctype) || ''] || { theme
 export function defaultTheme(wk: WalletKind, d: Pick<Doc, 'fx' | 'kind'>): string {
   const fx = d.fx || {};
   if (wk === 'bank') return (NET[fx.ctype || ''] || { theme: 'violet' }).theme;
-  if (wk === 'id') return d.kind === 'CIDB Green Card' ? 'forest' : d.kind === 'Student card' ? 'ocean' : 'midnight';
+  if (wk === 'id') return d.kind === 'CIDB Green Card' ? 'forest' : d.kind === 'Student card' ? 'ocean' : d.kind === 'Insurance card' ? 'aurora' : d.kind === 'Health card' ? 'rose' : d.kind === 'Employee ID card' ? 'graphite' : 'midnight';
   return 'violet';
 }
 export const lookOf = (wk: WalletKind, d: Doc): Theme => themeById(d.fx && d.fx.theme) || themeById(defaultTheme(wk, d)) || THEMES[0];
 
 export const lastFour = (n?: string) => { const m = (n || '').match(/(\d{4})\s*$/); return m ? m[1] : ''; };
 export const mmyy = (s?: string) => (s && /^\d{4}-\d{2}/.test(s) ? s.slice(5, 7) + '/' + s.slice(2, 4) : '');
-export const holderOf = (d: Doc) => ((d.fx && (d.fx.holder || d.fx.name || d.fx.person || d.fx.owner)) || '').trim();
+export const holderOf = (d: Doc) => ((d.fx && (d.fx.holder || d.fx.name || d.fx.person || d.fx.insured || d.fx.patient || d.fx.employee || d.fx.owner)) || '').trim();
 export const initials = (s: string) => { const p = s.split(/\s+/).filter(Boolean); return ((p[0] || '').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); };
 
 /** The number written the way the network groups it: dots, with the last 4 digits only when asked. */

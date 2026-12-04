@@ -137,7 +137,7 @@ function MemberFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w
 function IdFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: number; h: number; show: boolean; setShow: (v: boolean) => void; active: boolean }) {
   const fx = d.fx || {}; const sc = h / 214; const holder = holderOf(d); const num = (d.number || '').trim(); const dead = isDead(d);
   const shown = num ? (show ? num : '•••• ' + lastFour(num)) : '';
-  const issuer = fx.auth || fx.inst || fx.country || '';
+  const issuer = fx.auth || fx.inst || fx.provider || fx.place || fx.employer || fx.country || '';
   return (
     <Frame t={t} w={w} h={h} dead={dead} active={active}>
       <View style={{ height: 40 * sc, paddingHorizontal: 18 * sc, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.ink === '#ffffff' ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.35)' }}>
