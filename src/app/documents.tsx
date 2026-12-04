@@ -32,6 +32,7 @@ import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
 import { Chevron } from '../components/Chevron';
+import { CardWallet } from '../components/CardWallet';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
@@ -526,7 +527,15 @@ export default function Documents() {
         {crumb(back === 'all' ? 'All categories' : 'Home', () => setCatKey(''))}
         <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
-        {list.length ? list.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />) : empty(!!q.trim(), cat.icon)}
+        {(() => {
+          const isCard = (d: Doc) => cat.key === 'financial' && !d.lock && (kindOf(d, cat) === 'Debit card' || kindOf(d, cat) === 'Credit card');
+          const cards = list.filter(isCard), rest = list.filter((d) => !isCard(d));
+          return (<>
+            {cards.length ? <CardWallet docs={cards} onOpen={(d) => openDet(d.id)} /> : null}
+            {cards.length && rest.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>OTHER PAPERS</Text> : null}
+            {rest.length ? rest.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />) : cards.length ? null : empty(!!q.trim(), cat.icon)}
+          </>);
+        })()}
         <Pressable onPress={() => openNew(cat)} accessibilityLabel={'Add to ' + cat.name} style={{ marginTop: 16 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add to {cat.name}</Text></LinearGradient></Pressable>
         {isCustomKey(cat.key) ? <Pressable onPress={() => setCc('edit')} accessibilityLabel="Edit category" style={{ marginTop: 10, height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Edit category</Text></Pressable> : null}
       </FadeIn>
