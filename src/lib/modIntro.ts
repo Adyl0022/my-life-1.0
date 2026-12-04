@@ -42,9 +42,9 @@ export const MOD_INTRO: Record<ModKey, ModIntro> = {
     ['Join with a code', 'Invite members with a code. Each person keeps their own account.'],
   ] },
   record: { title: 'My Record', tag: 'Keep your records in one place.', path: '/record', first: 'Open My Record', points: [
-    ['My Vehicle', 'Odometer, fuel, servicing and road tax, with a health score for your vehicle.'],
+    ['Documents', 'Passports, cards and warranties, with reminders before they expire.'],
+    ['My Vehicle', 'Odometer, fuel, servicing and road tax, with a health score and a PDF report.'],
     ['Personal Collection', 'Gadgets, lifestyle items and what you lent or borrowed, with warranty dates.'],
-    ['Reports', 'Make a PDF of your vehicle or collection whenever you need it.'],
   ] },
   islamic: { title: 'Islamic Hub', tag: 'Daily spiritual tools in one place.', path: '/islamic', first: 'Open the Hub', points: [
     ['Prayer times', 'Prayer times with reminders for where you are.'],
