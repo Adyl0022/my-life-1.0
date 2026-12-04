@@ -167,7 +167,7 @@ export const CATS: Cat[] = [
 // ---- Custom categories: a name, an icon, a short note and a few simple boxes ----
 export type CustomField = { k: string; l: string; t: 't' | 'd' | 'm' };
 export type CustomCat = { id: number; name: string; icon: string; desc: string; fields: CustomField[] };
-export type CatStore = { custom: CustomCat[]; hidden: string[]; order: string[]; next: number; home?: string[] };
+export type CatStore = { custom: CustomCat[]; hidden: string[]; order: string[]; next: number; home?: string[]; ren?: Record<string, { name?: string; icon?: string }> };
 export const EMPTY_CATS: CatStore = { custom: [], hidden: [], order: [], next: 1 };
 export const HOME_DEFAULT = ['idcard', 'passport', 'driving'];
 export const CUSTOM_ICONS = ['other', 'bag', 'house', 'car', 'bank', 'bulb', 'tool', 'gift', 'cal', 'chart', 'money', 'play'];
@@ -178,7 +178,8 @@ export const customAsCat = (c: CustomCat): Cat => ({
   num: { l: 'Reference number (optional)', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '3m',
   sections: c.fields.length ? [{ h: 'DETAILS', fs: c.fields.map((f): Field => ({ k: f.k, l: f.l, t: f.t === 'd' ? 'd' : f.t === 'm' ? 'm' : 't' })) }] : [],
 });
-export const allCats = (st: CatStore | null | undefined): Cat[] => [...CATS, ...((st && st.custom) || []).map(customAsCat)];
+// Built-in categories can be renamed or given another icon. Only the name and icon change, never the boxes inside.
+export const allCats = (st: CatStore | null | undefined): Cat[] => { const r = (st && st.ren) || {}; return [...CATS.map((c) => (r[c.key] ? { ...c, name: r[c.key].name || c.name, icon: r[c.key].icon || c.icon } : c)), ...((st && st.custom) || []).map(customAsCat)]; };
 export const isCustomKey = (k: string) => /^c\d+$/.test(k);
 
 /** Which category an older paper belongs to. Nothing is changed in the saved data; this is only used to show it. */

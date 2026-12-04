@@ -514,7 +514,7 @@ export default function Documents() {
       {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r, up: Date.now() } : x)) })} /> : null}
       {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
       {cc ? <CustomCatSheet cat={cc === 'edit' && cat && isCustomKey(cat.key) ? (cs.custom.find((x) => 'c' + x.id === cat.key) || null) : null} count={cat ? countOf(cat.key) : 0} onSave={saveCustom} onDelete={cc === 'edit' ? delCustom : undefined} onClose={() => setCc('')} /> : null}
-      {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} onClose={() => setMg(false)} /> : null}
+      {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} counts={Object.fromEntries(ordered.map((c) => [c.key, countOf(c.key)]))} onNew={() => { setMg(false); setCc('new'); }} onEditOwn={(k) => { setMg(false); openCat(k, 'all'); setCc('edit'); }} onClose={() => setMg(false)} /> : null}
       {hp ? <HomePick cats={shown} home={homeKeys} setHome={(x) => setCs({ ...cs, home: x })} onClose={() => setHp(false)} /> : null}
       {fs ? <FilterSheet f={flt} setF={setFlt} cats={shown} onClose={() => setFs(false)} /> : null}
       {addS ? <AddSheet onScan={() => startAdd('scan')} onUpload={() => startAdd('upload')} onClose={() => setAddS(false)} /> : null}

@@ -17,7 +17,7 @@ import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { ymd } from '../lib/documents';
 import { photoSyncOn } from '../lib/sync';
-import { fieldProblem, fieldsFor, CUSTOM_ICONS, MAX_CUSTOM_FIELDS, type Cat, type Field, type CustomCat, type CatStore } from '../lib/docCats';
+import { fieldProblem, fieldsFor, CUSTOM_ICONS, MAX_CUSTOM_FIELDS, HOME_DEFAULT, CATS, isCustomKey, type Cat, type Field, type CustomCat, type CatStore } from '../lib/docCats';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -163,25 +163,67 @@ export function CustomCatSheet({ cat, count, onSave, onDelete, onClose }: { cat:
     </>);
 }
 
-/** Choose which categories show, and in what order. */
-export function ManageSheet({ rows, st, setSt, onClose }: { rows: Cat[]; st: CatStore; setSt: (x: CatStore) => void; onClose: () => void }) {
+/** Choose which categories show, in what order, and what they are called. */
+export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose }: { rows: Cat[]; st: CatStore; setSt: (x: CatStore) => void; counts: Record<string, number>; onNew: () => void; onEditOwn: (key: string) => void; onClose: () => void }) {
   const hidden = st.hidden || [];
   const keys = rows.map((c) => c.key);
+  const home = st.home || HOME_DEFAULT;
+  const [rn, setRn] = useState(''); const [rname, setRname] = useState(''); const [ricon, setRicon] = useState(''); const [tried, setTried] = useState(false); const [full, setFull] = useState(false);
   const toggle = (k: string) => setSt({ ...st, hidden: hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k] });
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= keys.length) return; const a = keys.slice(); [a[i], a[j]] = [a[j], a[i]]; setSt({ ...st, order: a }); };
-  return shell(onClose, 'Manage categories', 'Show, hide and reorder',
+  const pin = (k: string) => { if (home.includes(k)) { setFull(false); setSt({ ...st, home: home.filter((x) => x !== k) }); } else if (home.length >= 3) setFull(true); else { setFull(false); setSt({ ...st, home: [...home, k] }); } };
+  const base = CATS.find((c) => c.key === rn); const cur = rows.find((c) => c.key === rn);
+  const openRn = (c: Cat) => { setRn(c.key); setRname(c.name); setRicon(c.icon); setTried(false); };
+  const saveRn = () => { setTried(true); if (!rname.trim() || !base) return; const r = { ...(st.ren || {}) }; const name = rname.trim(); const o: { name?: string; icon?: string } = {}; if (name !== base.name) o.name = name; if (ricon !== base.icon) o.icon = ricon; if (o.name || o.icon) r[rn] = o; else delete r[rn]; setSt({ ...st, ren: r }); setRn(''); };
+  const resetRn = () => { const r = { ...(st.ren || {}) }; delete r[rn]; setSt({ ...st, ren: r }); setRn(''); };
+  const pill = (t: string, on: boolean, f: () => void, a11y: string) => (
+    <Pressable onPress={f} accessibilityLabel={a11y} hitSlop={6}><View style={{ paddingHorizontal: 9, height: 24, borderRadius: 12, borderWidth: 1, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.25)', backgroundColor: on ? 'rgba(143,233,226,.16)' : 'rgba(255,255,255,.06)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: on ? '#8fe9e2' : dim, fontSize: 11.5, fontWeight: '800' }}>{t}</Text></View></Pressable>
+  );
+  if (rn && base && cur) {
+    return shell(() => setRn(''), 'Rename category', 'Name and icon only',
+      <>
+        <Lab t="NAME" />
+        <Inp value={rname} onChangeText={setRname} placeholder={base.name} maxLength={30} />
+        {tried && !rname.trim() ? err('Please enter a name.') : null}
+        <Lab t="ICON" />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {[base.icon, ...CUSTOM_ICONS.filter((i) => i !== base.icon)].map((i) => (<Pressable key={i} onPress={() => { tap(); setRicon(i); }} accessibilityLabel={'Icon ' + i}><View style={{ ...chip(ricon === i), width: 52, height: 52, paddingVertical: 0, justifyContent: 'center' }}><LineIcon name={i} c={W} size={24} /></View></Pressable>))}
+        </View>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>The boxes inside this category stay the same. The new name is saved with your other category settings.</Text>
+        {btn('Save', saveRn, 'Save name')}
+        {st.ren && st.ren[rn] ? btn('Use the original name', resetRn, 'Reset name', true) : null}
+      </>);
+  }
+  const reset = () => setSt({ ...st, hidden: [], order: [], home: undefined });
+  return shell(onClose, 'Manage categories', 'Show, hide, rename and reorder',
     <>
-      <Text style={{ color: dim, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>A hidden category keeps all its papers. You can show it again any time.</Text>
-      <View style={{ marginTop: 10, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14 }}>
+      <Text style={{ color: dim, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>A hidden category keeps all its papers. You can show it again any time. Pin up to 3 to show them first on the Documents page.</Text>
+      <Pressable onPress={() => { tap(); onNew(); }} accessibilityLabel="New category" style={{ marginTop: 12 }}>
+        <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>+  New category</Text></LinearGradient>
+      </Pressable>
+      <View style={{ marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14 }}>
         {rows.map((c, i) => (
-          <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
-            <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={20} /></View>
-            <Text numberOfLines={1} style={{ flex: 1, color: hidden.includes(c.key) ? dim : W, fontSize: 14, fontWeight: '700' }}>{c.name}</Text>
-            <MoveBtn dir="up" on={i > 0} onPress={() => move(i, -1)} label={'Move ' + c.name + ' up'} />
-            <MoveBtn dir="down" on={i < keys.length - 1} onPress={() => move(i, 1)} label={'Move ' + c.name + ' down'} />
-            <Pressable onPress={() => toggle(c.key)} accessibilityLabel={'Show ' + c.name}><Toggle on={!hidden.includes(c.key)} colors={['#7c9cff', '#b794ff']} /></Pressable>
+          <View key={c.key} style={{ paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={20} /></View>
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ color: hidden.includes(c.key) ? dim : W, fontSize: 14, fontWeight: '700' }}>{c.name}</Text>
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{(counts[c.key] || 0) + ((counts[c.key] || 0) === 1 ? ' paper' : ' papers')}</Text>
+              </View>
+              <MoveBtn dir="up" on={i > 0} onPress={() => move(i, -1)} label={'Move ' + c.name + ' up'} />
+              <MoveBtn dir="down" on={i < keys.length - 1} onPress={() => move(i, 1)} label={'Move ' + c.name + ' down'} />
+              <Pressable onPress={() => toggle(c.key)} accessibilityLabel={'Show ' + c.name}><Toggle on={!hidden.includes(c.key)} colors={['#7c9cff', '#b794ff']} /></Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginLeft: 44 }}>
+              {pill(home.includes(c.key) ? 'Pinned' : 'Pin', home.includes(c.key), () => pin(c.key), (home.includes(c.key) ? 'Unpin ' : 'Pin ') + c.name)}
+              {isCustomKey(c.key) ? pill('Edit or delete', false, () => onEditOwn(c.key), 'Edit ' + c.name) : pill('Rename', !!(st.ren && st.ren[c.key]), () => openRn(c), 'Rename ' + c.name)}
+            </View>
           </View>
         ))}
       </View>
+      {full ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>You can pin 3 categories. Unpin one first.</Text> : null}
+      <Pressable onPress={() => confirmDelete('the order', reset, { title: 'Back to the original order?', yes: 'Reset', message: 'All categories show again, in the original order, with the original pins. Names you changed stay.' })} accessibilityLabel="Reset order" style={{ marginTop: 14 }}>
+        <View style={{ height: 46, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Back to the original order</Text></View>
+      </Pressable>
     </>);
 }
