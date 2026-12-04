@@ -6,7 +6,7 @@ export const CONDS: { k: Cond; n: string; f: number }[] = [{ k: 'new', n: 'Like 
 export type ItemCat = 'gadget' | 'lifestyle' | 'property' | 'vehicle';
 /** Gadgets and vehicles keep a worth-now guess and a condition. */
 export const hasWorth = (c: ItemCat) => c === 'gadget' || c === 'vehicle';
-export type Item = { id: number; cat: ItemCat; kind: string; name: string; price: string; bought: string; warranty: string; photo: string; photos?: string[]; docIds?: number[]; worth?: string; cond?: Cond; note: string; veh?: string };
+export type Item = { id: number; cat: ItemCat; kind: string; name: string; price: string; bought: string; warranty: string; photo: string; photos?: string[]; docIds?: number[]; worth?: string; cond?: Cond; note: string; veh?: string; loan?: number };
 export type Loan = { id: number; dir: 'lent' | 'borrowed'; what: 'money' | 'thing'; who: string; title: string; amount: string; date: string; due: string; done: boolean; doneAt: string; note: string; remind?: 'off' | 'day' | '3d'; pays?: { d: string; a: number }[] };
 export type Lesson = { id: number; title: string; text: string; date: string; tag: string };
 export type ColStore = { items: Item[]; loans: Loan[]; lessons: Lesson[]; next: number };

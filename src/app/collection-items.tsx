@@ -14,6 +14,7 @@ import { Inp, DateField, W } from '../components/Ui';
 import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard } from '../components/ColUi';
 import { EqPills } from '../components/TabSlide';
 import { useStored } from '../lib/store';
+import { DEBT_EMPTY, remaining, type DebtData } from '../lib/debts';
 import { confirmDelete } from '../lib/dialog';
 import { tryForm, numberError } from '../lib/num';
 import { takePhoto } from '../lib/photo';
@@ -25,7 +26,7 @@ type Form = Omit<Item, 'id'> & { id: number; noBought: boolean; noW: boolean };
 const blank = (cat: ItemCat): Form => ({ id: 0, cat, kind: CATS[cat].kinds[0][0], name: '', price: '', bought: ymd(new Date()), warranty: ymd(new Date(Date.now() + 365 * 86400000)), photo: '', photos: [], docIds: [], worth: '', cond: 'good', note: '', noBought: true, noW: true });
 const wStatus = (x: Item) => (x.warranty ? statusOf({ id: 0, type: '', title: '', expiry: x.warranty, remind: 'off' }) : null);
 
-function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs }: { vehs: string[]; docs: DocStore['docs']; f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
+function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loans: { id: number; name: string; left: number }[]; vehs: string[]; docs: DocStore['docs']; f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
   const C = CATS[f.cat]; const g = BTN; const ac = ACC[f.cat === 'gadget' ? 'gadget' : f.cat]; const [tried, setTried] = useState(false); const [msg, setMsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const pick = async (cam: boolean) => { setMsg(''); try { const cur = f.photos || []; if (cur.length >= 5) { setMsg('You can add up to 5 photos.'); return; } const u = await takePhoto(cam); if (u) set({ photos: [...cur, u] }); } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings, or choose a photo instead.' : 'Could not open the photo. Please try again.'); } };
@@ -98,6 +99,11 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs }: { vehs: strin
         <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Is this the vehicle you keep records for in My Vehicle? Pick it so the two stay together. Nothing is copied or entered twice.</Text>
         {vehs.map((v) => { const on = f.veh === v; return <View key={v}>{check(on, v, () => set(on ? { veh: '' } : { veh: v, name: f.name.trim() ? f.name : v }))}</View>; })}
       </>) : null}
+      {f.cat === 'vehicle' && loans.length ? (<>
+        <Lab t="LOAN (OPTIONAL)" />
+        <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Bought with a loan? Pick it from Commitments to see what you still owe here. Leave it empty if you paid cash.</Text>
+        {loans.map((l) => { const on = f.loan === l.id; return <View key={l.id}>{check(on, l.name + ' · ' + rm(l.left) + ' left', () => set({ loan: on ? undefined : l.id }))}</View>; })}
+      </>) : null}
       <Lab t="LINK PAPERS (OPTIONAL)" />
       {docs.length ? (<>
         <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Pick the receipt or warranty paper from Documents, so you can open it from here.</Text>
@@ -115,6 +121,7 @@ export default function Screen() {
   const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';
   const C = CATS[cat]; const g = BTN; const ac = ACC[cat];
   const [st, setSt] = useStored<ColStore>('ml_collection', EMPTY_COL);
+  const [dbt] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const allDebts = ((dbt && dbt.debts) || []).filter((d) => !d.fixed);
   const [vrec] = useStored<{ cats: string[] }>('ml_record', { cats: [] }); const vehs = (vrec && vrec.cats) || [];
   const router = useRouter();
   const [dst] = useStored<DocStore>('ml_documents', EMPTY_DOCS); const docs = (dst && dst.docs) || [];
@@ -187,6 +194,16 @@ export default function Screen() {
               ))}
             </View>
           ) : null}
+          {cur.cat === 'vehicle' && cur.loan ? (() => { const ld = allDebts.find((d) => d.id === cur.loan); if (!ld) return null; const left = remaining(ld); if (!(left > 0)) return null; const wv = worthNow(cur) != null ? (worthNow(cur) as number) : num(cur.price); return (
+            <View style={{ marginTop: 16 }}>
+              <Text style={{ color: '#ffe3c2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>LOAN</Text>
+              <View style={{ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+                <Text numberOfLines={1} style={{ color: dim, fontSize: 11.5 }}>{ld.name + ' · from Commitments'}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}><Text style={{ color: dim, fontSize: 13 }}>Loan left</Text><Text style={{ color: '#ffc46b', fontSize: 14, fontWeight: '800' }}>{rm(left)}</Text></View>
+                {wv > 0 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><Text style={{ color: dim, fontSize: 13 }}>Worth minus loan</Text><Text style={{ color: wv - left < 0 ? '#ff8fab' : '#8fe9e2', fontSize: 14, fontWeight: '800' }}>{(wv - left < 0 ? '-' : '') + rm(Math.abs(wv - left))}</Text></View> : null}
+                <Text style={{ color: dim, fontSize: 11, marginTop: 8, lineHeight: 15 }}>Pay your instalments in Commitments. This number follows it.</Text>
+              </View>
+            </View>); })() : null}
           {cur.veh ? (
             <View style={{ marginTop: 16 }}>
               <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>MY VEHICLE</Text>
@@ -201,7 +218,7 @@ export default function Screen() {
           <BigBtn t="Edit" onPress={() => { setDet(0); openEdit(cur); }} a11y="Edit item" />
         </Detail>
       ) : null}
-      {f ? <Sheet vehs={vehs} docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {f ? <Sheet loans={allDebts.filter((d) => remaining(d) > 0 || (f && f.loan === d.id)).map((d) => ({ id: d.id, name: d.name, left: remaining(d) }))} vehs={vehs} docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </RecordPage>
   );
 }
