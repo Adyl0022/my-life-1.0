@@ -34,6 +34,7 @@ import { Chevron } from '../components/Chevron';
 import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
+import { readReceipt } from '../lib/taxRelief';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
@@ -204,6 +205,13 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
       const uri = camera ? await scanDocument() : await docFromGallery();
       if (uri) {
         const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
+        if (text != null && cat.key === 'tax' && f.kind === 'Receipt') {
+          const rc = readReceipt(text); const got = rc.merchant || rc.pdate || rc.amount; const fx0 = f.fx || {};
+          const fx1 = { ...fx0, ...(rc.merchant && !fx0.merchant ? { merchant: rc.merchant } : {}), ...(rc.pdate && !fx0.pdate ? { pdate: rc.pdate } : {}), ...(rc.amount && !fx0.amount ? { amount: rc.amount } : {}) };
+          setF({ ...f, photo: uri, title: f.title.trim() ? f.title : rc.merchant || f.title, fx: fx1 });
+          setMsg(got ? 'I filled in what I could read: ' + [rc.merchant ? 'shop' : '', rc.pdate ? 'date' : '', rc.amount ? 'amount' : ''].filter(Boolean).join(', ') + '. Reading can be wrong, so please check each one before you save.' : 'Could not read this receipt. Try again in good light, or type it in.');
+          setBusy(false); return;
+        }
         const fresh = !f.id && !f.title.trim() && !f.number.trim();
         const g0 = text && fresh ? guessType(text) : null; const gk = g0 ? catKeyOf({ type: g0.type } as Doc) : ''; const sw = g0 && gk !== f.cat && cats.some((c) => c.key === gk) ? gk : '';
         const g = g0 && !sw ? g0 : null; const pre = sw ? 'This looks like a ' + typeOf(g0!.type).label.toLowerCase() + ', so it moved to ' + findCat(cats, sw).name + '. ' : ''; const ty = sw ? g0!.type : f.type;
@@ -534,7 +542,7 @@ export default function Documents() {
       <FadeIn key={cat.key}>
         {crumb(back === 'all' ? 'All categories' : 'Home', () => setCatKey(''))}
         <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
-        {cat.key === 'tax' ? <TaxRelief receipts={docs.filter((d) => catKeyOf(d) === 'tax' && kindOf(d, cat) === 'Receipt')} /> : null}
+        {cat.key === 'tax' ? <TaxRelief receipts={docs.filter((d) => catKeyOf(d) === 'tax' && kindOf(d, cat) === 'Receipt')} onOpen={(d) => openDet(d.id)} /> : null}
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
         {(() => {
           const wkOf = (d: Doc) => (d.lock ? null : walletKind(cat.key, kindOf(d, cat)));

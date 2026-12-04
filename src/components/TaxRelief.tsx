@@ -7,7 +7,8 @@ import { Inp, W } from './Ui';
 import { EqPills } from './TabSlide';
 import { useStored } from '../lib/store';
 import { cs } from '../lib/region';
-import { reliefGroups, summarise, docYear, isMy } from '../lib/taxRelief';
+import { reliefGroups, summarise, docYear, isMy, normGroup } from '../lib/taxRelief';
+import { taxPdf, taxCsv } from '../lib/taxExport';
 import type { Doc } from '../lib/documents';
 
 const dim = 'rgba(255,255,255,.66)';
@@ -16,7 +17,8 @@ const BOX = { marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, bord
 const SB = { marginTop: 8, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' } as const;
 
 /** Relief summary for the Tax Records category: yearly totals of your receipts by relief group, against each limit. */
-export function TaxRelief({ receipts }: { receipts: Doc[] }) {
+export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: Doc) => void }) {
+  const [pick, setPick] = useState(''); const [photos, setPhotos] = useState(false); const [busy, setBusy] = useState(''); const [exMsg, setExMsg] = useState('');
   const [limits, setLimits] = useStored<Record<string, number>>('ml_relief_limits', {});
   const lim = limits || {};
   const years = useMemo(() => Array.from(new Set(receipts.map(docYear).filter(Boolean))).sort().reverse().slice(0, 4), [receipts]);
@@ -49,7 +51,7 @@ export function TaxRelief({ receipts }: { receipts: Doc[] }) {
             const has = l.limit != null && l.limit > 0; const pc = has ? Math.min(100, Math.round((l.total / (l.limit as number)) * 100)) : 0; const over = has && l.total > (l.limit as number);
             const col = over ? '#ff8aa0' : has && pc >= 80 ? '#ffc46b' : '#5ee7b5';
             return (
-              <View key={l.k} style={SB}>
+              <Pressable key={l.k} onPress={() => setPick(pick === l.k ? '' : l.k)} accessibilityLabel={l.k + ', show receipts'} style={SB}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '800' }}>{l.k}</Text><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{money(l.total)}</Text></View>
                 {has ? (
                   <>
@@ -58,7 +60,16 @@ export function TaxRelief({ receipts }: { receipts: Doc[] }) {
                   </>
                 ) : <Text style={{ color: dim, fontSize: 12, marginTop: 4 }}>No limit set. Tap Set my limits to add one.</Text>}
                 {l.note ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 4 }}>{l.note}</Text> : null}
-              </View>
+                {pick === l.k ? (
+                  <View style={{ marginTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)' }}>
+                    {receipts.filter((d) => docYear(d) === year && normGroup((d.fx || {}).relief || '') === l.k).map((d) => (
+                      <Pressable key={d.id} onPress={() => onOpen && onOpen(d)} accessibilityLabel={'Open ' + (d.title || 'receipt')} style={{ paddingVertical: 8 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>{(d.fx || {}).merchant || d.title}</Text><Text style={{ color: dim, fontSize: 12.5 }}>{((d.fx || {}).pdate || '') + '   ' + ((d.fx || {}).amount || '')}</Text></View>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : <Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>Tap to see the receipts</Text>}
+              </Pressable>
             );
           })}
           {!sum.lines.length ? note('No receipt with a relief group in ' + year + ' yet.') : null}
@@ -66,6 +77,24 @@ export function TaxRelief({ receipts }: { receipts: Doc[] }) {
           {sum.noAmount ? note(sum.noAmount + (sum.noAmount === 1 ? ' receipt has' : ' receipts have') + ' no amount, so it is not counted.', '#ffd593') : null}
           {sum.otherCur ? note(sum.otherCur + (sum.otherCur === 1 ? ' receipt is' : ' receipts are') + ' in another currency and is not counted.', '#ffd593') : null}
           {sum.notQual ? note(sum.notQual + (sum.notQual === 1 ? ' receipt is' : ' receipts are') + ' marked as not qualifying and is not counted.') : null}
+        </View>
+      ) : null}
+      {year ? (
+        <View style={SB}>
+          <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>EXPORT {year}</Text>
+          <Pressable onPress={() => setPhotos(!photos)} accessibilityLabel="Include receipt photos" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+            <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: photos ? '#5ee7b5' : 'rgba(255,255,255,.4)', backgroundColor: photos ? 'rgba(94,231,181,.25)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{photos ? <Text style={{ color: '#5ee7b5', fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
+            <Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>Include receipt photos in the PDF</Text>
+          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+            {(['PDF', 'CSV'] as const).map((t) => (
+              <Pressable key={t} onPress={async () => { if (busy) return; setBusy(t); setExMsg(''); try { const ok = t === 'PDF' ? await taxPdf(receipts, year, lim, photos) : await taxCsv(receipts, year); if (!ok) setExMsg('Could not share the file. Try again.'); } catch (e) { setExMsg('Could not make the file. Try again.'); } setBusy(''); }} accessibilityLabel={'Export ' + t} style={{ flex: 1 }}>
+                <View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{busy === t ? 'Making ' + t + '...' : 'Export ' + t}</Text></View>
+              </Pressable>
+            ))}
+          </View>
+          {exMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{exMsg}</Text> : null}
+          <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The file lists the receipts counted, then the ones left out. Photos stay on this phone until you share the file. Keep your receipts safe, in case the tax office asks for them.</Text>
         </View>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>

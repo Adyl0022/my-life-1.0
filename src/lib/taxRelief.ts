@@ -68,3 +68,27 @@ export function summarise(receipts: Doc[], year: string, limits: Record<string, 
   const lines = Object.keys(by).map((k) => by[k]).sort((a, b) => (order.indexOf(a.k) < 0 ? 99 : order.indexOf(a.k)) - (order.indexOf(b.k) < 0 ? 99 : order.indexOf(b.k)));
   return { year, lines, total, counted, noGroup, noAmount, otherCur, notQual };
 }
+
+// Reads a scanned receipt: shop name (first clear line), purchase date and total. Reading can be wrong, so the person checks it.
+const MON: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, mei: 5, jun: 6, jul: 7, aug: 8, ogos: 8, sep: 9, oct: 10, okt: 10, nov: 11, dec: 12, dis: 12 };
+const p2 = (n: number) => (n < 10 ? '0' : '') + n;
+const okDate = (y: number, m: number, d: number) => { if (y < 100) y += 2000; if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return ''; const t = new Date(y, m - 1, d); return t.getMonth() === m - 1 && t.getFullYear() === y ? y + '-' + p2(m) + '-' + p2(d) : ''; };
+export function readReceipt(text: string): { merchant: string; pdate: string; amount: string } {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let merchant = '';
+  for (const l of lines.slice(0, 6)) { if (/[A-Za-z]{3,}/.test(l) && !/receipt|invoice|tax|cash|bill|resit|tel|phone|www\.|http|@|\d{5,}/i.test(l) && l.length <= 40) { merchant = l.replace(/\s+/g, ' '); break; } }
+  let pdate = '';
+  for (const l of lines) {
+    let m = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})\b/); if (m) { pdate = okDate(+m[3], +m[2], +m[1]); if (pdate) break; }
+    m = l.match(/\b(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\b/); if (m) { pdate = okDate(+m[1], +m[2], +m[3]); if (pdate) break; }
+    m = l.match(/\b(\d{1,2})\s*([A-Za-z]{3,4})[a-z]*\.?,?\s*(\d{2,4})\b/); if (m && MON[m[2].toLowerCase()]) { pdate = okDate(+m[3], MON[m[2].toLowerCase()], +m[1]); if (pdate) break; }
+  }
+  // Total: the amount on a line with a total word, else the biggest amount on the receipt.
+  const num = (s: string) => { const m = s.match(/\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}/g); return m ? m.map((x) => parseFloat(x.replace(/,/g, ''))) : []; };
+  let amount = ''; const key = /(grand\s*total|total\s*due|amount\s*due|total\s*amount|jumlah|total|net\s*amount|amt\s*paid|paid)/i;
+  const hit = lines.filter((l) => key.test(l) && !/sub\s*total|tax|gst|sst|service|discount|change|baki/i.test(l));
+  for (let i = hit.length - 1; i >= 0 && !amount; i--) { const n = num(hit[i]); if (n.length) amount = String(Math.max(...n)); }
+  if (!amount) { const all = lines.flatMap(num); if (all.length) amount = String(Math.max(...all)); }
+  if (amount) amount = parseFloat(amount).toFixed(2);
+  return { merchant, pdate, amount };
+}
