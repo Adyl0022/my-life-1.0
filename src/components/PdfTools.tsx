@@ -489,8 +489,17 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (
-            <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5' }}>
-              <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
+            <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>✓</Text></View>
+                <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Result</Text>
+              </View>
+              {[file ? 'Read ' + (file.name || 'your file') : files.length ? 'Read ' + files.length + (files.length === 1 ? ' file' : ' files') : 'Read what you chose', (cur ? cur.name : 'The tool') + ' was done on this phone', out.parts ? 'Made ' + out.parts.length + (out.parts.length === 1 ? ' file' : ' files') : 'Made ' + (out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')) + ' · ' + P.sizeText(out.bytes)].map((r, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(94,231,181,.25)', borderWidth: 1, borderColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}><Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '900' }}>✓</Text></View>
+                  <Text style={{ flex: 1, color: W, fontSize: 13.5, lineHeight: 19 }}>{r}</Text>
+                </View>
+              ))}
               {out.parts ? (
                 <>
                   <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.parts.length} {out.parts.length === 1 ? 'file' : 'files'}</Text>
