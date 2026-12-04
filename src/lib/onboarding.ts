@@ -57,10 +57,10 @@ export async function shouldShow(user: User): Promise<boolean> {
   } catch (e) { return false; }
 }
 
-/** Saves the answer on this phone first, then on the account. A failed network never blocks the person: it is sent again at the next start. */
+/** Saves the answer on this phone first, then on the account in the background. */
 export async function finishOnboarding(user: User, picks: ObPick[]): Promise<void> {
   const rec: ObRec = { uid: user.id, done: true, picks, at: new Date().toISOString() };
   await setItem(OB_KEY, rec);
-  const ok = await writeMeta(rec);
-  if (ok) await setItem(OB_KEY, { ...rec, synced: true });
+  // Not awaited: the person never waits for the network. If it fails, shouldShow sends it again at the next start.
+  writeMeta(rec).then((ok) => { if (ok) setItem(OB_KEY, { ...rec, synced: true }); }).catch(() => {});
 }
