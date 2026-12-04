@@ -43,11 +43,11 @@ function Drift({ dur, delay = 0, children }: { dur: number; delay?: number; chil
 }
 
 // The greeting comes in one piece at a time: each part fades up slowly, one after the other, so the page never appears all at once.
-function Rise({ delay = 0, dy = 16, scale = 1, dur = 950, soft = false, children, style }: { soft?: boolean; delay?: number; dy?: number; dur?: number; scale?: number; children: React.ReactNode; style?: any }) {
+function Rise({ delay = 0, dy = 16, scale = 1, dur = 950, soft = false, from = 0, children, style }: { from?: number; soft?: boolean; delay?: number; dy?: number; dur?: number; scale?: number; children: React.ReactNode; style?: any }) {
   const calm = useReduceMotion();
   const v = React.useRef(new Animated.Value(calm ? 1 : 0)).current;
   React.useEffect(() => { if (calm) return; const a = Animated.timing(v, { toValue: 1, duration: dur, delay, easing: soft ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, []);
-  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [dy, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [scale, 1] }) }] }]}>{children}</Animated.View>;
+  return <Animated.View style={[style, { opacity: from ? v.interpolate({ inputRange: [0, 1], outputRange: [from, 1] }) : v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [dy, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [scale, 1] }) }] }]}>{children}</Animated.View>;
 }
 
 export default function Home() {
@@ -208,7 +208,7 @@ export default function Home() {
                 return c && hid.on(c.k.toLowerCase() as any) ? (isLast ? wideCard(c) : gridCard(c)) : null;
               }).filter(Boolean) as React.ReactElement[];
               const R: React.ReactElement[][] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2));
-              return R.map((row, ri) => <Rise key={ri} soft delay={700} dy={0} scale={0.985} dur={2000} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</Rise>);
+              return R.map((row, ri) => <Rise key={ri} soft from={0.4} delay={120} dy={10} scale={0.985} dur={800} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</Rise>);
             })()}
           </View>
           <DashCard mins={mins} opens={usage.today.opens} series={usage.series} />
