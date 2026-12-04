@@ -44,7 +44,7 @@ function Card({ k, name, sub, c, on, onPress, i }: { k: ObPick; name: string; su
 }
 
 // Step 2: one page for each module the person chose. What it is for, the three things worth knowing, and a button to try it now.
-function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: number; bottom: number }; onDone: (path?: string, seen?: ModKey[]) => void }) {
+export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: number; bottom: number }; onDone: (path?: string, seen?: ModKey[]) => void }) {
   const [w, setW] = useState(0); const [i, setI] = useState(0); const ref = useRef<any>(null); const max = useRef(0);
   const last = i === list.length - 1; const m = MOD_INTRO[list[i]]; const col = (OB_CARDS.find((c) => c.k === list[i]) || OB_CARDS[0]).c;
   const go = (n: number) => { if (!w) return; ref.current && ref.current.scrollTo({ x: n * w, animated: true }); setI(n); max.current = Math.max(max.current, n); };
