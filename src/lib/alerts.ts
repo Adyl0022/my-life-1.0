@@ -141,28 +141,35 @@ export async function syncRenewAlerts(rec: RenData, tg: Toggles, on: boolean): P
   } catch (e) { /* ignore */ }
 }
 
-// Documents: a reminder per document on the day chosen in the document (days before expiry) and on the day itself, at 9 am.
-export async function syncDocAlerts(store: { docs?: { id: string; title: string; expiry?: string; remind?: string }[] }, tg: Toggles, on: boolean): Promise<void> {
+// Documents: reminders chosen in Documents > Settings (for example 90, 30, 14 and 7 days before, and on the day), at the time chosen there.
+// A paper whose own reminder is None is left out. A paper's own earlier reminder (1 week to 6 months) is added on top.
+export async function syncDocAlerts(store: { docs?: { id: string; title: string; expiry?: string; remind?: string; lock?: boolean }[] }, tg: Toggles, on: boolean, rem?: { on: boolean; days: number[]; day0: boolean; time: string }): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
     await cancelPrefix('doc-');
-    if (!on || !tg.ev) return;
-    const DAYS: Record<string, number> = { '1w': 7, '1m': 30, '3m': 90, '6m': 180 };
+    const r = rem || { on: true, days: [90, 30, 14, 7], day0: true, time: '09:00' };
+    if (!on || !tg.ev || !r.on) return;
+    const OWN: Record<string, number> = { '1w': 7, '1m': 30, '3m': 90, '6m': 180 };
+    const tm = /^(\d{1,2}):(\d{2})$/.exec(r.time || ''); const hh = tm ? Math.min(23, +tm[1]) : 9, mm = tm ? Math.min(59, +tm[2]) : 0;
     const now = Date.now(); const todo: { id: string; at: Date; title: string; body: string }[] = [];
-    ((store && store.docs) || []).forEach(dc => {
-      const s = dc.expiry; const rd = DAYS[dc.remind || ''];
-      if (!s || !rd) return;
+    const words = (n: number) => (n === 0 ? 'today' : n === 1 ? 'tomorrow' : n >= 60 && n % 30 === 0 ? 'in ' + n / 30 + ' months' : n === 30 ? 'in 1 month' : n === 7 ? 'in 1 week' : 'in ' + n + ' days');
+    ((store && store.docs) || []).forEach((dc) => {
+      const s = dc.expiry; if (!s || dc.remind === 'off') return;
       const [y, m, d] = s.split('-').map(Number); if (!y || !m || !d) return;
-      ([[rd, 'is due in ' + (rd >= 30 ? Math.round(rd / 30) + (rd >= 60 ? ' months' : ' month') : '1 week')], [0, 'expires today']] as [number, string][]).forEach(([back, when]) => {
-        const at = new Date(y, m - 1, d - back, 9, 0, 0);
+      const own = OWN[dc.remind || ''];
+      const set = new Set<number>(r.days || []); if (own) set.add(own); if (r.day0) set.add(0);
+      set.forEach((back) => {
+        const at = new Date(y, m - 1, d - back, hh, mm, 0);
         if (at.getTime() <= now + 5000 || inQuiet(at, tg)) return;
-        todo.push({ id: 'doc-' + dc.id + '-' + back, at, title: dc.title + ' ' + (back === 0 ? when : 'expires soon'), body: back === 0 ? 'Open Documents to see it.' : 'It ' + when.replace('is due', 'expires') + '. Open Documents to see it.' });
+        // A locked paper keeps its name out of the notification.
+        const nm = dc.lock ? 'A locked paper' : dc.title;
+        todo.push({ id: 'doc-' + dc.id + '-' + back, at, title: back === 0 ? nm + ' expires today' : nm + ' expires ' + words(back), body: 'Open Documents to see it.' });
       });
     });
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('renewals', { name: 'Renewal reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60)) {
       await Notifications.scheduleNotificationAsync({
         identifier: t.id,
         content: { title: t.title, body: t.body, sound: true },

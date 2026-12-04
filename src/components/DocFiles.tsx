@@ -14,13 +14,14 @@ import { confirmDelete, showAlert } from '../lib/dialog';
 import { scanPages, pickPages, keepScan, dropScanFiles, picSize, SCAN_Q, type ScanQ } from '../lib/photo';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
+import { askPaper, isOpen, usePaperLock } from '../lib/paperLock';
 import {
   EMPTY_FILES, KINDS, kindMeta, extOf, cleanName, cleanFolder, dateText, bytesText, live, trashed, daysLeftIn, usedBy, repoint, syncLibrary, expired,
   arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, openOutside,
-  readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
+  getTrashDays, readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
 } from '../lib/files';
 
-type Props = { menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void };
+type Props = { jump: string; onJumpDone: () => void; menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void };
 const GRAD: [string, string] = ['#7c9cff', '#b794ff'];
 const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
@@ -38,7 +39,10 @@ function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: numbe
 function SeeAll({ t, onPress }: { t: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', backgroundColor: 'rgba(143,233,226,.1)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{t}</Text></View></Pressable>;
 }
+let LOCKED = new Map<string, number[]>();
+const lockedIds = (r: FileRec): number[] => { const a = LOCKED.get(r.uri) || []; return a.filter((i) => !isOpen(i)); };
 function Badge({ r, w, h }: { r: FileRec; w: number; h: number }) {
+  if (lockedIds(r).length) return <View style={{ width: w, height: h, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }}><FileGlyph kind="lock" s={Math.min(34, Math.round(w * 0.5))} /></View>;
   if (r.kind === 'image' || r.kind === 'scan') return <Thumb uri={(r.pages && r.pages[0]) || r.uri} w={w} h={h} n={r.pages && r.pages.length > 1 ? r.pages.length : undefined} />;
   const m = kindMeta(r.kind); const e = (extOf(r.name) || m.n).toUpperCase().slice(0, 4);
   return (
@@ -60,13 +64,15 @@ const Note = ({ title, text }: { title: string; text: string }) => (
   </View>
 );
 
-export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: Props) {
+export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: Props) {
   const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 36 - 20) / 3);
   const [store, setStore, loaded] = useStored<FileStore>('ml_files', EMPTY_FILES);
   const [old, , oldLoaded] = useStored<{ scans: ScanLike[]; next: number }>('ml_scans', { scans: [], next: 1 });
   const [words, setWords, wLoaded] = useStored<Record<string, string>>('ml_filetext', {});
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [grid, setGrid] = useStored<boolean>('ml_files_grid', false);
+  usePaperLock();
+  { const m = new Map<string, number[]>(); docs.forEach((d) => { if (d.lock) [d.photo, ...(d.photos || [])].forEach((u) => { if (u) m.set(u, (m.get(u) || []).concat(d.id)); }); }); LOCKED = m; }
   const ref = useRef<FileStore>(store); ref.current = (store && store.files ? store : EMPTY_FILES);
   const wref = useRef<Record<string, string>>(words || {}); wref.current = words || {};
   const commit = (n: FileStore) => { ref.current = n; setStore(n); };
@@ -113,13 +119,18 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
     return () => { off = true; };
   }, [searching, loaded, wLoaded, files.length]);
 
+  useEffect(() => {
+    if (!jump || !loaded) return;
+    if (jump === 'big') { setBy('size'); setAsc(false); go('all'); } else if (jump === 'bin') go('bin'); else if (jump === 'dups') { go(''); scanDups(); }
+    onJumpDone();
+  }, [jump, loaded]);
   const upd = (ids: number[], f: (r: FileRec) => FileRec) => commit({ ...ref.current, files: ref.current.files.map((r) => (ids.includes(r.id) ? f(r) : r)) });
-  const docText = (r: FileRec) => usedBy(r, docs).map((d) => (otx && otx[String(d.id)]) || '').join(' ');
+  const docText = (r: FileRec) => usedBy(r, docs).filter((d) => !d.lock).map((d) => (otx && otx[String(d.id)]) || '').join(' ');
 
   // ---- What is shown ----
   const lib = live(ref.current); const bin = trashed(ref.current);
   const base = sec.startsWith('k:') ? lib.filter((r) => r.kind === sec.slice(2)) : view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : sec === 'folders' ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
-  const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, words || {}, docText), [store, sec, view, folder, by, asc, flt, q, words, docKey]);
+  const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, (() => { const w = { ...(words || {}) }; base.forEach((r) => { if (LOCKED.has(r.uri)) delete w[String(r.id)]; }); return w; })(), docText), [store, sec, view, folder, by, asc, flt, q, words, docKey]);
   const curFolder = folders.find((f) => f.id === folder) || null;
   const inFolders = view === 1 && !folder;
   const title = searching && !sec ? 'Search results' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
@@ -218,7 +229,7 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
     const why = (r: FileRec) => '"' + r.name + '" is used by ' + usedBy(r, docs).map((d) => '"' + d.title + '"').join(', ');
     if (!ok.length) { showAlert('This file is in use', why(used[0]) + (used.length > 1 ? ' (and ' + (used.length - 1) + ' more files are in use too)' : '') + '. Change or remove the picture in that paper first, then delete the file here.'); return; }
     const note = used.length ? '\n\n' + used.length + (used.length === 1 ? ' file stays because a paper uses it: ' : ' files stay because papers use them: ') + used.slice(0, 3).map((r) => r.name + ' (' + usedBy(r, docs).map((d) => d.title).join(', ') + ')').join('; ') + (used.length > 3 ? '…' : '') : '';
-    confirmDelete('', () => { hap(true); upd(ok.map((r) => r.id), (r) => ({ ...r, del: Date.now() })); setSel([]); setSelMode(false); setOpen(0); }, { title: ok.length === 1 ? 'Delete this file?' : 'Delete ' + ok.length + ' files?', message: 'It goes to Recently Deleted for 30 days, then it is removed from this phone. You can restore it before then.' + note });
+    confirmDelete('', () => { hap(true); upd(ok.map((r) => r.id), (r) => ({ ...r, del: Date.now() })); setSel([]); setSelMode(false); setOpen(0); }, { title: ok.length === 1 ? 'Delete this file?' : 'Delete ' + ok.length + ' files?', message: 'It goes to Recently Deleted for ' + getTrashDays() + ' days, then it is removed from this phone. You can restore it before then.' + note });
   };
   const forever = (rs: FileRec[]) => confirmDelete('', async () => {
     hap(true); for (const r of rs) await removeFromPhone(r);
@@ -280,7 +291,7 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
   };
 
   const toggle = (id: number) => { hap(); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
-  const tap = (r: FileRec) => { if (selMode) toggle(r.id); else { setPg(0); setOpen(r.id); } };
+  const tap = async (r: FileRec) => { if (selMode) { toggle(r.id); return; } for (const id of lockedIds(r)) { const d = docs.find((x) => x.id === id); if (!(await askPaper(id, 'Open ' + (d ? d.title : 'this paper')))) return; } setPg(0); setOpen(r.id); };
   const hold = (r: FileRec) => { if (!selMode) { hap(); setSelMode(true); setSel([r.id]); } };
   const selRecs = shown.map((x) => x.r).filter((r) => sel.includes(r.id));
 
@@ -316,7 +327,7 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
     );
   };
 
-  const empties = sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for 30 days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
+  const empties = sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for ' + getTrashDays() + ' days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
 
   return (
     <View>
@@ -344,7 +355,7 @@ export function DocFiles({ menu, onMenuClose, docs, setDocs, otx, onOpenDoc }: P
                     <Pressable key={r.id} onPress={() => tap(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: 142, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                       <View style={{ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
                         <View style={{ height: 104, alignItems: 'center', justifyContent: 'center', backgroundColor: pic ? '#fff' : m.c + '30' }}>
-                          {pic ? <SafeImage source={{ uri: (r.pages && r.pages[0]) || r.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <FileGlyph kind={r.kind} s={42} />}
+                          {lockedIds(r).length ? <FileGlyph kind="lock" s={42} /> : pic ? <SafeImage source={{ uri: (r.pages && r.pages[0]) || r.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <FileGlyph kind={r.kind} s={42} />}
                           <View style={{ position: 'absolute', left: 8, top: 8, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(0,0,0,.55)' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{(pic && r.kind === 'scan' ? 'SCAN' : (extOf(r.name) || m.n).toUpperCase().slice(0, 4))}</Text></View>
                           {r.fav ? <Text style={{ position: 'absolute', right: 8, top: 6, color: '#ffd24a', fontSize: 15 }}>★</Text> : null}
                         </View>

@@ -60,7 +60,8 @@ export function FileGlyph({ kind, s = 26, color = '#fff' }: { kind: string; s?: 
   const page = <Path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M14 3v5h5" {...p} />;
   return (
     <Svg width={s} height={s} viewBox="0 0 24 24">
-      {kind === 'star' ? <Path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" {...p} />
+      {kind === 'lock' ? <><Rect x="5" y="11" width="14" height="9" rx="2.2" {...p} /><Path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.5v2" {...p} /></>
+        : kind === 'star' ? <Path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" {...p} />
         : kind === 'folder' ? <Path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" {...p} />
         : kind === 'trash' ? <><Path d="M4.5 7h15M9.5 7V4.8h5V7" {...p} /><Path d="M6.5 7l1 12.2h9L17.5 7M10.3 11v5M13.7 11v5" {...p} /></>
         : kind === 'image' ? <><Rect x="3.5" y="5" width="17" height="14" rx="2.5" {...p} /><Circle cx="9" cy="10" r="1.6" {...p} /><Path d="M4 17l5-5 4 4 3-3 4 4" {...p} /></>

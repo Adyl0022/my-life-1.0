@@ -11,12 +11,15 @@ import { Text } from '../components/Txt';
 import { RecordPage, Intro, StillBg } from '../components/RecordHubUi';
 import { DocArt } from '../components/DocArt';
 import { SearchField } from '../components/Shine';
-import { Inp, DateField, W } from '../components/Ui';
+import { Inp, DateField, TimeField, W } from '../components/Ui';
 import { PrivateNote, Sections, Lab } from '../components/ColUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { tryForm } from '../lib/num';
-import { takePhoto, scanDocument, docFromGallery } from '../lib/photo';
+import { takePhoto, scanDocument, docFromGallery, SCAN_Q, type ScanQ } from '../lib/photo';
+import { askPaper, allowLockingPaper, usePaperLock } from '../lib/paperLock';
+import { EMPTY_FILES, live as liveFiles, bytesText, kindMeta, setTrashDays, type FileStore } from '../lib/files';
+import { useRouter } from 'expo-router';
 import { LineIcon } from '../components/LineIcon';
 import { Toggle } from '../components/Toggle';
 import { EqPills } from '../components/TabSlide';
@@ -32,7 +35,7 @@ import { Chevron } from '../components/Chevron';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
-import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, typeOf, statusOf, bySoon, validDate, readText, guessType, scanPhoto, ymd, type Doc, type DocStore, type DocTab, type Remind, type Read } from '../lib/documents';
+import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, DOCREM_DEFAULT, REM_DAYS, type DocRem, typeOf, statusOf, bySoon, validDate, readText, guessType, scanPhoto, ymd, type Doc, type DocStore, type DocTab, type Remind, type Read } from '../lib/documents';
 
 const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
@@ -78,7 +81,7 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
   const t = { lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d); const [rv, setRv] = useState(false); const kd = d.cat ? kindOf(d, cat) : legacyKindLabel(d); const fx = d.fx || {}; const [big, setBig] = useState(false); const [bi, setBi] = useState(0); const [rn, setRn] = useState(false); const [sh, setSh] = useState(false); const [pm, setPm] = useState('');
   const pages = [d.photo, ...(d.photos || [])].filter(Boolean) as string[];
   const sug = cat.key === 'passport' || d.type === 'passport' ? '6m' : d.type === 'bank' || d.type === 'warranty' || d.type === 'insurance' ? '1m' : '3m'; const sugN = (REMINDS.find((x) => x.k === sug) as any).n;
-  const rem = REMINDS.find((x) => x.k === d.remind);
+  const rem = REMINDS.find((x) => x.k === d.remind); const router = useRouter();
   const line = (k: string, v: string) => (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 13, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
       <Text style={{ color: dim, fontSize: 13 }}>{k}</Text><Text style={{ color: W, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' }} selectable>{v}</Text>
@@ -133,6 +136,15 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
             </View>
           ) : null}
           <CopyRow number={d.number} name={d.title} />
+          {cat.key === 'driving' || cat.key === 'insurance' ? (
+            <Pressable onPress={() => router.push('/vehicle')} accessibilityLabel="Open My Vehicle" style={({ pressed }) => ({ marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(125,240,198,.18)', borderWidth: 1, borderColor: 'rgba(125,240,198,.5)' }}><LineIcon name="car" c="#7df0c6" size={22} /></View>
+                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Open My Vehicle</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>Road tax, insurance and service dates of your vehicle</Text></View>
+                <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
+              </View>
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setRn(true); }} accessibilityLabel="How to renew" style={({ pressed }) => ({ marginTop: 16, transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' })}>
             <LinearGradient colors={['rgba(124,156,255,.4)', 'rgba(183,148,255,.3)', 'rgba(255,180,94,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}><LineIcon name="repeat" c="#fff" size={20} w={1.7} /></View>
@@ -162,11 +174,11 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
   );
 }
 
-type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; photo: string; photos: string[]; note: string; country: 'MY' | 'other'; ocr?: string };
+type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; lock?: boolean; photo: string; photos: string[]; note: string; country: 'MY' | 'other'; ocr?: string };
 const blank = (c: Cat): Form => ({ id: 0, cat: c.key, kind: c.kinds[0], fx: {}, type: c.legacy, title: '', number: '', expiry: ymd(new Date(Date.now() + 365 * 86400000)), noExp: c.exp.mode !== 'req', remind: c.remind as Remind, photo: '', photos: [], note: '', country: 'MY' });
 
 function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; cats: Cat[]; auto?: '' | 'scan' | 'upload'; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
-  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [view, setView] = useState(false); const [tried, setTried] = useState(false); const [pg, setPg] = useState(-1); const [pmsg, setPmsg] = useState('');
+  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [view, setView] = useState(false); const [tried, setTried] = useState(false); const [lkMsg, setLkMsg] = useState(''); const [pg, setPg] = useState(-1); const [pmsg, setPmsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const t = typeOf(f.type); const cat = findCat(cats, f.cat); const mode = cat.exp.mode;
   const fill = (base: Form, r: Read): Form => {
@@ -279,6 +291,12 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
             </View>
             {f.noExp ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>No reminder is needed when there is no date.</Text> : null}
             </>) : null}
+            <Lab t="LOCK THIS PAPER" />
+            <Pressable onPress={async () => { setLkMsg(''); if (f.lock) { set({ lock: false }); return; } const r = await allowLockingPaper(); if (r === 'ok') set({ lock: true }); else if (r === 'nolock') setLkMsg('Set a fingerprint, face or screen lock on your phone first, then try again.'); }} accessibilityLabel="Lock this paper" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Ask for my lock to open it</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2, lineHeight: 17 }}>Uses your phone's fingerprint, face or PIN. Its picture is also hidden in File Manager until you open it.</Text></View>
+              <Toggle on={!!f.lock} colors={['#7c9cff', '#b794ff']} />
+            </Pressable>
+            {lkMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{lkMsg}</Text> : null}
             </Sections>
             <Pressable onPress={save} style={{ marginTop: 26 }} accessibilityLabel="Save document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
             {onDelete ? <Pressable onPress={onDelete} style={{ marginTop: 12, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,107,129,.5)', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Delete document"><Text style={{ color: '#ff9aa9', fontSize: 14, fontWeight: '700' }}>Delete document</Text></Pressable> : null}
@@ -306,6 +324,13 @@ export default function Documents() {
   const docs = (st && st.docs) || [];
   const cats = allCats(cs);
   const lk = useDocLock(); const [lmsg, setLmsg] = useState('');
+  usePaperLock();
+  const router = useRouter();
+  const [drm0, setDrm] = useStored<DocRem>('ml_docrem', DOCREM_DEFAULT); const drm: DocRem = { ...DOCREM_DEFAULT, ...(drm0 || {}) };
+  const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
+  const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES); const [fset, setFset] = useStored<{ trash: number }>('ml_files_set', { trash: 30 });
+  const trashN = fset && [7, 14, 30].includes(fset.trash) ? fset.trash : 30; setTrashDays(trashN);
+  const [fjump, setFjump] = useState('');
   useEffect(() => { if (lk.loaded && lk.locked) askUnlock(); }, [lk.loaded, lk.locked]);
   const [tab, setTab] = useState(0); const [all, setAll] = useState(false); const [exp, setExp] = useState(false);
   const [catKey, setCatKey] = useState(''); const [back, setBack] = useState<'home' | 'all'>('home');
@@ -322,6 +347,7 @@ export default function Documents() {
   const homeKeys = (cs.home || HOME_DEFAULT).filter((k) => shown.some((c) => c.key === k)).slice(0, 3);
   const cat = catKey ? findCat(cats, catKey) : null;
   const catFor = (d: Doc) => findCat(cats, catKeyOf(d));
+  const openDet = async (id: number) => { const d = docs.find((x) => x.id === id); if (d && d.lock && !(await askPaper(d.id, 'Open ' + d.title))) return; setDet(id); };
   const openCat = (k: string, from: 'home' | 'all') => { setCatKey(k); setBack(from); setQ(''); };
   const goTab = (i: number) => { setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
   // Settings, Files and AI Studio go back to Home first. Only Home leaves to My Record.
@@ -332,20 +358,20 @@ export default function Documents() {
   const searching = !!q.trim() || filterOn(flt);
   const results = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return docs.filter((d) => passes(d, catKeyOf(d), flt) && (!n || (d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ') + ' ' + ((otx && otx[String(d.id)]) || '')).toLowerCase().includes(n))).sort(sorter(flt.sort));
+    return docs.filter((d) => passes(d, catKeyOf(d), flt) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ') + ' ' + ((otx && otx[String(d.id)]) || '')).toLowerCase().includes(n))).sort(sorter(flt.sort));
   }, [docs, q, flt, otx]);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return docs.filter((d) => catKeyOf(d) === catKey && (!n || (d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
+    return docs.filter((d) => catKeyOf(d) === catKey && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
   }, [docs, catKey, q]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
-  const openEdit = (d: Doc) => { const c = catFor(d); setAuto(''); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, photo: d.photo || '', photos: d.photos || [], note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
+  const openEdit = (d: Doc) => { const c = catFor(d); setAuto(''); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
   const save = () => {
     if (!f) return;
     const c = findCat(cats, f.cat);
     const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
     const noExp = c.exp.mode === 'none' || f.noExp; const old = f.id ? docs.find((d) => d.id === f.id) : undefined; const now = Date.now();
-    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
+    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
     if (f.ocr) setOtx({ ...(otx || {}), [String(doc.id)]: f.ocr });
@@ -393,7 +419,7 @@ export default function Documents() {
     const cc = n < 0 ? SOON.red : n <= 30 ? SOON.yel : SOON.blue; const c = catFor(d);
     const tx = n < 0 ? (n === -1 ? 'Expired 1 day ago' : 'Expired ' + -n + ' days ago') : n === 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : n + ' days left';
     return (
-      <Pressable key={d.id} onPress={() => setDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: k ? 10 : 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <Pressable key={d.id} onPress={() => openDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: k ? 10 : 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
         <View style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 12, borderRadius: 26, overflow: 'hidden', backgroundColor: 'rgba(28,38,92,.55)', borderWidth: 1, borderColor: n < 0 ? 'rgba(255,107,129,.55)' : cc + '55' }}>
           <LinearGradient colors={['rgba(255,255,255,.18)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           <LinearGradient colors={[cc + '3d', cc + '00']} start={{ x: 0, y: 0.5 }} end={{ x: 0.85, y: 0.5 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -500,7 +526,7 @@ export default function Documents() {
         {crumb(back === 'all' ? 'All categories' : 'Home', () => setCatKey(''))}
         <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
-        {list.length ? list.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => setDet(d.id)} />) : empty(!!q.trim(), cat.icon)}
+        {list.length ? list.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />) : empty(!!q.trim(), cat.icon)}
         <Pressable onPress={() => openNew(cat)} accessibilityLabel={'Add to ' + cat.name} style={{ marginTop: 16 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add to {cat.name}</Text></LinearGradient></Pressable>
         {isCustomKey(cat.key) ? <Pressable onPress={() => setCc('edit')} accessibilityLabel="Edit category" style={{ marginTop: 10, height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Edit category</Text></Pressable> : null}
       </FadeIn>
@@ -512,7 +538,7 @@ export default function Documents() {
       <FadeIn key="ai">
         <Intro plain title="AI Studio" text="Scan or upload a paper, check it, then save it" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
         <AiStudio cats={shown} onUse={(r) => { const c = findCat(cats, r.catKey); const dflt = ymd(new Date(Date.now() + 365 * 86400000)); setAuto(''); setF({ ...blank(c), title: r.title, number: r.number, expiry: r.expiry || dflt, noExp: c.exp.mode === 'none' ? true : c.exp.mode === 'req' ? false : !r.expiry, photo: r.photos[0] || '', photos: r.photos.slice(1), ocr: r.text }); }} />
-        <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => setDet(d.id)} />
+        <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => openDet(d.id)} />
       </FadeIn>
     ));
   }
@@ -521,7 +547,7 @@ export default function Documents() {
     return page('File Manager', (
       <FadeIn key="files">
         <Intro plain title="File Manager" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <View style={{ marginTop: 8 }}><DocFiles menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); setDet(id); }} /></View>
+        <View style={{ marginTop: 8 }}><DocFiles jump={fjump} onJumpDone={() => setFjump('')} menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); openDet(id); }} /></View>
       </FadeIn>
     ));
   }
@@ -533,6 +559,7 @@ export default function Documents() {
         <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>{s}</Text>{extra}
       </View>
     );
+    const sbox = { marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' } as const;
     return page('Settings', (
       <FadeIn key="set">
         <Intro plain title="Settings" text="Lock, scanning, reminders and storage" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
@@ -545,9 +572,52 @@ export default function Documents() {
           {lmsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{lmsg}</Text> : null}
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>This uses your phone's own lock and stays on this phone only. It does not change your account.</Text>
         </View>
-        {grp('Scan Preferences', 'How the camera scan looks and behaves.', true)}
-        {grp('Expiry Reminders', 'When you are reminded before a paper ends (90, 30, 14 and 7 days).', true)}
-        {<Pressable onPress={() => setTab(2)} accessibilityLabel="Open Storage Overview">{grp('Storage Management', docs.length + (docs.length === 1 ? ' document' : ' documents') + ' · ' + storage + ' of pictures on this phone. Tap to see all files, copies and Recently Deleted.', false)}</Pressable>}
+        <View style={sbox}>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Scan Preferences</Text>
+          <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>The quality every new scan starts with. You can still change it before you save a scan.</Text>
+          <View style={{ marginTop: 12 }}><EqPills tabs={SCAN_Q.map((x) => x.n)} index={Math.max(0, SCAN_Q.findIndex((x) => x.k === qk))} onChange={(i) => setQk(SCAN_Q[i].k)} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{SCAN_Q[Math.max(0, SCAN_Q.findIndex((x) => x.k === qk))].note + '. The long side of each page is ' + SCAN_Q[Math.max(0, SCAN_Q.findIndex((x) => x.k === qk))].px + ' pixels.'}</Text>
+        </View>
+
+        <View style={sbox}>
+          <Pressable onPress={() => setDrm({ ...drm, on: !drm.on })} accessibilityLabel="Expiry reminders" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Expiry Reminders</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Get a reminder before a paper with an expiry date ends.</Text></View>
+            <Toggle on={drm.on} colors={['#7c9cff', '#b794ff']} />
+          </Pressable>
+          {drm.on ? (
+            <View>
+              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 8 }}>REMIND ME</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {REM_DAYS.map((n) => { const on = drm.days.includes(n); return (
+                  <Pressable key={n} onPress={() => setDrm({ ...drm, days: on ? drm.days.filter((x) => x !== n) : [...drm.days, n].sort((a, b) => b - a) })} accessibilityLabel={n + ' days before'}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.25)', backgroundColor: on ? 'rgba(143,233,226,.25)' : 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{n + ' days before'}</Text></View></Pressable>
+                ); })}
+                <Pressable onPress={() => setDrm({ ...drm, day0: !drm.day0 })} accessibilityLabel="On the day"><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: drm.day0 ? '#8fe9e2' : 'rgba(255,255,255,.25)', backgroundColor: drm.day0 ? 'rgba(143,233,226,.25)' : 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>On the day</Text></View></Pressable>
+              </View>
+              {!drm.days.length && !drm.day0 ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>Not valid. Pick at least one day, or turn the reminders off.</Text> : null}
+              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 8 }}>REMINDER TIME</Text>
+              <TimeField required value={drm.time} onChange={(v: string) => setDrm({ ...drm, time: v || '09:00' })} />
+            </View>
+          ) : null}
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Reminders are made on this phone, and these choices stay on this phone only. A paper set to None in its own form gets no reminder, and a locked paper keeps its name out of the message.</Text>
+        </View>
+
+        <View style={sbox}>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Storage Management</Text>
+          <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>{liveFiles(fl && fl.files ? fl : EMPTY_FILES).length + ' files in File Manager · ' + bytesText(liveFiles(fl && fl.files ? fl : EMPTY_FILES).reduce((a, r) => a + r.size, 0)) + ' · ' + docs.length + (docs.length === 1 ? ' paper' : ' papers') + ' with ' + storage + ' of pictures.'}</Text>
+          <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 8 }}>EMPTY RECENTLY DELETED AFTER</Text>
+          <EqPills tabs={['7 days', '14 days', '30 days']} index={[7, 14, 30].indexOf(trashN)} onChange={(i) => setFset({ trash: [7, 14, 30][i] })} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Deleted files wait here first, so a wrong tap can be undone. After this many days they are removed from this phone for good.</Text>
+          {(() => { const big = liveFiles(fl && fl.files ? fl : EMPTY_FILES).slice().sort((a, b) => b.size - a.size).filter((r) => r.size > 0).slice(0, 5); return big.length ? (
+            <View>
+              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 4 }}>BIGGEST FILES</Text>
+              {big.map((r) => <Pressable key={r.id} onPress={() => { setFjump('big'); setTab(2); }} accessibilityLabel={'Open ' + r.name}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: kindMeta(r.kind).c }} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 12.5 }}>{bytesText(r.size)}</Text></View></Pressable>)}
+            </View>
+          ) : null; })()}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+            <Pressable onPress={() => setTab(2)} accessibilityLabel="Open File Manager" style={{ flex: 1 }}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Open File Manager</Text></View></Pressable>
+            <Pressable onPress={() => { setFjump('dups'); setTab(2); }} accessibilityLabel="Find copies of the same file" style={{ flex: 1 }}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Find copies</Text></View></Pressable>
+          </View>
+        </View>
       </FadeIn>
     ));
   }
@@ -586,7 +656,7 @@ export default function Documents() {
       {searching ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}><Text style={{ flex: 1, color: dim, fontSize: 12.5 }}>{results.length} {results.length === 1 ? 'result' : 'results'}</Text>{filterOn(flt) ? <Pressable onPress={() => setFlt(NO_FILTER)} accessibilityLabel="Clear filters"><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '700' }}>Clear filters</Text></Pressable> : null}</View>
-          {results.length ? results.map((d) => <Row key={d.id} d={d} cat={catFor(d)} onPress={() => setDet(d.id)} />) : empty(true)}
+          {results.length ? results.map((d) => <Row key={d.id} d={d} cat={catFor(d)} onPress={() => openDet(d.id)} />) : empty(true)}
         </>
       ) : (
         <>

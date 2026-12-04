@@ -1,7 +1,7 @@
 // My Record > Documents: the kinds of paper, how much time is left, and reading a photo of a passport, MyKad, card or letter.
 export type DocTab = 'identity' | 'cards' | 'warranty' | 'other';
 export type Remind = 'off' | '1w' | '1m' | '3m' | '6m';
-export type Doc = { id: number; type: string; title: string; number?: string; expiry?: string; remind: Remind; photo?: string; photos?: string[]; note?: string; country?: 'MY' | 'other'; cat?: string; kind?: string; fx?: Record<string, string>; at?: number; up?: number };
+export type Doc = { id: number; type: string; title: string; number?: string; expiry?: string; remind: Remind; photo?: string; photos?: string[]; note?: string; country?: 'MY' | 'other'; cat?: string; kind?: string; fx?: Record<string, string>; at?: number; up?: number; lock?: boolean };
 export type DocStore = { docs: Doc[]; next: number };
 export const EMPTY_DOCS: DocStore = { docs: [], next: 1 };
 
@@ -28,6 +28,10 @@ export const TABS: { k: DocTab; n: string; title: string; text: string }[] = [
   { k: 'warranty', n: 'Warranty', title: 'Warranty', text: 'Know how long things last' },
   { k: 'other', n: 'Other', title: 'Other papers', text: 'Certificates, insurance and agreements' },
 ];
+/** Settings > Expiry Reminders: which days before a paper ends you are reminded, and at what time. Kept on this phone. */
+export type DocRem = { on: boolean; days: number[]; day0: boolean; time: string };
+export const DOCREM_DEFAULT: DocRem = { on: true, days: [90, 30, 14, 7], day0: true, time: '09:00' };
+export const REM_DAYS = [90, 30, 14, 7];
 export const REMINDS: { k: Remind; n: string; days: number }[] = [
   { k: 'off', n: 'None', days: 0 }, { k: '1w', n: '1 week', days: 7 }, { k: '1m', n: '1 month', days: 30 }, { k: '3m', n: '3 months', days: 90 }, { k: '6m', n: '6 months', days: 180 },
 ];

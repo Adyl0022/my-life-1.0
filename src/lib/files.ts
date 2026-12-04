@@ -14,7 +14,10 @@ export const EMPTY_FILES: FileStore = { files: [], folders: [], next: 1, nextF: 
 export type ScanLike = { id: number; title: string; pages: string[]; at: number; q?: string };
 
 export const MAX_FILE_MB = 50;
-export const TRASH_DAYS = 30;
+let trashDays = 30;
+/** How many days a deleted file waits in Recently Deleted (7, 14 or 30), chosen in Documents > Settings. */
+export const setTrashDays = (n: number) => { trashDays = [7, 14, 30].includes(n) ? n : 30; };
+export const getTrashDays = () => trashDays;
 export const DAY = 86400000;
 
 export const KINDS: { k: FKind; n: string; plural: string; c: string }[] = [
@@ -72,7 +75,7 @@ export const bytesText = (b: number) => (b < 1024 ? b + ' B' : b < 1048576 ? Mat
 
 export const live = (s: FileStore) => s.files.filter((f) => !f.del);
 export const trashed = (s: FileStore) => s.files.filter((f) => !!f.del).sort((a, b) => (b.del || 0) - (a.del || 0));
-export const daysLeftIn = (f: FileRec, now = Date.now()) => Math.max(0, Math.ceil((((f.del || now) + TRASH_DAYS * DAY) - now) / DAY));
+export const daysLeftIn = (f: FileRec, now = Date.now()) => Math.max(0, Math.ceil((((f.del || now) + getTrashDays() * DAY) - now) / DAY));
 
 // ---- Which papers use a file ----
 const uriList = (d: Doc): string[] => [d.photo, ...(d.photos || [])].filter((x): x is string => !!x && x.indexOf('data:') !== 0);
@@ -117,7 +120,7 @@ export async function syncLibrary(s: FileStore, docs: Doc[], scans: ScanLike[]):
 
 /** Files that stayed in Recently Deleted for more than 30 days are gone for good. Returns the ones to remove from the phone. */
 export function expired(s: FileStore, docs: Doc[], now = Date.now()): FileRec[] {
-  return s.files.filter((f) => f.del && now - f.del > TRASH_DAYS * DAY && usedBy(f, docs).length === 0);
+  return s.files.filter((f) => f.del && now - f.del > getTrashDays() * DAY && usedBy(f, docs).length === 0);
 }
 
 // ---- Looking at the list ----

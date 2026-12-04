@@ -10,6 +10,7 @@ import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { Inp, DateField, Sheet, SBtn, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
+import { EMPTY_DOCS, statusOf, type DocStore } from '../lib/documents';
 import { MaintCard } from '../components/MaintCard';
 import { Ext, ProfileCard, FuelCard, DocsCard, ExportCard, renewStatus } from '../components/RecordExtras';
 import { TOP } from '../lib/layout';
@@ -115,6 +116,7 @@ export default function Record() {
   useRegion();
   const router = useRouter();
   const [st, setSt] = useStored<Data>('ml_record', EMPTY);
+  const [dst] = useStored<DocStore>('ml_documents', EMPTY_DOCS); const vpapers = ((dst && dst.docs) || []).filter((d) => d.cat === 'driving' || d.cat === 'insurance').slice(0, 4);
   const [mPage, setMPage] = useState<number | null>(null); const [sPage, setSPage] = useState<number | null>(null); const [selYear, setSelYear] = useState<string | null>(null); const [allExp, setAllExp] = useState(false); const [yPage, setYPage] = useState<number | null>(null);
   const [addingCat, setAddingCat] = useState(false); const [catIn, setCatIn] = useState(''); const [delAsk, setDelAsk] = useState(false); const [renaming, setRenaming] = useState(false); const [renIn, setRenIn] = useState('');
   const t0 = todayStr();
@@ -236,6 +238,15 @@ export default function Record() {
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: "800", letterSpacing: -0.3 }}>My Vehicle</Text>
           </View>
+          {vpapers.length ? (
+            <Pressable onPress={() => router.push('/documents')} accessibilityLabel="Open Documents" style={{ marginTop: 14 }}>
+              <Glass radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
+                <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>LICENCE AND INSURANCE PAPERS</Text>
+                {vpapers.map((d) => { const so = statusOf(d); return <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{d.lock ? 'Locked paper' : d.title}</Text><Text style={{ color: so.col, fontSize: 12.5, fontWeight: '700' }}>{so.txt}</Text></View>; })}
+                <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 8 }}>Kept in Documents. Tap to open.</Text>
+              </Glass>
+            </Pressable>
+          ) : null}
           <Glass radius={24} style={{ marginTop: 14, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <LinearGradient colors={['rgba(255,143,171,.4)', 'rgba(183,148,255,.24)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
             <Logo />
