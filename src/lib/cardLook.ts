@@ -1,4 +1,5 @@
 import type { Doc } from './documents';
+import { DECKS, deckOf } from './cardDesigns';
 
 // How cards look in the Documents wallet. These are plain designs made for My Life 1.0: colours, a chip, a name and a number.
 // What real cards have in common is followed (credit card size 85.6 x 54 mm, chip on the left, number in groups, name and "valid thru" at the bottom),
@@ -34,7 +35,6 @@ export const THEMES: Theme[] = [
   light('gold', 'Gold', ['#b98a2e', '#e3bf6c', '#f8e8b4'], 'lattice'),
   light('platinum', 'Platinum', ['#8a919d', '#c7ccd4', '#f2f4f7'], 'brushed'),
 ];
-export const themeById = (k?: string): Theme | undefined => THEMES.find((t) => t.k === k);
 
 /** Card networks you can pick. Number length and the way the number is grouped follow each network. */
 export const NETWORKS = ['Visa', 'Mastercard', 'Amex', 'Discover', 'UnionPay', 'JCB', 'Diners Club', 'RuPay', 'Mir', 'Troy', 'Maestro', 'MyDebit'];
@@ -55,12 +55,27 @@ const NET: Record<string, Net> = {
 };
 export const netOf = (d: Doc): Net => NET[(d.fx && d.fx.ctype) || ''] || { theme: 'violet', mark: '', groups: [4, 4, 4, 4] };
 
+/** Which set of designs a card uses: bank cards, member cards, or the category it was saved in. */
+export const deckKey = (wk: WalletKind, cat?: string): string => (wk === 'bank' ? 'financial' : wk === 'member' ? 'members' : cat && DECKS[cat] ? cat : 'idcard');
+export const designsFor = (wk: WalletKind, cat?: string): Theme[] => deckOf(deckKey(wk, cat)) as Theme[];
+/** Any design by id: the new per category designs first, the first 11 looks after. */
+export const themeById = (k?: string): Theme | undefined => {
+  if (!k) return undefined;
+  const dot = k.indexOf('.'); if (dot > 0) return (DECKS[k.slice(0, dot)] || []).find((t) => t.k === k) as Theme | undefined;
+  return THEMES.find((t) => t.k === k);
+};
+
+const NET_LOOK: Record<string, string> = { Visa: 'Classic Blue', Mastercard: 'Sunset Cashback', Amex: 'Signature Green', Discover: 'Gold', UnionPay: 'Crimson', JCB: 'Ocean Travel', 'Diners Club': 'Platinum', RuPay: 'Infinite Violet', Mir: 'Teal Everyday', Troy: 'Graphite', Maestro: 'Midnight Glass', MyDebit: 'Mint Digital' };
+const KIND_LOOK: Record<string, string> = { 'CIDB Green Card': 'Green Card', 'Student card': 'Campus Blue', 'Competency card': 'Builder Orange', 'Insurance card': 'Shield Blue', 'Health card': 'Clinic Teal', 'Employee ID card': 'Corporate Blue' };
+const slug = (cat: string, n: string) => cat + '.' + n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
 /** What a card looks like when nothing was picked. */
-export function defaultTheme(wk: WalletKind, d: Pick<Doc, 'fx' | 'kind'>): string {
-  const fx = d.fx || {};
-  if (wk === 'bank') return (NET[fx.ctype || ''] || { theme: 'violet' }).theme;
-  if (wk === 'id') return d.kind === 'CIDB Green Card' ? 'forest' : d.kind === 'Student card' ? 'ocean' : d.kind === 'Insurance card' ? 'aurora' : d.kind === 'Health card' ? 'rose' : d.kind === 'Employee ID card' ? 'graphite' : 'midnight';
-  return 'violet';
+export function defaultTheme(wk: WalletKind, d: Pick<Doc, 'fx' | 'kind' | 'cat'>): string {
+  const fx = d.fx || {}; const deck = deckKey(wk, d.cat);
+  if (wk === 'bank') return slug(deck, NET_LOOK[fx.ctype || ''] || 'Classic Blue');
+  if (wk === 'member') return slug(deck, 'Fresh Mart');
+  const n = KIND_LOOK[d.kind || ''];
+  return n && DECKS[deck].some((t) => t.n === n) ? slug(deck, n) : DECKS[deck][0].k;
 }
 export const lookOf = (wk: WalletKind, d: Doc): Theme => themeById(d.fx && d.fx.theme) || themeById(defaultTheme(wk, d)) || THEMES[0];
 

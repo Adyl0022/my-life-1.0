@@ -62,7 +62,7 @@ export function CatFields({ cat, kind, fx, setFx, tried }: { cat: Cat; kind: str
   };
   return (
     <>
-      {walletKind(cat.key, kind) ? (<><Lab t="CARD LOOK" />{lab('Pick how this card looks in your wallet')}<LookPicker wk={walletKind(cat.key, kind) as any} fx={fx} kind={kind} setFx={setFx} /></>) : null}
+      {walletKind(cat.key, kind) ? (<><Lab t="CARD LOOK" />{lab('Pick how this card looks in your wallet')}<LookPicker wk={walletKind(cat.key, kind) as any} cat={cat.key} fx={fx} kind={kind} setFx={setFx} /></>) : null}
       {fieldsFor(cat, kind).map((s) => (<React.Fragment key={s.h}><Lab t={s.h} />{s.fs.map(one)}</React.Fragment>))}
       <Lab t="BELONGS TO AND TAGS" />
       {lab('Belongs to (name)')}

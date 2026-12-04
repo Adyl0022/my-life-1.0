@@ -7,7 +7,7 @@ import { Text } from './Txt';
 import { statusOf, type Doc } from '../lib/documents';
 import { code128 } from '../lib/code128';
 import { CardPattern } from './CardPattern';
-import { THEMES, walletKind, lookOf, netOf, lastFour, mmyy, holderOf, initials, groupedNumber, defaultTheme, type Theme, type WalletKind } from '../lib/cardLook';
+import { designsFor, walletKind, lookOf, netOf, lastFour, mmyy, holderOf, initials, groupedNumber, defaultTheme, type Theme, type WalletKind } from '../lib/cardLook';
 
 // The Documents wallet: cards you swipe through and tap to turn over. Cards are drawn on the phone from what you typed.
 // The number stays hidden until you tap Show, and no security code (CVV) is ever kept.
@@ -276,11 +276,11 @@ export function CardHero({ d, wk }: { d: Doc; wk: WalletKind }) {
 }
 
 /** In the add or edit form: pick how this card looks in the wallet. */
-export function LookPicker({ wk, fx, kind, setFx }: { wk: WalletKind; fx: Record<string, string>; kind: string; setFx: (x: Record<string, string>) => void }) {
-  const cur = fx.theme || defaultTheme(wk, { fx, kind });
+export function LookPicker({ wk, cat, fx, kind, setFx }: { wk: WalletKind; cat: string; fx: Record<string, string>; kind: string; setFx: (x: Record<string, string>) => void }) {
+  const list = designsFor(wk, cat); const cur0 = fx.theme || defaultTheme(wk, { fx, kind, cat }); const cur = list.some((t) => t.k === cur0) ? cur0 : defaultTheme(wk, { fx, kind, cat });
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 }}>
-      {THEMES.map((t) => {
+      {list.map((t) => {
         const on = cur === t.k;
         return (
           <Pressable key={t.k} onPress={() => setFx({ ...fx, theme: t.k })} accessibilityLabel={'Card look ' + t.n} style={{ width: '31%' }}>
@@ -296,7 +296,7 @@ export function LookPicker({ wk, fx, kind, setFx }: { wk: WalletKind; fx: Record
           </Pressable>
         );
       })}
-      {Array.from({ length: (3 - (THEMES.length % 3)) % 3 }).map((_, i) => <View key={'f' + i} style={{ width: '31%' }} />)}
+      {Array.from({ length: (3 - (list.length % 3)) % 3 }).map((_, i) => <View key={'f' + i} style={{ width: '31%' }} />)}
     </View>
   );
 }

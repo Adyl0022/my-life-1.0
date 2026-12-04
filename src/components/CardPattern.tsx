@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Path, Polyline, Rect, G, Ellipse } from 'react-nativ
 // Fine patterns for the cards in the wallet, like the printed patterns on real cards. Every look has its own one.
 // They are drawn in a 340 x 214 box and scale to any card size. Lines only, so the text on the card stays easy to read.
 const W = 340, H = 214;
-export const PATTERNS = ['guilloche', 'waves', 'lines', 'rings', 'rays', 'dots', 'mesh', 'arcs', 'weave', 'lattice', 'brushed'] as const;
+export const PATTERNS = ['guilloche', 'waves', 'lines', 'rings', 'rays', 'dots', 'mesh', 'arcs', 'weave', 'lattice', 'brushed', 'chevron', 'hex', 'stripes', 'topo', 'grid', 'sunburst', 'scales', 'circuit', 'cross', 'bubbles'] as const;
 export type PatternId = (typeof PATTERNS)[number];
 
 function build(id: string, c: string): React.ReactNode[] {
@@ -58,6 +58,48 @@ function build(id: string, c: string): React.ReactNode[] {
     }
     case 'brushed': {
       for (let y = 2; y < H; y += 3) o.push(<Line key={key()} x1={0} y1={y} x2={W} y2={y} stroke={c} strokeOpacity={0.05 + ((y * 7) % 11) / 110} strokeWidth={0.7} />);
+      break;
+    }
+    case 'chevron': {
+      for (let y = -10; y < H + 20; y += 14) { const pts: string[] = []; for (let x = -10; x <= 350; x += 20) pts.push(x + ',' + (y + ((x / 20) % 2 ? 9 : 0))); o.push(<Polyline key={key()} points={pts.join(' ')} fill="none" stroke={c} strokeOpacity={0.13} strokeWidth={0.9} />); }
+      break;
+    }
+    case 'hex': {
+      for (let r = 0; r < 9; r++) for (let q = 0; q < 13; q++) { const cx = q * 30 + (r % 2 ? 15 : 0) - 5, cy = r * 26 - 4; const pts: string[] = []; for (let i = 0; i < 6; i++) { const a = (Math.PI / 3) * i + Math.PI / 6; pts.push((cx + 16 * Math.cos(a)).toFixed(1) + ',' + (cy + 16 * Math.sin(a)).toFixed(1)); } o.push(<Polyline key={key()} points={pts.join(' ') + ' ' + pts[0]} fill="none" stroke={c} strokeOpacity={0.12} strokeWidth={0.8} />); }
+      break;
+    }
+    case 'stripes': {
+      for (let x = 0; x < W; x += 9) o.push(<Rect key={key()} x={x} y={0} width={3.5} height={H} fill={c} fillOpacity={0.07 + ((x / 9) % 4) * 0.015} />);
+      break;
+    }
+    case 'topo': {
+      for (let i = 0; i < 14; i++) o.push(<Ellipse key={key()} cx={230 + (i % 3) * 4} cy={120 - (i % 2) * 5} rx={20 + i * 14} ry={12 + i * 8} rotation={-14} origin="230,120" fill="none" stroke={c} strokeOpacity={0.1 + (i % 3) * 0.04} strokeWidth={0.8} />);
+      break;
+    }
+    case 'grid': {
+      for (let x = 0; x <= W; x += 17) o.push(<Line key={key()} x1={x} y1={0} x2={x} y2={H} stroke={c} strokeOpacity={0.09} strokeWidth={0.7} />);
+      for (let y = 0; y <= H; y += 17) o.push(<Line key={key()} x1={0} y1={y} x2={W} y2={y} stroke={c} strokeOpacity={0.09} strokeWidth={0.7} />);
+      break;
+    }
+    case 'sunburst': {
+      for (let a = 0; a < 360; a += 6) { const r = (a * Math.PI) / 180; o.push(<Line key={key()} x1={70} y1={60} x2={70 + 420 * Math.cos(r)} y2={60 + 420 * Math.sin(r)} stroke={c} strokeOpacity={0.1} strokeWidth={0.8} />); }
+      break;
+    }
+    case 'scales': {
+      for (let r = 0; r < 12; r++) for (let q = 0; q < 14; q++) o.push(<Path key={key()} d={`M${q * 26 + (r % 2 ? 13 : 0) - 13} ${r * 12}a13 13 0 0 0 26 0`} fill="none" stroke={c} strokeOpacity={0.13} strokeWidth={0.8} />);
+      break;
+    }
+    case 'circuit': {
+      let s = 11; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+      for (let i = 0; i < 26; i++) { const x = Math.floor(rnd() * 20) * 17, y = Math.floor(rnd() * 12) * 17, l = (1 + Math.floor(rnd() * 3)) * 17; o.push(<Polyline key={key()} points={`${x},${y} ${x + l},${y} ${x + l},${y + 17}`} fill="none" stroke={c} strokeOpacity={0.16} strokeWidth={0.9} />); o.push(<Circle key={key()} cx={x + l} cy={y + 17} r={2} fill="none" stroke={c} strokeOpacity={0.22} strokeWidth={0.8} />); }
+      break;
+    }
+    case 'cross': {
+      for (let y = 10; y < H; y += 24) for (let x = 10; x < W; x += 24) { o.push(<Line key={key()} x1={x - 3} y1={y} x2={x + 3} y2={y} stroke={c} strokeOpacity={0.2} strokeWidth={0.9} />); o.push(<Line key={key()} x1={x} y1={y - 3} x2={x} y2={y + 3} stroke={c} strokeOpacity={0.2} strokeWidth={0.9} />); }
+      break;
+    }
+    case 'bubbles': {
+      for (let i = 0; i < 22; i++) o.push(<Circle key={key()} cx={(i * 97) % 340} cy={(i * 53) % 214} r={6 + ((i * 13) % 26)} fill="none" stroke={c} strokeOpacity={0.12} strokeWidth={0.8} />);
       break;
     }
   }
