@@ -26,7 +26,6 @@ import { EqPills } from '../components/TabSlide';
 import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
 import { RenewGuideSheet } from '../components/RenewGuideSheet';
 import { DocFiles } from '../components/DocFiles';
-import { AiStudio } from '../components/AiStudio';
 import { DocTools } from '../components/DocTools';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
@@ -541,8 +540,19 @@ export default function Documents() {
   if (tab === 1) {
     return page('AI Studio', (
       <FadeIn key="ai">
-        <Intro plain title="AI Studio" text="Scan or upload a paper, check it, then save it" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <AiStudio cats={shown} onUse={(r) => { const c = findCat(cats, r.catKey); const dflt = ymd(new Date(Date.now() + 365 * 86400000)); setAuto(''); setF({ ...blank(c), title: r.title, number: r.number, expiry: r.expiry || dflt, noExp: c.exp.mode === 'none' ? true : c.exp.mode === 'req' ? false : !r.expiry, photo: r.photos[0] || '', photos: r.photos.slice(1), ocr: r.text }); }} />
+        <Intro plain title="AI Studio" text="Pick a tool, then scan or upload" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+        <View style={{ marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+          <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>
+            {['Pick a tool', 'Scan or upload inside it', 'Read on this phone', 'See the result'].map((t, k) => (
+              <View key={t} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 2 }}>
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
+                <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700', marginTop: 6, textAlign: 'center' }}>{t}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing.</Text>
+        </View>
         <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => openDet(d.id)} />
       </FadeIn>
     ));
