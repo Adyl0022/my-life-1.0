@@ -111,7 +111,7 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
 const sheet = (onClose: () => void, title: React.ReactNode, children: React.ReactNode, foot?: React.ReactNode) => (
   <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
     <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
-      <Pressable onPress={() => {}} style={{ maxHeight: '80%', backgroundColor: '#1c2458', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 18, paddingBottom: 28, overflow: 'hidden' }}>
+      <Pressable fx={false} onPress={() => {}} style={{ maxHeight: '80%', backgroundColor: '#1c2458', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 18, paddingBottom: 28, overflow: 'hidden' }}>
         <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         {typeof title === 'string' ? <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 8 }}>{title}</Text> : <View style={{ marginBottom: 8 }}>{title}</View>}
         <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
