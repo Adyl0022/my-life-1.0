@@ -5,6 +5,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
 import { Tile } from './ColUi';
+import { MoveBtn } from './MoveBtn';
 import { ToolAbout, PDF_ABOUT } from './ToolAbout';
 import { copyText } from './DocShare';
 import { LineIcon } from './LineIcon';
@@ -184,8 +185,8 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           {files.map((f, i) => (
             <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{i + 1}. {f.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(f.size)}</Text></View>
-              <Pressable onPress={() => { light(); move(i, -1); }} accessibilityLabel="Move up"><Text style={{ color: i ? W : dim, fontSize: 20, paddingHorizontal: 6 }}>↑</Text></Pressable>
-              <Pressable onPress={() => { light(); move(i, 1); }} accessibilityLabel="Move down"><Text style={{ color: i < files.length - 1 ? W : dim, fontSize: 20, paddingHorizontal: 6 }}>↓</Text></Pressable>
+              <MoveBtn dir="up" on={i > 0} onPress={() => { light(); move(i, -1); }} label="Move up" />
+              <MoveBtn dir="down" on={i < files.length - 1} onPress={() => { light(); move(i, 1); }} label="Move down" />
               <Pressable onPress={() => confirmDelete('this file', () => { setFiles(files.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
             </View>
           ))}

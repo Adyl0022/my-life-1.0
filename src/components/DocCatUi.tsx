@@ -1,3 +1,4 @@
+import { MoveBtn } from './MoveBtn';
 import { LookPicker, CardPreview } from './CardWallet';
 import { walletKind } from '../lib/cardLook';
 import React, { useState } from 'react';
@@ -176,8 +177,8 @@ export function ManageSheet({ rows, st, setSt, onClose }: { rows: Cat[]; st: Cat
           <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
             <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={20} /></View>
             <Text numberOfLines={1} style={{ flex: 1, color: hidden.includes(c.key) ? dim : W, fontSize: 14, fontWeight: '700' }}>{c.name}</Text>
-            <Pressable onPress={() => move(i, -1)} accessibilityLabel={'Move ' + c.name + ' up'} hitSlop={6}><Text style={{ color: i ? W : 'rgba(255,255,255,.25)', fontSize: 20, paddingHorizontal: 4 }}>↑</Text></Pressable>
-            <Pressable onPress={() => move(i, 1)} accessibilityLabel={'Move ' + c.name + ' down'} hitSlop={6}><Text style={{ color: i < keys.length - 1 ? W : 'rgba(255,255,255,.25)', fontSize: 20, paddingHorizontal: 4 }}>↓</Text></Pressable>
+            <MoveBtn dir="up" on={i > 0} onPress={() => move(i, -1)} label={'Move ' + c.name + ' up'} />
+            <MoveBtn dir="down" on={i < keys.length - 1} onPress={() => move(i, 1)} label={'Move ' + c.name + ' down'} />
             <Pressable onPress={() => toggle(c.key)} accessibilityLabel={'Show ' + c.name}><Toggle on={!hidden.includes(c.key)} colors={['#7c9cff', '#b794ff']} /></Pressable>
           </View>
         ))}
