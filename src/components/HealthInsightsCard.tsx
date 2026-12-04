@@ -5,6 +5,8 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Glass } from './Glass';
 import { Toggle } from './Toggle';
+import { Chevron } from './Chevron';
+import { LineIcon } from './LineIcon';
 import type { Watch, Sev, Calc } from '../lib/healthWatch';
 
 const T = '#5ee7df'; const W = '#fff'; const DIM = 'rgba(255,255,255,.7)';
@@ -182,7 +184,13 @@ export function HealthInsightsCard({ hw, remOn, onRem, onToday, onPlanner }: { h
         {hw.enough && hw.modes ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 }}>
           {hw.modes.split(' · ').map((m) => <View key={m} style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: DIM, fontSize: 11, fontWeight: '700' }}>{m}</Text></View>)}
         </View> : null}
-        {hw.calc.score ? <Pressable onPress={() => pick('score')} accessibilityLabel={'How is ' + hw.score + ' worked out'} style={{ marginTop: 14 }}><Text style={{ color: T, fontSize: 12.5, fontWeight: '800' }}>{ex === 'score' ? 'Hide how ' + hw.score + ' is worked out  ▲' : 'How is ' + hw.score + ' worked out?  ▼'}</Text></Pressable> : null}
+        {hw.calc.score ? <Pressable onPress={() => pick('score')} accessibilityLabel={'How is ' + hw.score + ' worked out'} style={({ pressed }) => ({ marginTop: 16, alignSelf: 'stretch', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingLeft: 14, paddingRight: 8, borderRadius: 999, borderWidth: 1, borderColor: ex === 'score' ? LC + 'aa' : 'rgba(255,255,255,.26)', backgroundColor: ex === 'score' ? LC + '22' : 'rgba(255,255,255,.1)' }}>
+            <LineIcon name="chart" c={ex === 'score' ? LC : T} size={20} />
+            <Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{ex === 'score' ? 'Hide the working' : 'See how ' + hw.score + ' is worked out'}</Text>
+            <Chevron open={ex === 'score'} size={28} />
+          </View>
+        </Pressable> : null}
       </View>
       {ex === 'score' && hw.calc.score ? <CalcView c={hw.calc.score} color={LC} /> : null}
       {hw.enough ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
