@@ -64,9 +64,15 @@ function Frame({ t, w, h, dead, active, children }: { t: Theme; w: number; h: nu
 }
 /** The little label on a card. Yellow when the card ends within 30 days, red within 7 days or when it has ended, like the tasks. */
 const toneOf = (d: Doc): 'amber' | 'red' | undefined => { if (isDead(d)) return 'red'; const n = statusOf(d).n; return n != null && n >= 0 && n <= 7 ? 'red' : n != null && n >= 0 && n <= 30 ? 'amber' : undefined; };
-const Pill = ({ t, label, sc, tone }: { t: Theme; label: string; sc: number; tone?: 'amber' | 'red' }) => (
-  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: tone === 'red' ? 'rgba(255,122,138,.97)' : tone === 'amber' ? 'rgba(255,213,147,.97)' : t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: tone === 'red' ? '#3a0612' : tone === 'amber' ? '#4a2f00' : t.ink, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
-);
+const Pill = ({ t, label, sc, tone }: { t: Theme; label: string; sc: number; tone?: 'amber' | 'red' }) => {
+  // Like the priority tags on tasks: a clear tinted background, a thin border and coloured words.
+  const on = t.ink === '#ffffff'; const c = tone === 'red' ? (on ? '#ffb3bc' : '#b3162a') : tone === 'amber' ? (on ? '#ffe0a8' : '#8a5a00') : t.ink;
+  const bg = tone === 'red' ? 'rgba(255,107,125,.36)' : tone === 'amber' ? 'rgba(255,196,107,.34)' : on ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)';
+  const bd = tone === 'red' ? 'rgba(255,140,155,.75)' : tone === 'amber' ? 'rgba(255,205,130,.75)' : 'transparent';
+  return (
+    <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: bg, borderWidth: tone ? 1 : 0, borderColor: bd }}><Text style={{ color: c, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
+  );
+};
 const Eye = ({ t, on, set, sc, what }: { t: Theme; on: boolean; set: (v: boolean) => void; sc: number; what: string }) => (
   <Pressable onPress={() => set(!on)} hitSlop={10} accessibilityLabel={(on ? 'Hide ' : 'Show ') + what}>
     <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: t.ink, fontSize: 11 * sc, fontWeight: '800' }}>{on ? 'Hide' : 'Show'}</Text></View>
