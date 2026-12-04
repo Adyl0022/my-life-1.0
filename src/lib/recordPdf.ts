@@ -76,6 +76,21 @@ export function buildRecordHtml(vehicle: string, d: any, latest: number, owner =
     return '<div style="background:' + bg + ';color:' + fg + '"><b>' + label + '</b><span>Expires ' + fd(s) + '</span><i>' + tx + '</i></div>';
   }).join('');
 
+
+  // Vehicle score, worked out the same way as the card in the app: every job and every renewal date that is set counts, green 1, yellow half, red 0.
+  const sc: { n: string; lv: number; tx: string }[] = [];
+  (d.tasks || []).forEach((t: any) => { const st = taskState(t, latest); sc.push({ n: t.name || '-', lv: st.level, tx: String(st.text || '').split(' · ')[0] }); });
+  RK.forEach(([key, label]) => { const v = ren[key]; if (!v) return; const n = daysTo(v); sc.push({ n: label, lv: n < 0 ? 2 : n <= 30 ? 1 : 0, tx: n < 0 ? 'Expired ' + (-n) + ' days ago' : n <= 30 ? 'Due in ' + n + ' days' : n + ' days left' }); });
+  const pts = (lv: number) => (lv === 0 ? 1 : lv === 1 ? 0.5 : 0);
+  const score = sc.length ? Math.round((sc.reduce((a, x) => a + pts(x.lv), 0) / sc.length) * 100) : 0;
+  const sWord = !sc.length ? '' : score >= 80 ? 'In great shape' : score >= 50 ? 'Needs a little care' : 'Needs attention';
+  const sCol = score >= 80 ? '#146c4a' : score >= 50 ? '#9a5b00' : '#b3243f';
+  const scoreHtml = sc.length ? '<div class="sec">' + esc(vehicle) + ' score</div>'
+    + '<div class="blk tbl"><h2>How ' + score + ' is worked out</h2><table><tr><th>Step 1 · Jobs and renewals</th><th>Status</th><th>Points</th></tr>'
+    + sc.map((x) => '<tr><td>' + esc(x.n) + '</td><td>' + esc(x.tx) + ' · ' + (x.lv === 0 ? 'Green' : x.lv === 1 ? 'Yellow' : 'Red') + '</td><td>' + pts(x.lv) + '</td></tr>').join('')
+    + '</table><p class="m">Step 2 · Add the points: ' + sc.reduce((a, x) => a + pts(x.lv), 0) + ' out of ' + sc.length + ' (green 1, yellow half, red 0).</p>'
+    + '<p class="m">Step 3 · Divide and multiply by 100.</p>'
+    + '<div class="hl" style="color:' + sCol + '"><b>Result: ' + score + ' · ' + sWord + '.</b></div></div>' : '';
   const pb = parts.map((p: any) => {
     const used = Math.max(0, latest - n0(p.odo)); const life = n0(p.life) || 1; const pc = Math.min(100, Math.round((used / life) * 100));
     const col = pc >= 100 ? '#e5484d' : pc >= 80 ? '#f5a524' : '#34d399';
@@ -91,6 +106,7 @@ export function buildRecordHtml(vehicle: string, d: any, latest: number, owner =
     + '<div class="ban rec"><h1>My Record · ' + esc(vehicle) + '</h1>' + (sub ? '<div class="big">' + esc(sub) + '</div>' : '') + '<span class="pill">Created: ' + esc(stamp()) + '</span>' + (owner ? '<span class="pill">For: ' + esc(owner) + '</span>' : '') + (latest > 0 ? '<span class="pill">Odometer: ' + k(latest) + ' km</span>' : '') + '</div>'
     + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + hl
     + '<div class="sec">Renewals</div><div class="rn">' + rn + '</div>'
+    + scoreHtml
     + (cards ? '<div class="sec">Charts</div><div class="cs">' + cards + '</div>' : '')
     + (pb ? '<div class="sec">Parts life</div>' + pb : '')
     + '<div class="sec">Details</div>'

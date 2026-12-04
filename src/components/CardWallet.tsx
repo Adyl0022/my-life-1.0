@@ -235,13 +235,15 @@ function useTilt(on: boolean) {
   const go = on && pref.on && !calm;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
-    let sub: any; let sx = 0, sy = 0;
+    let sub: any; let sx = 0, sy = 0; let bx = 0, by = 0, first = true;
     try {
       const { DeviceMotion } = require('expo-sensors');
       DeviceMotion.setUpdateInterval(50);
       sub = DeviceMotion.addListener((m: any) => {
         const r = m && m.rotation; if (!r) return;
-        const gx = Math.max(-1, Math.min(1, (r.gamma || 0) / 0.5)), gy = Math.max(-1, Math.min(1, ((r.beta || 0) - 0.9) / 0.5));
+        // The way the phone is held right now counts as flat. The card only leans when the phone moves away from that, so it never stays squashed.
+        const g0 = r.gamma || 0, b0 = r.beta || 0; if (first) { bx = g0; by = b0; first = false; } bx += (g0 - bx) * 0.01; by += (b0 - by) * 0.01;
+        const gx = Math.max(-1, Math.min(1, (g0 - bx) / 0.35)), gy = Math.max(-1, Math.min(1, (b0 - by) / 0.35));
         sx += (gx - sx) * 0.12; sy += (gy - sy) * 0.12; tx.setValue(sx); ty.setValue(sy);
       });
     } catch { /* no motion sensor: the card just stays still */ }
@@ -304,7 +306,7 @@ export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; 
           const ty = x.interpolate({ inputRange: r, outputRange: [10, 0, 10], extrapolate: 'clamp' });
           const ry = x.interpolate({ inputRange: r, outputRange: ['32deg', '0deg', '-32deg'], extrapolate: 'clamp' });
           return (
-            <Animated.View key={d.id} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ perspective: 1000 }, { translateY: ty }, { rotateY: ry }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
+            <Animated.View key={d.id} renderToHardwareTextureAndroid={i !== idx} shouldRasterizeIOS={i !== idx} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ perspective: 1000 }, { translateY: ty }, { rotateY: ry }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
               <WalletCard d={d} wk={kindOf(d)} w={w} h={h} active={i === idx} onOpen={() => onOpen(d)} />
             </Animated.View>
           );
@@ -334,7 +336,7 @@ export function CardPreview({ d, wk }: { d: Doc; wk: WalletKind }) {
   const { width: sw } = useWindowDimensions(); const w = Math.min(Math.min(sw, 520) - 80, 360), h = Math.round(w / RATIO);
   return (
     <View style={{ alignItems: 'center', marginBottom: 14 }}>
-      <View style={{ width: w, height: h, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 }}><WalletCard d={d} wk={wk} w={w} h={h} active /></View>
+      <View style={{ width: w, height: h, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 }}><WalletCard d={d} wk={wk} w={w} h={h} active={false} /></View>
       <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8, textAlign: 'center' }}>This is how your card will look. Tap it to turn it over.</Text>
     </View>
   );
@@ -349,7 +351,7 @@ export function LookPicker({ wk, cat, fx, kind, setFx }: { wk: WalletKind; cat: 
         const on = cur === t.k;
         return (
           <Pressable key={t.k} onPress={() => setFx({ ...fx, theme: t.k })} accessibilityLabel={'Card look ' + t.n} style={{ width: '31%' }}>
-            <View style={{ width: '100%', aspectRatio: RATIO, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
+            <View renderToHardwareTextureAndroid shouldRasterizeIOS style={{ width: '100%', aspectRatio: RATIO, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
               <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
                 <CardPattern id={t.pat} ink={t.ink === '#ffffff' ? '#ffffff' : '#3a2a08'} />
                 <View style={{ position: 'absolute', left: 8, top: 8, width: 16, height: 12, borderRadius: 3, backgroundColor: '#e6c36f' }} />

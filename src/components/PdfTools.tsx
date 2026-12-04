@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { SafeImage } from './SafeImage';
+import { Tile } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
@@ -154,13 +155,14 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
               {TOOLS.filter((t) => t.group === g).map((t, i, arr) => (
                 <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: arr.length % 2 === 1 && i === arr.length - 1 ? '100%' : '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                  <View style={{ height: 122, borderRadius: 24, borderWidth: 1.2, borderColor: t.c + 'cc', overflow: 'hidden', padding: 13, justifyContent: 'space-between' }}>
-                    <LinearGradient colors={[t.c + 'e6', t.c2 + 'f2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8,14,40,.18)' }} />
-                    <LinearGradient colors={['rgba(255,255,255,.12)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 56 }} />
-                    <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.16 }}><PdfIcon k={t.icon} size={96} /></View>
-                    <View style={{ width: 46, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.5)', backgroundColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center' }}><PdfIcon k={t.icon} size={30} /></View>
-                    <View><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.85)', fontSize: 11, marginTop: 2 }}>{t.sub}</Text></View>
+                  <View style={{ height: 126, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
+                    <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                    <LinearGradient colors={[t.c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
+                    <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
+                      <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
+                      <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{t.sub}</Text></View>
+                    </View>
                   </View>
                 </Pressable>
               ))}
@@ -489,8 +491,17 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           {body}
           {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
           {out ? (
-            <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5' }}>
-              <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
+            <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>✓</Text></View>
+                <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Result</Text>
+              </View>
+              {[file ? 'Read ' + (file.name || 'your file') : files.length ? 'Read ' + files.length + (files.length === 1 ? ' file' : ' files') : 'Read what you chose', (cur ? cur.name : 'The tool') + ' was done on this phone', out.parts ? 'Made ' + out.parts.length + (out.parts.length === 1 ? ' file' : ' files') : 'Made ' + (out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')) + ' · ' + P.sizeText(out.bytes)].map((r, i) => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}>
+                  <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(94,231,181,.25)', borderWidth: 1, borderColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}><Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '900' }}>✓</Text></View>
+                  <Text style={{ flex: 1, color: W, fontSize: 13.5, lineHeight: 19 }}>{r}</Text>
+                </View>
+              ))}
               {out.parts ? (
                 <>
                   <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{out.parts.length} {out.parts.length === 1 ? 'file' : 'files'}</Text>

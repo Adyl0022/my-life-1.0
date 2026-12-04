@@ -183,5 +183,7 @@ export function usePrayer(passive = false) {
   const next = pick(times);
   const solat = times.filter((t) => t.key !== 'syuruk');
   const nextSolat = pick(solat);
-  return { times, next, nextSolat, status, place, mode, setMode, retry: () => setTick((x) => x + 1), refreshLoc: () => { freshRef.current = true; setTick((x) => x + 1); }, locName, updAt, clock };
+  // Tomorrow's prayers, for the Today line of people whose day runs past midnight.
+  const tmD = new Date(nd.getTime() + 86400000); const tmSrc = tmD.getUTCMonth() === nd.getUTCMonth() ? month : month2; const tomorrow = (tmSrc ? dayFrom(tmSrc, tmD) : null) || [];
+  return { times, tomorrow, next, nextSolat, status, place, mode, setMode, retry: () => setTick((x) => x + 1), refreshLoc: () => { freshRef.current = true; setTick((x) => x + 1); }, locName, updAt, clock };
 }

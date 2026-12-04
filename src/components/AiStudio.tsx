@@ -77,22 +77,33 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
 
   return (
     <>
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        {([['Scan Document', 'Use the camera', 'camera', true, '#5b8cff'], ['Upload File', 'From your pictures', 'photo', false, '#4ade80']] as const).map(([t, sub, ic, sc, c]) => (
-          <Pressable key={t} onPress={() => begin(sc)} disabled={!!busy} accessibilityLabel={t} style={({ pressed }) => ({ flex: 1, opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-            <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: c + '88', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
-              <LinearGradient colors={[c + '55', c + '12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-              <View style={{ width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: c + 'aa', backgroundColor: c + '30', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={ic} c="#fff" size={22} /></View>
-              <View><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{sub}</Text></View>
-            </View>
-          </Pressable>
-        ))}
+      <View style={{ ...box, marginTop: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(142,168,255,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>1</Text></View>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Start here</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {([['Scan Document', 'Use the camera', 'camera', true], ['Upload File', 'From your pictures', 'photo', false]] as const).map(([t, sub, ic, sc]) => (
+            <Pressable key={t} onPress={() => begin(sc)} disabled={!!busy} accessibilityLabel={t} style={({ pressed }) => ({ flex: 1, opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+              <View style={{ height: 96, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.1)', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                <LineIcon name={ic} c="#fff" size={24} /><Text style={{ color: W, fontSize: 14.5, fontWeight: '800', marginTop: 2 }}>{t}</Text><Text style={{ color: dim, fontSize: 11.5 }}>{sub}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
       </View>
       {msg && !open ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
       <View style={box}>
         <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
-        <Text style={{ color: dim, fontSize: 12.5, marginTop: 8, lineHeight: 19 }}>1. Scan or upload   2. Words are read on this phone   3. You check them   4. Saved in the category you pick</Text>
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing.</Text>
+        <View style={{ flexDirection: 'row', marginTop: 12 }}>
+          {['Scan or upload', 'Read on this phone', 'You check', 'Save it'].map((t, i) => (
+            <View key={t} style={{ flex: 1, alignItems: 'center' }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{i + 1}</Text></View>
+              <Text style={{ color: W, fontSize: 11.5, fontWeight: '700', marginTop: 6, textAlign: 'center' }}>{t}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing.</Text>
       </View>
       {open ? (
         <Modal animationType="slide" onRequestClose={close} statusBarTranslucent>

@@ -28,10 +28,11 @@ const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedb
 function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: number; t: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', opacity: n ? 1 : 0.72 }}>
+      <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(40,34,92,.82)', borderWidth: 1, borderColor: c + '88' }}>
         <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1, borderColor: c + '99' }}><FileGlyph kind={kind} s={24} /></View>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
-        <Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 1 }}>{n + (n === 1 ? ' file' : ' files')}</Text>
+        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 2 }}>{n}</Text>
+        <Text numberOfLines={1} style={{ color: dim, fontSize: 10.5 }}>{n === 1 ? 'file' : 'files'}</Text>
       </View>
     </Pressable>
   );
@@ -78,7 +79,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const commit = (n: FileStore) => { ref.current = n; setStore(n); };
   const files = ref.current.files; const folders = ref.current.folders || [];
 
-  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0);
+  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0); const [showEmpty, setShowEmpty] = useState(false);
   const [q, setQ] = useState(''); const [by, setBy] = useState<SortBy>('date'); const [asc, setAsc] = useState(false); const [flt, setFlt] = useState<FileFilter>(NO_FILTER); const [fsheet, setFsheet] = useState(false);
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState<number[]>([]);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(0);
@@ -372,9 +373,26 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           ) : null}
 
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>CATEGORIES</Text><SeeAll t={'All files · ' + lib.length} onPress={() => go('all')} /></View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 10 }}>
-            {KINDS.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={lib.filter((r) => r.kind === k.k).length} t={k.plural} onPress={() => go('k:' + k.k)} />)}
-          </View>
+          {(() => { const cnt = (k: string) => lib.filter((r) => r.kind === k).length; const full = KINDS.filter((k) => cnt(k.k) > 0); const empty = KINDS.filter((k) => cnt(k.k) === 0); return (
+            <>
+              {full.length ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                  {full.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={cnt(k.k)} t={k.plural} onPress={() => go('k:' + k.k)} />)}
+                </View>
+              ) : (
+                <View style={{ marginTop: 10, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(40,34,92,.82)', alignItems: 'center' }}>
+                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>No files yet</Text>
+                  <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, textAlign: 'center', lineHeight: 18 }}>Add files, scan pages or choose from your gallery. They are sorted into categories for you.</Text>
+                </View>
+              )}
+              {empty.length && full.length ? (
+                <>
+                  <Pressable onPress={() => { hap(); setShowEmpty(!showEmpty); }} accessibilityLabel="Show empty categories" style={{ marginTop: 12 }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{showEmpty ? 'Hide empty categories' : 'Show empty categories (' + empty.length + ')'}</Text></Pressable>
+                  {showEmpty ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, opacity: 0.8 }}>{empty.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={0} t={k.plural} onPress={() => go('k:' + k.k)} />)}</View> : null}
+                </>
+              ) : null}
+            </>
+          ); })()}
 
           <Text style={{ ...LAB, marginTop: 20 }}>COLLECTIONS</Text>
           {[

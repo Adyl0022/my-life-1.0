@@ -7,7 +7,7 @@ import { Guide } from './OnboardingGate';
 import { ModKey, EXTRAS } from '../lib/modIntro';
 
 const ND = Platform.OS !== 'web';
-const ALL: ModKey[] = ['planner', 'finance', 'habit', 'documents', 'islamic', ...EXTRAS];
+const ALL: ModKey[] = ['planner', 'finance', 'habit', 'documents', 'record', 'islamic', ...EXTRAS];
 
 // Opens the same module guide again from Settings. It only reads: it never changes the saved Getting Started answer.
 export function GuideReplay({ open, onClose }: { open: boolean; onClose: () => void }) {

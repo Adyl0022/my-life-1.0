@@ -12,7 +12,7 @@ import { RecordPage, Intro, StillBg } from '../components/RecordHubUi';
 import { DocArt } from '../components/DocArt';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, TimeField, W } from '../components/Ui';
-import { PrivateNote, Sections, Lab } from '../components/ColUi';
+import { PrivateNote, Sections, Lab, Tile } from '../components/ColUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { tryForm } from '../lib/num';
@@ -20,7 +20,7 @@ import { takePhoto, scanDocument, docFromGallery, SCAN_Q, type ScanQ } from '../
 import { askPaper, allowLockingPaper, usePaperLock } from '../lib/paperLock';
 import { EMPTY_FILES, live as liveFiles, bytesText, kindMeta, setTrashDays, type FileStore } from '../lib/files';
 import { useRouter } from 'expo-router';
-import { LineIcon } from '../components/LineIcon';
+import { LineIcon, type LineName } from '../components/LineIcon';
 import { Toggle } from '../components/Toggle';
 import { EqPills } from '../components/TabSlide';
 import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
@@ -451,30 +451,23 @@ export default function Documents() {
       {right ? <Pressable onPress={onRight} accessibilityLabel={right} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{right}</Text><Chevron dir="right" size={24} /></Pressable> : null}
     </View>
   );
-  const tileBox = (c: string, key: string, from: string, icon: React.ReactNode, title: string, pill: string, onPress: () => void) => (
-    <Pressable key={key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel={from} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.965 : 1 }] })}>
-      <View style={{ height: 138, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c + '66', backgroundColor: 'rgba(28,24,70,.6)', padding: 14, justifyContent: 'space-between' }}>
-        <LinearGradient colors={[c + '55', c + '12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <View pointerEvents="none" style={{ position: 'absolute', right: -26, top: -26, width: 96, height: 96, borderRadius: 48, backgroundColor: c + '40' }} />
-        <LinearGradient colors={['rgba(255,255,255,.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, top: 0, height: 1.2, opacity: 0.7 }} />
-        <View style={{ width: 46, height: 46, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}>
-          <LinearGradient colors={[c + '66', c + '1f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-          {icon}
-        </View>
-        <View>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 }}>{title}</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 7 }}>
-            <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 11, fontWeight: '700' }}>{pill}</Text></View>
-            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Chevron dir="right" size={20} /></View>
-          </View>
+  // The same card as in Personal Collection: soft glass, a colour wash, and an icon tile that breathes slowly.
+  const tileBox = (c: string, key: string, from: string, icon: LineName | React.ReactNode, title: string, sub: string, onPress: () => void) => (
+    <Pressable key={key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel={from} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <View style={{ height: 126, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
+        <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <LinearGradient colors={[c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
+          {typeof icon === 'string' ? <Tile icon={'gadget' as any} line={icon as LineName} c={c} size={46} breathe /> : <View style={{ width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c, backgroundColor: 'rgba(255,255,255,.08)' }}>{icon}</View>}
+          <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 16.5, fontWeight: '800' }}>{title}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{sub}</Text></View>
         </View>
       </View>
     </Pressable>
   );
-  const catTile = (c: Cat, from: 'home' | 'all') => { const n = countOf(c.key); return tileBox(c.c, c.key, 'Open ' + c.name, <LineIcon name={c.icon} c="#fff" size={24} />, c.name, n ? n + (n === 1 ? ' document' : ' documents') : 'Empty', () => openCat(c.key, from)); };
+  const catTile = (c: Cat, from: 'home' | 'all') => { const n = countOf(c.key); return tileBox(c.c, c.key, 'Open ' + c.name, c.icon, c.name, n ? n + (n === 1 ? ' document' : ' documents') : 'Empty', () => openCat(c.key, from)); };
   const viewAllTile = tileBox('#b794ff', 'viewall', 'View all categories', <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: 24, gap: 3 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 10.5, height: 10.5, borderRadius: 3, backgroundColor: '#fff' }} />)}</View>, 'View All Categories', shown.length + ' categories', () => setAll(true));
   const grid = (rows: Cat[], from: 'home' | 'all') => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{rows.map((c) => catTile(c, from))}</View>;
-  const crumb = (t: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityLabel={t} style={{ alignSelf: 'flex-start', marginTop: 4 }}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>‹ {t}</Text></View></Pressable>;
+  const crumb = (t: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityLabel={t} style={{ alignSelf: 'flex-start', marginTop: 18, marginBottom: 6 }}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{t}</Text></View></View></Pressable>;
   const empty = (isSearch: boolean, ic?: string) => (
     <View style={{ marginTop: 28, alignItems: 'center', paddingHorizontal: 20 }}>
       <LineIcon name={isSearch ? 'search' : ic || 'search'} c="rgba(255,255,255,.85)" size={44} w={1.4} />
@@ -483,7 +476,7 @@ export default function Documents() {
     </View>
   );
   const soft = (t: string, s: string) => (
-    <View style={{ marginTop: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.06)', alignItems: 'center' }}>
+    <View style={{ marginTop: 14, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(40,34,92,.82)', alignItems: 'center' }}>
       <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 4, textAlign: 'center', lineHeight: 18 }}>{s}</Text>
     </View>
   );
@@ -521,7 +514,7 @@ export default function Documents() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} bg={<DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {

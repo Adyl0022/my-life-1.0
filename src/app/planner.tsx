@@ -260,7 +260,9 @@ type STile = { t: string; v: string; sub: string; r: number | null; c: string; i
 // A finished task: the tick pops, a few sparks and dust drift away, the row fades and folds up, then it moves to Done. Slow on purpose so it feels smooth.
 const SNAP_MS = 1700, SNAP_FOLD = 520;
 const SPARK = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ a: (i / 8) * Math.PI * 2, d: 26 + (i % 3) * 8, c: i % 2 ? '#ffd24a' : '#5ee7df' }));
-const DUST = [0, 1, 2, 3, 4, 5].map((i) => ({ x: 20 + i * 14, d: 18 + (i % 3) * 10, s: 4 + (i % 2) * 2 }));
+// Fine dust: many tiny specks of different size that leave one after another, drift up with a little sway and fade, like real dust.
+const rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+const DUST = Array.from({ length: 22 }, (_, i) => ({ x: 8 + rnd(i, 1) * 80, y: 20 + rnd(i, 2) * 60, d: 16 + rnd(i, 3) * 34, s: 2 + rnd(i, 4) * 3.4, st: rnd(i, 5) * 0.32, sw: (rnd(i, 6) - 0.5) * 22, o: 0.45 + rnd(i, 7) * 0.4 }));
 function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
   const p = useRef(new Animated.Value(0)).current; const h = useRef(new Animated.Value(1)).current; const [ht, setHt] = useState(0);
   useEffect(() => {
@@ -273,16 +275,26 @@ function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
   if (!on) return <>{children}</>;
   return (
     <Animated.View style={{ overflow: 'hidden', opacity: h, height: ht > 0 ? h.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
-      <Animated.View onLayout={(e) => { if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.85, 0.3] }), transform: [{ scale: p.interpolate({ inputRange: [0, 0.4, 1], outputRange: [1, 1.015, 0.97] }) }, { translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, 10] }) }] }}>
+      <Animated.View onLayout={(e) => { if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 0.8, 0.35] }) }}>
         {children}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 18, backgroundColor: 'rgba(94,231,223,.2)', opacity: p.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [0, 1, 0.4, 0] }) }} />
         {SPARK.map((q, i) => (
           <Animated.View key={'s' + i} pointerEvents="none" style={{ position: 'absolute', left: 38, top: '50%', width: 6, height: 6, borderRadius: 3, backgroundColor: q.c, opacity: p.interpolate({ inputRange: [0, 0.1, 0.6, 1], outputRange: [0, 1, 0.8, 0] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(q.a) * q.d] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(q.a) * q.d] }) }, { scale: p.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1.2, 0.3] }) }] }} />
         ))}
         {DUST.map((q, i) => (
-          <Animated.View key={'d' + i} pointerEvents="none" style={{ position: 'absolute', left: 60 + q.x * 2, bottom: 10, width: q.s, height: q.s, borderRadius: q.s / 2, backgroundColor: 'rgba(255,255,255,.7)', opacity: p.interpolate({ inputRange: [0, 0.25, 1], outputRange: [0, 0.8, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -q.d] }) }] }} />
+          <Animated.View key={'d' + i} pointerEvents="none" style={{ position: 'absolute', left: q.x + '%', top: q.y + '%', width: q.s, height: q.s, borderRadius: q.s / 2, backgroundColor: 'rgba(255,255,255,.9)', opacity: p.interpolate({ inputRange: [0, q.st, q.st + 0.12, 0.85, 1], outputRange: [0, 0, q.o, q.o * 0.25, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, q.st, 1], outputRange: [0, 0, -q.d] }) }, { translateX: p.interpolate({ inputRange: [0, q.st, 0.6, 1], outputRange: [0, 0, q.sw, q.sw * 1.7] }) }, { scale: p.interpolate({ inputRange: [0, q.st, 1], outputRange: [0.6, 1, 0.3] }) }] }} />
         ))}
       </Animated.View>
+    </Animated.View>
+  );
+}
+// A task that has just moved to Done grows in softly instead of appearing all at once.
+function Enter({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const p = useRef(new Animated.Value(on ? 0 : 1)).current; const [ht, setHt] = useState(0); const [run, setRun] = useState(on);
+  useEffect(() => { if (!on) return; setRun(true); p.setValue(0); Animated.timing(p, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(({ finished }) => { if (finished) setRun(false); }); }, [on]);
+  return (
+    <Animated.View style={{ overflow: run ? 'hidden' : 'visible', opacity: p, height: run && ht > 0 ? p.interpolate({ inputRange: [0, 1], outputRange: [0, ht] }) : undefined }}>
+      <View onLayout={(e) => { if (!run) setHt(Math.round(e.nativeEvent.layout.height)); else if (!ht) setHt(Math.round(e.nativeEvent.layout.height)); }}>{children}</View>
     </Animated.View>
   );
 }
@@ -802,8 +814,8 @@ export default function Planner() {
   const pullLate = () => { const ids = new Set(late.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: today } : x)) }); say('Moved to today'); };
   const wk = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n - ((parseD(today).getDay() - weekStart() + 7) % 7)));
   const sd = parseD(sel);
-  const [snap, setSnap] = useState<string | null>(null);
-  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { fn(); setSnap(null); }, SNAP_MS + SNAP_FOLD + 40); };
+  const [snap, setSnap] = useState<string | null>(null); const [justDone, setJustDone] = useState<string | null>(null);
+  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { setJustDone(key); fn(); setSnap(null); setTimeout(() => setJustDone(null), 1200); }, SNAP_MS + SNAP_FOLD + 40); };
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
   const doneTk = (x: Tk) => (x.status === 'done' ? toggleTk(x) : snapFn('t' + x.id, () => toggleTk(x)));
   const doneEv = (x: Ev) => (x.done ? toggleEv(x) : snapFn('e' + x.id, () => toggleEv(x)));
@@ -908,6 +920,8 @@ export default function Planner() {
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [], miss: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
+  // When your day runs past midnight (shift work), the prayers after midnight, such as Subuh, still belong to this day, so they sit in the line too.
+  if (isToday && bed > 1440 && hid.on('islamic')) pr.tomorrow.filter((t) => t.key !== 'syuruk' && 1440 + t.h * 60 + t.m <= bed).forEach((t) => { const mn = 1440 + t.h * 60 + t.m; tail.push({ key: 'pn' + t.key, cap: 'TOMORROW ' + t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: mn, passed: mn <= nowA }); });
   // Events that passed without being ticked in the last 14 days stay on Today as Missed, until you tick or move them.
   if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => miss.push({ key: 'm' + x.id, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
   dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
@@ -1302,7 +1316,7 @@ export default function Planner() {
                     <Chevron open={showDone} size={20} />
                   </View>
                 </Pressable>
-                <Expand open={showDone && doneAll.length > 0}><View style={{ gap: 8, paddingBottom: 1 }}>{doneAll.map((x, k) => tkRow(x, k, false))}</View></Expand>
+                <Expand open={showDone && doneAll.length > 0}><View style={{ gap: 8, paddingBottom: 1 }}>{doneAll.map((x, k) => <Enter key={x.id} on={justDone === 't' + x.id}>{tkRow(x, k, false)}</Enter>)}</View></Expand>
               </View>
               {cat > 0 && <Pressable onPress={() => confirmDelete('this list', () => { const n = curCat; setD({ ...d, cats: d.cats.filter((c) => c !== n), tasks: d.tasks.filter((x) => (x.cat || 'Tasks') !== n) }); setCat(-1); say('Category deleted'); }, { title: 'Delete this list?', message: 'All tasks in it are deleted too. This cannot be undone.' })} style={{ alignSelf: 'center', marginTop: 12 }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '700' }}>Delete this category</Text></Pressable>}
             </View>
