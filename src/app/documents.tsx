@@ -453,10 +453,8 @@ export default function Documents() {
   );
   const tileBox = (c: string, key: string, from: string, icon: React.ReactNode, title: string, pill: string, onPress: () => void) => (
     <Pressable key={key} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel={from} style={({ pressed }) => ({ width: '48.5%', transform: [{ scale: pressed ? 0.965 : 1 }] })}>
-      <View style={{ height: 138, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c + '66', backgroundColor: 'rgba(28,24,70,.6)', padding: 14, justifyContent: 'space-between' }}>
+      <View style={{ height: 138, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c + '88', backgroundColor: 'rgba(40,34,92,.82)', padding: 14, justifyContent: 'space-between' }}>
         <LinearGradient colors={[c + '55', c + '12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <View pointerEvents="none" style={{ position: 'absolute', right: -26, top: -26, width: 96, height: 96, borderRadius: 48, backgroundColor: c + '40' }} />
-        <LinearGradient colors={['rgba(255,255,255,.5)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, top: 0, height: 1.2, opacity: 0.7 }} />
         <View style={{ width: 46, height: 46, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}>
           <LinearGradient colors={[c + '66', c + '1f']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           {icon}
@@ -521,7 +519,7 @@ export default function Documents() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager'} bg={sub === 'AI Studio' || sub === 'File Manager' ? undefined : <DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
