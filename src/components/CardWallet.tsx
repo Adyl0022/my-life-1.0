@@ -1,27 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, Animated, Easing, ScrollView, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { statusOf, type Doc } from '../lib/documents';
+import { code128 } from '../lib/code128';
+import { THEMES, walletKind, lookOf, netOf, lastFour, mmyy, holderOf, initials, groupedNumber, defaultTheme, type Theme, type WalletKind } from '../lib/cardLook';
 
-// A wallet for bank cards in Documents: big cards you swipe through, tap to turn over and see the details.
-// Only what you typed is shown. The card number stays hidden until you tap the eye, and no code (CVV) is ever kept.
+// The Documents wallet: cards you swipe through and tap to turn over. Cards are drawn on the phone from what you typed.
+// The number stays hidden until you tap Show, and no security code (CVV) is ever kept.
 const GAP = 14, RATIO = 1.586;
-type Look = { g: [string, string, string]; net: string };
-const LOOKS: Record<string, Look> = {
-  Visa: { g: ['#16224f', '#2849b8', '#4a7bff'], net: 'VISA' },
-  Mastercard: { g: ['#1d1d27', '#3a2a3f', '#8a3b3b'], net: 'MASTERCARD' },
-  MyDebit: { g: ['#0c3b4a', '#116d7a', '#25b3a5'], net: 'MYDEBIT' },
-  Amex: { g: ['#0e4f55', '#168a86', '#4fd0bd'], net: 'AMEX' },
-  Other: { g: ['#2b1f55', '#5b3fb0', '#9a7bff'], net: '' },
-};
-const lookOf = (d: Doc): Look => LOOKS[(d.fx && d.fx.ctype) || ''] || LOOKS.Other;
-const tail = (n?: string) => { const m = (n || '').match(/(\d{4})\s*$/); return m ? m[1] : ''; };
-const mmyy = (s?: string) => (s && /^\d{4}-\d{2}/.test(s) ? s.slice(5, 7) + '/' + s.slice(2, 4) : '');
 
-function Contactless({ c = 'rgba(255,255,255,.85)' }: { c?: string }) {
+const isDead = (d: Doc) => { const s = statusOf(d); const st = (d.fx || {}).cstatus; return (s.n != null && s.n < 0) || st === 'Expired' || st === 'Blocked' || st === 'Replaced'; };
+
+function Contactless({ c }: { c: string }) {
   return (
     <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={1.8} strokeLinecap="round">
       <Path d="M8.5 8.5a5 5 0 0 1 0 7" /><Path d="M12 6a8.5 8.5 0 0 1 0 12" /><Path d="M15.5 3.5a12 12 0 0 1 0 17" />
@@ -29,78 +22,183 @@ function Contactless({ c = 'rgba(255,255,255,.85)' }: { c?: string }) {
   );
 }
 function Chip() {
+  const ln = 'rgba(120,80,10,.45)';
   return (
     <View style={{ width: 44, height: 33, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,230,170,.7)' }}>
       <LinearGradient colors={['#f6dc9a', '#d9b25f', '#f0cf86']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
-      <View style={{ position: 'absolute', left: 14, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(120,80,10,.45)' }} />
-      <View style={{ position: 'absolute', right: 14, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(120,80,10,.45)' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 11, height: 1, backgroundColor: 'rgba(120,80,10,.45)' }} />
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 11, height: 1, backgroundColor: 'rgba(120,80,10,.45)' }} />
+      <View style={{ position: 'absolute', left: 14, top: 0, bottom: 0, width: 1, backgroundColor: ln }} />
+      <View style={{ position: 'absolute', right: 14, top: 0, bottom: 0, width: 1, backgroundColor: ln }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 11, height: 1, backgroundColor: ln }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 11, height: 1, backgroundColor: ln }} />
     </View>
   );
 }
 
-function Face({ d, w, h, show, setShow }: { d: Doc; w: number; h: number; show: boolean; setShow: (v: boolean) => void }) {
-  const L = lookOf(d); const fx = d.fx || {}; const s = statusOf(d); const t = tail(d.number);
-  const credit = d.kind === 'Credit card'; const sc = h / 214;
-  const dead = (s.n != null && s.n < 0) || fx.cstatus === 'Expired' || fx.cstatus === 'Blocked' || fx.cstatus === 'Replaced';
-  const bank = fx.bank || d.title; const holder = (fx.holder || '').toUpperCase();
+/** The card body: colour, soft circles, a gloss and a slow shine that crosses the card you are looking at. */
+function Frame({ t, w, h, dead, active, children }: { t: Theme; w: number; h: number; dead: boolean; active: boolean; children: React.ReactNode }) {
+  const sc = h / 214; const sh = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!active) { sh.setValue(0); return; }
+    const l = Animated.loop(Animated.sequence([Animated.timing(sh, { toValue: 1, duration: 2200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.delay(5200), Animated.timing(sh, { toValue: 0, duration: 0, useNativeDriver: true })]));
+    l.start(); return () => l.stop();
+  }, [active]);
+  const tx = sh.interpolate({ inputRange: [0, 1], outputRange: [-w * 0.6, w * 1.2] });
   return (
     <View style={{ width: w, height: h, borderRadius: 22 * sc + 4, overflow: 'hidden' }}>
-      <LinearGradient colors={L.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <View pointerEvents="none" style={{ position: 'absolute', right: -w * 0.18, top: -h * 0.45, width: w * 0.8, height: w * 0.8, borderRadius: w, backgroundColor: 'rgba(255,255,255,.08)' }} />
+      <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', right: -w * 0.18, top: -h * 0.45, width: w * 0.8, height: w * 0.8, borderRadius: w, backgroundColor: 'rgba(255,255,255,.09)' }} />
       <View pointerEvents="none" style={{ position: 'absolute', right: w * 0.12, bottom: -h * 0.7, width: w * 0.9, height: w * 0.9, borderRadius: w, backgroundColor: 'rgba(255,255,255,.05)' }} />
-      <LinearGradient colors={['rgba(255,255,255,.22)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.6 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <LinearGradient colors={['rgba(255,255,255,.24)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.6 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      {active ? (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -10, bottom: -10, width: w * 0.28, transform: [{ translateX: tx }, { skewX: '-20deg' }] }}>
+          <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+        </Animated.View>
+      ) : null}
       {dead ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(10,10,20,.38)' }} /> : null}
+      {children}
+    </View>
+  );
+}
+const Pill = ({ t, label, sc }: { t: Theme; label: string; sc: number }) => (
+  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: t.ink, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
+);
+const Eye = ({ t, on, set, sc, what }: { t: Theme; on: boolean; set: (v: boolean) => void; sc: number; what: string }) => (
+  <Pressable onPress={() => set(!on)} hitSlop={10} accessibilityLabel={(on ? 'Hide ' : 'Show ') + what}>
+    <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: t.ink, fontSize: 11 * sc, fontWeight: '800' }}>{on ? 'Hide' : 'Show'}</Text></View>
+  </Pressable>
+);
+
+// ---- Bank card: chip, number in the network's groups, holder, valid thru, network name ----
+function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: number; h: number; show: boolean; setShow: (v: boolean) => void; active: boolean }) {
+  const fx = d.fx || {}; const sc = h / 214; const n = netOf(d); const s = statusOf(d); const tail = lastFour(d.number); const dead = isDead(d);
+  const credit = d.kind === 'Credit card'; const holder = holderOf(d).toUpperCase(); const bank = fx.bank || d.title;
+  return (
+    <Frame t={t} w={w} h={h} dead={dead} active={active}>
       <View style={{ flex: 1, padding: 20 * sc }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 17 * sc, fontWeight: '800', letterSpacing: 0.3 }}>{bank}</Text>
-          <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : credit ? 'CREDIT' : 'DEBIT'}</Text></View>
+          <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 17 * sc, fontWeight: '800', letterSpacing: 0.3 }}>{bank}</Text>
+          <Pill t={t} sc={sc} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : credit ? 'CREDIT' : 'DEBIT'} />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 * sc }}>
-          <Chip /><Contactless />
-        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 * sc }}><Chip /><Contactless c={t.ink} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 'auto' as any }}>
-          <Text style={{ flex: 1, color: '#fff', fontSize: 19 * sc, fontWeight: '700', letterSpacing: 2.2 }}>{'••••  ••••  ••••  '}{show && t ? t : '••••'}</Text>
-          {t ? (
-            <Pressable onPress={() => setShow(!show)} hitSlop={10} accessibilityLabel={show ? 'Hide last 4 digits' : 'Show last 4 digits'}>
-              <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontSize: 11 * sc, fontWeight: '800' }}>{show ? 'Hide' : 'Show'}</Text></View>
-            </Pressable>
-          ) : null}
+          <Text adjustsFontSizeToFit numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 18 * sc, fontWeight: '700', letterSpacing: 1.6, textShadowColor: 'rgba(0,0,0,.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }}>{groupedNumber(n.groups, tail, show)}</Text>
+          {tail ? <View style={{ marginLeft: 8 }}><Eye t={t} on={show} set={setShow} sc={sc} what="last 4 digits" /></View> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 * sc }}>
           <View style={{ flex: 1, paddingRight: 10 }}>
-            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>CARD HOLDER</Text>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{holder || 'YOUR NAME'}</Text>
+            <Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>CARD HOLDER</Text>
+            <Text numberOfLines={1} style={{ color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{holder || 'YOUR NAME'}</Text>
           </View>
-          <View style={{ marginRight: 8 }}>
-            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>VALID THRU</Text>
-            <Text style={{ color: '#fff', fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{mmyy(d.expiry) || '--/--'}</Text>
+          <View style={{ marginRight: 10 }}>
+            <Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>VALID THRU</Text>
+            <Text style={{ color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{mmyy(d.expiry) || '--/--'}</Text>
           </View>
-          {L.net ? <Text style={{ color: '#fff', fontSize: 11.5 * sc, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.4 }}>{L.net}</Text> : null}
+          {n.mark ? <Text numberOfLines={1} style={{ color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.4, maxWidth: w * 0.3 }}>{n.mark}</Text> : null}
         </View>
       </View>
-    </View>
+    </Frame>
   );
 }
 
-function Back({ d, w, h, onOpen }: { d: Doc; w: number; h: number; onOpen: () => void }) {
-  const L = lookOf(d); const fx = d.fx || {}; const s = statusOf(d); const sc = h / 214;
-  const rows: [string, string][] = [['Type', (d.kind || 'Card') + (fx.ctype ? ' · ' + fx.ctype : '')], ['Account', fx.acct || ''], ['Currency', fx.cur || ''], ['Status', fx.cstatus || ''], ['Expires', s.n == null ? 'No expiry' : s.txt]].filter((r) => r[1]) as [string, string][];
+// ---- Member card: shop or club name, level, big monogram, member number ----
+function MemberFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: number; h: number; show: boolean; setShow: (v: boolean) => void; active: boolean }) {
+  const fx = d.fx || {}; const sc = h / 214; const org = fx.org || d.title; const holder = holderOf(d); const num = (d.number || '').trim(); const dead = isDead(d);
+  const shown = num ? (show ? num : '•••• ' + lastFour(num)) : '';
+  return (
+    <Frame t={t} w={w} h={h} dead={dead} active={active}>
+      <Text pointerEvents="none" style={{ position: 'absolute', right: 14 * sc, top: 22 * sc, color: t.ink, opacity: 0.13, fontSize: 150 * sc, fontWeight: '800' }}>{(org.charAt(0) || 'M').toUpperCase()}</Text>
+      <View style={{ flex: 1, padding: 20 * sc }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 21 * sc, fontWeight: '800', letterSpacing: 0.2 }}>{org}</Text>
+          <Pill t={t} sc={sc} label={dead ? 'ENDED' : (fx.tier || 'MEMBER').toUpperCase()} />
+        </View>
+        <Text style={{ color: t.soft, fontSize: 9.5 * sc, fontWeight: '800', letterSpacing: 1.4, marginTop: 4 * sc }}>MEMBER CARD</Text>
+        <View style={{ marginTop: 'auto' as any }}>
+          {num ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text adjustsFontSizeToFit numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 18 * sc, fontWeight: '700', letterSpacing: 1.6, textShadowColor: 'rgba(0,0,0,.3)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 }}>{shown}</Text>
+              <View style={{ marginLeft: 8 }}><Eye t={t} on={show} set={setShow} sc={sc} what="member number" /></View>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 10 * sc }}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>MEMBER</Text>
+              <Text numberOfLines={1} style={{ color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 0.6, marginTop: 1 }}>{holder || 'Your name'}</Text>
+            </View>
+            {d.expiry ? <View><Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>VALID THRU</Text><Text style={{ color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{mmyy(d.expiry)}</Text></View> : null}
+          </View>
+        </View>
+      </View>
+    </Frame>
+  );
+}
+
+// ---- ID style card: a top band, a round photo place with the initials, name, number and valid thru ----
+function IdFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: number; h: number; show: boolean; setShow: (v: boolean) => void; active: boolean }) {
+  const fx = d.fx || {}; const sc = h / 214; const holder = holderOf(d); const num = (d.number || '').trim(); const dead = isDead(d);
+  const shown = num ? (show ? num : '•••• ' + lastFour(num)) : '';
+  const issuer = fx.auth || fx.inst || fx.country || '';
+  return (
+    <Frame t={t} w={w} h={h} dead={dead} active={active}>
+      <View style={{ height: 40 * sc, paddingHorizontal: 18 * sc, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.ink === '#ffffff' ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.35)' }}>
+        <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', letterSpacing: 1.4 }}>{(d.kind || d.title).toUpperCase()}</Text>
+        {dead ? <Pill t={t} sc={sc} label="ENDED" /> : <Svg width={20 * sc} height={20 * sc} viewBox="0 0 24 24" fill="none" stroke={t.ink} strokeWidth={1.7}><Path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" /></Svg>}
+      </View>
+      <View style={{ flex: 1, flexDirection: 'row', padding: 16 * sc, gap: 14 * sc, alignItems: 'center' }}>
+        <View style={{ width: 70 * sc, height: 84 * sc, borderRadius: 14 * sc, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.18)' : 'rgba(28,32,48,.12)', borderWidth: 1, borderColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.35)' : 'rgba(28,32,48,.25)', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: t.ink, fontSize: 26 * sc, fontWeight: '800' }}>{initials(holder) || '?'}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={2} style={{ color: t.ink, fontSize: 16 * sc, fontWeight: '800', letterSpacing: 0.3 }}>{holder || 'Your name'}</Text>
+          {num ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 * sc }}>
+              <Text numberOfLines={1} style={{ flexShrink: 1, color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1 }}>{shown}</Text>
+              <View style={{ marginLeft: 8 }}><Eye t={t} on={show} set={setShow} sc={sc} what="number" /></View>
+            </View>
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 16 * sc, marginTop: 8 * sc }}>
+            {d.expiry ? <View><Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>VALID THRU</Text><Text style={{ color: t.ink, fontSize: 12.5 * sc, fontWeight: '700', marginTop: 1 }}>{d.expiry.split('-').reverse().join('/')}</Text></View> : null}
+            {issuer ? <View style={{ flexShrink: 1 }}><Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>ISSUED BY</Text><Text numberOfLines={1} style={{ color: t.ink, fontSize: 12.5 * sc, fontWeight: '700', marginTop: 1 }}>{issuer}</Text></View> : null}
+          </View>
+        </View>
+      </View>
+    </Frame>
+  );
+}
+
+// ---- Back of any card: details, and for a member card the barcode (after you tap Show on the front) ----
+function Bars({ text, w, h }: { text: string; w: number; h: number }) {
+  const bits = code128(text); if (!bits) return null; const u = w / bits.length;
+  const rects: React.ReactNode[] = []; let i = 0;
+  while (i < bits.length) { if (bits[i] === '1') { let j = i; while (j < bits.length && bits[j] === '1') j++; rects.push(<Rect key={i} x={i * u} y={0} width={(j - i) * u} height={h} fill="#111" />); i = j; } else i++; }
+  return <Svg width={w} height={h}>{rects}</Svg>;
+}
+function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: Theme; w: number; h: number; show: boolean; onOpen: () => void }) {
+  const fx = d.fx || {}; const s = statusOf(d); const sc = h / 214; const num = (d.number || '').trim();
+  const rows: [string, string][] = (wk === 'bank'
+    ? [['Type', (d.kind || 'Card') + (fx.ctype ? ' · ' + fx.ctype : '')], ['Account', fx.acct || ''], ['Currency', fx.cur || ''], ['Status', fx.cstatus || ''], ['Expires', s.n == null ? 'No expiry' : s.txt]]
+    : wk === 'member' ? [['Shop or club', fx.org || ''], ['Level', fx.tier || ''], ['Expires', s.n == null ? 'No expiry' : s.txt]]
+    : [['Type', d.kind || ''], ['Country', fx.country || ''], ['Issued by', fx.auth || fx.inst || ''], ['Status', fx.status || ''], ['Expires', s.n == null ? 'No expiry' : s.txt]]).filter((r) => r[1]) as [string, string][];
+  const barcode = wk === 'member' && num && show ? code128(num) : '';
   return (
     <View style={{ width: w, height: h, borderRadius: 22 * sc + 4, overflow: 'hidden' }}>
-      <LinearGradient colors={[L.g[2], L.g[1], L.g[0]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <View style={{ height: 34 * sc, backgroundColor: 'rgba(8,8,16,.85)', marginTop: 18 * sc }} />
-      <View style={{ paddingHorizontal: 18 * sc, paddingTop: 10 * sc, flex: 1 }}>
-        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 14 * sc, fontWeight: '800' }}>{fx.nick || fx.bank || d.title}</Text>
-        {rows.slice(0, 4).map(([k, v]) => (
+      <LinearGradient colors={[t.g[2], t.g[1], t.g[0]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      {wk === 'bank' ? <View style={{ height: 34 * sc, backgroundColor: 'rgba(8,8,16,.85)', marginTop: 18 * sc }} /> : <View style={{ height: 14 * sc }} />}
+      <View style={{ paddingHorizontal: 18 * sc, paddingTop: 8 * sc, flex: 1 }}>
+        <Text numberOfLines={1} style={{ color: t.ink, fontSize: 14 * sc, fontWeight: '800' }}>{fx.nick || fx.bank || fx.org || d.title}</Text>
+        {rows.slice(0, barcode ? 2 : 4).map(([k, v]) => (
           <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 * sc }}>
-            <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 11.5 * sc }}>{k}</Text>
-            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11.5 * sc, fontWeight: '700', marginLeft: 10, flexShrink: 1 }}>{v}</Text>
+            <Text style={{ color: t.soft, fontSize: 11.5 * sc }}>{k}</Text>
+            <Text numberOfLines={1} style={{ color: t.ink, fontSize: 11.5 * sc, fontWeight: '700', marginLeft: 10, flexShrink: 1 }}>{v}</Text>
           </View>
         ))}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' as any, marginBottom: 12 * sc }}>
-          <Text style={{ flex: 1, color: 'rgba(255,255,255,.72)', fontSize: 9.5 * sc, lineHeight: 13 * sc }}>Your 3 digit code is never kept here.</Text>
+        {wk === 'member' ? (
+          barcode ? (
+            <View style={{ marginTop: 8 * sc, backgroundColor: '#fff', borderRadius: 8, paddingVertical: 5 * sc, alignItems: 'center' }}><Bars text={num} w={Math.min(w - 60 * sc, 240)} h={30 * sc} /><Text style={{ color: '#111', fontSize: 9 * sc, letterSpacing: 1.5, marginTop: 1 }}>{num}</Text></View>
+          ) : num ? <Text style={{ color: t.soft, fontSize: 10 * sc, marginTop: 8 * sc }}>Turn back, tap Show on the front, then turn over again to see the barcode.</Text> : null
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' as any, marginBottom: 10 * sc }}>
+          <Text style={{ flex: 1, color: t.soft, fontSize: 9.5 * sc, lineHeight: 13 * sc }}>{wk === 'bank' ? 'Your 3 digit code is never kept here.' : 'Made on this phone from what you typed.'}</Text>
           <Pressable onPress={onOpen} accessibilityLabel={'Open ' + d.title} hitSlop={8}>
             <View style={{ paddingVertical: 7 * sc, paddingHorizontal: 14 * sc, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.95)' }}><Text style={{ color: '#1b1340', fontSize: 12 * sc, fontWeight: '800' }}>Open ›</Text></View>
           </Pressable>
@@ -110,36 +208,39 @@ function Back({ d, w, h, onOpen }: { d: Doc; w: number; h: number; onOpen: () =>
   );
 }
 
-function WalletCard({ d, w, h, active, onOpen }: { d: Doc; w: number; h: number; active: boolean; onOpen: () => void }) {
+function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: WalletKind; w: number; h: number; active: boolean; onOpen: () => void }) {
   const flip = useRef(new Animated.Value(0)).current; const [on, setOn] = useState(false); const [show, setShow] = useState(false);
+  const t = lookOf(wk, d);
   const go = (to: boolean) => { setOn(to); Animated.timing(flip, { toValue: to ? 1 : 0, duration: 750, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(); };
   useEffect(() => { if (!active) { if (on) go(false); if (show) setShow(false); } }, [active]);
   const rf = flip.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }), rb = flip.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] });
   const lift = flip.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.04, 1] });
   const hide: any = { backfaceVisibility: 'hidden', position: 'absolute', left: 0, top: 0 };
+  const Face = wk === 'bank' ? BankFace : wk === 'member' ? MemberFace : IdFace;
   return (
     <Pressable onPress={() => { if (!active) return; go(!on); }} accessibilityLabel={(on ? 'Turn back ' : 'See details of ') + d.title} style={{ width: w, height: h }}>
       <Animated.View style={{ width: w, height: h, transform: [{ scale: lift }] }}>
-        <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rf }] }}><Face d={d} w={w} h={h} show={show} setShow={setShow} /></Animated.View>
-        <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rb }] }}><Back d={d} w={w} h={h} onOpen={onOpen} /></Animated.View>
+        <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rf }] }}><Face d={d} t={t} w={w} h={h} show={show} setShow={setShow} active={active && !on} /></Animated.View>
+        <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rb }] }}><Back d={d} wk={wk} t={t} w={w} h={h} show={show} onOpen={onOpen} /></Animated.View>
       </Animated.View>
     </Pressable>
   );
 }
 
-export function CardWallet({ docs: all, onOpen }: { docs: Doc[]; onOpen: (d: Doc) => void }) {
-  // Cards that still work come first; ended ones go to the back of the wallet.
-  const docs = useMemo(() => { const dead = (d: Doc) => { const s = statusOf(d); return (s.n != null && s.n < 0) || ((d.fx || {}).cstatus && ['Expired', 'Blocked', 'Replaced'].indexOf((d.fx || {}).cstatus as string) >= 0) ? 1 : 0; }; return all.slice().sort((a, b) => dead(a) - dead(b) || a.title.localeCompare(b.title)); }, [all]);
+export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; kindOf: (d: Doc) => WalletKind; onOpen: (d: Doc) => void; title?: string }) {
   const { width: sw } = useWindowDimensions();
-  const pw = Math.min(sw, 520) - 40; const w = Math.round(pw * 0.86), h = Math.round(w / RATIO), step = w + GAP, side = (pw - w) / 2;
+  // Cards that still work come first; ended ones go to the back of the wallet.
+  const docs = useMemo(() => all.slice().sort((a, b) => (isDead(a) ? 1 : 0) - (isDead(b) ? 1 : 0) || a.title.localeCompare(b.title)), [all]);
+  const pw = Math.min(sw, 520); const w = Math.round((pw - 40) * 0.86), h = Math.round(w / RATIO), step = w + GAP;
   const x = useRef(new Animated.Value(0)).current; const [idx, setIdx] = useState(0);
   const n = docs.length; const dots = useMemo(() => Array.from({ length: n }), [n]);
   useEffect(() => { if (idx > n - 1) setIdx(Math.max(0, n - 1)); }, [n]);
   return (
     <View style={{ marginTop: 16, marginHorizontal: -20 }}>
+      {title ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginLeft: 20, marginBottom: 2 }}>{title}</Text> : null}
       <Animated.ScrollView
         horizontal showsHorizontalScrollIndicator={false} snapToInterval={step} decelerationRate="fast" scrollEventThrottle={16}
-        contentContainerStyle={{ paddingHorizontal: (Math.min(sw, 520) - w) / 2, paddingVertical: 12 }}
+        contentContainerStyle={{ paddingHorizontal: (pw - w) / 2, paddingVertical: 12 }}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x } } }], { useNativeDriver: true, listener: (e: any) => { const i = Math.round(e.nativeEvent.contentOffset.x / step); if (i !== idx && i >= 0 && i < n) setIdx(i); } })}
       >
         {docs.map((d, i) => {
@@ -149,7 +250,7 @@ export function CardWallet({ docs: all, onOpen }: { docs: Doc[]; onOpen: (d: Doc
           const ty = x.interpolate({ inputRange: r, outputRange: [10, 0, 10], extrapolate: 'clamp' });
           return (
             <Animated.View key={d.id} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ translateY: ty }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
-              <WalletCard d={d} w={w} h={h} active={i === idx} onOpen={() => onOpen(d)} />
+              <WalletCard d={d} wk={kindOf(d)} w={w} h={h} active={i === idx} onOpen={() => onOpen(d)} />
             </Animated.View>
           );
         })}
@@ -161,3 +262,27 @@ export function CardWallet({ docs: all, onOpen }: { docs: Doc[]; onOpen: (d: Doc
     </View>
   );
 }
+
+/** In the add or edit form: pick how this card looks in the wallet. */
+export function LookPicker({ wk, fx, kind, setFx }: { wk: WalletKind; fx: Record<string, string>; kind: string; setFx: (x: Record<string, string>) => void }) {
+  const cur = fx.theme || defaultTheme(wk, { fx, kind });
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 24, paddingVertical: 4 }}>
+      {THEMES.map((t) => {
+        const on = cur === t.k;
+        return (
+          <Pressable key={t.k} onPress={() => setFx({ ...fx, theme: t.k })} accessibilityLabel={'Card look ' + t.n}>
+            <View style={{ width: 84, height: 54, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
+              <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, padding: 7 }}>
+                <View style={{ width: 16, height: 12, borderRadius: 3, backgroundColor: '#e6c36f' }} />
+                <View style={{ position: 'absolute', left: 7, bottom: 8, width: 48, height: 4, borderRadius: 2, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.7)' : 'rgba(28,32,48,.55)' }} />
+              </LinearGradient>
+            </View>
+            <Text style={{ color: on ? '#8fe9e2' : 'rgba(255,255,255,.7)', fontSize: 11.5, fontWeight: '700', textAlign: 'center', marginTop: 5 }}>{t.n}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+export { walletKind };

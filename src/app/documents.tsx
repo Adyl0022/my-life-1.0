@@ -33,6 +33,7 @@ import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
 import { Chevron } from '../components/Chevron';
 import { CardWallet } from '../components/CardWallet';
+import { walletKind } from '../lib/cardLook';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
@@ -528,10 +529,10 @@ export default function Documents() {
         <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
         {(() => {
-          const isCard = (d: Doc) => cat.key === 'financial' && !d.lock && (kindOf(d, cat) === 'Debit card' || kindOf(d, cat) === 'Credit card');
-          const cards = list.filter(isCard), rest = list.filter((d) => !isCard(d));
+          const wkOf = (d: Doc) => (d.lock ? null : walletKind(cat.key, kindOf(d, cat)));
+          const cards = list.filter((d) => wkOf(d)), rest = list.filter((d) => !wkOf(d));
           return (<>
-            {cards.length ? <CardWallet docs={cards} onOpen={(d) => openDet(d.id)} /> : null}
+            {cards.length ? <CardWallet docs={cards} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null}
             {cards.length && rest.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>OTHER PAPERS</Text> : null}
             {rest.length ? rest.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />) : cards.length ? null : empty(!!q.trim(), cat.icon)}
           </>);

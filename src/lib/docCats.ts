@@ -125,9 +125,9 @@ export const CATS: Cat[] = [
   },
   {
     key: 'education', name: 'Education & Certificates', group: 'special', icon: 'certificate', c: '#ffb3c6', legacy: 'certificate', desc: 'Certificates, transcripts and credentials', blurb: 'Certificates and CIDB cards',
-    kinds: ['Academic certificate', 'Diploma', 'Degree', 'Transcript', 'Professional certificate', 'Training certificate', 'Skills certificate', 'CIDB Green Card', 'Competency card', 'Licence or other credential'], num: { l: 'Certificate number', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '3m', pages: ['Certificate', 'Other file'],
+    kinds: ['Academic certificate', 'Diploma', 'Degree', 'Transcript', 'Professional certificate', 'Training certificate', 'Skills certificate', 'CIDB Green Card', 'Competency card', 'Student card', 'Licence or other credential'], num: { l: 'Certificate number', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '3m', pages: ['Certificate', 'Other file'],
     sections: [
-      { h: 'QUALIFICATION', fs: [T('inst', 'Institution or issuing organisation'), T('field', 'Field of study'), T('award', 'Awarding body'), T('country', 'Country'), C('level', 'Qualification level', ['Certificate', 'Diploma', 'Degree', 'Master', 'Doctorate', 'Other'])] },
+      { h: 'QUALIFICATION', fs: [T('name', 'Name on card', undefined, ['CIDB Green Card', 'Competency card', 'Student card']), T('inst', 'Institution or issuing organisation'), T('field', 'Field of study'), T('award', 'Awarding body'), T('country', 'Country'), C('level', 'Qualification level', ['Certificate', 'Diploma', 'Degree', 'Master', 'Doctorate', 'Other'])] },
       { h: 'DATES', fs: [D('studyStart', 'Study start date'), D('done', 'Completion date'), D('issue', 'Issue date')] },
       { h: 'PROFESSIONAL', fs: [T('proCat', 'Professional category'), T('member', 'Membership or registration number'), T('comp', 'Competency level'), S('verified', 'Verification status', ['Not verified', 'Pending', 'Verified'])] },
     ],
@@ -137,7 +137,7 @@ export const CATS: Cat[] = [
     kinds: ['Bank account document', 'Debit card', 'Credit card', 'Bank statement', 'Loan document', 'Financing agreement', 'Fixed deposit document', 'Other financial record'], num: { l: 'Account or card reference (last 4 digits only)', secret: true, max: 20 }, exp: { mode: 'optional', label: 'Card expiry' }, remind: '1m', sensitive: 'Never type a CVV or a full card number. Only the last 4 digits are needed, and they stay hidden until you tap Show.', pages: ['Front', 'Back', 'Other file'],
     sections: [
       { h: 'BANK', fs: [T('bank', 'Bank name'), C('acct', 'Account type', ['Savings', 'Current', 'Fixed deposit', 'Credit card', 'Loan', 'Other']), T('nick', 'Nickname'), T('holder', 'Account holder'), C('cur', 'Currency', CUR), T('country', 'Country')] },
-      { h: 'CARD', fs: [C('ctype', 'Card type', ['Visa', 'Mastercard', 'MyDebit', 'Amex', 'Other'], ['Debit card', 'Credit card']), S('cstatus', 'Card status', ['Active', 'Blocked', 'Expired', 'Replaced'], ['Debit card', 'Credit card'])] },
+      { h: 'CARD', fs: [C('ctype', 'Card network', ['Visa', 'Mastercard', 'Amex', 'Discover', 'UnionPay', 'JCB', 'Diners Club', 'RuPay', 'Mir', 'Troy', 'Maestro', 'MyDebit'], ['Debit card', 'Credit card']), S('cstatus', 'Card status', ['Active', 'Blocked', 'Expired', 'Replaced'], ['Debit card', 'Credit card'])] },
       { h: 'AGREEMENT', fs: [T('loanRef', 'Loan or financing reference', undefined, ['Loan document', 'Financing agreement']), D('agree', 'Agreement date', ['Loan document', 'Financing agreement', 'Fixed deposit document']), D('maturity', 'Maturity date', ['Loan document', 'Financing agreement', 'Fixed deposit document']), D('renew', 'Renewal date', ['Fixed deposit document', 'Financing agreement'])] },
     ],
   },
@@ -160,7 +160,7 @@ export const CATS: Cat[] = [
     ],
   },
   // Not part of the 15: only shown when an older paper needs a home, so nothing is lost.
-  { key: 'members', name: 'Member Cards', group: 'extra', icon: 'member', c: '#ff8fab', legacy: 'member', desc: 'Shop and member cards', blurb: 'Shop and member cards', kinds: ['Member card'], num: { l: 'Card number (optional)', secret: true, max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '1m', sections: [{ h: 'CARD', fs: [T('org', 'Shop or club')] }] },
+  { key: 'members', name: 'Member Cards', group: 'extra', icon: 'member', c: '#ff8fab', legacy: 'member', desc: 'Shop and member cards', blurb: 'Shop and member cards', kinds: ['Member card'], num: { l: 'Card number (optional)', secret: true, max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '1m', sections: [{ h: 'CARD', fs: [T('org', 'Shop or club'), T('name', 'Name on card'), T('tier', 'Level or tier (optional)', 'e.g. Gold, Silver, Premium')] }] },
   { key: 'otherpapers', name: 'Other Papers', group: 'extra', icon: 'other', c: '#8ea8ff', legacy: 'other', desc: 'Papers that fit nowhere else', blurb: 'Papers that fit nowhere else', kinds: ['Paper'], num: { l: 'Number (optional)', max: 40 }, exp: { mode: 'optional', label: 'Expiry date' }, remind: '3m', sections: [{ h: 'PAPER', fs: [T('org', 'Issued by')] }] },
 ];
 
