@@ -285,8 +285,11 @@ export function AuthScreen() {
   const topA = useRef(new Animated.Value(wantTop)).current;
   useEffect(() => { Animated.timing(topA, { toValue: wantTop, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [wantTop]);
   useEffect(() => {
-    const a = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const b = Keyboard.addListener('keyboardDidHide', () => setKb(false));
-    return () => { a.remove(); b.remove(); };
+    // When you come back from another app, Android closes the keyboard and opens it again a moment later. Waiting a little before treating it as closed stops the logo from flashing in and out.
+    let t: any = null;
+    const a = Keyboard.addListener('keyboardDidShow', () => { if (t) { clearTimeout(t); t = null; } setKb(true); });
+    const b = Keyboard.addListener('keyboardDidHide', () => { if (t) clearTimeout(t); t = setTimeout(() => { t = null; setKb(false); }, 450); });
+    return () => { a.remove(); b.remove(); if (t) clearTimeout(t); };
   }, []);
   const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [mode]);
