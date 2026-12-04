@@ -78,7 +78,7 @@ export function AiStudio({ cats, onUse }: { cats: Cat[]; onUse: (r: AiResult) =>
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-        {([['Scan Document', 'Use the camera', 'camera', true, '#8ea8ff'], ['Upload File', 'From your pictures', 'photo', false, '#7df0c6']] as const).map(([t, sub, ic, sc, c]) => (
+        {([['Scan Document', 'Use the camera', 'camera', true, '#5b8cff'], ['Upload File', 'From your pictures', 'photo', false, '#4ade80']] as const).map(([t, sub, ic, sc, c]) => (
           <Pressable key={t} onPress={() => begin(sc)} disabled={!!busy} accessibilityLabel={t} style={({ pressed }) => ({ flex: 1, opacity: busy ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
             <View style={{ height: 112, borderRadius: 22, borderWidth: 1, borderColor: c + '88', backgroundColor: 'rgba(28,24,70,.6)', overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
               <LinearGradient colors={[c + '55', c + '12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />

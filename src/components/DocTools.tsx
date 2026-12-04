@@ -70,13 +70,13 @@ type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'transla
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string }[] = [
-  { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#5ee7df' },
-  { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#8ea8ff' },
-  { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#ffd24a' },
-  { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#b794ff' },
-  { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#ff9aa9' },
-  { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#7df0c6' },
-  { k: 'pdf', name: 'PDF Tools', sub: '17 tools for PDF files', icon: 'tool', c: '#ffb454' },
+  { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#38bdf8' },
+  { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6' },
+  { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24' },
+  { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#a78bfa' },
+  { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c' },
+  { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf' },
+  { k: 'pdf', name: 'PDF Tools', sub: '17 tools for PDF files', icon: 'tool', c: '#f2594a' },
 ];
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
