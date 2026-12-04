@@ -279,7 +279,7 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
               <EqPills tabs={['Malaysia', 'Another country']} index={f.country === 'other' ? 1 : 0} onChange={(i) => set({ country: i ? 'other' : 'MY' })} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>The How to renew steps match the country, so you only see what fits your paper.</Text>
             </>) : null}
-            <CatFields cat={cat} kind={f.kind} fx={f.fx} setFx={(x) => set({ fx: x })} tried={tried} />
+            <CatFields cat={cat} kind={f.kind} fx={f.fx} setFx={(x) => set({ fx: x })} tried={tried} preview={{ id: f.id, type: f.type, title: f.title.trim() || 'Card name', number: f.number, expiry: f.noExp ? '' : f.expiry, remind: f.remind, cat: f.cat, kind: f.kind, fx: f.fx }} />
             {mode !== 'none' ? (<>
             <Lab t={cat.exp.label.toUpperCase()} />
             {mode === 'optional' ? <Pressable onPress={() => set({ noExp: !f.noExp })} accessibilityLabel="No expiry" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>

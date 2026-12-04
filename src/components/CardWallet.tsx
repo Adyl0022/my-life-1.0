@@ -302,6 +302,17 @@ export function CardHero({ d, wk }: { d: Doc; wk: WalletKind }) {
   );
 }
 
+/** In the add or edit form: the card as it will look, updating as you type and pick. Tap it to turn it over. */
+export function CardPreview({ d, wk }: { d: Doc; wk: WalletKind }) {
+  const { width: sw } = useWindowDimensions(); const w = Math.min(Math.min(sw, 520) - 80, 360), h = Math.round(w / RATIO);
+  return (
+    <View style={{ alignItems: 'center', marginBottom: 14 }}>
+      <View style={{ width: w, height: h, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 6 }}><WalletCard d={d} wk={wk} w={w} h={h} active /></View>
+      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8, textAlign: 'center' }}>This is how your card will look. Tap it to turn it over.</Text>
+    </View>
+  );
+}
+
 /** In the add or edit form: pick how this card looks in the wallet. */
 export function LookPicker({ wk, cat, fx, kind, setFx }: { wk: WalletKind; cat: string; fx: Record<string, string>; kind: string; setFx: (x: Record<string, string>) => void }) {
   const list = designsFor(wk, cat); const cur0 = fx.theme || defaultTheme(wk, { fx, kind, cat }); const cur = list.some((t) => t.k === cur0) ? cur0 : defaultTheme(wk, { fx, kind, cat });

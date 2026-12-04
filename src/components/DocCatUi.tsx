@@ -1,4 +1,4 @@
-import { LookPicker } from './CardWallet';
+import { LookPicker, CardPreview } from './CardWallet';
 import { walletKind } from '../lib/cardLook';
 import React, { useState } from 'react';
 import { StillBg } from './RecordHubUi';
@@ -44,7 +44,7 @@ function Chips({ o, v, onPick, c = '#8ea8ff' }: { o: string[]; v: string; onPick
 }
 
 /** The boxes that belong to this category and record type. Nothing else is shown. */
-export function CatFields({ cat, kind, fx, setFx, tried }: { cat: Cat; kind: string; fx: Record<string, string>; setFx: (x: Record<string, string>) => void; tried: boolean }) {
+export function CatFields({ cat, kind, fx, setFx, tried, preview }: { cat: Cat; kind: string; fx: Record<string, string>; setFx: (x: Record<string, string>) => void; tried: boolean; preview?: any }) {
   const set = (k: string, v: string) => setFx({ ...fx, [k]: v });
   const one = (f: Field) => {
     const v = fx[f.k] || ''; const p = v || tried ? fieldProblem(f, v) : '';
@@ -62,7 +62,7 @@ export function CatFields({ cat, kind, fx, setFx, tried }: { cat: Cat; kind: str
   };
   return (
     <>
-      {walletKind(cat.key, kind) ? (<><Lab t="CARD LOOK" />{lab('Pick how this card looks in your wallet')}<LookPicker wk={walletKind(cat.key, kind) as any} cat={cat.key} fx={fx} kind={kind} setFx={setFx} /></>) : null}
+      {walletKind(cat.key, kind) ? (<><Lab t="CARD LOOK" />{preview ? <CardPreview d={preview} wk={walletKind(cat.key, kind) as any} /> : null}{lab('Pick how this card looks in your wallet')}<LookPicker wk={walletKind(cat.key, kind) as any} cat={cat.key} fx={fx} kind={kind} setFx={setFx} /></>) : null}
       {fieldsFor(cat, kind).map((s) => (<React.Fragment key={s.h}><Lab t={s.h} />{s.fs.map(one)}</React.Fragment>))}
       <Lab t="BELONGS TO AND TAGS" />
       {lab('Belongs to (name)')}
