@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, Animated, Easing, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Pressable } from './Press';
@@ -209,9 +209,30 @@ function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: The
   );
 }
 
+
+/** Tilt of the phone as two slow, smoothed numbers (-1 to 1). Only on a real phone; on the web they stay still. */
+function useTilt(on: boolean) {
+  const tx = useRef(new Animated.Value(0)).current, ty = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!on || Platform.OS === 'web') return;
+    let sub: any; let sx = 0, sy = 0;
+    try {
+      const { DeviceMotion } = require('expo-sensors');
+      DeviceMotion.setUpdateInterval(50);
+      sub = DeviceMotion.addListener((m: any) => {
+        const r = m && m.rotation; if (!r) return;
+        const gx = Math.max(-1, Math.min(1, (r.gamma || 0) / 0.5)), gy = Math.max(-1, Math.min(1, ((r.beta || 0) - 0.9) / 0.5));
+        sx += (gx - sx) * 0.12; sy += (gy - sy) * 0.12; tx.setValue(sx); ty.setValue(sy);
+      });
+    } catch { /* no motion sensor: the card just stays still */ }
+    return () => { try { sub && sub.remove(); } catch { /* nothing to remove */ } tx.setValue(0); ty.setValue(0); };
+  }, [on]);
+  return { tx, ty };
+}
+
 export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: WalletKind; w: number; h: number; active: boolean; onOpen?: () => void }) {
   const flip = useRef(new Animated.Value(0)).current; const [on, setOn] = useState(false); const [show, setShow] = useState(false);
-  const t = lookOf(wk, d);
+  const t = lookOf(wk, d); const { tx, ty } = useTilt(active);
   const go = (to: boolean) => { setOn(to); Animated.timing(flip, { toValue: to ? 1 : 0, duration: 750, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(); };
   useEffect(() => { if (!active) { if (on) go(false); if (show) setShow(false); } }, [active]);
   const rf = flip.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }), rb = flip.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '360deg'] });
@@ -220,8 +241,13 @@ export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: Wallet
   const Face = wk === 'bank' ? BankFace : wk === 'member' ? MemberFace : IdFace;
   return (
     <Pressable onPress={() => { if (!active) return; go(!on); }} accessibilityLabel={(on ? 'Turn back ' : 'See details of ') + d.title} style={{ width: w, height: h }}>
-      <Animated.View style={{ width: w, height: h, transform: [{ scale: lift }] }}>
+      <Animated.View style={{ width: w, height: h, transform: [{ perspective: 900 }, { rotateY: tx.interpolate({ inputRange: [-1, 1], outputRange: ['-7deg', '7deg'] }) }, { rotateX: ty.interpolate({ inputRange: [-1, 1], outputRange: ['6deg', '-6deg'] }) }, { scale: lift }] }}>
         <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rf }] }}><Face d={d} t={t} w={w} h={h} show={show} setShow={setShow} active={active && !on} /></Animated.View>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h, borderRadius: 22 * (h / 214) + 4, overflow: 'hidden', opacity: flip.interpolate({ inputRange: [0, 0.4, 0.5], outputRange: [1, 1, 0] }), transform: [{ perspective: 1200 }, { rotateY: rf }], backfaceVisibility: 'hidden' }}>
+          <Animated.View style={{ position: 'absolute', top: -20, bottom: -20, width: w * 0.7, left: w * 0.15, transform: [{ translateX: tx.interpolate({ inputRange: [-1, 1], outputRange: [w * 0.5, -w * 0.5] }) }, { skewX: '-18deg' }] }}>
+            <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.22)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={{ flex: 1 }} />
+          </Animated.View>
+        </Animated.View>
         <Animated.View style={{ ...hide, transform: [{ perspective: 1200 }, { rotateY: rb }] }}><Back d={d} wk={wk} t={t} w={w} h={h} show={show} onOpen={onOpen} /></Animated.View>
       </Animated.View>
     </Pressable>
@@ -249,8 +275,9 @@ export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; 
           const scale = x.interpolate({ inputRange: r, outputRange: [0.9, 1, 0.9], extrapolate: 'clamp' });
           const opacity = x.interpolate({ inputRange: r, outputRange: [0.55, 1, 0.55], extrapolate: 'clamp' });
           const ty = x.interpolate({ inputRange: r, outputRange: [10, 0, 10], extrapolate: 'clamp' });
+          const ry = x.interpolate({ inputRange: r, outputRange: ['32deg', '0deg', '-32deg'], extrapolate: 'clamp' });
           return (
-            <Animated.View key={d.id} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ translateY: ty }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
+            <Animated.View key={d.id} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ perspective: 1000 }, { translateY: ty }, { rotateY: ry }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
               <WalletCard d={d} wk={kindOf(d)} w={w} h={h} active={i === idx} onOpen={() => onOpen(d)} />
             </Animated.View>
           );
