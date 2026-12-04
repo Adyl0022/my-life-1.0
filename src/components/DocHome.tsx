@@ -57,12 +57,15 @@ const ITEMS: { k: string; n: string; ic: string }[] = [{ k: 'home', n: 'Home', i
 /** Home, AI Studio, Files and Settings: a floating pane of frosted glass. A lighter glass pill slides to the one you tap. */
 export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => void }) {
   const ins = useSafeAreaInsets(); const [w, setW] = useState(0); const pos = useRef(new Animated.Value(tab)).current;
+  const stretch = useRef(new Animated.Value(0)).current;
   const pop = useRef(ITEMS.map((_, i) => new Animated.Value(i === tab ? 1 : 0))).current;
   useEffect(() => {
-    Animated.spring(pos, { toValue: tab, useNativeDriver: true, friction: 9, tension: 80 }).start();
-    pop.forEach((v, i) => Animated.spring(v, { toValue: i === tab ? 1 : 0, useNativeDriver: true, friction: 6, tension: 120 }).start());
+    Animated.spring(pos, { toValue: tab, useNativeDriver: true, friction: 10, tension: 58 }).start();
+    // The glass lens stretches a little while it travels, then settles, like the iOS tab bar.
+    stretch.setValue(0); Animated.sequence([Animated.timing(stretch, { toValue: 1, duration: 170, useNativeDriver: true }), Animated.spring(stretch, { toValue: 0, useNativeDriver: true, friction: 7, tension: 70 })]).start();
+    pop.forEach((v, i) => Animated.spring(v, { toValue: i === tab ? 1 : 0, useNativeDriver: true, friction: 8, tension: 90 }).start());
   }, [tab]);
-  const iw = w ? (w - 10) / 4 : 0;
+  const iw = w ? (w - 12) / 4 : 0;
   // The bar steps aside while you type, so it never sits over the keyboard or the box you are filling in.
   const [kb, setKb] = useState(false);
   useEffect(() => {
@@ -71,26 +74,27 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
     return () => { a.remove(); b.remove(); };
   }, []);
   if (kb) return null;
+  const full = (extra?: object) => ({ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, ...extra }) as const;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: Math.max(ins.bottom, 10) + 6 }}>
-      <View style={{ borderRadius: 34, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
-        <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 5, borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.34)' }}>
-          <BlurView intensity={55} tint="dark" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-          <LinearGradient colors={['rgba(255,255,255,.2)', 'rgba(255,255,255,.05)', 'rgba(150,120,255,.14)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-          <LinearGradient colors={['rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 18, right: 18, top: 0, height: 1.5, opacity: 0.8 }} />
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(ins.bottom, 10) + 6 }}>
+      <View style={{ borderRadius: 36, shadowColor: '#05061a', shadowOpacity: 0.5, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}>
+        <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', padding: 6, borderRadius: 36, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}>
+          <BlurView intensity={70} tint="dark" pointerEvents="none" style={full()} />
+          <View pointerEvents="none" style={full({ backgroundColor: 'rgba(22,18,56,.5)' })} />
+          <LinearGradient colors={['rgba(190,170,255,.2)', 'rgba(255,255,255,.03)', 'rgba(94,231,223,.1)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={full()} />
           {iw ? (
-            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 5, top: 5, bottom: 5, width: iw, transform: [{ translateX: Animated.multiply(pos, iw) }] }}>
-              <View style={{ flex: 1, borderRadius: 29, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.55)' }}>
-                <LinearGradient colors={['rgba(255,255,255,.42)', 'rgba(190,170,255,.22)', 'rgba(124,156,255,.3)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
-                <LinearGradient colors={['rgba(255,255,255,.6)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.7 }} pointerEvents="none" style={{ position: 'absolute', left: 8, right: 8, top: 0, height: 22, borderBottomLeftRadius: 20, borderBottomRightRadius: 20, opacity: 0.55 }} />
+            <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, bottom: 6, width: iw, borderRadius: 30, transform: [{ translateX: Animated.multiply(pos, iw) }, { scaleX: stretch.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] }) }, { scaleY: stretch.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] }) }], shadowColor: '#9a86ff', shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
+              <View style={{ flex: 1, borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.34)' }}>
+                <LinearGradient colors={['rgba(170,150,255,.55)', 'rgba(110,140,255,.42)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
+                <LinearGradient colors={['rgba(255,255,255,.28)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.6 }} pointerEvents="none" style={full()} />
               </View>
             </Animated.View>
           ) : null}
           {ITEMS.map((x, i) => (
             <Pressable key={x.k} onPress={() => { if (i !== tab) { tap(); setTab(i); } }} accessibilityLabel={x.n} style={{ flex: 1 }}>
-              <Animated.View style={{ paddingVertical: 10, alignItems: 'center', gap: 3, transform: [{ scale: pop[i].interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }}>
-                <LineIcon name={x.ic} c={tab === i ? '#fff' : 'rgba(255,255,255,.72)'} size={23} w={tab === i ? 1.9 : 1.6} />
-                <Text style={{ color: tab === i ? W : 'rgba(255,255,255,.72)', fontSize: 11.5, fontWeight: tab === i ? '800' : '700' }}>{x.n}</Text>
+              <Animated.View style={{ height: 56, alignItems: 'center', justifyContent: 'center', gap: 3, transform: [{ scale: pop[i].interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }}>
+                <LineIcon name={x.ic} c={tab === i ? '#fff' : 'rgba(255,255,255,.62)'} size={22} w={tab === i ? 2 : 1.6} />
+                <Text numberOfLines={1} style={{ color: tab === i ? W : 'rgba(255,255,255,.62)', fontSize: 10.5, fontWeight: tab === i ? '800' : '600', letterSpacing: 0.2 }}>{x.n}</Text>
               </Animated.View>
             </Pressable>
           ))}
