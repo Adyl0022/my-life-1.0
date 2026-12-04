@@ -75,6 +75,31 @@ export default function Home() {
     );
   };
   const habitHalf0 = habOn ? tile('Habit', 'Habit & Health', 'Mood · Sleep · Water', <View pointerEvents="none" style={{ flex: 1, paddingVertical: 4 }}>{HabitBanner()}</View>) : null;
+  // When Habit & Health sits alone on the last row it is long, and it gets its original long design: title and today's numbers on the left, the picture on the right.
+  const habitWide = habOn ? (
+    <Pressable key="Habit" onPress={() => go('Habit')} accessibilityLabel="Open Habit and Health" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      <Halo k="Habit" />
+      <Glass style={{ flex: 1 }}>
+        <LinearGradient colors={['rgba(183,148,255,.55)', 'rgba(94,231,223,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', right: 8, top: 0, bottom: 0, width: '36%' }}>{HabitBanner()}</View>
+        <View style={{ flex: 1, width: '62%', paddingLeft: 20, paddingVertical: 16, justifyContent: 'space-between' }}>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k="Habit" /></View>
+              <Text numberOfLines={1} style={{ flex: 1, color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Habit & Health</Text>
+            </View>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8 }}>Mood · Sleep · Water · Goals</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 5 }}>
+            {[['💧', ht.cups + '/' + hcg], ['🌙', ht.sleep > 0 ? ht.sleep.toFixed(1) + 'h' : '–'], ['👟', ht.steps > 0 ? ht.steps.toLocaleString('en-MY') : '–']].map((x) => (
+              <View key={x[0]} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}>
+                <Text style={{ fontSize: 11 }}>{x[0]}</Text><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>{x[1]}</Text>
+              </View>))}
+          </View>
+        </View>
+      </Glass>
+    </Pressable>
+  ) : null;
   const docCard = docOn ? tile('Documents', 'My Documents', 'Papers · Expiry', DocumentsArt()) : null;
   const HEAD = insets.top > 0 ? insets.top + 30 : 56;
   const UP = Platform.OS === 'web' ? 12 : 0; // web (iPhone) only: lift the header a little away from the cards
@@ -136,7 +161,9 @@ export default function Home() {
               </Pressable>
               );
               const keys = mord.habitTop ? ['Habit', 'Documents', ...mord.order] : [...mord.order, 'Habit', 'Documents'];
-              const L = keys.map((k) => k === 'Habit' ? (habOn ? habitHalf0 : null) : k === 'Documents' ? (docOn ? docCard : null) : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return c && hid.on(c.k.toLowerCase() as any) ? gridCard(c) : null; })()).filter(Boolean) as React.ReactElement[];
+              const live = keys.filter((k) => k === 'Habit' ? habOn : k === 'Documents' ? docOn : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return !!c && hid.on(c.k.toLowerCase() as any); })());
+              const habWide = habOn && live.length % 2 === 1 && live[live.length - 1] === 'Habit';
+              const L = keys.map((k) => k === 'Habit' ? (habOn ? (habWide ? habitWide : habitHalf0) : null) : k === 'Documents' ? (docOn ? docCard : null) : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return c && hid.on(c.k.toLowerCase() as any) ? gridCard(c) : null; })()).filter(Boolean) as React.ReactElement[];
               const R: React.ReactElement[][] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2));
               return R.map((row, ri) => <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</View>);
             })()}
