@@ -100,6 +100,32 @@ export default function Home() {
       </Glass>
     </Pressable>
   ) : null;
+  // The long card for any module: name, icon and short tags on the left, the picture in its own rounded panel on the right.
+  const wideCard = (c: typeof CARDS[number]) => {
+    const title = c.k === 'Documents' ? 'My Documents' : c.title;
+    const sub = c.k === 'Documents' ? 'Papers · Cards · Expiry' : c.sub;
+    return (
+      <Pressable key={c.k} onPress={() => go(c.k)} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+        <Halo k={c.k} />
+        <Glass style={{ flex: 1 }}>
+          <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
+          <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 10, bottom: 10, width: '44%', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' }}>
+            <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{ARTS[c.k]()}</LinearGradient>
+          </View>
+          <View style={{ flex: 1, width: '54%', paddingLeft: 18, paddingVertical: 14, justifyContent: 'space-between' }}>
+            <View>
+              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}><ChipIcon k={c.k} /></View>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 17, fontWeight: '800', letterSpacing: -0.2, marginTop: 8 }}>{title}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+              {sub.split(' · ').map((x) => (
+                <View key={x} style={{ paddingVertical: 4, paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.25)' }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x}</Text></View>))}
+            </View>
+          </View>
+        </Glass>
+      </Pressable>
+    );
+  };
   const docCard = docOn ? tile('Documents', 'My Documents', 'Papers · Expiry', DocumentsArt()) : null;
   const HEAD = insets.top > 0 ? insets.top + 30 : 56;
   const UP = Platform.OS === 'web' ? 12 : 0; // web (iPhone) only: lift the header a little away from the cards
@@ -162,8 +188,16 @@ export default function Home() {
               );
               const keys = mord.habitTop ? ['Habit', 'Documents', ...mord.order] : [...mord.order, 'Habit', 'Documents'];
               const live = keys.filter((k) => k === 'Habit' ? habOn : k === 'Documents' ? docOn : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return !!c && hid.on(c.k.toLowerCase() as any); })());
-              const habWide = habOn && live.length % 2 === 1 && live[live.length - 1] === 'Habit';
-              const L = keys.map((k) => k === 'Habit' ? (habOn ? (habWide ? habitWide : habitHalf0) : null) : k === 'Documents' ? (docOn ? docCard : null) : (() => { const c = CARDS.find((x) => x.k.toLowerCase() === k); return c && hid.on(c.k.toLowerCase() as any) ? gridCard(c) : null; })()).filter(Boolean) as React.ReactElement[];
+              // When the last card sits alone on its row it becomes a long card, built like the long Habit & Health card.
+              const lastKey = live[live.length - 1];
+              const alone = live.length % 2 === 1;
+              const L = keys.map((k) => {
+                const isLast = alone && k === lastKey;
+                if (k === 'Habit') return habOn ? (isLast ? habitWide : habitHalf0) : null;
+                if (k === 'Documents') return docOn ? (isLast ? wideCard(CARDS.find((x) => x.k === 'Documents')!) : docCard) : null;
+                const c = CARDS.find((x) => x.k.toLowerCase() === k);
+                return c && hid.on(c.k.toLowerCase() as any) ? (isLast ? wideCard(c) : gridCard(c)) : null;
+              }).filter(Boolean) as React.ReactElement[];
               const R: React.ReactElement[][] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2));
               return R.map((row, ri) => <View key={ri} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</View>);
             })()}
