@@ -329,6 +329,7 @@ export default function Documents() {
   usePaperLock();
   const router = useRouter();
   const [ct, setCt] = useStored<{ on: boolean }>('ml_cardtilt', { on: true });
+  const [rc, setRc] = useStored<{ on: boolean }>('ml_files_recent', { on: true });
   const [drm0, setDrm] = useStored<DocRem>('ml_docrem', DOCREM_DEFAULT); const drm: DocRem = { ...DOCREM_DEFAULT, ...(drm0 || {}) };
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES); const [fset, setFset] = useStored<{ trash: number }>('ml_files_set', { trash: 30 });
@@ -599,6 +600,13 @@ export default function Documents() {
           <Pressable onPress={() => setCt({ on: !ct.on })} accessibilityLabel="Card tilt" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Card Tilt</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Your cards tilt and shine when you move your phone. It also turns off by itself when your phone is set to reduce motion.</Text></View>
             <Toggle on={ct.on} colors={['#7c9cff', '#b794ff']} />
+          </Pressable>
+        </View>
+
+        <View style={sbox}>
+          <Pressable onPress={() => setRc({ on: !(rc && rc.on !== false) })} accessibilityLabel="Show Recent in Files" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Show Recent in Files</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Shows your newest files at the top of Files. Turn it off for a cleaner page.</Text></View>
+            <Toggle on={!rc || rc.on !== false} colors={['#7c9cff', '#b794ff']} />
           </Pressable>
         </View>
 

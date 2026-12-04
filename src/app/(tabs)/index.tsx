@@ -43,10 +43,10 @@ function Drift({ dur, delay = 0, children }: { dur: number; delay?: number; chil
 }
 
 // The greeting comes in one piece at a time: each part fades up slowly, one after the other, so the page never appears all at once.
-function Rise({ delay = 0, dy = 16, scale = 1, children, style }: { delay?: number; dy?: number; scale?: number; children: React.ReactNode; style?: any }) {
+function Rise({ delay = 0, dy = 16, scale = 1, dur = 950, children, style }: { delay?: number; dy?: number; dur?: number; scale?: number; children: React.ReactNode; style?: any }) {
   const calm = useReduceMotion();
   const v = React.useRef(new Animated.Value(calm ? 1 : 0)).current;
-  React.useEffect(() => { if (calm) return; const a = Animated.timing(v, { toValue: 1, duration: 950, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, []);
+  React.useEffect(() => { if (calm) return; const a = Animated.timing(v, { toValue: 1, duration: dur, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, []);
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [dy, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [scale, 1] }) }] }]}>{children}</Animated.View>;
 }
 
@@ -208,7 +208,7 @@ export default function Home() {
                 return c && hid.on(c.k.toLowerCase() as any) ? (isLast ? wideCard(c) : gridCard(c)) : null;
               }).filter(Boolean) as React.ReactElement[];
               const R: React.ReactElement[][] = []; for (let i = 0; i < L.length; i += 2) R.push(L.slice(i, i + 2));
-              return R.map((row, ri) => <Rise key={ri} delay={760 + ri * 170} dy={26} scale={0.97} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</Rise>);
+              return R.map((row, ri) => <Rise key={ri} delay={720 + ri * 60} dy={0} scale={0.94} dur={1400} style={{ flex: 1, flexDirection: 'row', gap: 10, minHeight: 84, maxHeight: 236 }}>{row}</Rise>);
             })()}
           </View>
           <DashCard mins={mins} opens={usage.today.opens} series={usage.series} />
