@@ -22,7 +22,7 @@ import { Toggle } from '../components/Toggle';
 import { EqPills } from '../components/TabSlide';
 import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
 import { RenewGuideSheet } from '../components/RenewGuideSheet';
-import { DocScans } from '../components/DocScans';
+import { DocFiles } from '../components/DocFiles';
 import { AiStudio } from '../components/AiStudio';
 import { DocTools } from '../components/DocTools';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
@@ -516,8 +516,8 @@ export default function Documents() {
   if (tab === 2) {
     return page('Files', (
       <FadeIn key="files">
-        <Intro plain title="Files" text="Your scans, kept apart from your documents" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <View style={{ marginTop: 8 }}><DocScans /></View>
+        <Intro plain title="Files" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+        <View style={{ marginTop: 8 }}><DocFiles docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); setDet(id); }} /></View>
       </FadeIn>
     ));
   }
@@ -543,7 +543,7 @@ export default function Documents() {
         </View>
         {grp('Scan Preferences', 'How the camera scan looks and behaves.', true)}
         {grp('Expiry Reminders', 'When you are reminded before a paper ends (90, 30, 14 and 7 days).', true)}
-        {grp('Storage Management', docs.length + (docs.length === 1 ? ' document' : ' documents') + ' · ' + storage + ' of pictures on this phone.', true)}
+        {<Pressable onPress={() => setTab(2)} accessibilityLabel="Open Storage Overview">{grp('Storage Management', docs.length + (docs.length === 1 ? ' document' : ' documents') + ' · ' + storage + ' of pictures on this phone. Tap to see all files, copies and Recently Deleted.', false)}</Pressable>}
       </FadeIn>
     ));
   }

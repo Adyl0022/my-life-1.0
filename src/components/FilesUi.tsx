@@ -1,0 +1,54 @@
+import React from 'react';
+import { SafeImage } from './SafeImage';
+import { View, Modal, ScrollView } from 'react-native';
+import { Pressable } from './Press';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Rect } from 'react-native-svg';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Text } from './Txt';
+import { W } from './Ui';
+
+export const dim = 'rgba(255,255,255,.62)';
+const MNX = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const dstrX = (t: number) => { const d = new Date(t); return d.getDate() + ' ' + MNX[d.getMonth()] + ' ' + d.getFullYear(); };
+export const stroke = { stroke: '#fff', strokeWidth: 1.9, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+export const BOX = { marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
+export const LAB = { color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 } as const;
+
+export const ScanIcon = ({ s = 22 }: { s?: number }) => (
+  <Svg width={s} height={s} viewBox="0 0 24 24"><Path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" {...stroke} /><Rect x="8" y="7" width="8" height="10" rx="1.2" {...stroke} /><Path d="M10 11h4M10 14h3" {...stroke} /></Svg>
+);
+export function Btn({ label, onPress, main, danger, disabled, flex }: { label: string; onPress: () => void; main?: boolean; danger?: boolean; disabled?: boolean; flex?: boolean }) {
+  const inner = <Text style={{ color: main ? '#1a1030' : danger ? '#ffb3c6' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>;
+  return (
+    <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={({ pressed }) => ({ flex: flex ? 1 : undefined, opacity: disabled ? 0.5 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+      {main ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>{inner}</LinearGradient>
+        : <View style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.55)' : 'rgba(255,255,255,.25)', backgroundColor: danger ? 'rgba(255,107,129,.12)' : 'rgba(255,255,255,.08)' }}>{inner}</View>}
+    </Pressable>
+  );
+}
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
+        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <SafeAreaView style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 6 }}>
+            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" {...stroke} /></Svg></View></Pressable>
+            <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 19, fontWeight: '800' }}>{title}</Text>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+export function Thumb({ uri, w, h, n, on, onPress }: { uri: string; w: number; h: number; n?: number; on?: boolean; onPress?: () => void }) {
+  const body = (
+    <View style={{ width: w, height: h, borderRadius: 10, overflow: 'hidden', backgroundColor: '#fff', borderWidth: on ? 2.5 : 1, borderColor: on ? '#b794ff' : 'rgba(255,255,255,.3)' }}>
+      <SafeImage source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+      {n ? <View style={{ position: 'absolute', right: 4, bottom: 4, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 8, backgroundColor: 'rgba(0,0,0,.6)' }}><Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800' }}>{n}</Text></View> : null}
+    </View>
+  );
+  return onPress ? <Pressable onPress={onPress}>{body}</Pressable> : body;
+}
