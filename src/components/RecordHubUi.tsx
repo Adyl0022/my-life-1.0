@@ -5,7 +5,7 @@ import { Pressable } from './Press';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Text } from './Txt';
 import { KbScroll } from './KbScroll';
 import { Glass } from './Glass';
@@ -94,11 +94,24 @@ function Spin({ dur, children, style }: { dur: number; children: React.ReactNode
 }
 
 // The soft dark-pink page used by every My Record screen.
+/** The moving page art only runs while this page is the one on screen. When another page opens on top of it, the art is removed
+ *  a moment after the page has slid in, so the phone is not drawing two busy pages at once (a very sharp screen froze on this). It comes back on return. */
+function Gate({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(true); const tm = useRef<any>(null);
+  useFocusEffect(React.useCallback(() => {
+    if (tm.current) clearTimeout(tm.current); setOn(true);
+    return () => { if (tm.current) clearTimeout(tm.current); tm.current = setTimeout(() => setOn(false), 900); };
+  }, []));
+  useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
+  return on ? <>{children}</> : null;
+}
+
 export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still }: { still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
       <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <Gate>
       {still ? (<></>) : (<>
       <Drift dx={-28} dy={26} dur={7000}><Blob size={320} color={tone ? tone.a : "rgba(255,143,171,.38)"} style={{ right: -100, top: -40 }} /></Drift>
       <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift></>)}
@@ -109,6 +122,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {art ? <Collision left="84%" top="7%" ang={24} dur={15000} gap={2500} delay={1500} id="rc1" soft /> : null}
       {art ? <Collision left="19%" top="92%" ang={-16} dur={17000} gap={3500} delay={8000} id="rc2" soft /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
+      </Gate>
       <SafeAreaView style={{ flex: 1 }}>
         <KbScroll contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 130 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
