@@ -62,8 +62,10 @@ function Frame({ t, w, h, dead, active, children }: { t: Theme; w: number; h: nu
     </View>
   );
 }
-const Pill = ({ t, label, sc, warn }: { t: Theme; label: string; sc: number; warn?: boolean }) => (
-  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: warn ? 'rgba(255,213,147,.95)' : t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: warn ? '#4a2f00' : t.ink, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
+/** The little label on a card. Yellow when the card ends within 30 days, red within 7 days or when it has ended, like the tasks. */
+const toneOf = (d: Doc): 'amber' | 'red' | undefined => { if (isDead(d)) return 'red'; const n = statusOf(d).n; return n != null && n >= 0 && n <= 7 ? 'red' : n != null && n >= 0 && n <= 30 ? 'amber' : undefined; };
+const Pill = ({ t, label, sc, tone }: { t: Theme; label: string; sc: number; tone?: 'amber' | 'red' }) => (
+  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: tone === 'red' ? 'rgba(255,122,138,.97)' : tone === 'amber' ? 'rgba(255,213,147,.97)' : t.ink === '#ffffff' ? 'rgba(255,255,255,.2)' : 'rgba(28,32,48,.14)' }}><Text style={{ color: tone === 'red' ? '#3a0612' : tone === 'amber' ? '#4a2f00' : t.ink, fontSize: 10.5 * sc, fontWeight: '800', letterSpacing: 1 }}>{label}</Text></View>
 );
 const Eye = ({ t, on, set, sc, what }: { t: Theme; on: boolean; set: (v: boolean) => void; sc: number; what: string }) => (
   <Pressable onPress={() => set(!on)} hitSlop={10} accessibilityLabel={(on ? 'Hide ' : 'Show ') + what}>
@@ -83,7 +85,7 @@ function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: 
             {fx.lmode === 'bank' && d.logo ? <Image source={{ uri: d.logo }} resizeMode="cover" style={{ width: 32 * sc, height: 32 * sc, borderRadius: 8 * sc, marginRight: 9 * sc, backgroundColor: 'rgba(255,255,255,.9)' }} /> : null}
             <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 17 * sc, fontWeight: fx.lstyle === 'Light' ? '400' : '800', letterSpacing: 0.3, textTransform: fx.lstyle === 'Capitals' ? 'uppercase' : 'none' } as any}>{bank}</Text>
           </View>
-          <Pill t={t} sc={sc} warn={!!soonOf(d)} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : soonOf(d) || (credit ? 'CREDIT' : 'DEBIT')} />
+          <Pill t={t} sc={sc} tone={toneOf(d)} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : soonOf(d) || (credit ? 'CREDIT' : 'DEBIT')} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 * sc }}><Chip /><Contactless c={t.ink} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 'auto' as any }}>
@@ -116,7 +118,7 @@ function MemberFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w
       <View style={{ flex: 1, padding: 20 * sc }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 21 * sc, fontWeight: '800', letterSpacing: 0.2 }}>{org}</Text>
-          <Pill t={t} sc={sc} warn={!!soonOf(d)} label={dead ? 'ENDED' : soonOf(d) || (fx.tier || 'MEMBER').toUpperCase()} />
+          <Pill t={t} sc={sc} tone={toneOf(d)} label={dead ? 'ENDED' : soonOf(d) || (fx.tier || 'MEMBER').toUpperCase()} />
         </View>
         <Text style={{ color: t.soft, fontSize: 9.5 * sc, fontWeight: '800', letterSpacing: 1.4, marginTop: 4 * sc }}>MEMBER CARD</Text>
         <View style={{ marginTop: 'auto' as any }}>
@@ -148,7 +150,7 @@ function IdFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: nu
     <Frame t={t} w={w} h={h} dead={dead} active={active}>
       <View style={{ height: 40 * sc, paddingHorizontal: 18 * sc, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.ink === '#ffffff' ? 'rgba(0,0,0,.22)' : 'rgba(255,255,255,.35)' }}>
         <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', letterSpacing: 1.4 }}>{(d.kind || d.title).toUpperCase()}</Text>
-        {dead || soonOf(d) ? <Pill t={t} sc={sc} warn={!dead} label={dead ? 'ENDED' : soonOf(d)} /> : <Svg width={20 * sc} height={20 * sc} viewBox="0 0 24 24" fill="none" stroke={t.ink} strokeWidth={1.7}><Path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" /></Svg>}
+        {dead || soonOf(d) ? <Pill t={t} sc={sc} tone={toneOf(d)} label={dead ? 'ENDED' : soonOf(d)} /> : <Svg width={20 * sc} height={20 * sc} viewBox="0 0 24 24" fill="none" stroke={t.ink} strokeWidth={1.7}><Path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z" /></Svg>}
       </View>
       <View style={{ flex: 1, flexDirection: 'row', padding: 16 * sc, gap: 14 * sc, alignItems: 'center' }}>
         <View style={{ width: 70 * sc, height: 84 * sc, borderRadius: 14 * sc, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.18)' : 'rgba(28,32,48,.12)', borderWidth: 1, borderColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.35)' : 'rgba(28,32,48,.25)', alignItems: 'center', justifyContent: 'center' }}>
