@@ -14,6 +14,7 @@ import { Toggle } from './Toggle';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { ymd } from '../lib/documents';
+import { photoSyncOn } from '../lib/sync';
 import { fieldProblem, fieldsFor, CUSTOM_ICONS, MAX_CUSTOM_FIELDS, type Cat, type Field, type CustomCat, type CatStore } from '../lib/docCats';
 import * as Haptics from '../lib/haptics';
 
@@ -64,7 +65,7 @@ function LogoPick({ fx, set, logos, setLogo }: { fx: Record<string, string>; set
           {cur ? <Pressable onPress={() => confirmDelete('this logo', () => setLogo(key, ''), { title: 'Remove this logo?', yes: 'Remove' })} accessibilityLabel="Remove logo"><View style={{ padding: 10 }}><Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700' }}>Remove</Text></View></Pressable> : null}
         </View>
         {msg ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 6 }}>{msg}</Text> : null}
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>THIS PHONE ONLY. The logo is not sent online. Use a logo you are allowed to use. My Life 1.0 does not supply bank or network logos.</Text>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{photoSyncOn() ? 'The logo is saved to your account too, like your pictures. ' : 'THIS PHONE ONLY. The logo is not sent online. '}Use a logo you are allowed to use. My Life 1.0 does not supply bank or network logos.</Text>
       </>)}
     </View>
   );
