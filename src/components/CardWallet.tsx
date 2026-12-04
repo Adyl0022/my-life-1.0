@@ -235,13 +235,15 @@ function useTilt(on: boolean) {
   const go = on && pref.on && !calm;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
-    let sub: any; let sx = 0, sy = 0;
+    let sub: any; let sx = 0, sy = 0; let bx = 0, by = 0, first = true;
     try {
       const { DeviceMotion } = require('expo-sensors');
       DeviceMotion.setUpdateInterval(50);
       sub = DeviceMotion.addListener((m: any) => {
         const r = m && m.rotation; if (!r) return;
-        const gx = Math.max(-1, Math.min(1, (r.gamma || 0) / 0.5)), gy = Math.max(-1, Math.min(1, ((r.beta || 0) - 0.9) / 0.5));
+        // The way the phone is held right now counts as flat. The card only leans when the phone moves away from that, so it never stays squashed.
+        const g0 = r.gamma || 0, b0 = r.beta || 0; if (first) { bx = g0; by = b0; first = false; } bx += (g0 - bx) * 0.01; by += (b0 - by) * 0.01;
+        const gx = Math.max(-1, Math.min(1, (g0 - bx) / 0.35)), gy = Math.max(-1, Math.min(1, (b0 - by) / 0.35));
         sx += (gx - sx) * 0.12; sy += (gy - sy) * 0.12; tx.setValue(sx); ty.setValue(sy);
       });
     } catch { /* no motion sensor: the card just stays still */ }
