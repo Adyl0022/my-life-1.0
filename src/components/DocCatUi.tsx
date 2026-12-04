@@ -170,7 +170,7 @@ export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose
   const [rn, setRn] = useState(''); const [rname, setRname] = useState(''); const [ricon, setRicon] = useState(''); const [tried, setTried] = useState(false); const [full, setFull] = useState(false);
   const toggle = (k: string) => setSt({ ...st, hidden: hidden.includes(k) ? hidden.filter((x) => x !== k) : [...hidden, k] });
   const secs = [...SECTIONS.map((x) => ({ k: x.k, n: x.n })), { k: 'own', n: 'MY OWN' }].map((x) => ({ ...x, rows: rows.filter((c) => sectionOf(c.key) === x.k) })).filter((x) => x.rows.length);
-  const [shut, setShut] = useState<string[]>([]);
+  const [shut, setShut] = useState<string[]>([]); const [openK, setOpenK] = useState('');
   // Move a category up or down inside its own section. The order is saved section by section.
   const move = (sk: string, i: number, d: number) => {
     const sec = secs.map((x) => ({ k: x.k, a: x.rows.map((c) => c.key) })); const t = sec.find((x) => x.k === sk); if (!t) return; const j = i + d; if (j < 0 || j >= t.a.length) return;
@@ -182,7 +182,7 @@ export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose
   const saveRn = () => { setTried(true); if (!rname.trim() || !base) return; const r = { ...(st.ren || {}) }; const name = rname.trim(); const o: { name?: string; icon?: string } = {}; if (name !== base.name) o.name = name; if (ricon !== base.icon) o.icon = ricon; if (o.name || o.icon) r[rn] = o; else delete r[rn]; setSt({ ...st, ren: r }); setRn(''); };
   const resetRn = () => { const r = { ...(st.ren || {}) }; delete r[rn]; setSt({ ...st, ren: r }); setRn(''); };
   const pill = (t: string, on: boolean, f: () => void, a11y: string) => (
-    <Pressable onPress={f} accessibilityLabel={a11y} hitSlop={6}><View style={{ paddingHorizontal: 9, height: 24, borderRadius: 12, borderWidth: 1, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.25)', backgroundColor: on ? 'rgba(143,233,226,.16)' : 'rgba(255,255,255,.06)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: on ? '#8fe9e2' : dim, fontSize: 11.5, fontWeight: '800' }}>{t}</Text></View></Pressable>
+    <Pressable onPress={f} accessibilityLabel={a11y} hitSlop={6}><View style={{ paddingHorizontal: 14, height: 32, borderRadius: 11, borderWidth: 1, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.25)', backgroundColor: on ? 'rgba(143,233,226,.16)' : 'rgba(255,255,255,.06)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: on ? '#8fe9e2' : dim, fontSize: 13, fontWeight: '800' }}>{t}</Text></View></Pressable>
   );
   if (rn && base && cur) {
     return shell(() => setRn(''), 'Rename category', 'Name and icon only',
@@ -202,7 +202,7 @@ export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose
   const reset = () => setSt({ ...st, hidden: [], order: [], home: undefined });
   return shell(onClose, 'Manage categories', 'Show, hide, rename and reorder',
     <>
-      <Text style={{ color: dim, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>A hidden category keeps all its papers. You can show it again any time. Pin up to 3 to show them first on the Documents page.</Text>
+      <Text style={{ color: dim, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>Tap a category to move, pin or rename it. A hidden one keeps its papers.</Text>
       <Pressable onPress={() => { tap(); onNew(); }} accessibilityLabel="New category" style={{ marginTop: 12 }}>
         <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>+  New category</Text></LinearGradient>
       </Pressable>
@@ -215,24 +215,33 @@ export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose
                 <Text style={{ color: dim, fontSize: 12, fontWeight: '800' }}>{shut.includes(x.k) ? 'Expand' : 'Collapse'}</Text>
               </View>
             </Pressable>
-            {shut.includes(x.k) ? null : x.rows.map((c, i) => (
-          <View key={c.key} style={{ paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={20} /></View>
-              <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={{ color: hidden.includes(c.key) ? dim : W, fontSize: 14, fontWeight: '700' }}>{c.name}</Text>
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{(counts[c.key] || 0) + ((counts[c.key] || 0) === 1 ? ' paper' : ' papers')}</Text>
-              </View>
-              <MoveBtn dir="up" on={i > 0} onPress={() => move(x.k, i, -1)} label={'Move ' + c.name + ' up'} />
-              <MoveBtn dir="down" on={i < x.rows.length - 1} onPress={() => move(x.k, i, 1)} label={'Move ' + c.name + ' down'} />
-              <Pressable onPress={() => toggle(c.key)} accessibilityLabel={'Show ' + c.name}><Toggle on={!hidden.includes(c.key)} colors={['#7c9cff', '#b794ff']} /></Pressable>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginLeft: 44 }}>
-              {pill(home.includes(c.key) ? 'Pinned' : 'Pin', home.includes(c.key), () => pin(c.key), (home.includes(c.key) ? 'Unpin ' : 'Pin ') + c.name)}
-              {isCustomKey(c.key) ? pill('Edit or delete', false, () => onEditOwn(c.key), 'Edit ' + c.name) : pill('Rename', !!(st.ren && st.ren[c.key]), () => openRn(c), 'Rename ' + c.name)}
-            </View>
-          </View>
-        ))}
+            {shut.includes(x.k) ? null : x.rows.map((c, i) => {
+              const op = openK === c.key; const pn = home.includes(c.key); const n = counts[c.key] || 0;
+              return (
+                <View key={c.key} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+                    <Pressable onPress={() => { tap(); setOpenK(op ? '' : c.key); }} accessibilityLabel={(op ? 'Close options of ' : 'Options of ') + c.name} style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={21} /></View>
+                        <View style={{ flex: 1 }}>
+                          <Text numberOfLines={1} style={{ color: hidden.includes(c.key) ? dim : W, fontSize: 15, fontWeight: '700' }}>{c.name}</Text>
+                          <Text style={{ color: pn ? '#8fe9e2' : dim, fontSize: 12, marginTop: 1 }}>{n + (n === 1 ? ' paper' : ' papers') + (pn ? '  ·  Pinned' : '')}</Text>
+                        </View>
+                      </View>
+                    </Pressable>
+                    <Pressable onPress={() => toggle(c.key)} accessibilityLabel={'Show ' + c.name}><Toggle on={!hidden.includes(c.key)} colors={['#7c9cff', '#b794ff']} /></Pressable>
+                  </View>
+                  {op ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 14, paddingLeft: 50 }}>
+                      <MoveBtn dir="up" on={i > 0} onPress={() => move(x.k, i, -1)} label={'Move ' + c.name + ' up'} />
+                      <MoveBtn dir="down" on={i < x.rows.length - 1} onPress={() => move(x.k, i, 1)} label={'Move ' + c.name + ' down'} />
+                      {pill(pn ? 'Unpin' : 'Pin', pn, () => pin(c.key), (pn ? 'Unpin ' : 'Pin ') + c.name)}
+                      {isCustomKey(c.key) ? pill('Edit', false, () => onEditOwn(c.key), 'Edit ' + c.name) : pill('Rename', !!(st.ren && st.ren[c.key]), () => openRn(c), 'Rename ' + c.name)}
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
           </View>
         ))}
       </View>
