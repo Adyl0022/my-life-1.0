@@ -25,7 +25,7 @@ type Form = Omit<Item, 'id'> & { id: number; noBought: boolean; noW: boolean };
 const blank = (cat: ItemCat): Form => ({ id: 0, cat, kind: CATS[cat].kinds[0][0], name: '', price: '', bought: ymd(new Date()), warranty: ymd(new Date(Date.now() + 365 * 86400000)), photo: '', photos: [], docIds: [], worth: '', cond: 'good', note: '', noBought: true, noW: true });
 const wStatus = (x: Item) => (x.warranty ? statusOf({ id: 0, type: '', title: '', expiry: x.warranty, remind: 'off' }) : null);
 
-function Sheet({ f, setF, onSave, onDelete, onClose, docs }: { docs: DocStore['docs']; f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
+function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs }: { vehs: string[]; docs: DocStore['docs']; f: Form; setF: (x: Form) => void; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
   const C = CATS[f.cat]; const g = BTN; const ac = ACC[f.cat === 'gadget' ? 'gadget' : f.cat]; const [tried, setTried] = useState(false); const [msg, setMsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const pick = async (cam: boolean) => { setMsg(''); try { const cur = f.photos || []; if (cur.length >= 5) { setMsg('You can add up to 5 photos.'); return; } const u = await takePhoto(cam); if (u) set({ photos: [...cur, u] }); } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings, or choose a photo instead.' : 'Could not open the photo. Please try again.'); } };
@@ -93,6 +93,11 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs }: { docs: DocStore['d
       <Lab t="NOTE (OPTIONAL)" />
       <Inp value={f.note} onChangeText={(x: string) => set({ note: x })} placeholder={f.cat === 'vehicle' ? 'e.g. Plate number, road tax end date, insurance' : f.cat === 'property' ? 'e.g. Rent ' + cs() + '1,200 a month, agent phone, what to check' : 'e.g. Serial number, shop, how it was bought'} maxLength={500} multiline style={{ minHeight: 84, textAlignVertical: 'top' }} />
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 5, textAlign: 'right' }}>{f.note.length} / 500</Text>
+      {f.cat === 'vehicle' && vehs.length ? (<>
+        <Lab t="MY VEHICLE (OPTIONAL)" />
+        <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Is this the vehicle you keep records for in My Vehicle? Pick it so the two stay together. Nothing is copied or entered twice.</Text>
+        {vehs.map((v) => { const on = f.veh === v; return <View key={v}>{check(on, v, () => set(on ? { veh: '' } : { veh: v, name: f.name.trim() ? f.name : v }))}</View>; })}
+      </>) : null}
       <Lab t="LINK PAPERS (OPTIONAL)" />
       {docs.length ? (<>
         <Text style={{ color: dim, fontSize: 12, marginBottom: 8, lineHeight: 17 }}>Pick the receipt or warranty paper from Documents, so you can open it from here.</Text>
@@ -110,6 +115,7 @@ export default function Screen() {
   const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';
   const C = CATS[cat]; const g = BTN; const ac = ACC[cat];
   const [st, setSt] = useStored<ColStore>('ml_collection', EMPTY_COL);
+  const [vrec] = useStored<{ cats: string[] }>('ml_record', { cats: [] }); const vehs = (vrec && vrec.cats) || [];
   const router = useRouter();
   const [dst] = useStored<DocStore>('ml_documents', EMPTY_DOCS); const docs = (dst && dst.docs) || [];
   const [views, setViews] = useStored<Record<string, string>>('ml_colview', {}); const grid = (views && views[cat]) === 'grid';
@@ -181,10 +187,21 @@ export default function Screen() {
               ))}
             </View>
           ) : null}
+          {cur.veh ? (
+            <View style={{ marginTop: 16 }}>
+              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>MY VEHICLE</Text>
+              {vehs.indexOf(cur.veh) >= 0 ? (
+                <Pressable onPress={() => { setDet(0); router.push(('/vehicle?v=' + encodeURIComponent(cur.veh as string)) as any); }} accessibilityLabel={'Open ' + cur.veh + ' in My Vehicle'} style={({ pressed }) => ({ paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', flexDirection: 'row', alignItems: 'center', gap: 10, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cur.veh}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>Mileage, fuel, servicing and parts</Text></View>
+                  <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>Open</Text>
+                </Pressable>
+              ) : <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>The linked vehicle was removed from My Vehicle. Edit this item to link another.</Text>}
+            </View>
+          ) : null}
           <BigBtn t="Edit" onPress={() => { setDet(0); openEdit(cur); }} a11y="Edit item" />
         </Detail>
       ) : null}
-      {f ? <Sheet docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {f ? <Sheet vehs={vehs} docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </RecordPage>
   );
 }

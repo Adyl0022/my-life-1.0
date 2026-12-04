@@ -5,12 +5,13 @@ import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Path, Pattern, Rect } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { Inp, DateField, Sheet, SBtn, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { EMPTY_DOCS, statusOf, type DocStore } from '../lib/documents';
+import { EMPTY_COL, worthNow, type ColStore } from '../lib/collection';
 import { MaintCard } from '../components/MaintCard';
 import { Ext, ProfileCard, FuelCard, DocsCard, ExportCard, renewStatus } from '../components/RecordExtras';
 import { TOP } from '../lib/layout';
@@ -116,6 +117,8 @@ export default function Record() {
   useRegion();
   const router = useRouter();
   const [st, setSt] = useStored<Data>('ml_record', EMPTY);
+  const { v: vParam } = useLocalSearchParams<{ v?: string }>();
+  const [colS, setColS] = useStored<ColStore>('ml_collection', EMPTY_COL);
   const [dst] = useStored<DocStore>('ml_documents', EMPTY_DOCS); const vpapers = ((dst && dst.docs) || []).filter((d) => d.cat === 'driving' || d.cat === 'insurance').slice(0, 4);
   const [mPage, setMPage] = useState<number | null>(null); const [sPage, setSPage] = useState<number | null>(null); const [selYear, setSelYear] = useState<string | null>(null); const [allExp, setAllExp] = useState(false); const [yPage, setYPage] = useState<number | null>(null);
   const [addingCat, setAddingCat] = useState(false); const [catIn, setCatIn] = useState(''); const [delAsk, setDelAsk] = useState(false); const [renaming, setRenaming] = useState(false); const [renIn, setRenIn] = useState('');
@@ -124,7 +127,11 @@ export default function Record() {
   const [eDate, setEDate] = useState(t0); const [eName, setEName] = useState(''); const [eAmt, setEAmt] = useState('');
   const [quick, setQuick] = useState<{ type: 'odo' | 'exp'; date: string; odo: string; name: string; amt: string } | null>(null);
 
+  // Opened from a linked item in Personal Collection: show that vehicle.
+  const jumped = React.useRef(false);
+  React.useEffect(() => { if (jumped.current || !vParam) return; const i = st.cats.indexOf(String(vParam)); if (i >= 0) { jumped.current = true; if (i !== st.sel) setSt({ ...st, sel: i }); } }, [vParam, st.cats.join('|')]);
   const catName = st.cats[st.sel] || st.cats[0];
+  const linkedItems = ((colS && colS.items) || []).filter((x) => x.veh === catName);
   const d = st.data[catName] || blank();
   const upd = (fn: (v: Veh) => Veh, extra?: Partial<Data>) => setSt({ ...st, ...extra, data: { ...st.data, [catName]: fn({ ...d }) } });
   const sorted = d.readings.slice().sort(byDate);
@@ -218,8 +225,8 @@ export default function Record() {
     setQuick(null);
   };
   const saveCat = () => { const n = catIn.trim(); if (!n || st.cats.includes(n)) { setAddingCat(false); return; } const c = [...st.cats, n]; setSt({ ...st, cats: c, sel: c.length - 1 }); setAddingCat(false); setCatIn(''); };
-  const doRename = () => { const n = renIn.trim().slice(0, 30); const old = st.cats[st.sel]; if (!n || n === old || st.cats.includes(n)) { setRenaming(false); return; } const dd = { ...st.data }; if (dd[old]) { dd[n] = dd[old]; delete dd[old]; } setSt({ ...st, cats: st.cats.map((c, i) => (i === st.sel ? n : c)), data: dd }); setRenaming(false); };
-  const doDel = () => { if (st.sel < 1) return; const nm = st.cats[st.sel]; const dd = { ...st.data }; delete dd[nm]; setSt({ ...st, cats: st.cats.filter((_, i) => i !== st.sel), data: dd, sel: st.sel - 1 }); setDelAsk(false); };
+  const doRename = () => { const n = renIn.trim().slice(0, 30); const old = st.cats[st.sel]; if (!n || n === old || st.cats.includes(n)) { setRenaming(false); return; } const dd = { ...st.data }; if (dd[old]) { dd[n] = dd[old]; delete dd[old]; } if (colS && (colS.items || []).some((x) => x.veh === old)) setColS({ ...colS, items: colS.items.map((x) => (x.veh === old ? { ...x, veh: n } : x)) }); setSt({ ...st, cats: st.cats.map((c, i) => (i === st.sel ? n : c)), data: dd }); setRenaming(false); };
+  const doDel = () => { if (st.sel < 1) return; const nm = st.cats[st.sel]; const dd = { ...st.data }; delete dd[nm]; if (colS && (colS.items || []).some((x) => x.veh === nm)) setColS({ ...colS, items: colS.items.map((x) => (x.veh === nm ? { ...x, veh: '' } : x)) }); setSt({ ...st, cats: st.cats.filter((_, i) => i !== st.sel), data: dd, sel: st.sel - 1 }); setDelAsk(false); };
   const qOk = !!quick && (quick.type === 'odo' ? pi(quick.odo, { max: 2000000 }) >= 0 && !!quick.date : pn(quick.amt) > 0);
   const diffS = sCurV === 0 && sPrevV === 0 ? '-' : sd === 0 ? 'Same' : (sd > 0 ? '+' : '-') + cs() + num(Math.abs(sd));
   const sNote = sCurV === 0 && sPrevV === 0 ? 'Add maintenance spending to see how this month compares with last month.' : sd === 0 ? 'Same spending as last month.' : sPrevV > 0 ? (sd > 0 ? 'Up ' : 'Down ') + sPct + '% compared with last month.' : 'No spending recorded last month to compare with.';
@@ -238,6 +245,15 @@ export default function Record() {
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: "800", letterSpacing: -0.3 }}>My Vehicle</Text>
           </View>
+          {linkedItems.length ? (
+            <Pressable onPress={() => router.push('/collection-items?c=vehicle' as any)} accessibilityLabel="Open Personal Collection" style={{ marginTop: 14 }}>
+              <Glass radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
+                <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>IN YOUR PERSONAL COLLECTION</Text>
+                {linkedItems.map((x) => { const w = worthNow(x); return <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{x.name}</Text><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, fontWeight: '700' }}>{w != null ? 'Worth now ~' + cs() + w.toLocaleString() : x.price ? 'Paid ' + cs() + pn(x.price).toLocaleString() : ''}</Text></View>; })}
+                <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 8 }}>Kept in Personal Collection. Tap to open.</Text>
+              </Glass>
+            </Pressable>
+          ) : null}
           {vpapers.length ? (
             <Pressable onPress={() => router.push('/documents')} accessibilityLabel="Open Documents" style={{ marginTop: 14 }}>
               <Glass radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
