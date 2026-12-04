@@ -12,6 +12,7 @@ import { LineIcon } from './LineIcon';
 import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
+import { speakUnits, type Unit } from '../lib/readAloud';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
 import { HideInfoSheet } from './HideInfo';
@@ -134,10 +135,14 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setSpkMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
   const stopSpeak = async () => { try { const S = await import('expo-speech'); S.stop(); } catch (e) { /* nothing is playing */ } setSpk(false); };
   const close = () => { stopSpeak(); setTool(''); };
+  const [spkU, setSpkU] = useState<Unit[]>([]);
   const startSpeak = async (d: Doc) => {
     setSpkMsg(''); const text = words(d);
-    try { const S = await import('expo-speech'); const lang = VOICE[detectLang(text)] || detectLang(text); const parts = chunkText(text, text.length > 8000 ? 700 : 240); setSpkP(parts); setSpkI(0); setSpk(true);
-      parts.forEach((c, i) => S.speak(c, { language: lang, rate, onStart: () => setSpkI(i), onDone: i === parts.length - 1 ? () => setSpk(false) : undefined, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for this language.'); } }));
+    try {
+      const S = await import('expo-speech'); const dl = detectLang(text); const units = speakUnits(text, dl);
+      if (!units.length) { setSpkMsg('No words to read in this paper.'); return; }
+      setSpkU(units); setSpkP(units.map((u) => u.t)); setSpkI(0); setSpk(true);
+      units.forEach((u, i) => S.speak(u.t, { language: VOICE[u.lang] || u.lang, rate, onStart: () => setSpkI(i), onDone: () => { if (i === units.length - 1) setSpk(false); else setSpkI(i + 1); }, onStopped: () => setSpk(false), onError: () => { setSpk(false); setSpkMsg('This phone has no voice for ' + lname(u.lang) + '. Add one in the voice settings of the phone.'); } }));
     } catch (e) { setSpk(false); setSpkMsg('This device cannot read aloud.'); }
   };
   const found = useMemo(() => {
@@ -251,13 +256,13 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <Step n={3} title="Read it"><Go label={spk ? 'Stop' : 'Read aloud'} onPress={() => { light(); if (spk) stopSpeak(); else startSpeak(one); }} />{spkMsg ? <Notice kind="error" title="Could not read aloud" text={spkMsg} /> : null}</Step>
               {spk ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Language found: ' + lname(detectLang(words(one)))]} />
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>{'READING PART ' + Math.min(spkI + 1, spkP.length) + ' OF ' + spkP.length}</Text>
+                  <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Language found: ' + lname(detectLang(words(one))) + (spkU.some((u) => u.lang !== spkU[0].lang) ? ' and more' : '')]} />
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>{'SENTENCE ' + Math.min(spkI + 1, spkP.length) + ' OF ' + spkP.length}</Text>
                   <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><View style={{ width: Math.round(((spkI + 1) / Math.max(spkP.length, 1)) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#5ee7b5' }} /></View>
                   {spkP.slice(Math.max(0, spkI - 1), spkI + 3).map((t, k) => { const idx = Math.max(0, spkI - 1) + k; const now = idx === spkI; const past = idx < spkI; return (
                     <View key={idx} style={{ marginTop: 8, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: now ? '#5ee7b5' : 'rgba(255,255,255,.12)', backgroundColor: now ? 'rgba(94,231,181,.16)' : 'rgba(255,255,255,.04)' }}>
-                      <Text style={{ color: now ? '#5ee7b5' : dim, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{now ? 'READING NOW' : past ? 'READ' : 'NEXT'}</Text>
-                      <Text numberOfLines={now ? 6 : 2} style={{ color: W, opacity: past ? 0.5 : now ? 1 : 0.7, fontSize: 13.5, lineHeight: 20, marginTop: 3, fontWeight: now ? '700' : '500' }}>{t.trim()}</Text>
+                      <Text style={{ color: now ? '#5ee7b5' : dim, fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{(now ? 'READING NOW' : past ? 'READ' : 'NEXT') + (spkU[idx] ? '  ·  ' + lname(spkU[idx].lang).toUpperCase() : '')}</Text>
+                      <Text numberOfLines={now ? undefined : 2} style={{ color: W, opacity: past ? 0.5 : now ? 1 : 0.7, fontSize: 13.5, lineHeight: 20, marginTop: 3, fontWeight: now ? '700' : '500' }}>{t.trim()}</Text>
                     </View>
                   ); })}
                   <Text style={{ color: '#5ee7b5', fontSize: 13.5, fontWeight: '800', marginTop: 12 }}>The phone is reading now. Tap Stop to end it.</Text>

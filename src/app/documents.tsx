@@ -336,7 +336,17 @@ const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const niceD = (v: string) => { const p = v.split('-'); return p.length === 3 ? +p[2] + ' ' + MON3[+p[1] - 1] + ' ' + p[0] : v; };
 const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same red, yellow and green the Planner uses
 
+// Opens in two steps so the screen slides in at once: a light page first, the heavy content a moment later.
 export default function Documents() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setReady(true), 420); return () => clearTimeout(t); }, []);
+  const fade = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (ready) Animated.timing(fade, { toValue: 1, duration: 600, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [ready]);
+  if (!ready) return <RecordPage title="Documents" sub="Your Personal Document Vault" still><View /></RecordPage>;
+  return <Animated.View style={{ flex: 1, opacity: fade }}><DocumentsInner /></Animated.View>;
+}
+
+function DocumentsInner() {
   const [st, setSt] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
   const [cs0, setCs] = useStored<CatStore>('ml_doccats', EMPTY_CATS);
   const cs: CatStore = { ...EMPTY_CATS, ...(cs0 || {}) };

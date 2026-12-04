@@ -1,4 +1,4 @@
-import { PDF_CSS, pdfFooter, escHtml as esc, fmtN, chartSvg, cardRows, stamp, Chart } from './exporter';
+import { PDF_CSS, pdfFooter, escHtml as esc, fmtN, chartSvg, cardRows, chartBlock, stamp, Chart } from './exporter';
 import { cs, cu } from './region';
 import { partsOf } from './partsOf';
 import { taskState } from './maintTasks';
@@ -115,7 +115,7 @@ export function buildRecordHtml(vehicle: string, d: any, latest: number, owner =
     + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + hl
     + '<div class="sec">Renewals</div><div class="rn">' + rn + '</div>'
     + scoreHtml
-    + (cards.length ? '<div class="sec">Charts</div><div class="cs">' + cardRows(cards) + '</div>' : '')
+    + (cards.length ? chartBlock(cards) : '')
     + (pb ? '<div class="sec">Parts life</div>' + pb : '')
     + '<div class="sec">Details</div>'
     + tbl('Odometer readings', ['Date', 'Odometer'], rd.slice().reverse().map((r) => [fd(r.date), k(n0(r.odo)) + ' km']))
