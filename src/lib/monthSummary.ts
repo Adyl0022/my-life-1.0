@@ -10,12 +10,15 @@ import { goalLines, type SavData } from './savings';
 export type MIn = {
   hd: HData; fin: Fin; pl: Pl; rec: { data: Record<string, Veh> }; debts: DebtData; puasa: PuasaData; sav: SavData;
   cg: number; goal: number; rm: (n: number) => string; today: Date;
-  on: { habit: boolean; finance: boolean; planner: boolean; islamic: boolean; record: boolean };
+  on: { habit: boolean; finance: boolean; planner: boolean; islamic: boolean; record: boolean; documents?: boolean };
+  // Other modules. Left out (or empty) = that part of the report is simply not shown.
+  docs?: { docs: { expiry?: string; at?: number }[] }; col?: { items: unknown[]; loans: { done?: boolean }[] };
+  subs?: { subs: { price: string; cycle: string; status?: string }[] }; notes?: { notes: { u?: number }[] };
   // false = the person has no Pro subscription (Play edition): parts that are Pro features elsewhere in the app (the patterns we noticed) are left out of the summary and the PDF. Left out or true = everything is shown.
   pro?: boolean;
 };
 export type MRow = { l: string; v: string; d?: number | null; good?: boolean };
-export type MSec = { k: 'health' | 'money' | 'tasks' | 'faith' | 'vehicle'; title: string; c: string; pct?: number; rows: MRow[] };
+export type MSec = { k: 'health' | 'money' | 'tasks' | 'faith' | 'vehicle' | 'documents'; title: string; c: string; pct?: number; rows: MRow[] };
 export type MTile = { l: string; v: string; u?: string; d?: number | null; good?: boolean };
 export type MCat = { l: string; v: string; p: number };
 export type MAward = { e: string; t: string; s: string };
@@ -118,6 +121,23 @@ function calc(i: MIn, y: number, m0: number) {
   const events = ((i.pl && i.pl.events) || []).filter((x) => x.date && x.date.slice(0, 7) === ym && +x.date.slice(8, 10) <= upto);
   const eventsDone = events.filter((x) => x.done).length;
 
+  // Notes written this month
+  const notes = ((i.notes && i.notes.notes) || []).filter((n) => { const t = num(n && n.u); if (!t) return false; const d = new Date(t); return d.getFullYear() === y && d.getMonth() === m0 && d.getDate() <= upto; }).length;
+
+  // Subscriptions that still charge (paused and cancelled ones are left out), as a cost per month
+  const perMonth = (x: { price: string; cycle: string }) => { const p = num(parseFloat(String(x.price).replace(/[^0-9.]/g, ''))); return x.cycle === 'year' ? p / 12 : x.cycle === 'half' ? p / 6 : x.cycle === 'quarter' ? p / 3 : x.cycle === 'week' ? (p * 52) / 12 : p; };
+  const liveSubs = ((i.subs && i.subs.subs) || []).filter((x) => !x.status || x.status === 'active');
+  const subsCost = liveSubs.reduce((a, x) => a + perMonth(x), 0);
+
+  // Papers: how they stood at the end of the month (or today, while the month is still running)
+  const endD = new Date(y, m0, upto, 23, 59, 59); const endK = keyOf(y, m0, upto); const soonK = (() => { const e = new Date(endD.getTime() + 60 * 86400000); return keyOf(e.getFullYear(), e.getMonth(), e.getDate()); })();
+  const dl = ((i.docs && i.docs.docs) || []);
+  const dated = dl.filter((d) => typeof d.expiry === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d.expiry));
+  const dExpired = dated.filter((d) => (d.expiry as string).slice(0, 10) < endK).length;
+  const dSoon = dated.filter((d) => { const e = (d.expiry as string).slice(0, 10); return e >= endK && e <= soonK; }).length;
+  const dAdded = dl.filter((d) => { const t = num(d.at); if (!t) return false; const x = new Date(t); return x.getFullYear() === y && x.getMonth() === m0 && x.getDate() <= upto; }).length;
+  const things = (i.col && i.col.items ? i.col.items.length : 0); const openLoans = ((i.col && i.col.loans) || []).filter((l) => !l.done).length;
+
   // Fasting (the days the person ticked)
   const fast = { r: 0, s: 0, q: 0 } as Record<string, number>;
   Object.keys((i.puasa && i.puasa.days) || {}).forEach((k) => { if (k.slice(0, 7) === ym) { const v = (i.puasa.days as any)[k]; if (v === 'r' || v === 's' || v === 'q') fast[v]++; } });
@@ -138,7 +158,7 @@ function calc(i: MIn, y: number, m0: number) {
     sleep: { avg: avg(sleepL), ok: sleepOk, n: sleepL.length }, mood: { avg: avg(moodL), n: moodL.length, good: goodMood, low: lowMood },
     healthPct: Math.round(avg(pcts)), streak, relax: Math.round(relax), best, worst, maxSteps, maxCups, byDay, dayAt: day,
     income, spent, saved, cats, spendDays, topDay, noSpend: spendDays > 0 ? upto - spendDays : 0, perDay: upto > 0 ? spent / upto : 0,
-    cPaid, cDue, cCount, cDone, tasks: tasks.length, tasksDone, events: events.length, eventsDone, fast, km, fuel, litres,
+    cPaid, cDue, cCount, cDone, notes, subsN: liveSubs.length, subsCost, docsN: dl.length, dDated: dated.length, dExpired, dSoon, dAdded, things, openLoans, tasks: tasks.length, tasksDone, events: events.length, eventsDone, fast, km, fuel, litres,
   };
 }
 
@@ -203,7 +223,7 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
   const full = !c.partial; // totals are only compared with the month before when this month is complete
   const sections: MSec[] = []; const wins: string[] = []; const improve: string[] = []; const advice: string[] = []; const focus: string[] = [];
   const parts: number[] = []; const stats: { l: string; v: string }[] = [];
-  const hasH = H && c.logged >= 3, hasM = F && (c.spent > 0 || c.income > 0 || c.cDue > 0), hasT = P && c.tasks + c.events > 0;
+  const hasH = H && c.logged >= 3, hasM = F && (c.spent > 0 || c.income > 0 || c.cDue > 0), hasT = P && c.tasks + c.events + c.notes > 0;
   const hasF = I && c.fast.r + c.fast.s + c.fast.q > 0, hasV = R && (c.km > 0 || c.fuel > 0);
   const sub = (x: number, a: number) => (a > 0 ? Math.round(x / a * 100) : 0);
 
@@ -250,6 +270,7 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (c.topDay && c.spent > 0) rows.push({ l: 'Biggest day', v: c.topDay.d + ' ' + MONTHS[m0].slice(0, 3) + ' · ' + rm(c.topDay.a) });
     if (c.noSpend >= 3) rows.push({ l: 'Days with no spending', v: String(c.noSpend) });
     if (c.cCount > 0) rows.push({ l: 'Bills and loans paid', v: c.cDone + ' of ' + c.cCount });
+    if (c.subsN > 0) rows.push({ l: 'Active subscriptions', v: c.subsN + ' · ' + rm(c.subsCost) + ' a month' });
     let mp = 0;
     if (c.income > 0 && c.spent > 0) { const rate = (c.income - c.cDue - c.spent) / c.income; mp = rate >= 0.2 ? 100 : rate >= 0.1 ? 85 : rate >= 0 ? 65 : 30; }
     if (c.cCount > 0) { const cp = Math.round((c.cDone / c.cCount) * 100); mp = mp > 0 ? Math.round((mp + cp) / 2) : cp; }
@@ -270,13 +291,14 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
 
   // ----- Tasks -----
   if (hasT) {
-    const tot = c.tasks + c.events, done = c.tasksDone + c.eventsDone; const tp = Math.round((done / tot) * 100);
+    const tot = c.tasks + c.events, done = c.tasksDone + c.eventsDone; const tp = tot > 0 ? Math.round((done / tot) * 100) : undefined;
     const rows: MRow[] = [];
     if (c.tasks) rows.push({ l: 'Tasks done', v: c.tasksDone + ' of ' + c.tasks });
     if (c.events) rows.push({ l: 'Events done', v: c.eventsDone + ' of ' + c.events });
+    if (c.notes) rows.push({ l: 'Notes written', v: String(c.notes) });
     sections.push({ k: 'tasks', title: 'Planner', c: '#7c9cff', pct: tp, rows });
-    parts.push(tp);
-    if (tot >= 5 && tp >= 80) wins.push('You finished ' + done + ' of ' + tot + ' tasks and events planned for the month.');
+    if (tp !== undefined) parts.push(tp);
+    if (tp !== undefined && tot >= 5 && tp >= 80) wins.push('You finished ' + done + ' of ' + tot + ' tasks and events planned for the month.');
     if (tot - done >= 3) { improve.push(tot - done + ' planned tasks or events were left undone.'); advice.push('Plan fewer things for each day, three at most. Move the rest to another day instead of leaving them overdue.'); }
   }
 
@@ -300,6 +322,23 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (c.fuel > 0 && c.km > 0) rows.push({ l: 'Fuel cost per km', v: rm(c.fuel / c.km) });
     if (c.litres > 0 && c.km > 0) rows.push({ l: 'Distance per litre', v: r1(c.km / c.litres) + ' km' });
     sections.push({ k: 'vehicle', title: 'Vehicle', c: '#ff9f6b', rows });
+  }
+
+  // ----- Documents and collection -----
+  if (i.on.documents !== false && c.docsN > 0) {
+    const rows: MRow[] = [{ l: 'Papers kept', v: String(c.docsN) }];
+    if (c.dAdded > 0) rows.push({ l: 'Added this month', v: String(c.dAdded) });
+    if (c.dDated > 0) rows.push({ l: c.partial ? 'Expired so far' : 'Expired by the end of the month', v: String(c.dExpired) });
+    if (c.dSoon > 0) rows.push({ l: 'Expiring within 60 days', v: String(c.dSoon) });
+    if (c.things > 0) rows.push({ l: 'Items in your collection', v: String(c.things) });
+    if (c.openLoans > 0) rows.push({ l: 'Open loans with people', v: String(c.openLoans) });
+    const dp = c.dDated > 0 ? Math.round(((c.dDated - c.dExpired) / c.dDated) * 100) : undefined;
+    sections.push({ k: 'documents', title: 'Documents', c: '#56b0ff', pct: dp, rows });
+    if (dp !== undefined) parts.push(dp);
+    if (c.dDated >= 3 && c.dExpired === 0) wins.push('All ' + c.dDated + ' of your dated papers were still valid.');
+    if (c.dAdded >= 3) wins.push('You added ' + c.dAdded + ' papers to My Documents.');
+    if (c.dExpired > 0) { improve.push(c.dExpired + (c.dExpired === 1 ? ' paper has' : ' papers have') + ' expired.'); advice.push('Open My Documents, tap the expired paper and follow its renewal guide. Renewing early avoids fines and delays.'); }
+    else if (c.dSoon > 0) advice.push(c.dSoon + (c.dSoon === 1 ? ' paper expires' : ' papers expire') + ' within 60 days. A reminder a month ahead leaves time to renew without a rush.');
   }
 
   const hasData = sections.length > 0;

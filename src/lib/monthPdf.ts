@@ -5,7 +5,7 @@ import type { MSum, MSec } from './monthSummary';
 // cover page, contents, introduction, executive summary, findings, review of goals, conclusion, recommendations and a method note.
 const CSS = '.cover{height:250mm;display:flex;flex-direction:column;justify-content:space-between;page-break-after:always}'
   + '.cv-top{position:relative;overflow:hidden;background:linear-gradient(120deg,#26337a,#4b3bb8 60%,#2a8fb0);color:#fff;border-radius:18px;padding:34px 30px}.cv-top small,.cv-top h1,.cv-top .p{position:relative}.cv-top small{letter-spacing:3px;font-size:11px;opacity:.85}.cv-top h1{margin:26px 0 6px;font-size:36px;letter-spacing:-.6px}.cv-top .p{font-size:19px;opacity:.95}.cv-top .tg{position:relative;margin-top:18px;font-size:12.5px;line-height:1.5;color:#e7ddb8;max-width:60%}'
-  + '.cv-score{display:flex;align-items:center;gap:22px;margin:34px 0}.cv-score .b{box-sizing:border-box;width:112px;height:112px;border-radius:56px;border:9px solid #4fc7bd;text-align:center;font-size:40px;font-weight:700;line-height:94px;color:#1b2140}.cv-score .t{font-size:18px;font-weight:700}.cv-score .t span{display:block;font-size:12px;font-weight:400;color:#667;margin-top:4px}'
+  + '.cv-score{display:flex;align-items:center;gap:22px;margin:34px 0}.cv-score .b{width:120px;height:120px;flex:none}.cv-score .t{font-size:18px;font-weight:700}.cv-score .t span{display:block;font-size:12px;font-weight:400;color:#667;margin-top:4px}'
   + '.meta{width:100%;border-collapse:collapse;font-size:12.5px}.meta td{padding:9px 0;border-bottom:1px solid #e3e6f5}.meta td:first-child{color:#667;width:38%}'
   + '.toc{page-break-after:always}.toc h1{font-size:22px;color:#26337a;margin:0 0 14px}.toc div{display:flex;gap:10px;padding:9px 0;border-bottom:1px dotted #c8cde6;font-size:13.5px}.toc b{width:34px;color:#4b3bb8}.toc .s{padding-left:34px;font-size:12px;color:#556}'
   + 'h1.sec{margin:30px 0 8px;font-size:20px;color:#26337a;border-bottom:2px solid #26337a;padding-bottom:6px;page-break-after:avoid}h1.sec i{font-style:normal;color:#4b3bb8;margin-right:8px}'
@@ -64,6 +64,17 @@ const table = (x: MSec) => { const anyD = x.rows.some((r) => !!r.d); return '<ta
 const sec = (x: MSec) => '<div class="card"><h3 style="color:' + x.c + '">' + esc(x.title) + (x.pct !== undefined ? ' · ' + x.pct + ' / 100' : '') + '</h3>' + (x.pct !== undefined && x.k !== 'money' ? '<div class="bar" style="margin-bottom:6px"><div style="width:' + x.pct + '%;background:' + x.c + '"></div></div>' : '') + table(x) + '</div>';
 const list = (a: string[]) => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 
+// The score as a real ring: a pale track, and an arc that fills the share of the circle that matches the score (83 fills 83%), with rounded ends.
+function scoreRing(score: number): string {
+  const R = 50, C = 2 * Math.PI * R, p = Math.max(0, Math.min(100, score)) / 100;
+  const a = score >= 80 ? ['#34d1c3', '#5b8cf0'] : score >= 60 ? ['#5b8cf0', '#8d7cf0'] : ['#f3b04e', '#f07c7c'];
+  return '<svg width="120" height="120" viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a[0] + '"/><stop offset="1" stop-color="' + a[1] + '"/></linearGradient></defs>'
+    + '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="#e6ebf5" stroke-width="10"/>'
+    + (p > 0 ? '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="url(#rg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (C * p).toFixed(2) + ' ' + C.toFixed(2) + '" transform="rotate(-90 60 60)"/>' : '')
+    + '<text x="60" y="68" text-anchor="middle" font-size="36" font-weight="700" fill="#1b2140" font-family="sans-serif">' + Math.round(score) + '</text>'
+    + '<text x="60" y="84" text-anchor="middle" font-size="10" fill="#8a93ab" font-family="sans-serif">out of 100</text></svg>';
+}
+
 export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   const y = Number(s.ym.slice(0, 4)), m0 = Number(s.ym.slice(5, 7)) - 1;
   const short = MON[m0].slice(0, 3);
@@ -88,7 +99,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
 
   // ----- Cover and contents -----
   let body = '<div class="cover"><div><div class="cv-top">' + coverFormal() + '<small>MY LIFE 1.0</small><h1>Monthly Life Report</h1><div class="p">' + esc(MON[m0] + ' ' + y) + (s.partial ? ' · month so far' : '') + '</div><div class="tg">A clear look at how your month went, and what to do next.</div></div>'
-    + (s.score !== null ? '<div class="cv-score"><div class="b">' + s.score + '</div><div class="t">' + esc(grade) + '<span>Overall life score, out of 100' + (diff !== null && diff !== 0 ? '. ' + (diff > 0 ? 'Up ' : 'Down ') + Math.abs(diff) + ' on ' + esc(s.prevName) + '.' : '.') + '</span></div></div>' : '<div style="height:30px"></div>')
+    + (s.score !== null ? '<div class="cv-score"><div class="b">' + scoreRing(s.score) + '</div><div class="t">' + esc(grade) + '<span>Overall life score, out of 100' + (diff !== null && diff !== 0 ? '. ' + (diff > 0 ? 'Up ' : 'Down ') + Math.abs(diff) + ' on ' + esc(s.prevName) + '.' : '.') + '</span></div></div>' : '<div style="height:30px"></div>')
     + '<table class="meta"><tbody><tr><td>Prepared for</td><td>' + esc(name || 'Personal report') + '</td></tr><tr><td>Reporting period</td><td>' + esc(period) + '</td></tr><tr><td>Areas covered</td><td>' + esc(list(areas)) + '</td></tr><tr><td>Days with entries</td><td>' + s.logged + ' of ' + s.upto + '</td></tr><tr><td>Date prepared</td><td>' + esc(made) + '</td></tr><tr><td>Status</td><td>' + (s.partial ? 'Interim report (the month is not finished)' : 'Final report') + '</td></tr></tbody></table></div>'
     + '<div class="m" style="font-size:10.5px">Prepared privately on the phone from the entries you made in My Life 1.0. Nothing was sent anywhere. Keep this file safe, it may contain personal details.</div></div>';
   body += '<div class="toc"><h1>Contents</h1>' + find.map((x, i) => '<div><b>' + (i + 1) + '</b><span>' + esc(x.t) + '</span></div>' + x.subs.map((z, k) => '<div class="s"><b>' + (i + 1) + '.' + (k + 1) + '</b><span>' + esc(z) + '</span></div>').join('')).join('') + '<div><b></b><span>Appendix A: how this report is worked out</span></div></div>';
@@ -165,7 +176,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
 
   // ----- Appendix -----
   body += '<div class="kt"><h1 class="sec">Appendix A: how this report is worked out</h1>'
-    + ul(['Everything here is calculated on your phone from the entries you made. No AI is used and nothing is sent to any server.', 'The overall life score is the average of the scores for each area that has entries: habits (average of water, sleep and steps against your goals), money (savings rate and bills paid) and the planner (tasks and events finished).', 'Percentages compared with the previous month are shown only when the previous month had entries.', 'Patterns are links between things you entered. They show that two things tended to happen together, not that one caused the other.', 'Areas you turned off in My Life 1.0 are left out.'])
+    + ul(['Everything here is calculated on your phone from the entries you made. No AI is used and nothing is sent to any server.', 'The overall life score is the average of the scores for each area that has entries: habits (average of water, sleep and steps against your goals), money (savings rate and bills paid) the planner (tasks and events finished) and documents (the share of your dated papers that had not expired by the end of the month). Subscriptions, notes, your collection and open loans are shown for information and are not scored.', 'Percentages compared with the previous month are shown only when the previous month had entries.', 'Patterns are links between things you entered. They show that two things tended to happen together, not that one caused the other.', 'Areas you turned off in My Life 1.0 are left out.'])
     + '<div class="note">This is a personal record. It is not medical, financial or professional advice.</div>' + pdfFooter(name) + '</div>';
 
   const html = '<html><head><meta charset="utf-8"><style>' + PDF_CSS + CSS + '</style></head><body>' + body + '</body></html>';
