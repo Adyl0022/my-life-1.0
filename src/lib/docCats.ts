@@ -211,3 +211,13 @@ export const numberProblem = (c: Cat, v: string, kind?: string): string => {
 };
 export const maskNum = (v: string) => { const s = v.trim(); return s.length <= 4 ? '••••' : '•••• ' + s.slice(-4); };
 export const fieldsFor = (c: Cat, kind: string): Section[] => c.sections.map((s) => ({ h: s.h, fs: s.fs.filter((f) => !f.for || f.for.includes(kind)) })).filter((s) => s.fs.length);
+
+// Sections shown in Manage categories. Each category always stays in its own section; your own categories go in My Own.
+export const SECTIONS: { k: string; n: string; keys: string[] }[] = [
+  { k: 'id', n: 'IDENTITY', keys: ['idcard', 'passport', 'driving', 'birth', 'visa'] },
+  { k: 'money', n: 'MONEY', keys: ['tax', 'insurance', 'employment', 'financial'] },
+  { k: 'home', n: 'HOME AND HEALTH', keys: ['property', 'medical', 'warranty', 'address'] },
+  { k: 'study', n: 'STUDY AND LEGAL', keys: ['education', 'legal'] },
+  { k: 'more', n: 'MORE', keys: ['members', 'otherpapers'] },
+];
+export const sectionOf = (key: string): string => (isCustomKey(key) ? 'own' : (SECTIONS.find((x) => x.keys.includes(key)) || { k: 'more' }).k);
