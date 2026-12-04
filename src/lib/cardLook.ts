@@ -15,21 +15,21 @@ export function walletKind(cat: string, kind: string): WalletKind | null {
   return null;
 }
 
-export type Theme = { k: string; n: string; g: [string, string, string]; ink: string; soft: string };
-const light = (k: string, n: string, g: [string, string, string]): Theme => ({ k, n, g, ink: '#1c2030', soft: 'rgba(28,32,48,.62)' });
-const dark = (k: string, n: string, g: [string, string, string]): Theme => ({ k, n, g, ink: '#ffffff', soft: 'rgba(255,255,255,.72)' });
+export type Theme = { k: string; n: string; g: [string, string, string]; ink: string; soft: string; pat: string };
+const light = (k: string, n: string, g: [string, string, string], pat: string): Theme => ({ k, n, g, ink: '#1c2030', soft: 'rgba(28,32,48,.62)', pat });
+const dark = (k: string, n: string, g: [string, string, string], pat: string): Theme => ({ k, n, g, ink: '#ffffff', soft: 'rgba(255,255,255,.72)', pat });
 export const THEMES: Theme[] = [
-  dark('midnight', 'Midnight', ['#0b1230', '#18266b', '#2f4fd1']),
-  dark('ocean', 'Ocean', ['#0a3d62', '#1565a8', '#38b6ff']),
-  dark('emerald', 'Emerald', ['#06352b', '#0d6b52', '#2fd3a0']),
-  dark('forest', 'Green card', ['#0b4d22', '#1f8a3d', '#7ed957']),
-  dark('sunset', 'Sunset', ['#5a1330', '#c2412d', '#ffb35c']),
-  dark('rose', 'Rose', ['#4a1535', '#b83a7a', '#ff9ccb']),
-  dark('violet', 'Violet', ['#241047', '#5a35c8', '#a98bff']),
-  dark('aurora', 'Aurora', ['#07303f', '#2a7a8f', '#9b6cff']),
-  dark('graphite', 'Graphite', ['#101114', '#2a2d34', '#555b68']),
-  light('gold', 'Gold', ['#b98a2e', '#e3bf6c', '#f8e8b4']),
-  light('platinum', 'Platinum', ['#8a919d', '#c7ccd4', '#f2f4f7']),
+  dark('midnight', 'Midnight', ['#0b1230', '#18266b', '#2f4fd1'], 'guilloche'),
+  dark('ocean', 'Ocean', ['#0a3d62', '#1565a8', '#38b6ff'], 'waves'),
+  dark('emerald', 'Emerald', ['#06352b', '#0d6b52', '#2fd3a0'], 'lines'),
+  dark('forest', 'Green card', ['#0b4d22', '#1f8a3d', '#7ed957'], 'rings'),
+  dark('sunset', 'Sunset', ['#5a1330', '#c2412d', '#ffb35c'], 'rays'),
+  dark('rose', 'Rose', ['#4a1535', '#b83a7a', '#ff9ccb'], 'dots'),
+  dark('violet', 'Violet', ['#241047', '#5a35c8', '#a98bff'], 'mesh'),
+  dark('aurora', 'Aurora', ['#07303f', '#2a7a8f', '#9b6cff'], 'arcs'),
+  dark('graphite', 'Graphite', ['#101114', '#2a2d34', '#555b68'], 'weave'),
+  light('gold', 'Gold', ['#b98a2e', '#e3bf6c', '#f8e8b4'], 'lattice'),
+  light('platinum', 'Platinum', ['#8a919d', '#c7ccd4', '#f2f4f7'], 'brushed'),
 ];
 export const themeById = (k?: string): Theme | undefined => THEMES.find((t) => t.k === k);
 

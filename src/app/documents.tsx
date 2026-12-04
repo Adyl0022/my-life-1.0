@@ -32,7 +32,7 @@ import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
 import { Chevron } from '../components/Chevron';
-import { CardWallet } from '../components/CardWallet';
+import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
@@ -98,6 +98,7 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{t.lab}</Text><Text numberOfLines={2} style={{ color: W, fontSize: 22, fontWeight: '800' }}>{d.title}</Text></View>
           </View>
+          {!d.lock && walletKind(cat.key, kd) ? <CardHero d={d} wk={walletKind(cat.key, kd) as any} /> : null}
           {d.photo ? (
             <Pressable onPress={() => { setBi(0); setBig(true); }} accessibilityLabel="View photo" style={{ marginTop: 20 }}>
               <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.06)' }}>
@@ -686,6 +687,11 @@ export default function Documents() {
             </View>
           </View>
           </View>
+          {(() => {
+            const wkOf = (d: Doc) => { if (d.lock) return null; const c = findCat(cats, catKeyOf(d)); return walletKind(c.key, kindOf(d, c)); };
+            const ws = docs.filter((d) => wkOf(d));
+            return ws.length ? <CardWallet title="MY WALLET" docs={ws} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null;
+          })()}
           {head('My Categories', 'other', 'Manage', () => setHp(true))}
           <View style={{ marginTop: 10 }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{homeKeys.map((k) => catTile(findCat(cats, k), 'home'))}{viewAllTile}</View>

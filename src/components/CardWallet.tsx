@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Animated, Easing, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Animated, Easing, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { statusOf, type Doc } from '../lib/documents';
 import { code128 } from '../lib/code128';
+import { CardPattern } from './CardPattern';
 import { THEMES, walletKind, lookOf, netOf, lastFour, mmyy, holderOf, initials, groupedNumber, defaultTheme, type Theme, type WalletKind } from '../lib/cardLook';
 
 // The Documents wallet: cards you swipe through and tap to turn over. Cards are drawn on the phone from what you typed.
@@ -46,8 +47,7 @@ function Frame({ t, w, h, dead, active, children }: { t: Theme; w: number; h: nu
   return (
     <View style={{ width: w, height: h, borderRadius: 22 * sc + 4, overflow: 'hidden' }}>
       <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <View pointerEvents="none" style={{ position: 'absolute', right: -w * 0.18, top: -h * 0.45, width: w * 0.8, height: w * 0.8, borderRadius: w, backgroundColor: 'rgba(255,255,255,.09)' }} />
-      <View pointerEvents="none" style={{ position: 'absolute', right: w * 0.12, bottom: -h * 0.7, width: w * 0.9, height: w * 0.9, borderRadius: w, backgroundColor: 'rgba(255,255,255,.05)' }} />
+      <CardPattern id={t.pat} ink={t.ink === '#ffffff' ? '#ffffff' : '#3a2a08'} />
       <LinearGradient colors={['rgba(255,255,255,.24)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.6 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       {active ? (
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -10, bottom: -10, width: w * 0.28, transform: [{ translateX: tx }, { skewX: '-20deg' }] }}>
@@ -173,7 +173,7 @@ function Bars({ text, w, h }: { text: string; w: number; h: number }) {
   while (i < bits.length) { if (bits[i] === '1') { let j = i; while (j < bits.length && bits[j] === '1') j++; rects.push(<Rect key={i} x={i * u} y={0} width={(j - i) * u} height={h} fill="#111" />); i = j; } else i++; }
   return <Svg width={w} height={h}>{rects}</Svg>;
 }
-function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: Theme; w: number; h: number; show: boolean; onOpen: () => void }) {
+function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: Theme; w: number; h: number; show: boolean; onOpen?: () => void }) {
   const fx = d.fx || {}; const s = statusOf(d); const sc = h / 214; const num = (d.number || '').trim();
   const rows: [string, string][] = (wk === 'bank'
     ? [['Type', (d.kind || 'Card') + (fx.ctype ? ' · ' + fx.ctype : '')], ['Account', fx.acct || ''], ['Currency', fx.cur || ''], ['Status', fx.cstatus || ''], ['Expires', s.n == null ? 'No expiry' : s.txt]]
@@ -183,6 +183,7 @@ function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: The
   return (
     <View style={{ width: w, height: h, borderRadius: 22 * sc + 4, overflow: 'hidden' }}>
       <LinearGradient colors={[t.g[2], t.g[1], t.g[0]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <CardPattern id={t.pat} ink={t.ink === '#ffffff' ? '#ffffff' : '#3a2a08'} />
       {wk === 'bank' ? <View style={{ height: 34 * sc, backgroundColor: 'rgba(8,8,16,.85)', marginTop: 18 * sc }} /> : <View style={{ height: 14 * sc }} />}
       <View style={{ paddingHorizontal: 18 * sc, paddingTop: 8 * sc, flex: 1 }}>
         <Text numberOfLines={1} style={{ color: t.ink, fontSize: 14 * sc, fontWeight: '800' }}>{fx.nick || fx.bank || fx.org || d.title}</Text>
@@ -199,16 +200,16 @@ function Back({ d, wk, t, w, h, show, onOpen }: { d: Doc; wk: WalletKind; t: The
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' as any, marginBottom: 10 * sc }}>
           <Text style={{ flex: 1, color: t.soft, fontSize: 9.5 * sc, lineHeight: 13 * sc }}>{wk === 'bank' ? 'Your 3 digit code is never kept here.' : 'Made on this phone from what you typed.'}</Text>
-          <Pressable onPress={onOpen} accessibilityLabel={'Open ' + d.title} hitSlop={8}>
+          {onOpen ? <Pressable onPress={onOpen} accessibilityLabel={'Open ' + d.title} hitSlop={8}>
             <View style={{ paddingVertical: 7 * sc, paddingHorizontal: 14 * sc, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.95)' }}><Text style={{ color: '#1b1340', fontSize: 12 * sc, fontWeight: '800' }}>Open ›</Text></View>
-          </Pressable>
+          </Pressable> : null}
         </View>
       </View>
     </View>
   );
 }
 
-function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: WalletKind; w: number; h: number; active: boolean; onOpen: () => void }) {
+export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: WalletKind; w: number; h: number; active: boolean; onOpen?: () => void }) {
   const flip = useRef(new Animated.Value(0)).current; const [on, setOn] = useState(false); const [show, setShow] = useState(false);
   const t = lookOf(wk, d);
   const go = (to: boolean) => { setOn(to); Animated.timing(flip, { toValue: to ? 1 : 0, duration: 750, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(); };
@@ -263,26 +264,40 @@ export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; 
   );
 }
 
+/** One card on its own, for the top of a document's page. */
+export function CardHero({ d, wk }: { d: Doc; wk: WalletKind }) {
+  const { width: sw } = useWindowDimensions(); const w = Math.min(sw, 520) - 40, h = Math.round(w / RATIO);
+  return (
+    <View style={{ marginTop: 20, alignItems: 'center' }}>
+      <View style={{ width: w, height: h, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}><WalletCard d={d} wk={wk} w={w} h={h} active /></View>
+      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 10 }}>Tap the card to turn it over.</Text>
+    </View>
+  );
+}
+
 /** In the add or edit form: pick how this card looks in the wallet. */
 export function LookPicker({ wk, fx, kind, setFx }: { wk: WalletKind; fx: Record<string, string>; kind: string; setFx: (x: Record<string, string>) => void }) {
   const cur = fx.theme || defaultTheme(wk, { fx, kind });
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 24, paddingVertical: 4 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 }}>
       {THEMES.map((t) => {
         const on = cur === t.k;
         return (
-          <Pressable key={t.k} onPress={() => setFx({ ...fx, theme: t.k })} accessibilityLabel={'Card look ' + t.n}>
-            <View style={{ width: 84, height: 54, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
-              <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, padding: 7 }}>
-                <View style={{ width: 16, height: 12, borderRadius: 3, backgroundColor: '#e6c36f' }} />
-                <View style={{ position: 'absolute', left: 7, bottom: 8, width: 48, height: 4, borderRadius: 2, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.7)' : 'rgba(28,32,48,.55)' }} />
+          <Pressable key={t.k} onPress={() => setFx({ ...fx, theme: t.k })} accessibilityLabel={'Card look ' + t.n} style={{ width: '31%' }}>
+            <View style={{ width: '100%', aspectRatio: RATIO, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)' }}>
+              <LinearGradient colors={t.g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
+                <CardPattern id={t.pat} ink={t.ink === '#ffffff' ? '#ffffff' : '#3a2a08'} />
+                <View style={{ position: 'absolute', left: 8, top: 8, width: 16, height: 12, borderRadius: 3, backgroundColor: '#e6c36f' }} />
+                <View style={{ position: 'absolute', left: 8, bottom: 9, width: '55%', height: 4, borderRadius: 2, backgroundColor: t.ink === '#ffffff' ? 'rgba(255,255,255,.7)' : 'rgba(28,32,48,.55)' }} />
               </LinearGradient>
+              {on ? <View style={{ position: 'absolute', right: 6, top: 6, width: 18, height: 18, borderRadius: 9, backgroundColor: '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b1430', fontSize: 12, fontWeight: '800' }}>✓</Text></View> : null}
             </View>
-            <Text style={{ color: on ? '#8fe9e2' : 'rgba(255,255,255,.7)', fontSize: 11.5, fontWeight: '700', textAlign: 'center', marginTop: 5 }}>{t.n}</Text>
+            <Text style={{ color: on ? '#8fe9e2' : 'rgba(255,255,255,.72)', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 5 }}>{t.n}</Text>
           </Pressable>
         );
       })}
-    </ScrollView>
+      {Array.from({ length: (3 - (THEMES.length % 3)) % 3 }).map((_, i) => <View key={'f' + i} style={{ width: '31%' }} />)}
+    </View>
   );
 }
 export { walletKind };
