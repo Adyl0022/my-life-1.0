@@ -469,9 +469,9 @@ export default function Documents() {
       </View>
     </Pressable>
   );
-  const catTile = (c: Cat, from: 'home' | 'all') => { const n = countOf(c.key); return tileBox(c.c, c.key, 'Open ' + c.name, <LineIcon name={c.icon} c="#fff" size={24} />, c.name, n ? n + (n === 1 ? ' document' : ' documents') : 'Empty', () => openCat(c.key, from)); };
+  const catTile = (c: Cat, from: 'home' | 'all', one?: boolean) => { const n = countOf(c.key); return tileBox(one ? '#8ea8ff' : c.c, c.key, 'Open ' + c.name, <LineIcon name={c.icon} c="#fff" size={24} />, c.name, n ? n + (n === 1 ? ' document' : ' documents') : 'Empty', () => openCat(c.key, from)); };
   const viewAllTile = tileBox('#b794ff', 'viewall', 'View all categories', <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: 24, gap: 3 }}>{[0, 1, 2, 3].map((i) => <View key={i} style={{ width: 10.5, height: 10.5, borderRadius: 3, backgroundColor: '#fff' }} />)}</View>, 'View All Categories', shown.length + ' categories', () => setAll(true));
-  const grid = (rows: Cat[], from: 'home' | 'all') => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{rows.map((c) => catTile(c, from))}</View>;
+  const grid = (rows: Cat[], from: 'home' | 'all', one?: boolean) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{rows.map((c) => catTile(c, from, one))}</View>;
   const crumb = (t: string, onPress: () => void) => <Pressable onPress={onPress} accessibilityLabel={t} style={{ alignSelf: 'flex-start', marginTop: 18, marginBottom: 6 }}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{t}</Text></View></View></Pressable>;
   const empty = (isSearch: boolean, ic?: string) => (
     <View style={{ marginTop: 28, alignItems: 'center', paddingHorizontal: 20 }}>
@@ -654,7 +654,7 @@ export default function Documents() {
     return page('All categories', (
       <FadeIn key="all">
         {crumb('Home', () => setAll(false))}
-        {g1.length ? <><Lab t="MAIN" />{grid(g1, 'all')}</> : null}
+        {g1.length ? <><Lab t="MAIN" />{grid(g1, 'all', true)}</> : null}
         {g2.length ? <><Lab t="SPECIAL COLLECTIONS" />{grid(g2, 'all')}</> : null}
         {g3.length ? <><Lab t="MINE AND OLDER PAPERS" />{grid(g3, 'all')}</> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
