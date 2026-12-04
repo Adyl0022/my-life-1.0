@@ -45,7 +45,9 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const [uri, setUri] = useState(''); const [size, setSize] = useState<{ w: number; h: number } | null>(null); const [boxes, setBoxes] = useState<Box[]>([]); const [sel, setSel] = useState<number[]>([]);
   const [capt, setCapt] = useState(false); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState(''); const ref = useRef<any>(null);
   const web = Platform.OS === 'web';
-  const shots = docs.flatMap((d) => ((d.photos && d.photos.length ? d.photos : d.photo ? [d.photo] : []) as string[]).map((u) => ({ u, t: d.title }))).slice(0, 12);
+  const [pdfShots, setPdfShots] = useState<string[]>([]); const [kept, setKept] = useState<string[]>([]);
+  const shots0 = docs.flatMap((d) => ((d.photos && d.photos.length ? d.photos : d.photo ? [d.photo] : []) as string[]).map((u) => ({ u, t: d.title }))).slice(0, 12);
+  const shots = pdfShots.length ? pdfShots.map((u, i) => ({ u, t: 'Page ' + (i + 1) })) : shots0;
 
   const choose = async (u: string) => {
     light(); setUri(u); setOut(''); setMsg(''); setBoxes([]); setSel([]); setSize(null); setBusy('Reading the words…');
@@ -61,13 +63,24 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const make = async () => {
     if (!size || web) return; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
     try { const VS = await import('react-native-view-shot'); const f = await VS.captureRef(ref.current, { format: 'jpg', quality: 0.92, result: 'tmpfile', width: Math.round(size.w * k), height: Math.round(size.h * k) });
-      const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); setOut(to);
+      const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); setOut(to);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } catch (e) { setMsg('Could not make the picture. Please try again.'); }
     setCapt(false); setBusy('');
   };
   const sharePic = async () => { try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) { setMsg('Sharing is not available on this phone.'); return; } await SH.shareAsync(out, { mimeType: 'image/jpeg', dialogTitle: 'Document-my-life-export' }); } catch (e) { setMsg('Could not open sharing on this phone.'); } };
   const sharePdf = async () => { try { const r = await P.picturesToPdf([out], 'high'); const o = await P.savePdf(r.b64, r.pages); if (!(await P.sharePdf(o))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the PDF.'); } };
+  const choosePdf = async () => {
+    light(); setMsg('');
+    try {
+      const got = await P.pickPdfs(false); if (!got[0]) return; const pr = await P.pdfProblem(got[0]); if (pr) { setMsg(pr); return; }
+      setBusy('Opening the pages…'); const { pagePictures } = await import('../lib/pdfOcr'); const pics = await pagePictures(await P.readB64(got[0].uri), 12);
+      setPdfShots(pics); setKept([]); setUri(''); setOut(''); setBoxes([]); setSel([]); setSize(null);
+    } catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'This PDF has more than 12 pages. Use Extract pages in PDF Tools first.' : m === 'notscan' ? 'This PDF is not a simple scan, so its pages cannot be painted over here.' : 'Could not open this PDF.'); }
+    setBusy('');
+  };
+  const keepPage = () => { if (!out) return; light(); setKept([...kept, out]); setOut(''); setUri(''); setBoxes([]); setSel([]); setSize(null); setMsg(''); };
+  const shareKept = async () => { try { const r = await P.picturesToPdf(kept, 'high'); const o = await P.savePdf(r.b64, r.pages); if (!(await P.sharePdf(o))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the PDF.'); } };
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -92,6 +105,12 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
               <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Choose another picture</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>From your phone's pictures</Text></View>
             </View>
           </Pressable>
+          <Pressable onPress={choosePdf} disabled={web || !!busy} accessibilityLabel="Choose a scanned PDF" style={{ marginTop: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(142,168,255,.08)' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(142,168,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="permit" c="#fff" size={21} /></View>
+              <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{pdfShots.length ? 'Choose another PDF' : 'Choose a scanned PDF'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{pdfShots.length ? pdfShots.length + ' pages. Paint each page, then make one PDF.' : 'Up to 12 pages, one picture on each page'}</Text></View>
+            </View>
+          </Pressable>
         </Step>
         {busy ? <View style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
         {msg && !out ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
@@ -112,7 +131,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
             </Step>
             <Step n={3} title="Make it">
               <Text style={{ color: dim, fontSize: 12.5 }}>{sel.length} {sel.length === 1 ? 'word' : 'words'} will be hidden.</Text>
-              <Btn label="Paint over and save" disabled={web || !!busy || !sel.length} onPress={make} />
+              <Btn label="Paint over and save" disabled={web || !!busy || (!sel.length && !pdfShots.length)} onPress={make} />
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The black paint becomes part of the new picture, so it cannot be taken off. Your original is not changed.</Text>
             </Step>
           </>
@@ -122,9 +141,19 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
             <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
             <SafeImage source={{ uri: out }} style={{ width: cw, height: size ? size.h * sc : 200, marginTop: 10, borderRadius: 10, alignSelf: 'center' }} resizeMode="stretch" />
             <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>Look at it once more before you share.</Text>
-            <Btn label="Share as a picture" onPress={sharePic} />
+            {pdfShots.length ? <Btn label="Add this page to my PDF" onPress={keepPage} /> : null}
+            <Btn label="Share as a picture" primary={!pdfShots.length} onPress={sharePic} />
             <Btn label="Share as a PDF" primary={false} onPress={sharePdf} />
             {msg ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
+          </View>
+        ) : null}
+        {kept.length ? (
+          <View style={{ ...card, borderColor: '#8ea8ff' }}>
+            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>MY PDF</Text>
+            <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', marginTop: 6 }}>{kept.length + (kept.length === 1 ? ' page is ready' : ' pages are ready') + (pdfShots.length ? ' of ' + pdfShots.length : '')}</Text>
+            <Text style={{ color: dim, fontSize: 12, marginTop: 4, lineHeight: 17 }}>Pages you did not paint over are not in this PDF. Choose the next page above and paint it, or make the PDF now.</Text>
+            <Btn label={'Share the PDF (' + kept.length + (kept.length === 1 ? ' page)' : ' pages)')} onPress={shareKept} />
+            {msg && !out ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
           </View>
         ) : null}
       </RecordPage>

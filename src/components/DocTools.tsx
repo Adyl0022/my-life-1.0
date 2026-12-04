@@ -12,6 +12,7 @@ import { LineIcon } from './LineIcon';
 import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
+import { BizCardSheet } from './BizCard';
 import { speakUnits, type Unit } from '../lib/readAloud';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
@@ -86,7 +87,7 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
@@ -97,11 +98,12 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
   { k: 'read', name: 'Read aloud', sub: 'The phone reads it out', icon: 'speak', c: '#818cf8', g: 'LANGUAGE', custom: true },
+  { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'member', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
   { k: 'pdf', name: 'PDF Tools', sub: '25 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
 ];
-const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'PROTECT', 'EXPORT'];
+const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
 /** Cuts long words into parts the phone voice can read one after the other. */
 const chunkText = (t: string, max = 3000) => { const out: string[] = []; let cur = ''; (t.match(/[^.!?\n]+[.!?\n]*\s*/g) || [t]).forEach((x) => { if ((cur + x).length > max && cur) { out.push(cur); cur = x; } else cur += x; }); if (cur) out.push(cur); return out.flatMap((c) => (c.length > max ? c.match(new RegExp('.{1,' + max + '}', 'g')) || [] : [c])); };
 const VOICE: Record<string, string> = { en: 'en-US', ms: 'ms-MY', zh: 'zh-CN', ja: 'ja-JP', ko: 'ko-KR', hi: 'hi-IN', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', id: 'id-ID', th: 'th-TH', ar: 'ar-SA' };
@@ -241,6 +243,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
 
+      {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
 

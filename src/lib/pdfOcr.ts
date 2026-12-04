@@ -48,3 +48,24 @@ export async function ocrOnPhone(b64: string, onProgress: (done: number, total: 
   const o = await savePdf(out, total, '-searchable');
   return { ...o, label: done + (done === 1 ? ' page' : ' pages') + ' made searchable' + (skipped + empty ? '. ' + (skipped + empty) + ' could not be read.' : '') };
 }
+
+/** The picture of each page of a scanned PDF (one JPEG per page), saved as files, so a page can be painted over and put back into a new PDF. */
+export async function pagePictures(b64: string, max = 12): Promise<string[]> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const PL: any = await import('pdf-lib'); const { PDFDocument, PDFName, PDFRawStream, PDFDict } = PL; const FS: any = await import('expo-file-system/legacy');
+  const doc = await PDFDocument.load(b64); const pages = doc.getPages(); if (pages.length > max) throw new Error('pages');
+  const out: string[] = []; let k = 0; const stamp = Date.now();
+  for (const page of pages) {
+    k++; const res = page.node.Resources(); const xo = res && res.lookupMaybe(PDFName.of('XObject'), PDFDict); let best: any = null;
+    if (xo) for (const [, ref] of xo.entries()) {
+      const o = doc.context.lookup(ref); if (!(o instanceof PDFRawStream)) continue;
+      const sub = o.dict.get(PDFName.of('Subtype')); const fl = o.dict.get(PDFName.of('Filter'));
+      if (!sub || String(sub) !== '/Image' || !fl || String(fl).indexOf('DCTDecode') < 0 || String(fl).indexOf('FlateDecode') >= 0) continue;
+      const w = Number(o.dict.lookup(PDFName.of('Width')).asNumber()); const h = Number(o.dict.lookup(PDFName.of('Height')).asNumber());
+      if (!best || w * h > best.w * best.h) best = { bytes: o.contents as Uint8Array, w, h };
+    }
+    if (!best) throw new Error('notscan');
+    const uri = (FS.cacheDirectory || '') + 'hide-page-' + stamp + '-' + k + '.jpg'; await FS.writeAsStringAsync(uri, u8ToB64(best.bytes), { encoding: 'base64' }); out.push(uri);
+  }
+  return out;
+}

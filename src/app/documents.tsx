@@ -34,6 +34,7 @@ import { Chevron } from '../components/Chevron';
 import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
+import { DocBackup } from '../components/DocBackup';
 import { Late, SkelPage } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
@@ -637,6 +638,8 @@ function DocumentsInner() {
             <Toggle on={ct.on} colors={['#7c9cff', '#b794ff']} />
           </Pressable>
         </View>
+
+        <DocBackup st={st} setSt={setSt} cs={cs} box={sbox} />
 
         <View style={sbox}>
           <Pressable onPress={() => setTrm({ on: !(trm && trm.on) })} accessibilityLabel="Tax receipt reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
