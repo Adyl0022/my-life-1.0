@@ -6,7 +6,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Txt';
 import { W } from './Ui';
-import { chip } from './ColUi';
+import { chip, Tile } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { statusOf, type Doc } from '../lib/documents';
 import type { Cat } from '../lib/docCats';
@@ -108,12 +108,12 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
   );
 }
 
-const sheet = (onClose: () => void, title: string, children: React.ReactNode, foot?: React.ReactNode) => (
+const sheet = (onClose: () => void, title: React.ReactNode, children: React.ReactNode, foot?: React.ReactNode) => (
   <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
     <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
       <Pressable onPress={() => {}} style={{ maxHeight: '80%', backgroundColor: '#1c2458', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 18, paddingBottom: 28, overflow: 'hidden' }}>
-        <LinearGradient colors={['#34277a', '#1f2a68', '#14405a']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 8 }}>{title}</Text>
+        <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        {typeof title === 'string' ? <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 8 }}>{title}</Text> : <View style={{ marginBottom: 8 }}>{title}</View>}
         <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
         {foot}
       </Pressable>
@@ -146,19 +146,39 @@ export function FilterSheet({ f, setF, cats, onClose }: { f: DocFilter; setF: (x
     </View>);
 }
 
+/** One row of the Home picker: soft glass, a colour wash, and a round tick that pops in. */
+function PickRow({ c, on, onPress }: { c: Cat; on: boolean; onPress: () => void }) {
+  const a = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: on ? 1 : 0, duration: 320, useNativeDriver: true }).start(); }, [on]);
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={c.name} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: on ? c.c + 'cc' : 'rgba(255,255,255,.22)' }}>
+        <LinearGradient colors={on ? ['rgba(255,255,255,.2)', 'rgba(255,255,255,.08)'] : ['rgba(255,255,255,.12)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <LinearGradient colors={[c.c + (on ? '66' : '33'), 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 14 }}>
+          <Tile icon={'gadget' as any} line={c.icon as any} c={c.c} size={42} breathe={on} />
+          <Text style={{ flex: 1, color: W, fontSize: 15.5, fontWeight: '800' }}>{c.name}</Text>
+          <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.55)', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+            <Animated.View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(143,233,226,.45)', opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }} />
+            <Animated.Text style={{ color: W, fontSize: 15, fontWeight: '800', opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }] }}>✓</Animated.Text>
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Pick up to three categories to show on Home. */
 export function HomePick({ cats, home, setHome, onClose }: { cats: Cat[]; home: string[]; setHome: (x: string[]) => void; onClose: () => void }) {
   const flip = (k: string) => { tap(); if (home.includes(k)) setHome(home.filter((x) => x !== k)); else setHome(home.length < 3 ? [...home, k] : [...home.slice(1), k]); };
-  return sheet(onClose, 'Categories on Home',
+  return sheet(onClose,
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Categories on Home</Text>
+      <View style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{home.length} of 3 chosen</Text></View>
+    </View>,
     <>
-      <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Choose up to 3. The others stay under View All Categories.{home.length >= 3 ? ' You chose 3, so tapping another one replaces the first.' : ''}</Text>
-      <View style={{ alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{home.length} of 3 chosen</Text></View>
-      {cats.map((c) => { const on = home.includes(c.key); return (
-        <Pressable key={c.key} onPress={() => flip(c.key)} accessibilityLabel={c.name} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.7 : 1, paddingHorizontal: 8, marginTop: 6, borderRadius: 16, borderWidth: 1, borderColor: on ? c.c + 'cc' : 'rgba(255,255,255,.22)', backgroundColor: on ? c.c + '40' : 'rgba(14,16,52,.62)' })}>
-          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={21} /></View>
-          <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '700' }}>{c.name}</Text>
-          <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.65)', backgroundColor: on ? 'rgba(143,233,226,.4)' : 'rgba(255,255,255,.06)', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
-        </Pressable>); })}
+      <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>Choose up to 3. The others stay under View All Categories.{home.length >= 3 ? ' You chose 3, so tapping another one replaces the first.' : ''}</Text>
+      {cats.map((c) => <PickRow key={c.key} c={c} on={home.includes(c.key)} onPress={() => flip(c.key)} />)}
     </>, doneBtn('Done', onClose));
 }
 
