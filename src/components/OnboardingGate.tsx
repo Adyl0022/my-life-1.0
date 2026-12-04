@@ -145,7 +145,9 @@ export function OnboardingGate() {
   const next = async (picks: ObPick[]) => {
     if (busy) return; setBusy(true);
     try { await finishOnboarding(user, picks); } catch (e) { /* saved again at the next start */ }
-    const chosen: ModKey[] = picks.includes('all') ? MAIN_MODS : (picks.filter((x) => x !== 'all') as ModKey[]);
+    let chosen: ModKey[] = picks.includes('all') ? MAIN_MODS : (picks.filter((x) => x !== 'all') as ModKey[]);
+    // "Documents & Records" also explains My Record (vehicle and collection), right after Documents.
+    if (chosen.includes('documents') && !chosen.includes('record')) { const at = chosen.indexOf('documents') + 1; chosen = [...chosen.slice(0, at), 'record', ...chosen.slice(at)]; }
     if (!chosen.length) { setRes({ uid, phase: 'hide' }); return; }
     body.setValue(0); setGl([...chosen, ...EXTRAS]); setBusy(false);
   };
