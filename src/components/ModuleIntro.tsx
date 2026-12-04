@@ -10,7 +10,7 @@ import { Ico } from './ObIcons';
 import { useSession } from '../lib/auth';
 import { useStored } from '../lib/store';
 import { OB_CARDS, OB_KEY, ObRec } from '../lib/onboarding';
-import { MOD_INTRO, ROUTE_MOD, SEEN_KEY, Seen, ModKey, markSeen } from '../lib/modIntro';
+import { MOD_INTRO, ROUTE_MOD, SEEN_KEY, Seen, ModKey, markSeen, modColor } from '../lib/modIntro';
 
 const ND = Platform.OS !== 'web';
 const DIM = 'rgba(255,255,255,.76)';
@@ -33,7 +33,7 @@ export function ModuleIntro() {
   }, [eligible, key, path, show]);
   useEffect(() => { if (show) Animated.timing(v, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [show]);
   if (!show) return null;
-  const m = MOD_INTRO[show]; const c = (OB_CARDS.find((x) => x.k === show) || OB_CARDS[0]).c;
+  const m = MOD_INTRO[show]; const c = modColor(show);
   const close = () => { markSeen(uid, [show]).catch(() => {}); Animated.timing(v, { toValue: 0, duration: 340, easing: Easing.in(Easing.quad), useNativeDriver: ND }).start(() => setShow(null)); };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 51, justifyContent: 'flex-end' }}>

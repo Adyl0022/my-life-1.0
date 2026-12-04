@@ -2,7 +2,8 @@ import { getItem, setItem } from './store';
 import type { ObPick } from './onboarding';
 
 // Short, plain explanations of each module. Used twice: in the Getting Started guide, and once the first time a module is opened.
-export type ModKey = Exclude<ObPick, 'all'>;
+export type ExtraKey = 'assistant' | 'memories' | 'family';
+export type ModKey = Exclude<ObPick, 'all'> | ExtraKey;
 export type ModIntro = { title: string; tag: string; path: string; first: string; points: [string, string][] };
 export const MOD_INTRO: Record<ModKey, ModIntro> = {
   planner: { title: 'Daily Planner', tag: 'Plan your days without the stress.', path: '/planner', first: 'Add your first task', points: [
@@ -25,13 +26,28 @@ export const MOD_INTRO: Record<ModKey, ModIntro> = {
     ['Scan and files', 'Scan a paper, read its text, and keep every file in one File Manager.'],
     ['PDF tools and lock', 'Merge, split and fill PDFs, and lock a private paper with your phone lock.'],
   ] },
+  assistant: { title: 'My Life Assistant', tag: 'Talk to your app, in your own words.', path: '/assistant', first: 'Say hello', points: [
+    ['Ask or tell it', 'Type or speak: "Add a task for Friday", "How much did I spend this week?" and it does it.'],
+    ['Opens and saves for you', 'It opens any page and saves entries by voice, so you tap less.'],
+    ['Your language', 'Chat in your own language. Words are translated on your phone.'],
+  ] },
+  memories: { title: 'Your Memories', tag: 'Look back at your journey.', path: '/memories', first: 'Open your memories', points: [
+    ['Your story so far', 'A timeline built from what you already log, with nothing extra to type.'],
+    ['Badges and milestones', 'Small wins are collected as you keep going.'],
+    ['Year in review', 'A look back at your year, ready when you want it.'],
+  ] },
+  family: { title: 'Family', tag: 'Keep the household in sync.', path: '/family', first: 'Open Family', points: [
+    ['Shared tasks and shopping', 'Everyone sees the same task list and shopping list.'],
+    ['Family events', 'Birthdays and plans in one calendar the whole family can see.'],
+    ['Join with a code', 'Invite members with a code. Each person keeps their own account.'],
+  ] },
   islamic: { title: 'Islamic Hub', tag: 'Daily spiritual tools in one place.', path: '/islamic', first: 'Open the Hub', points: [
     ['Prayer times', 'Prayer times with reminders for where you are.'],
     ['Quran and audio', 'Read the Quran and listen by juz or surah, with offline listening.'],
     ['Zikir and Hafazan', 'Tasbih, zikir, and a voice check for what you have memorised.'],
   ] },
 };
-export const ROUTE_MOD: Record<string, ModKey> = { '/planner': 'planner', '/finance': 'finance', '/habit': 'habit', '/documents': 'documents', '/islamic': 'islamic' };
+export const ROUTE_MOD: Record<string, ModKey> = { '/planner': 'planner', '/finance': 'finance', '/habit': 'habit', '/documents': 'documents', '/islamic': 'islamic', '/assistant': 'assistant', '/memories': 'memories', '/family': 'family' };
 /** What "Explore All Features" explains: the four main modules. */
 export const MAIN_MODS: ModKey[] = ['planner', 'finance', 'habit', 'documents'];
 
@@ -43,3 +59,9 @@ export async function markSeen(uid: string, keys: string[]) {
   const seen = Array.from(new Set([...have, ...keys]));
   await setItem(SEEN_KEY, { uid, seen });
 }
+
+/** Always at the end of the guide: the parts of My Life 1.0 that are not one of the five modules. */
+export const EXTRAS: ExtraKey[] = ['assistant', 'memories', 'family'];
+const COL: Record<string, string> = { planner: '#7c9cff', finance: '#ffc46b', habit: '#b794ff', documents: '#56b0ff', islamic: '#34d399', assistant: '#5ee7df', memories: '#ff8fab', family: '#ff9a6b' };
+export const modColor = (k: string) => COL[k] || '#7c9cff';
+export const isExtra = (k: string) => EXTRAS.indexOf(k as ExtraKey) >= 0;

@@ -4,10 +4,10 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StillBg } from './RecordHubUi';
 import { Guide } from './OnboardingGate';
-import { ModKey } from '../lib/modIntro';
+import { ModKey, EXTRAS } from '../lib/modIntro';
 
 const ND = Platform.OS !== 'web';
-const ALL: ModKey[] = ['planner', 'finance', 'habit', 'documents', 'islamic'];
+const ALL: ModKey[] = ['planner', 'finance', 'habit', 'documents', 'islamic', ...EXTRAS];
 
 // Opens the same module guide again from Settings. It only reads: it never changes the saved Getting Started answer.
 export function GuideReplay({ open, onClose }: { open: boolean; onClose: () => void }) {

@@ -11,9 +11,10 @@ import { StillBg, Pat } from './RecordHubUi';
 import { useSession } from '../lib/auth';
 import { useLicense } from '../lib/license';
 import { OB_CARDS, ObPick, finishOnboarding, maybeNew, shouldShow } from '../lib/onboarding';
-import { MOD_INTRO, MAIN_MODS, ModKey, markSeen } from '../lib/modIntro';
+import { MOD_INTRO, MAIN_MODS, EXTRAS, ModKey, markSeen, modColor, isExtra } from '../lib/modIntro';
 import { Ico } from './ObIcons';
 import { ObRegion } from './ObRegion';
+import { ObHead } from './ObHead';
 
 const ND = Platform.OS !== 'web';
 const DIM = 'rgba(255,255,255,.74)';
@@ -47,19 +48,19 @@ function Card({ k, name, sub, c, on, onPress, i }: { k: ObPick; name: string; su
 // Step 2: one page for each module the person chose. What it is for, the three things worth knowing, and a button to try it now.
 export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: number; bottom: number }; onDone: (path?: string, seen?: ModKey[]) => void }) {
   const [w, setW] = useState(0); const [i, setI] = useState(0); const ref = useRef<any>(null); const max = useRef(0);
-  const last = i === list.length - 1; const m = MOD_INTRO[list[i]]; const col = (OB_CARDS.find((c) => c.k === list[i]) || OB_CARDS[0]).c;
+  const last = i === list.length - 1; const m = MOD_INTRO[list[i]]; const col = modColor(list[i]);
   const go = (n: number) => { if (!w) return; ref.current && ref.current.scrollTo({ x: n * w, animated: true }); setI(n); max.current = Math.max(max.current, n); };
   const seen = () => list.slice(0, max.current + 1);
   return (
     <View style={{ flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: Math.max(ins.top, 12) + 14 }}>
-        <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>YOUR GUIDE  ·  {i + 1} OF {list.length}</Text>
+        <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>{isExtra(list[i]) ? 'ALSO INSIDE' : 'YOUR GUIDE'}  ·  {i + 1} OF {list.length}</Text>
         <Pressable onPress={() => onDone(undefined, seen())} accessibilityRole="button" accessibilityLabel="Skip the guide" hitSlop={10}><Text style={{ color: DIM, fontSize: 14, fontWeight: '700' }}>Skip</Text></Pressable>
       </View>
       {w ? (
         <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => { const n = Math.round(e.nativeEvent.contentOffset.x / w); setI(n); max.current = Math.max(max.current, n); }} style={{ flex: 1 }}>
           {list.map((k) => {
-            const mi = MOD_INTRO[k]; const c = (OB_CARDS.find((x) => x.k === k) || OB_CARDS[0]).c;
+            const mi = MOD_INTRO[k]; const c = modColor(k);
             return (
               <ScrollView key={k} style={{ width: w }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: Math.max(ins.bottom, 14) + 200 }}>
                 <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={k} c="#fff" size={38} /></View>
@@ -140,9 +141,9 @@ export function OnboardingGate() {
   const next = async (picks: ObPick[]) => {
     if (busy) return; setBusy(true);
     try { await finishOnboarding(user, picks); } catch (e) { /* saved again at the next start */ }
-    const list: ModKey[] = picks.includes('all') ? MAIN_MODS : (picks.filter((x) => x !== 'all') as ModKey[]);
-    if (!list.length) { setRes({ uid, phase: 'hide' }); return; }
-    body.setValue(0); setGl(list); setBusy(false);
+    const chosen: ModKey[] = picks.includes('all') ? MAIN_MODS : (picks.filter((x) => x !== 'all') as ModKey[]);
+    if (!chosen.length) { setRes({ uid, phase: 'hide' }); return; }
+    body.setValue(0); setGl([...chosen, ...EXTRAS]); setBusy(false);
   };
   const done = (path?: string, seen?: ModKey[]) => {
     markSeen(uid, seen || []).catch(() => {});
@@ -168,9 +169,8 @@ export function OnboardingGate() {
         <Animated.View style={{ flex: 1, opacity: body }}>
           {gl ? <Guide list={gl} ins={ins} onDone={done} /> : step === 'region' ? <ObRegion ins={ins} onNext={toPick} /> : <>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 26, paddingHorizontal: 20, paddingBottom: Math.max(ins.bottom, 14) + 172 }}>
-            <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>Welcome to My Life 1.0 {'\u{1F44B}'}</Text>
-            <Text style={{ color: DIM, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>Your whole life, all in one place. Let’s get started by choosing what matters most to you.</Text>
-            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginTop: 20 }}>STEP 2 OF 2  ·  CHOOSE ONE OR MORE</Text>
+            <ObHead step={2} label="Step 2 of 2" lead="Welcome to " accent="My Life 1.0" sub="Your whole life in one place. Choose what matters most to you." />
+            <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginTop: 22 }}>CHOOSE ONE OR MORE</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
               {OB_CARDS.map((c, i) => <Card key={c.k} {...c} i={i} on={pick.includes(c.k)} onPress={() => toggle(c.k)} />)}
             </View>

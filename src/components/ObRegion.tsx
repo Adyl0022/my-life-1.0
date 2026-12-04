@@ -5,6 +5,7 @@ import Svg, { Path, Circle } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { GP, W } from './Ui';
+import { ObHead } from './ObHead';
 import { SearchField } from './Shine';
 import { COUNTRIES, CURRENCIES, curOf, useRegion } from '../lib/region';
 
@@ -90,12 +91,9 @@ export function ObRegion({ ins, onNext }: { ins: { top: number; bottom: number }
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingTop: Math.max(ins.top, 12) + 26, paddingHorizontal: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Svg width={15} height={15} viewBox="0 0 24 24"><Circle cx={12} cy={12} r={9} stroke={TEAL} strokeWidth={2} fill="none" /><Path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" stroke={TEAL} strokeWidth={2} fill="none" strokeLinecap="round" /></Svg>
-          <Text style={{ color: TEAL, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 }}>STEP 1 OF 2  ·  YOUR REGION</Text>
-        </View>
-        <Text style={{ color: W, fontSize: 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 10 }}>{mode === 'country' ? 'Where are you from?' : 'Choose your currency'}</Text>
-        <Text style={{ color: DIM, fontSize: 14.5, lineHeight: 21, marginTop: 8 }}>{mode === 'country' ? 'We set your currency, public holidays and first day of the week to match your country.' : 'Amounts will be shown in this currency.'}</Text>
+        {mode === 'country'
+          ? <ObHead step={1} label="Step 1 of 2" lead="Where are you " accent="from?" sub="We match your currency, public holidays and week to your country." />
+          : <ObHead step={1} label="Step 1 of 2" lead="Choose your " accent="currency" sub="Amounts will be shown in this currency." />}
         <Animated.View style={{ opacity: note, maxHeight: mode === 'currency' ? 120 : 0, overflow: 'hidden', transform: [{ translateY: note.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>
           <View style={{ marginTop: 12, flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, backgroundColor: 'rgba(94,231,223,.1)', borderWidth: 1, borderColor: 'rgba(94,231,223,.32)' }}>
             <Text style={{ fontSize: 16 }}>{'\u{1F30D}'}</Text>
