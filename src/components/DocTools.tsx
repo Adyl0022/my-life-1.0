@@ -96,6 +96,17 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
+/** One found detail: a small label above, the value below, with a coloured bar. Neat and easy to read. */
+const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
+  <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+    <View style={{ width: 3, borderRadius: 2, backgroundColor: warn ? '#ffd593' : '#5ee7b5' }} />
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: dim, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1 }}>{k.toUpperCase()}</Text>
+      <Text selectable style={{ color: warn ? '#ffd593' : W, fontSize: 16, fontWeight: '800', marginTop: 3, lineHeight: 22 }}>{v}</Text>
+    </View>
+  </View>
+);
+
 type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
@@ -503,11 +514,12 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
-                  <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>{one.title}</Text>
-                  {one.id > 0 ? <Row k="Category" v={catOf(one).name} /> : null}
-                  {one.number ? <Row k="Number" v={maskNum(one.number)} /> : null}
-                  {one.expiry ? <Row k="End date" v={one.expiry} /> : null}
-                  {kd.length ? kd.map((x, i) => <Row key={i} k={x.label} v={x.value} />) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No dates, amounts or contacts were found in the words.</Text>}
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>THE DETAILS</Text>
+                  <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 4 }}>{one.title}</Text>
+                  {one.id > 0 ? <Detail k="Category" v={catOf(one).name} /> : null}
+                  {one.number ? <Detail k="Number" v={maskNum(one.number)} /> : null}
+                  {one.expiry ? <Detail k="End date" v={one.expiry} /> : null}
+                  {kd.length ? kd.map((x, i) => <Detail key={i} k={x.label} v={x.value} />) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No dates, amounts or contacts were found in the words.</Text>}
                   <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Please check them against the paper.</Text>
                 </Step>
               ); })() : null}

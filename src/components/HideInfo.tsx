@@ -10,6 +10,7 @@ import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
 import { pickPages } from '../lib/photo';
 import { scanBoxes, sensitiveBoxes, type Box } from '../lib/docAi';
+import { pdfHideWords } from '../lib/pdfWords';
 import { Detected } from './Detected';
 import { fileStamp } from '../lib/exporter';
 import * as P from '../lib/pdfTools';
@@ -47,6 +48,8 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const [capt, setCapt] = useState(false); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState(''); const ref = useRef<any>(null);
   const web = Platform.OS === 'web';
   const [pdfShots, setPdfShots] = useState<string[]>([]); const [kept, setKept] = useState<string[]>([]);
+  const [tx, setTx] = useState<{ b64: string; name: string; words: string[] } | null>(null); const [txSel, setTxSel] = useState<string[]>([]); const [txAll, setTxAll] = useState(false); const [txOut, setTxOut] = useState<P.PdfOut | null>(null); const [txN, setTxN] = useState(0);
+  const guess = (words: string[]): string[] => { const bx: Box[] = words.map((t, i) => ({ text: t, left: (i % 8) * 100, top: Math.floor(i / 8) * 20, width: 90, height: 14 })); return sensitiveBoxes(bx).map((i) => words[i]); };
   const shots0 = docs.flatMap((d) => ((d.photos && d.photos.length ? d.photos : d.photo ? [d.photo] : []) as string[]).map((u) => ({ u, t: d.title }))).slice(0, 12);
   const shots = pdfShots.length ? pdfShots.map((u, i) => ({ u, t: 'Page ' + (i + 1) })) : shots0;
 
@@ -75,9 +78,20 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
     light(); setMsg('');
     try {
       const got = await P.pickPdfs(false); if (!got[0]) return; const pr = await P.pdfProblem(got[0]); if (pr) { setMsg(pr); return; }
-      setBusy('Opening the pages…'); const { pagePictures } = await import('../lib/pdfOcr'); const pics = await pagePictures(await P.readB64(got[0].uri), 12);
+      setBusy('Opening the pages…'); const b64 = await P.readB64(got[0].uri); const { pagePictures } = await import('../lib/pdfOcr');
+      setTx(null); setTxOut(null);
+      let pics: string[] = [];
+      try { pics = await pagePictures(b64, 12); }
+      catch (e0: any) {
+        const m0 = String((e0 && e0.message) || '');
+        if (m0 === 'hastext' || m0 === 'notscan') {
+          const r = await pdfHideWords(b64, null); const uniq = Array.from(new Set(r.tokens));
+          if (uniq.length >= 3) { setPdfShots([]); setKept([]); setUri(''); setOut(''); setBoxes([]); setSel([]); setSize(null); const g = guess(uniq); setTx({ b64, name: got[0].name, words: uniq }); setTxSel(g); setTxAll(false); setBusy(''); return; }
+        }
+        throw e0;
+      }
       setPdfShots(pics); setKept([]); setUri(''); setOut(''); setBoxes([]); setSel([]); setSize(null);
-    } catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'This PDF has ' + ((e && e.n) || 'more than 12') + ' pages, and this tool takes up to 12. Use Extract pages in PDF Tools first.' : m === 'hastext' ? 'This PDF is made of text, not pictures of a paper, so it cannot be painted over here. Choose a scanned PDF or a photo instead.' : m === 'notscan' ? 'This PDF is not a simple scan, so its pages cannot be painted over here.' : 'Could not open this PDF.'); }
+    } catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'This PDF has ' + ((e && e.n) || 'more than 12') + ' pages, and this tool takes up to 12. Use Extract pages in PDF Tools first.' : m === 'hastext' || m === 'notscan' ? 'No words could be read in this PDF. If it is a picture of a paper, take a photo of the page and choose the photo instead.' : 'Could not open this PDF.'); }
     setBusy('');
   };
   const keepPage = () => { if (!out) return; light(); setKept([...kept, out]); setOut(''); setUri(''); setBoxes([]); setSel([]); setSize(null); setMsg(''); };
@@ -106,10 +120,10 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
               <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Choose another picture</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>From your phone's pictures</Text></View>
             </View>
           </Pressable>
-          <Pressable onPress={choosePdf} disabled={web || !!busy} accessibilityLabel="Choose a scanned PDF" style={{ marginTop: 10 }}>
+          <Pressable onPress={choosePdf} disabled={web || !!busy} accessibilityLabel="Choose a PDF" style={{ marginTop: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(142,168,255,.08)' }}>
               <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(142,168,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="permit" c="#fff" size={21} /></View>
-              <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{pdfShots.length ? 'Choose another PDF' : 'Choose a scanned PDF'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{pdfShots.length ? pdfShots.length + ' pages. Paint each page, then make one PDF.' : 'Up to 12 pages, one picture on each page'}</Text></View>
+              <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{pdfShots.length || tx ? 'Choose another PDF' : 'Choose a PDF'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{pdfShots.length ? pdfShots.length + ' pages. Paint each page, then make one PDF.' : 'Up to 12 pages, one picture on each page'}</Text></View>
             </View>
           </Pressable>
         </Step>
@@ -137,6 +151,42 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
               <Btn label="Paint over and save" disabled={web || !!busy || (!sel.length && !pdfShots.length)} onPress={make} />
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The black paint becomes part of the new picture, so it cannot be taken off. Your original is not changed.</Text>
             </Step>
+          </>
+        ) : null}
+        {tx ? (
+          <>
+            <Step n={2} title="Tap the words to hide">
+              <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 10 }}>{tx.name} is made of text. The words you choose are taken out of the PDF itself, so nobody can select or copy them. The spot is left blank. Numbers, e-mail addresses and links are chosen for you. Check every word.</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {(txAll ? tx.words : tx.words.filter((w) => txSel.includes(w) || guess(tx.words).includes(w))).slice(0, 400).map((w) => { const on = txSel.includes(w); return (
+                  <Pressable key={w} onPress={() => { light(); setTxOut(null); setTxSel(on ? txSel.filter((x) => x !== w) : [...txSel, w]); }} accessibilityLabel={(on ? 'Hidden: ' : 'Visible: ') + w}>
+                    <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: on ? '#ff8aa0' : 'rgba(255,255,255,.2)', backgroundColor: on ? 'rgba(255,138,160,.22)' : 'rgba(255,255,255,.06)' }}>
+                      <Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{w}</Text>
+                    </View>
+                  </Pressable>); })}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <View style={{ flex: 1 }}><Btn label={txAll ? 'Show private ones only' : 'Show all words'} primary={false} onPress={() => { light(); setTxAll(!txAll); }} /></View>
+                <View style={{ flex: 1 }}><Btn label="Hide all numbers" primary={false} onPress={() => { light(); setTxOut(null); setTxSel(guess(tx.words)); }} /></View>
+              </View>
+            </Step>
+            <Step n={3} title="Make it">
+              <Text style={{ color: dim, fontSize: 12.5 }}>{txSel.length} {txSel.length === 1 ? 'word' : 'words'} will be hidden.</Text>
+              <Btn label="Hide and save the PDF" disabled={web || !!busy || !txSel.length} onPress={async () => {
+                setBusy('Taking the words out…'); setMsg(''); setTxOut(null);
+                try { const r = await pdfHideWords(tx.b64, txSel); if (!r.b64) setMsg('Those words were not found on the pages.'); else { const doc = await (await import('pdf-lib')).PDFDocument.load(r.b64); const o = await P.savePdf(r.b64, doc.getPageCount(), '-hidden'); setTxOut(o); setTxN(r.hidden); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } } catch (e) { setMsg('Could not make the PDF. Please try again.'); }
+                setBusy(''); }} />
+              {msg && !txOut ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
+              <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Only words that are text can be taken out. A picture inside the PDF stays as it is. Your original is not changed.</Text>
+            </Step>
+            {txOut ? (
+              <View style={{ ...card, borderColor: '#5ee7b5' }}>
+                <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
+                <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', marginTop: 6 }}>The words are taken out of the PDF</Text>
+                <Text style={{ color: dim, fontSize: 12, marginTop: 4, lineHeight: 17 }}>Open the PDF once more and look before you share.</Text>
+                <Btn label="Share the PDF" onPress={async () => { if (!(await P.sharePdf(txOut))) setMsg('Could not open sharing on this phone.'); }} />
+              </View>
+            ) : null}
           </>
         ) : null}
         {out ? (

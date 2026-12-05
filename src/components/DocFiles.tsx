@@ -29,7 +29,7 @@ function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: numbe
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(40,34,92,.82)', borderWidth: 1, borderColor: c + '88' }}>
-        <View style={{ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1, borderColor: c + '99' }}><FileGlyph kind={kind} s={24} /></View>
+        <View style={{ width: 66, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1.5, borderColor: c + 'AA' }}><FileGlyph kind={kind} s={28} /><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11.5, fontWeight: '800', marginTop: 5, letterSpacing: 0.3 }}>{({ image: 'IMAGE', scan: 'SCAN', pdf: 'PDF', word: 'DOCX', sheet: 'XLSX', slide: 'PPTX', text: 'TXT', zip: 'ZIP' } as Record<string, string>)[kind] || 'FILE'}</Text></View>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 2 }}>{n}</Text>
         <Text numberOfLines={1} style={{ color: dim, fontSize: 10.5 }}>{n === 1 ? 'file' : 'files'}</Text>
@@ -353,7 +353,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           {lib.length && recentOn ? (
             <View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>RECENT</Text><SeeAll t="See all" onPress={() => { setBy('date'); setAsc(false); go('all'); }} /></View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 10 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
                 {lib.slice().sort((x, y) => y.at - x.at).slice(0, 10).map((r) => {
                   const m = kindMeta(r.kind); const pic = r.kind === 'image' || r.kind === 'scan';
                   return (
