@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a0f2c"><title>My Life 1.0 Maker Recovery</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a0f2c"><title>My Life 1.0 Developer Recovery</title>
 <style>
 :root{--bg:#0a0f2c;--dim:rgba(255,255,255,.68);--line:rgba(255,255,255,.16);--a:#8ea8ff;--b:#b794ff;--g:#5ee7b5;--t:#8fe9e2;--y:#ffd593}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -41,16 +41,16 @@ code{display:block;margin-top:8px;word-break:break-all;color:var(--y);font:13px 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important;transform:none!important}}
 </style></head><body><div class="bg"></div><div class="grid"></div><div class="blob b1"></div><div class="blob b2"></div>
 <main>
-<div class="rise"><span class="badge"><i class="dot"></i>MY LIFE 1.0 · MAKER ONLY</span></div>
+<div class="rise"><span class="badge"><i class="dot"></i>MY LIFE 1.0 · DEVELOPER ONLY</span></div>
 <div class="lock rise d1"><svg viewBox="0 0 84 84" fill="none"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ea8ff"/><stop offset="1" stop-color="#b794ff"/></linearGradient></defs><g class="ring"><circle cx="42" cy="42" r="39" stroke="url(#g)" stroke-width="1.5" stroke-dasharray="3 7"/></g><circle cx="42" cy="42" r="30" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.2)"/><rect x="29" y="40" width="26" height="19" rx="5" fill="url(#g)"/><path d="M34 40v-5a8 8 0 0 1 16 0v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="49.5" r="2.4" fill="#10162c"/></svg></div>
 <h1 class="rise d1">Locked file recovery</h1>
-<p class="lead rise d2">A private tool for the maker of My Life 1.0 only. It is not for users or the public. It helps the maker recover a locked file when the user asked for that help.</p>
+<p class="lead rise d2">A private tool for the developer of My Life 1.0 only. It is not for users or the public. It helps the maker recover a locked file when the user asked for that help.</p>
 
 <section class="card rise d3"><div class="k">WHAT THIS PAGE IS FOR</div>
-<p><b>This page is only for the app maker, Adli Syahmi.</b> Without the private recovery key it does nothing, so no one else can use it. My Life 1.0 can lock a file with a password. Each locked file also has a recovery code that only the user sees. If a user chooses <b>Allow the app maker to help me recover this file</b> when locking, the file can also be opened with a private key that only the app maker holds.</p>
+<p><b>This page is only for the developer.</b> Without the private recovery key it does nothing, so no one else can use it. My Life 1.0 can lock a file with a password. Each locked file also has a recovery code that only the user sees. If a user chooses <b>Allow the developer to help me recover this file</b> when locking, the file can also be opened with a private key that only the developer holds.</p>
 <div class="row"><div><b>Only if you allowed it</b><span>Files locked without that choice cannot be helped by anyone.</span></div><div><b>Only on your device</b><span>This page runs in your browser. Nothing is uploaded or saved.</span></div></div></section>
 
-<section class="card rise d4"><div class="k">MAKER ONLY</div><h2>Make a helper key</h2>
+<section class="card rise d4"><div class="k">DEVELOPER ONLY</div><h2>Make a helper key</h2>
 <ol class="steps"><li>Choose the locked <b>.mlk</b> file the person sent.</li><li>Paste the <b>private recovery key</b>.</li><li>Tap the button, then send the helper key only to the person who sent the file.</li></ol>
 <label class="drop" id="dz"><b id="fn">Choose the locked file</b>A file ending in .mlk<input type="file" id="f"></label>
 <input class="t" id="p" type="password" placeholder="Private recovery key (64 letters and numbers)" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -59,7 +59,7 @@ code{display:block;margin-top:8px;word-break:break-all;color:var(--y);font:13px 
 <section class="card rise d5"><div class="k">AFTER THE HELPER KEY</div><h2>What the user does</h2>
 <p>The user opens <b>Unlock a file</b> in My Life 1.0, chooses the file, taps <b>Forgot password?</b>, types the helper key where it asks for the recovery code, and sets a new password.</p></section>
 
-<div class="legal rise d5"><b>Privacy and legal.</b> This page does not collect, send or store any information, files or keys. Everything is worked out inside your browser and disappears when you close the page. A helper key is given only to the person who sends the locked file, and only for a file they chose to allow help for. This page is for the app maker only, and only for files the user has allowed help for. It is provided as is, without a promise that every file can be recovered. See the privacy page of My Life 1.0 for how the app handles your data.</div>
+<div class="legal rise d5"><b>Privacy and legal.</b> This page does not collect, send or store any information, files or keys. Everything is worked out inside your browser and disappears when you close the page. A helper key is given only to the person who sends the locked file, and only for a file they chose to allow help for. This page is for the developer only, and only for files the user has allowed help for. It is provided as is, without a promise that every file can be recovered. See the privacy page of My Life 1.0 for how the app handles your data.</div>
 </main>
 <script>
 const hx=u=>[...u].map(b=>b.toString(16).padStart(2,'0')).join(''),un=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
@@ -69,7 +69,7 @@ $('f').onchange=()=>{const f=$('f').files[0];$('fn').textContent=f?f.name:'Choos
 $('r').onclick=async()=>{try{const f=$('f').files[0];if(!f)return say('Choose the locked file first.',1);
 const u=new Uint8Array(await f.arrayBuffer());if(String.fromCharCode(...u.slice(0,4))!=='MLK2')return say('This is not a file locked by My Life 1.0.',1);
 let q=5,w=null;for(let i=0;i<u[4];i++){const t=u[q],l=(u[q+1]<<8)|u[q+2];if(t===3)w=u.slice(q+3,q+3+l);q+=3+l}
-if(!w)return say('This file was not locked with the option to let the app maker help, so it cannot be helped.',1);
+if(!w)return say('This file was not locked with the option to let the developer help, so it cannot be helped.',1);
 const kh=$('p').value.trim();if(!/^[0-9a-fA-F]{64}$/.test(kh))return say('The private key must be 64 letters and numbers.',1);
 const pr=await s.importKey('pkcs8',new Uint8Array([...PK,...un(kh.toLowerCase())]),{name:'X25519'},false,['deriveBits']),ek=await s.importKey('raw',w.slice(0,32),{name:'X25519'},false,[]);
 const sh=await s.deriveBits({name:'X25519',public:ek},pr,256),hk=await s.importKey('raw',sh,'HKDF',false,['deriveKey']),ak=await s.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(0),info:new TextEncoder().encode('MLK2-owner')},hk,{name:'AES-GCM',length:256},false,['decrypt']);
