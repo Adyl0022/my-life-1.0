@@ -7,7 +7,7 @@ import { regionCountry } from './region';
 // Record types of Tax Records. Malaysia keeps its own names; every other country gets general ones.
 const TAX_MY = ['EA form', 'EC form', 'PCB statement'];
 const TAX_GEN = ['Income statement', 'Tax return', 'Tax withholding record'];
-const TAX_ALL = ['Salary statement', 'Commission statement', 'Business income record', 'Other income document'];
+const TAX_ALL = ['Commission statement', 'Business income record', 'Other income document'];
 const INC = [...TAX_MY, ...TAX_GEN, ...TAX_ALL];
 const TAXID = [...TAX_MY, ...TAX_GEN];
 const taxKinds = (): string[] => (regionCountry().cc === 'MY' ? [...TAX_MY, ...TAX_ALL, 'Receipt'] : [...TAX_GEN, ...TAX_ALL, 'Receipt']);
