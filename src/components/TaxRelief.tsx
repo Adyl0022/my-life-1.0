@@ -122,7 +122,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
       {ed ? (
         <Sheet onClose={() => setEd(false)}>
           <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-            <SheetHead kind="limit" title="My limits" onClose={() => setEd(false)} />
+            <SheetHead kind="edit" title="My limits" onClose={() => setEd(false)} />
             <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>{'The most you can claim for each group in a year, in ' + cs().trim() + '. Leave it empty for no limit.'}</Text>
             <FormScroll>
               {groups.map((g) => (
