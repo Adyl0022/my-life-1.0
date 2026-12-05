@@ -45,6 +45,25 @@ export async function clearTemp(): Promise<number> {
   return Math.max(0, before - (await dirSize(FS, root)));
 }
 
+/** Removes temporary copies (picked files, exported PDFs) older than `minAge` ms. Newer ones stay a moment so a file just shared is not pulled away from the app receiving it. */
+export async function tidyTemp(minAge = 120000): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const FS: any = await import('expo-file-system/legacy'); const root: string = FS.cacheDirectory || ''; if (!root) return;
+    const walk = async (dir: string, depth: number) => {
+      let names: string[] = []; try { names = await FS.readDirectoryAsync(dir); } catch (e) { return; }
+      for (const n of names) {
+        const u = dir.replace(/\/?$/, '/') + n; let info: any = null; try { info = await FS.getInfoAsync(u); } catch (e) { continue; }
+        if (!info || !info.exists) continue;
+        if (info.isDirectory) { if (depth < 3) await walk(u, depth + 1); continue; }
+        const t = (info.modificationTime || 0) * 1000;
+        if (!t || Date.now() - t >= minAge) { try { await FS.deleteAsync(u, { idempotent: true }); } catch (e) { /* ignore */ } }
+      }
+    };
+    await walk(root, 0);
+  } catch (e) { /* nothing to tidy */ }
+}
+
 export async function pickText(): Promise<string | null> {
   if (Platform.OS === 'web') {
     return new Promise((res) => {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
@@ -19,6 +19,7 @@ import { PdfToolsSheet } from './PdfTools';
 import { HideInfoSheet } from './HideInfo';
 import { PdfIcon, Notice } from './PdfIcons';
 import * as PT from '../lib/pdfTools';
+import { tidyTemp } from '../lib/storage';
 import type { PdfOut } from '../lib/pdfTools';
 import { XLANGS, flagOf, xlOk, xlText, useLangPacks } from '../lib/xlate';
 import { smartRaw, smartReady, smartOk, gemmaOk, smartModelName } from '../lib/llm';
@@ -132,7 +133,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
-  const close = () => { setTool(''); };
+  useEffect(() => () => { tidyTemp(); }, []);
+  const close = () => { setTool(''); setTimeout(() => { tidyTemp(); }, 150000); tidyTemp(); };
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
     return docs.map((d) => ({ d, inWords: snippetFor(words(d), q), inTitle: (d.title + ' ' + (d.number || '')).toLowerCase().includes(n) })).filter((x) => x.inWords || x.inTitle);

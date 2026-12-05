@@ -574,6 +574,7 @@ function DocumentsInner() {
     return page('AI Studio', (
       <FadeIn key="ai">
         <Intro plain title="AI Studio" text="Pick a tool, then scan or upload" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+        <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10 }}>Everything is done on this phone. Files you pick are never uploaded, and their temporary copies are removed a few minutes after you leave a tool.</Text>
         <View style={{ marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
           <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
           <View style={{ marginTop: 14 }}>
