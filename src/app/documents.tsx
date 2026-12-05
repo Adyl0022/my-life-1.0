@@ -11,9 +11,7 @@ import { Text } from '../components/Txt';
 import { RecordPage, Intro, StillBg } from '../components/RecordHubUi';
 import { DocArt } from '../components/DocArt';
 import { SearchField } from '../components/Shine';
-import { Inp, DateField, TimeField, W, Sheet as PopSheet } from '../components/Ui';
-import { PopCard } from '../components/PopCard';
-import { SheetHead, FormScroll } from '../components/TaskSheet';
+import { Inp, DateField, TimeField, W } from '../components/Ui';
 import { PrivateNote, Sections, Lab, Tile } from '../components/ColUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
@@ -529,19 +527,21 @@ function DocumentsInner() {
       {fs ? <FilterSheet f={flt} setF={setFlt} cats={shown} onClose={() => setFs(false)} /> : null}
       {addS ? <AddSheet onScan={() => startAdd('scan')} onUpload={() => startAdd('upload')} onClose={() => setAddS(false)} /> : null}
       {pickCat ? (
-        <PopSheet onClose={() => setPickCat(false)}>
-          <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-            <SheetHead kind="add" title="Save it in which category?" onClose={() => setPickCat(false)} />
-            <FormScroll>
+        <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => setPickCat(false)}>
+          <Pressable onPress={() => setPickCat(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
+            <View style={{ maxHeight: '75%', backgroundColor: '#24133a', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', padding: 18, paddingBottom: 30 }}>
+              <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 4 }}>Save it in which category?</Text>
+              <ScrollView>
                 {shown.map((c) => (
                   <Pressable key={c.key} onPress={() => { setPickCat(false); openNew(c, pend); }} accessibilityLabel={'Add to ' + c.name} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, opacity: pressed ? 0.7 : 1 })}>
                     <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={c.icon} c={c.c} size={21} /></View>
                     <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '700' }}>{c.name}</Text><Text style={{ color: dim, fontSize: 18 }}>›</Text>
                   </Pressable>
                 ))}
-              </FormScroll>
-          </PopCard>
-        </PopSheet>
+              </ScrollView>
+            </View>
+          </Pressable>
+        </Modal>
       ) : null}
     </>
   );

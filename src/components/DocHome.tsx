@@ -110,36 +110,51 @@ export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => vo
   );
 }
 
-const sheet = (onClose: () => void, title: string, children: React.ReactNode, foot?: React.ReactNode, right?: React.ReactNode) => (
+const sheet = (onClose: () => void, title: React.ReactNode, children: React.ReactNode, foot?: React.ReactNode) => (
+  <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={onClose}>
+    <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
+      <Pressable fx={false} onPress={() => {}} style={{ maxHeight: '80%', backgroundColor: '#1c2458', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 18, paddingBottom: 28, overflow: 'hidden' }}>
+        <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        {typeof title === 'string' ? <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 8 }}>{title}</Text> : <View style={{ marginBottom: 8 }}>{title}</View>}
+        <ScrollView showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        {foot}
+      </Pressable>
+    </Pressable>
+  </Modal>
+);
+const newSheet = (onClose: () => void, title: string, children: React.ReactNode, foot?: React.ReactNode, right?: React.ReactNode) => (
   <Sheet onClose={onClose}>
     <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-      <SheetHead kind="add" title={title} right={right} onClose={onClose} />
+      <SheetHead kind="filter" title={title} right={right} onClose={onClose} />
       <FormScroll>{children}</FormScroll>
       {foot}
     </PopCard>
   </Sheet>
 );
-const lab = (x: string) => <Lbl t={x.charAt(0) + x.slice(1).toLowerCase()} />;
+const labF = (x: string) => <Lbl t={x.charAt(0) + x.slice(1).toLowerCase()} />;
+const lab = (x: string) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 8 }}>{x}</Text>;
 function Opts<T extends string>({ o, v, on, c = '#8ea8ff' }: { o: [T, string][]; v: T; on: (x: T) => void; c?: string }) {
   return (<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{o.map(([k, n]) => (<Pressable key={k} onPress={() => { tap(); on(k); }} accessibilityLabel={n}><View style={{ ...chip(v === k, c), paddingVertical: 8 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>))}</View>);
 }
-const doneBtn = (t: string, onPress: () => void) => <BigBtn t={t} onPress={onPress} />;
+const doneBtn = (t: string, onPress: () => void) => (
+  <Pressable onPress={onPress} accessibilityLabel={t} style={{ marginTop: 14 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t}</Text></LinearGradient></Pressable>
+);
 
 export function FilterSheet({ f, setF, cats, onClose }: { f: DocFilter; setF: (x: DocFilter) => void; cats: Cat[]; onClose: () => void }) {
-  return sheet(onClose, 'Filter and sort',
+  return newSheet(onClose, 'Filter and sort',
     <>
-      {lab('CATEGORY')}
+      {labF('CATEGORY')}
       <Opts o={[['', 'All'], ...cats.map((c): [string, string] => [c.key, c.name])]} v={f.cat} on={(x) => setF({ ...f, cat: x })} />
-      {lab('FILE TYPE')}
+      {labF('FILE TYPE')}
       <Opts o={[['', 'All'], ['yes', 'Has pictures'], ['no', 'No pictures']]} v={f.pic} on={(x) => setF({ ...f, pic: x as DocFilter['pic'] })} />
-      {lab('STATUS')}
+      {labF('STATUS')}
       <Opts o={[['', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['expired', 'Expired']]} v={f.status} on={(x) => setF({ ...f, status: x as DocFilter['status'] })} c="#8fe9e2" />
-      {lab('SORT BY')}
+      {labF('SORT BY')}
       <Opts o={[['name', 'Name'], ['added', 'Date added'], ['expiry', 'Expiry date'], ['updated', 'Last updated']]} v={f.sort} on={(x) => setF({ ...f, sort: x as DocFilter['sort'] })} c="#ffd593" />
     </>,
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
       <Pressable onPress={() => setF(NO_FILTER)} accessibilityLabel="Reset filters" style={{ marginTop: 18 }}><View style={{ height: 54, paddingHorizontal: 20, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Reset</Text></View></Pressable>
-      <View style={{ flex: 1 }}>{doneBtn('Show results', onClose)}</View>
+      <View style={{ flex: 1 }}><BigBtn t="Show results" onPress={onClose} /></View>
     </View>);
 }
 
@@ -169,9 +184,12 @@ function PickRow({ c, on, onPress }: { c: Cat; on: boolean; onPress: () => void 
 export function HomePick({ cats, home, setHome, onClose }: { cats: Cat[]; home: string[]; setHome: (x: string[]) => void; onClose: () => void }) {
   const flip = (k: string) => { tap(); if (home.includes(k)) setHome(home.filter((x) => x !== k)); else setHome(home.length < 3 ? [...home, k] : [...home.slice(1), k]); };
   return sheet(onClose,
-    'Categories on Home',
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Categories on Home</Text>
+      <View style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{home.length} of 3 chosen</Text></View>
+    </View>,
     <>
-      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>Choose up to 3 ({home.length} of 3 chosen). The others stay under View All Categories.{home.length >= 3 ? ' You chose 3, so tapping another one replaces the first.' : ''}</Text>
+      <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>Choose up to 3. The others stay under View All Categories.{home.length >= 3 ? ' You chose 3, so tapping another one replaces the first.' : ''}</Text>
       {cats.map((c) => <PickRow key={c.key} c={c} on={home.includes(c.key)} onPress={() => flip(c.key)} />)}
     </>, doneBtn('Done', onClose));
 }
