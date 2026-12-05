@@ -27,10 +27,11 @@ Deno.serve(async (req) => {
     const ul = parseInt(Deno.env.get('AI_USER_DAILY') || '10', 10) || 10;
     const gl = parseInt(Deno.env.get('AI_GLOBAL_DAILY') || '40', 10) || 40;
     const { data: t, error: te } = await admin.rpc('ai_take', { p_user: u.user.id, p_user_limit: ul, p_global_limit: gl });
-    if (te) return out({ ok: false, why: 'busy' });
+    if (te) return out({ ok: false, why: 'busy', dbg: 'take' });
     if (t === 'user') return out({ ok: false, why: 'user_limit' });
     if (t === 'global') return out({ ok: false, why: 'global_limit' });
 
+    const dbg: string[] = [];
     const prompt = 'Read this photo and copy out every word exactly as written, including handwriting. Keep the same lines and order. Do not explain, translate, summarise or add anything. If a word is unclear, write your best guess. Reply with the text only.';
     const viaOpenRouter = async (): Promise<string> => {
       const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'google/gemma-3-27b-it:free,qwen/qwen2.5-vl-72b-instruct:free,meta-llama/llama-3.2-11b-vision-instruct:free').split(',').map((s) => s.trim()).filter(Boolean);
@@ -43,16 +44,17 @@ Deno.serve(async (req) => {
             body: JSON.stringify({ model, max_tokens: 1500, temperature: 0, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }] }),
           });
           clearTimeout(to);
-          if (!r.ok) continue;
+          if (!r.ok) { dbg.push('o' + r.status); continue; }
           const j = await r.json();
           const text = String(j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
           if (text) return text;
-        } catch (_e) { clearTimeout(to); }
+          dbg.push('o-empty');
+        } catch (_e) { clearTimeout(to); dbg.push('o-err'); }
       }
       return '';
     };
     const viaGemini = async (): Promise<string> => {
-      const gk = Deno.env.get('GEMINI_API_KEY'); if (!gk) return '';
+      const gk = Deno.env.get('GEMINI_API_KEY'); if (!gk) { dbg.push('g-nokey'); return ''; }
       const gm = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
       try {
@@ -64,16 +66,19 @@ Deno.serve(async (req) => {
         clearTimeout(to);
         if (r.ok) {
           const j = await r.json();
-          return String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
+          const g = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
+          if (!g) dbg.push('g-empty');
+          return g;
         }
-      } catch (_e) { clearTimeout(to); }
+        dbg.push('g' + r.status);
+      } catch (_e) { clearTimeout(to); dbg.push('g-err'); }
       return '';
     };
     // READ_FIRST (optional secret): gemini (default) or openrouter. The other one is the backup.
     const first = (Deno.env.get('READ_FIRST') || 'gemini').toLowerCase() === 'openrouter' ? [viaOpenRouter, viaGemini] : [viaGemini, viaOpenRouter];
     for (const f of first) { const text = await f(); if (text) return out({ ok: true, text: text.slice(0, 6000) }); }
-    return out({ ok: false, why: 'busy' });
+    return out({ ok: false, why: 'busy', dbg: dbg.join(' ') });
   } catch (_e) {
-    return out({ ok: false, why: 'busy' });
+    return out({ ok: false, why: 'busy', dbg: 'crash' });
   }
 });

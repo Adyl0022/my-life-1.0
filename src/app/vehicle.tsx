@@ -249,7 +249,6 @@ function Record() {
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><RecArt /></View>
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
-          <Reveal>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass flat radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <View style={{ flex: 1 }}>
@@ -257,6 +256,7 @@ function Record() {
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>Mileage, service and road tax</Text>
             </View>
           </View>
+          <Reveal>
           {linkedItems.length ? (
             <Pressable onPress={() => router.push('/collection-items?c=vehicle' as any)} accessibilityLabel="Open Personal Collection" style={{ marginTop: 14 }}>
               <Glass flat radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>

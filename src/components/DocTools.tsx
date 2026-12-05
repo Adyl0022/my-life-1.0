@@ -181,15 +181,22 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             </View>
             <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
-              const run = () => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why)); setRdBusy(0); }); };
+              const run = () => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg)); setRdBusy(0); }); };
               return (
-              <View style={{ marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(52,64,140,.55)' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 32, height: 32, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(142,168,255,.7)', backgroundColor: 'rgba(142,168,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15 }}>✦</Text></View>
-                  <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Read with AI</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>Best for handwriting or words that look wrong</Text></View>
+              <View style={{ marginTop: 14, borderRadius: 20, shadowColor: '#8a7bff', shadowOpacity: Platform.OS === 'ios' ? 0.45 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
+              <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 1.5 }}>
+              <View style={{ borderRadius: 18.5, overflow: 'hidden', backgroundColor: '#25276a' }}>
+                <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.18)', 'rgba(94,231,223,.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                <View style={{ padding: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 18 }}>✦</Text></LinearGradient>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View></View>
+                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Best for handwriting or words that look wrong</Text>
+                  </View>
                 </View>
-                <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 12, opacity: rdBusy === d.id ? 0.7 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                  <View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: '#8ea8ff', backgroundColor: 'rgba(142,168,255,.32)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{rdBusy === d.id ? 'Reading with AI…' : 'Read with AI'}</Text></View>
+                <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                  <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{rdBusy === d.id ? 'Reading with AI…' : '✦  Read with AI'}</Text></LinearGradient>
                 </Pressable>
                 {rdMsg === 'off' ? (
                   <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.12)' }}>
@@ -198,6 +205,9 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   </View>
                 ) : rdMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{rdMsg}</Text> : null}
                 <Text style={{ color: dim, fontSize: 11.5, lineHeight: 17, marginTop: 12 }}>The photo is sent over the internet to Online AI and may go to a Google service. Do not use it for ID cards or other private papers. AI can make mistakes, so check the words.</Text>
+                </View>
+              </View>
+              </LinearGradient>
               </View>
             ); })()}
           </View>
