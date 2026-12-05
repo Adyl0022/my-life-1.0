@@ -61,30 +61,31 @@ export async function rotateB64(b64: string, deg: 90 | 180 | 270, pages: number[
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
 export type NumPos = 'left' | 'center' | 'right';
-export async function numbersB64(b64: string, o: { pos: NumPos; start: number; ofTotal: boolean }): Promise<{ b64: string; pages: number }> {
+export async function numbersB64(b64: string, o: { pos: NumPos; start: number; ofTotal: boolean; c?: { x: number; y: number } }): Promise<{ b64: string; pages: number }> {
   const { PDFDocument, StandardFonts, rgb } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.Helvetica); const tot = d.getPageCount();
-  d.getPages().forEach((p, i) => { const t = (o.start + i) + (o.ofTotal ? ' / ' + (o.start + tot - 1) : ''); const w = f.widthOfTextAtSize(t, 11); const { width } = p.getSize(); const x = o.pos === 'left' ? 28 : o.pos === 'right' ? width - 28 - w : (width - w) / 2; p.drawText(t, { x, y: 20, size: 11, font: f, color: rgb(0.25, 0.25, 0.25) }); });
+  d.getPages().forEach((p, i) => { const t = (o.start + i) + (o.ofTotal ? ' / ' + (o.start + tot - 1) : ''); const w = f.widthOfTextAtSize(t, 11); const { width, height } = p.getSize(); const x = o.c ? Math.max(4, Math.min(width - w - 4, o.c.x * width - w / 2)) : o.pos === 'left' ? 28 : o.pos === 'right' ? width - 28 - w : (width - w) / 2; p.drawText(t, { x, y: o.c ? Math.max(4, Math.min(height - 15, height - o.c.y * height - 4)) : 20, size: 11, font: f, color: rgb(0.25, 0.25, 0.25) }); });
   return { b64: await d.saveAsBase64(), pages: tot };
 }
 /** Text across every page. Standard PDF fonts only hold Latin letters, so other writing is refused with a message. */
-export async function watermarkB64(b64: string, text: string, opacity: number): Promise<{ b64: string; pages: number }> {
+export async function watermarkB64(b64: string, text: string, opacity: number, c?: { x: number; y: number }): Promise<{ b64: string; pages: number }> {
   const { PDFDocument, StandardFonts, rgb, degrees } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.HelveticaBold);
   try { f.widthOfTextAtSize(text, 10); } catch (e) { throw new Error('latin'); }
   d.getPages().forEach((p) => { const { width, height } = p.getSize(); const size = Math.max(24, Math.min(80, (Math.min(width, height) * 1.1) / Math.max(4, text.length) * 1.6)); const tw = f.widthOfTextAtSize(text, size); const a = Math.PI / 4;
-    p.drawText(text, { x: width / 2 - (tw / 2) * Math.cos(a) + (size / 3) * Math.sin(a), y: height / 2 - (tw / 2) * Math.sin(a) - (size / 3) * Math.cos(a), size, font: f, color: rgb(0.5, 0.5, 0.5), opacity, rotate: degrees(45) }); });
+    const cx = c ? c.x * width : width / 2; const cy = c ? height - c.y * height : height / 2; p.drawText(text, { x: cx - (tw / 2) * Math.cos(a) + (size / 3) * Math.sin(a), y: cy - (tw / 2) * Math.sin(a) - (size / 3) * Math.cos(a), size, font: f, color: rgb(0.5, 0.5, 0.5), opacity, rotate: degrees(45) }); });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
 /** Trims the same margin (a percent of the page) off every side. The pictures and words stay in the file, they are just hidden. */
-export async function cropB64(b64: string, pct: number): Promise<{ b64: string; pages: number }> {
+export async function cropB64(b64: string, pct: number | { l: number; t: number; r: number; b: number }): Promise<{ b64: string; pages: number }> {
   const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64);
-  d.getPages().forEach((p) => { const m = p.getMediaBox(); const mx = (m.width * pct) / 100, my = (m.height * pct) / 100; p.setCropBox(m.x + mx, m.y + my, m.width - 2 * mx, m.height - 2 * my); });
+  d.getPages().forEach((p) => { const m = p.getMediaBox(); if (typeof pct === 'number') { const mx = (m.width * pct) / 100, my = (m.height * pct) / 100; p.setCropBox(m.x + mx, m.y + my, m.width - 2 * mx, m.height - 2 * my); } else { const l = m.width * pct.l, r = m.width * pct.r, t = m.height * pct.t, bt = m.height * pct.b; p.setCropBox(m.x + l, m.y + bt, Math.max(20, m.width - l - r), Math.max(20, m.height - t - bt)); } });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
 export type Corner = 'tl' | 'tr' | 'bl' | 'br';
 /** Puts a picture (a signature, a stamp or a logo) on one page. */
-export async function stampB64(b64: string, img: { b64: string; png: boolean }, o: { page: number; corner: Corner; widthPct: number }): Promise<{ b64: string; pages: number }> {
+export async function stampB64(b64: string, img: { b64: string; png: boolean }, o: { page: number; corner: Corner; widthPct: number; at?: { x: number; y: number } }): Promise<{ b64: string; pages: number }> {
   const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64); const pic = img.png ? await d.embedPng(img.b64) : await d.embedJpg(img.b64);
   const pg = d.getPage(o.page - 1); const { width, height } = pg.getSize(); const w = (width * o.widthPct) / 100; const h = (w * pic.height) / pic.width; const m = 24;
+  if (o.at) { pg.drawImage(pic, { x: Math.max(0, Math.min(width - w, o.at.x * width)), y: Math.max(0, Math.min(height - h, height - o.at.y * height - h)), width: w, height: h }); return { b64: await d.saveAsBase64(), pages: d.getPageCount() }; }
   pg.drawImage(pic, { x: o.corner === 'tl' || o.corner === 'bl' ? m : width - m - w, y: o.corner === 'tl' || o.corner === 'tr' ? height - m - h : m, width: w, height: h });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
@@ -195,12 +196,12 @@ export async function resizeB64(b64: string, size: PageSize, margin: number): Pr
   return { b64: await out.saveAsBase64(), pages: out.getPageCount() };
 }
 /** Header and footer: a line of text at the top and/or bottom of every page. Latin letters only (standard PDF font). */
-export async function headFootB64(b64: string, o: { header: string; footer: string; pos: NumPos }): Promise<{ b64: string; pages: number }> {
+export async function headFootB64(b64: string, o: { header: string; footer: string; pos: NumPos; hc?: { x: number; y: number }; fc?: { x: number; y: number } }): Promise<{ b64: string; pages: number }> {
   const { PDFDocument, StandardFonts, rgb } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.Helvetica);
   for (const t of [o.header, o.footer]) { try { f.widthOfTextAtSize(t, 10); } catch (e) { throw new Error('latin'); } }
   d.getPages().forEach((p) => { const { width, height } = p.getSize();
-    const put = (t: string, y: number) => { if (!t) return; const w = f.widthOfTextAtSize(t, 10); const x = o.pos === 'left' ? 36 : o.pos === 'right' ? width - 36 - w : (width - w) / 2; p.drawText(t, { x, y, size: 10, font: f, color: rgb(0.3, 0.3, 0.3) }); };
-    put(o.header, height - 30); put(o.footer, 40); });
+    const put = (t: string, y: number, c?: { x: number; y: number }) => { if (!t) return; const w = f.widthOfTextAtSize(t, 10); const x = c ? Math.max(4, Math.min(width - w - 4, c.x * width - w / 2)) : o.pos === 'left' ? 36 : o.pos === 'right' ? width - 36 - w : (width - w) / 2; const yy = c ? Math.max(4, Math.min(height - 14, height - c.y * height - 4)) : y; p.drawText(t, { x, y: yy, size: 10, font: f, color: rgb(0.3, 0.3, 0.3) }); };
+    put(o.header, height - 30, o.hc); put(o.footer, 40, o.fc); });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
 /** Fill form: the fill-in boxes of a PDF form. */
@@ -378,9 +379,17 @@ export async function fingerprintB64(b64: string): Promise<string> {
   return Array.from(new Uint8Array(h)).map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** How many online conversions this person still has today (null when it cannot be found out). */
-export async function convertLeftToday(): Promise<{ left: number; limit: number } | null> {
-  if (Platform.OS === 'web') return null;
-  try { const { supabase } = await import('./supabase'); const { getSession } = await import('./auth'); if (!getSession()) return null;
-    const r = await supabase.functions.invoke('pdf-convert', { body: { peek: true } }); const d: any = r.data; if (r.error || !d || !d.ok || typeof d.left !== 'number') return null; return { left: d.left, limit: Number(d.limit) || 0 }; } catch (e) { return null; }
+
+/** The width and height of one page of a PDF (1 is the first page). */
+export async function pageSizeB64(b64: string, page: number): Promise<{ w: number; h: number }> {
+  const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64, { updateMetadata: false }); const pg = d.getPage(Math.max(0, Math.min(d.getPageCount() - 1, page - 1))); const { width, height } = pg.getSize(); return { w: width, h: height };
+}
+
+/** Your own text, put anywhere on one page. c is the middle of the text as a share of the page. */
+export async function addTextB64(b64: string, o: { page: number; text: string; size: number; c: { x: number; y: number } }): Promise<{ b64: string; pages: number }> {
+  const { PDFDocument, StandardFonts, rgb } = await pl(); const d = await PDFDocument.load(b64); const f = await d.embedFont(StandardFonts.Helvetica);
+  try { f.widthOfTextAtSize(o.text, 10); } catch (e) { throw new Error('latin'); }
+  const pg = d.getPage(o.page - 1); const { width, height } = pg.getSize(); const w = f.widthOfTextAtSize(o.text, o.size);
+  pg.drawText(o.text, { x: Math.max(4, Math.min(width - w - 4, o.c.x * width - w / 2)), y: Math.max(4, Math.min(height - o.size - 4, height - o.c.y * height - o.size * 0.35)), size: o.size, font: f, color: rgb(0.05, 0.05, 0.15) });
+  return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }

@@ -312,9 +312,16 @@ export async function wordsOfFile(r: FileRec): Promise<string> {
       for (const u of (r.pages && r.pages.length ? r.pages : [r.uri]).slice(0, 10)) { const x = await scanPhoto(u); if (x) t += x + '\n'; }
       return t.slice(0, 20000);
     }
+    if (r.kind === 'pdf') {
+      if (r.size > 25 * 1048576) return '';
+      const FS = await import('expo-file-system/legacy'); const { pdfWords } = await import('./pdfWords');
+      const x = await pdfWords(await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any })); return x.text.slice(0, 20000);
+    }
     const c = await readContent(r); return c ? contentText(c).slice(0, 20000) : '';
   } catch (e) { return ''; }
 }
+/** Files that AI Studio can read the words of: papers, PDF files, text, Word, sheets, slides and pictures. */
+export const readableFile = (r: FileRec): boolean => !r.del && (r.kind === 'pdf' || r.kind === 'image' || r.kind === 'scan' || ['text', 'docx', 'xlsx', 'csv', 'pptx'].includes(viewHere(r) as string));
 
 // ---- Writing text files inside the app ----
 export const MAX_TEXT = 2 * 1048576;

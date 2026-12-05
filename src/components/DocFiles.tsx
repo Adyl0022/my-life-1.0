@@ -110,7 +110,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   useEffect(() => {
     if (!searching || !loaded || !wLoaded) return; let off = false;
     (async () => {
-      const todo = live(ref.current).filter((r) => wref.current[String(r.id)] === undefined && r.kind !== 'pdf' && r.kind !== 'zip' && r.kind !== 'other' && !usedBy(r, docs).some((d) => otx[String(d.id)]));
+      const todo = live(ref.current).filter((r) => wref.current[String(r.id)] === undefined && r.kind !== 'zip' && r.kind !== 'other' && !usedBy(r, docs).some((d) => otx[String(d.id)]));
       setIndexing(todo.length);
       for (let i = 0; i < todo.length; i++) {
         if (off) return;

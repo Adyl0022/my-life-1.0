@@ -77,7 +77,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
       const got = await P.pickPdfs(false); if (!got[0]) return; const pr = await P.pdfProblem(got[0]); if (pr) { setMsg(pr); return; }
       setBusy('Opening the pages…'); const { pagePictures } = await import('../lib/pdfOcr'); const pics = await pagePictures(await P.readB64(got[0].uri), 12);
       setPdfShots(pics); setKept([]); setUri(''); setOut(''); setBoxes([]); setSel([]); setSize(null);
-    } catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'This PDF has more than 12 pages. Use Extract pages in PDF Tools first.' : m === 'notscan' ? 'This PDF is not a simple scan, so its pages cannot be painted over here.' : 'Could not open this PDF.'); }
+    } catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' ? 'This PDF has ' + ((e && e.n) || 'more than 12') + ' pages, and this tool takes up to 12. Use Extract pages in PDF Tools first.' : m === 'hastext' ? 'This PDF is made of text, not pictures of a paper, so it cannot be painted over here. Choose a scanned PDF or a photo instead.' : m === 'notscan' ? 'This PDF is not a simple scan, so its pages cannot be painted over here.' : 'Could not open this PDF.'); }
     setBusy('');
   };
   const keepPage = () => { if (!out) return; light(); setKept([...kept, out]); setOut(''); setUri(''); setBoxes([]); setSel([]); setSize(null); setMsg(''); };

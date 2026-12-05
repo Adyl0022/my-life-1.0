@@ -1,4 +1,6 @@
-import { readWithAi, aiReadNote, aiLeftToday } from '../lib/aiRead';
+import { readWithAi, aiReadNote } from '../lib/aiRead';
+import { useStored } from '../lib/store';
+import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore, type FileRec } from '../lib/files';
 import Svg, { Path } from 'react-native-svg';
 import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -144,6 +146,19 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
   const docs = useMemo(() => [...fresh.map((x) => ({ id: x.id, title: x.title, type: 'other', cat: '', number: '', expiry: '' }) as unknown as Doc), ...docs0.filter((d) => otx0 && otx0[String(d.id)])], [fresh, docs0, otx0]);
   const otx = useMemo(() => { const o: Record<string, string> = { ...(otx0 || {}) }; fresh.forEach((x) => { o[String(x.id)] = x.text; }); return o; }, [fresh, otx0]);
+  const [fstore] = useStored<FileStore>('ml_files', EMPTY_FILES); const [ftext, setFtext] = useStored<Record<string, string>>('ml_filetext', {});
+  const fileList = useMemo(() => live(fstore || EMPTY_FILES).filter(readableFile), [fstore]);
+  const [showFiles, setShowFiles] = useState(false); const [fBusy, setFBusy] = useState(0);
+  const pickFile = async (r: FileRec, max: number, sel: number[], setSel: (x: number[]) => void) => {
+    if (fBusy) return; setFBusy(r.id); setSmsg('');
+    try {
+      let t = (ftext && ftext[String(r.id)]) || '';
+      if (!t.trim()) { t = await wordsOfFile(r); if (t.trim()) setFtext({ ...(ftext || {}), [String(r.id)]: t }); }
+      if (!t.trim()) setSmsg(r.kind === 'pdf' ? 'No words were found in this PDF. It may be a scan with more than 10 pages, or pictures only.' : 'No words were found in this file.');
+      else { const id = -(Date.now() % 1000000000) - 1; setFresh((p) => [{ id, text: t, title: r.name, uri: r.kind === 'image' || r.kind === 'scan' ? ((r.pages && r.pages[0]) || r.uri) : undefined }, ...p]); setShowFiles(false); softLayout(); setSel(max === 1 ? [id] : [...sel, id]); setDone(false); }
+    } catch (e) { setSmsg('Could not read that file. Please try again.'); }
+    setFBusy(0);
+  };
   const src: Src = { busy: sb, msg: smsg, add: async (cam, max, sel, setSel) => {
     setSmsg(''); setSb(true);
     try {
@@ -157,9 +172,6 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     } catch (e) { setSmsg('Could not read that photo. Please try again.'); }
     setSb(false);
   } };
-  const [rdLeft, setRdLeft] = useState<{ left: number; limit: number } | null>(null);
-  const hasScan = fresh.some((x) => !!x.uri);
-  useEffect(() => { if (!hasScan || rdBusy) return; let on = true; aiLeftToday().then((x) => { if (on) setRdLeft(x); }); return () => { on = false; }; }, [hasScan, rdBusy]);
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
   const editWords = (d: Doc | undefined) => (d && d.id < 0 ? (t: string) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setCmp(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined);
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
@@ -169,6 +181,17 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     const n = q.trim().toLowerCase(); if (!n) return [];
     return docs.map((d) => ({ d, inWords: snippetFor(words(d), q), inTitle: (d.title + ' ' + (d.number || '')).toLowerCase().includes(n) })).filter((x) => x.inWords || x.inTitle);
   }, [docs, q, otx]);
+  // Searching also looks inside the Files. Their words are read once, only while this tool is open, and kept for next time.
+  const [fIdx, setFIdx] = useState(0);
+  useEffect(() => {
+    if (tool !== 'search' || !q.trim()) return; let off = false;
+    (async () => {
+      const todo = fileList.filter((r) => !((ftext || {})[String(r.id)] !== undefined)).slice(0, 25); if (!todo.length) return; setFIdx(todo.length); let next = { ...(ftext || {}) };
+      for (let i = 0; i < todo.length; i++) { if (off) return; const t = await wordsOfFile(todo[i]); if (off) return; next = { ...next, [String(todo[i].id)]: t }; setFtext(next); setFIdx(todo.length - i - 1); }
+    })();
+    return () => { off = true; };
+  }, [tool, q.trim() ? 1 : 0, fileList.length]);
+  const fileHits = useMemo(() => { const n = q.trim().toLowerCase(); if (!n) return []; return fileList.map((r) => ({ r, snip: snippetFor((ftext || {})[String(r.id)] || '', q), inName: r.name.toLowerCase().includes(n) })).filter((x) => x.snip || x.inName); }, [fileList, ftext, q]);
   const one = docs.find((d) => d.id === sel[0]); const two = docs.find((d) => d.id === sel[1]);
   const diff = cmp && one && two && words(one) && words(two) ? diffText(words(one), words(two)) : null;
   // A paper just scanned has no category and the list may not hold the catch-all one, so this always gives something to draw.
@@ -221,7 +244,6 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View></View>
                     <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>For handwriting and unclear words</Text>
-                    {rdLeft ? <Text style={{ color: rdLeft.left > 0 ? '#8fe9e2' : '#ffd593', fontSize: 11.5, fontWeight: '700', marginTop: 4 }}>{rdLeft.left === 0 ? 'No uses left today. You can use it again tomorrow.' : rdLeft.left + ' of ' + rdLeft.limit + ' uses left today'}</Text> : null}
                   </View>
                 </View>
                 <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
@@ -253,6 +275,28 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 </Pressable>
               ))}
             </View>
+            {fileList.length ? (
+              <>
+                <Pressable onPress={() => { light(); softLayout(); setShowFiles(!showFiles); }} accessibilityLabel="Choose from Files" style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <View style={{ height: 52, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.1)', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
+                    <LineIcon name={'permit' as any} c="#fff" size={20} /><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{showFiles ? 'Hide your Files' : 'Choose from Files'}</Text>
+                  </View>
+                </Pressable>
+                {showFiles ? (
+                  <View style={{ marginTop: 6 }}>
+                    {fileList.slice(0, 60).map((r) => { const km = kindMeta(r.kind); return (
+                      <Pressable key={r.id} onPress={() => pickFile(r, max, sel, set)} disabled={!!fBusy} accessibilityLabel={r.name}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.05)', opacity: fBusy && fBusy !== r.id ? 0.5 : 1 }}>
+                          <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: km.c + '33', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 9.5, fontWeight: '800' }}>{km.n.slice(0, 4).toUpperCase()}</Text></View>
+                          <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 11, marginTop: 1 }}>{fBusy === r.id ? 'Reading the words…' : km.n}</Text></View>
+                          {fBusy === r.id ? <ActivityIndicator color="#b794ff" /> : null}
+                        </View>
+                      </Pressable>
+                    ); })}
+                  </View>
+                ) : null}
+              </>
+            ) : null}
             {src.busy ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 10, fontWeight: '700' }}>Reading the words on this phone…</Text> : null}
             {src.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{src.msg}</Text> : null}
             {saved.length ? (
@@ -268,7 +312,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 ); }) : null}
               </>
             ) : null}
-            <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The words are read on this phone only and are not saved. To keep a paper, add it in Documents.</Text>
+            <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The words are read on this phone only and are not saved. To keep a paper, add it in Documents. Papers in your Files can be read too.</Text>
           </>
         ) : null}
       </Step>
@@ -431,13 +475,18 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {tool === 'search' ? (
         <Shell title="Search inside papers" sub="Names, numbers and saved words" onClose={close}>
           <View style={{ marginTop: 16 }}><SearchField value={q} onChangeText={setQ} placeholder="Search words in your papers…" /></View>
-          {q.trim() && !found.length ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
+          {q.trim() && !found.length && !fileHits.length && !fIdx ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
+          {fIdx ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginTop: 12 }}>Reading the words in your Files…</Text> : null}
           {found.map(({ d, inWords, inTitle }) => (
             <Pressable key={d.id} onPress={() => { if (d.id < 0) return; close(); onOpen(d); }} accessibilityLabel={'Open ' + d.title}>
               <View style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{catOf(d).name}{inTitle ? ' · in the title' : ''}</Text>{inWords ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>“{inWords}”</Text> : null}</View>
             </Pressable>
           ))}
-          <Text style={{ color: dim, fontSize: 11.5, marginTop: 14, lineHeight: 16 }}>Only papers with saved words can be searched. The search stays on this phone.</Text>
+          {fileHits.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 18 }}>IN YOUR FILES</Text> : null}
+          {fileHits.map(({ r, snip, inName }) => { const km = kindMeta(r.kind); return (
+            <View key={r.id} style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{km.n}{inName ? ' · in the name' : ''}</Text>{snip ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{snip}</Text> : null}</View>
+          ); })}
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 14, lineHeight: 16 }}>Papers with saved words and the words inside your Files (PDF, Word, text and more) can be searched. The search stays on this phone.</Text>
         </Shell>
       ) : null}
 

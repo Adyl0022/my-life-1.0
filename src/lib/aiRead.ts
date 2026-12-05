@@ -5,7 +5,7 @@ import { onlineOn } from './onlineAi';
 
 // "Read with AI": the person taps a button and the photo is sent over the internet, through our own server, to an AI that can see pictures.
 // It reads handwriting far better than the reader on the phone. Nothing is sent unless the person taps the button and Online AI is on.
-export type AiReadResult = { text: string; left?: number } | { why: 'off' | 'login' | 'user_limit' | 'global_limit' | 'busy' | 'offline' | 'web'; dbg?: string };
+export type AiReadResult = { text: string } | { why: 'off' | 'login' | 'user_limit' | 'global_limit' | 'busy' | 'offline' | 'web'; dbg?: string };
 
 export async function readWithAi(uri: string): Promise<AiReadResult> {
   if (Platform.OS === 'web') return { why: 'web' };
@@ -18,7 +18,7 @@ export async function readWithAi(uri: string): Promise<AiReadResult> {
     if (!o.base64) return { why: 'busy', dbg: 'no-image' };
     const { data, error } = await supabase.functions.invoke('ai-read', { body: { img: o.base64 } });
     if (error || !data) return { why: 'offline' };
-    if (data.ok && data.text) return { text: String(data.text), left: typeof data.left === 'number' ? data.left : undefined };
+    if (data.ok && data.text) return { text: String(data.text) };
     const w = String(data.why || '');
     if (w === 'user_limit' || w === 'global_limit') return { why: w };
     return { why: 'busy', dbg: String(data.dbg || '') };
@@ -35,8 +35,3 @@ export function aiReadNote(why: string, dbg?: string): string {
   return 'Online AI could not read this photo. Try again in a moment.' + (dbg ? ' (Code: ' + dbg + ')' : '');
 }
 
-/** How many Read with AI uses this person still has today (null when it cannot be found out). */
-export async function aiLeftToday(): Promise<{ left: number; limit: number } | null> {
-  if (Platform.OS === 'web' || !onlineOn() || !getSession()) return null;
-  try { const { data, error } = await supabase.functions.invoke('ai-read', { body: { peek: true } }); if (error || !data || !data.ok || typeof data.left !== 'number') return null; return { left: data.left, limit: Number(data.limit) || 0 }; } catch (e) { return null; }
-}
