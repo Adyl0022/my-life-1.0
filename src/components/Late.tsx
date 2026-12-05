@@ -75,3 +75,14 @@ export function Stage({ children }: { children: React.ReactNode }) {
   useEffect(() => { const a = setTimeout(() => setShown(true), 30); const b = setTimeout(() => setDone(true), 2600); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
   return <LateCtx.Provider value={{ staged: true, shown, done }}>{children}</LateCtx.Provider>;
 }
+
+// Decorative art that comes in very slowly: mounted after a delay, then faded in with a long gentle curve on the native thread.
+export function SlowArt({ children, delay = 900, duration = 2400, fill = true }: { children: React.ReactNode; delay?: number; duration?: number; fill?: boolean }) {
+  const [on, setOn] = React.useState(false); const v = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    let a: Animated.CompositeAnimation | null = null;
+    const t = setTimeout(() => { setOn(true); setTimeout(() => { a = Animated.timing(v, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }); a.start(); }, 60); }, delay);
+    return () => { clearTimeout(t); a && a.stop(); };
+  }, []);
+  return on ? <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={[fill ? { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } : { flex: 1 }, { opacity: v }]}>{children}</Animated.View> : null;
+}
