@@ -31,7 +31,8 @@ async function writeMeta(rec: ObRec): Promise<boolean> {
 }
 
 /** True when this account may be new enough to need the screen. Checked first, so the app can cover Home at once and not flash it. */
-export const maybeNew = (u: User | null | undefined) => !!u && Date.parse(u.created_at || '') >= ONBOARD_SINCE;
+// The account itself already says "done" when this person finished Getting Started before (even after Clear all data), so no cover is drawn and no network check is needed.
+export const maybeNew = (u: User | null | undefined) => !!u && Date.parse(u.created_at || '') >= ONBOARD_SINCE && !((u.user_metadata as any)?.onboarding?.done);
 
 /** Decides whether to show the screen. Any doubt (no network, unreadable data) means "no", so nobody is asked twice or blocked. */
 export async function shouldShow(user: User): Promise<boolean> {
