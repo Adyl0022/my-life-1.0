@@ -115,6 +115,7 @@ async function fileCleanRun(s: Scan, go: (b: Uint8Array | null, name: string) =>
 }
 
 export async function readPicked(uri: string, size: number): Promise<Uint8Array> {
+  if (typeof document !== 'undefined' && /^(blob|data):/.test(uri)) return new Uint8Array(await (await fetch(uri)).arrayBuffer());
   const FS = await import('expo-file-system/legacy');
   const b64 = await FS.readAsStringAsync(uri, { encoding: 'base64' as any });
   return b64ToU8(b64);
