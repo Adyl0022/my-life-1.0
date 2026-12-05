@@ -159,11 +159,13 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
-  const choose = async (multi: boolean): Promise<PdfPick[]> => {
-    reset(); let got: PdfPick[] = []; try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
+  const [fpl, setFpl] = useState(0);
+  const filePdfs = live(fst || EMPTY_FILES).filter((r) => r.kind === 'pdf');
+  const choose = async (multi: boolean, preset?: PdfPick[]): Promise<PdfPick[]> => {
+    reset(); let got: PdfPick[] = preset || []; if (!preset) try { got = await P.pickPdfs(multi); } catch (e) { setMsg('Could not open the file picker.'); return []; }
     const ok: PdfPick[] = []; for (const p of got) { const pr = await P.pdfProblem(p); if (pr) setMsg(pr); else ok.push(p); } return ok;
   };
-  const choose1 = async () => { const ok = await choose(false); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt') { setPinfo(null); try { setPinfo(await P.readInfoB64(b)); } catch (e5) { setPinfo(null); } }
+  const choose1 = async (preset?: PdfPick[]) => { const ok = await choose(false, Array.isArray(preset) ? preset : undefined); if (ok[0]) { setFile(ok[0]); setLocked(false); setN(0); try { const b = await P.readB64(ok[0].uri); if (await P.isLockedB64(b)) { setLocked(true); setRng(''); return; } setN(await P.pageCountB64(b)); if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt') { setPinfo(null); try { setPinfo(await P.readInfoB64(b)); } catch (e5) { setPinfo(null); } }
  if (tool === 'info') { const m0 = await P.readMetaB64(b); setMeta(m0); setMeta0(m0); setEditMeta(false); setMore(false); setFp(''); setCpd(''); try { setPinfo(await P.readInfoB64(b)); } catch (e3) { setPinfo(null); } } if (tool === 'form') { try { const f = await P.formFieldsB64(b); setFf(f); const v: Record<string, string> = {}; f.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e2) { setFf([]); } } } catch (e) { setN(0); } setRng(''); } };
   const scanPics = async () => { reset(); try { const g = await scanPages(30 - pics.length); if (g.length) setPics([...pics, ...g].slice(0, 30)); } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings to scan.' : 'Could not open the scanner.'); } };
   const pickPics = async () => { reset(); try { setPics(await pickPages()); } catch (e) { setMsg('Could not open the pictures.'); } };
@@ -171,10 +173,19 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
 
+  const fileList = (mode: number, onPick: (r: (typeof filePdfs)[number]) => void) => (
+    <View style={{ marginTop: 10 }}>
+      <Pick icon="permit" title={fpl === mode ? 'Hide your Files' : 'Choose from Files'} sub={filePdfs.length ? filePdfs.length + (filePdfs.length === 1 ? ' PDF in your Files' : ' PDFs in your Files') : 'No PDF in your Files yet'} disabled={web || !!busy || !filePdfs.length} onPress={() => { light(); setFpl(fpl === mode ? 0 : mode); }} />
+      {fpl === mode ? filePdfs.slice(0, 60).map((r) => (
+        <Pressable key={r.id} onPress={() => onPick(r)} accessibilityLabel={r.name}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(r.size)}</Text></View></Pressable>
+      )) : null}
+    </View>
+  );
   const fileStep = (title = 'Choose a PDF') => (
     <>
       <Step n={1} title={title}>
-        <Pick icon="permit" title={file ? file.name : 'Choose a PDF file'} sub={file ? (locked ? 'Locked with a password · ' : n + (n === 1 ? ' page · ' : ' pages · ')) + P.sizeText(file.size) : 'Up to ' + P.MAX_PDF_MB + ' MB'} disabled={web || !!busy} onPress={choose1} />
+        <Pick icon="permit" title={file ? file.name : 'Choose a PDF file'} sub={file ? (locked ? 'Locked with a password · ' : n + (n === 1 ? ' page · ' : ' pages · ')) + P.sizeText(file.size) : 'Up to ' + P.MAX_PDF_MB + ' MB'} disabled={web || !!busy} onPress={() => choose1()} />
+        {fileList(1, (r) => { setFpl(0); choose1([{ uri: r.uri, name: r.name, size: r.size }]); })}
       </Step>
       {file && locked && tool !== 'unlock' ? <Notice title="This PDF is locked" text="Use Unlock PDF first, then try again." /> : null}
       {file && !locked && n > 0 && tool === 'unlock' ? <Notice title="This PDF is not locked" text="It has no password to remove." /> : null}
@@ -218,6 +229,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
           {files.length ? <DragList items={files.map((f, i) => ({ key: f.uri + i, title: (i + 1) + '. ' + f.name, sub: P.sizeText(f.size) }))} onMove={(a, b) => { light(); const arr = [...files]; const [x] = arr.splice(a, 1); arr.splice(b, 0, x); setFiles(arr); reset(); }} onRemove={(i) => confirmDelete('this file', () => { setFiles(files.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} /> : null}
           {files.length > 1 ? <Note t="You can drag. Hold the three lines on the left of a file and move it up or down to change the order. The arrows do the same, one step at a time." /> : null}
           <View style={{ marginTop: files.length ? 12 : 0 }}><Pick icon="permit" title={files.length ? 'Add more PDF files' : 'Choose PDF files'} sub="Joined in the order shown" disabled={web || !!busy} onPress={async () => { const ok = await choose(true); if (ok.length) setFiles([...files, ...ok]); }} /></View>
+          {fileList(2, async (r) => { const ok = await choose(true, [{ uri: r.uri, name: r.name, size: r.size }]); if (ok.length) setFiles([...files, ...ok]); })}
         </Step>
         {make(2, 'Merge into one PDF', () => run('Merging…', async () => { const list: string[] = []; for (const f of files) list.push(await P.readB64(f.uri)); const r = await P.mergeB64(list); return P.savePdf(r.b64, r.pages); }), files.length < 2)}
         {files.length === 1 ? <Note t="Choose at least two files." /> : null}
