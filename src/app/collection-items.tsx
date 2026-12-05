@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { ColArt } from '../components/ColArt';
 import { RecordPage, Intro, StillArt } from '../components/RecordHubUi';
+import { Late, SkelPage } from '../components/Late';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
 import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard, SecHead, ActionCard } from '../components/ColUi';
@@ -120,6 +121,14 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
 }
 
 export default function Screen() {
+  const { c } = useLocalSearchParams<{ c?: string }>();
+  const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';
+  const [st] = useStored<ColStore>('ml_collection', EMPTY_COL);
+  const n = ((st && st.items) || []).filter((x) => x.cat === cat).length;
+  return <Late shell={<RecordPage title={CATS[cat].title} sub={n + (n === 1 ? ' item' : ' items')} bg={<ColArt />}><SkelPage /></RecordPage>}><Inner /></Late>;
+}
+
+function Inner() {
   useRegion(); // follows the chosen currency
   const { c, n: pn, p: pp, d: pd, k: pk } = useLocalSearchParams<{ c?: string; n?: string; p?: string; d?: string; k?: string }>();
   const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';

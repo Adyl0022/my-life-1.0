@@ -1,5 +1,5 @@
-import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Reveal, LateCtx } from './Late';
+import React, { useEffect, useRef, useState } from 'react';
+import { Reveal } from './Late';
 import { View, ScrollView, Animated, Easing, Platform } from 'react-native';
 const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
@@ -114,7 +114,6 @@ function Gate({ children }: { children: React.ReactNode }) {
 
 export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still }: { still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
-  const lc = useContext(LateCtx);
   return (
     <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
       <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -132,7 +131,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
         <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
-            <View style={{ flex: 1 }} onLayout={() => { if (lc.head) setTimeout(() => lc.head && lc.head(), 120); }}>
+            <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>{sub}</Text>
             </View>

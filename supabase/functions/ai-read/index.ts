@@ -21,11 +21,17 @@ Deno.serve(async (req) => {
     if (!u || !u.user) return out({ ok: false, why: 'auth' }, 401);
 
     const body = await req.json().catch(() => ({}));
+    const ul = parseInt(Deno.env.get('AI_USER_DAILY') || '10', 10) || 10;
+    const gl = parseInt(Deno.env.get('AI_GLOBAL_DAILY') || '40', 10) || 40;
+    // How many uses this person has left today (the day follows Malaysia time, like the counters).
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const leftNow = async (): Promise<number> => {
+      try { const { data: r } = await admin.from('ai_usage').select('n').eq('user_id', u.user.id).eq('day', today).maybeSingle(); return Math.max(0, ul - Number((r && r.n) || 0)); } catch (_e) { return ul; }
+    };
+    if (body.peek) return out({ ok: true, left: await leftNow(), limit: ul });
     const img = String(body.img || '').replace(/^data:image\/\w+;base64,/, '');
     if (!img || img.length > 3_500_000) return out({ ok: false, why: 'image' }, 400);
 
-    const ul = parseInt(Deno.env.get('AI_USER_DAILY') || '10', 10) || 10;
-    const gl = parseInt(Deno.env.get('AI_GLOBAL_DAILY') || '40', 10) || 40;
     const { data: t, error: te } = await admin.rpc('ai_take', { p_user: u.user.id, p_user_limit: ul, p_global_limit: gl });
     if (te) return out({ ok: false, why: 'busy', dbg: 'take' });
     if (t === 'user') return out({ ok: false, why: 'user_limit' });
@@ -115,7 +121,7 @@ Deno.serve(async (req) => {
       });
     };
     const first = (Deno.env.get('READ_FIRST') || 'gemini').toLowerCase() === 'openrouter' ? [viaOpenRouter, viaGemini] : [viaGemini, viaOpenRouter];
-    for (const f of first) { const text = await f(); if (text) return out({ ok: true, text: text.slice(0, 6000) }); }
+    for (const f of first) { const text = await f(); if (text) return out({ ok: true, text: text.slice(0, 6000), left: await leftNow(), limit: ul }); }
     return out({ ok: false, why: 'busy', dbg: dbg.join(' ') });
   } catch (_e) {
     return out({ ok: false, why: 'busy', dbg: 'crash' });

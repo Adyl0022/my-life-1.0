@@ -377,3 +377,10 @@ export async function fingerprintB64(b64: string): Promise<string> {
   const h = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, out.subarray(0, o));
   return Array.from(new Uint8Array(h)).map((x) => x.toString(16).padStart(2, '0')).join('');
 }
+
+/** How many online conversions this person still has today (null when it cannot be found out). */
+export async function convertLeftToday(): Promise<{ left: number; limit: number } | null> {
+  if (Platform.OS === 'web') return null;
+  try { const { supabase } = await import('./supabase'); const { getSession } = await import('./auth'); if (!getSession()) return null;
+    const r = await supabase.functions.invoke('pdf-convert', { body: { peek: true } }); const d: any = r.data; if (r.error || !d || !d.ok || typeof d.left !== 'number') return null; return { left: d.left, limit: Number(d.limit) || 0 }; } catch (e) { return null; }
+}

@@ -72,6 +72,13 @@ Deno.serve(async (req) => {
     uid = u.user.id;
 
     const body = await req.json().catch(() => ({}));
+    const ul = parseInt(Deno.env.get('PDFC_USER_DAILY') || '3', 10) || 3;
+    const ml = parseInt(Deno.env.get('PDFC_MONTH_LIMIT') || '400', 10) || 400;
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const leftNow = async (): Promise<number> => {
+      try { const { data: r } = await admin!.from('pdfc_usage').select('n').eq('user_id', uid).eq('day', today).maybeSingle(); return Math.max(0, ul - Number((r && (r as any).n) || 0)); } catch (_e) { return ul; }
+    };
+    if (body.peek) return out({ ok: true, left: await leftNow(), limit: ul });
     const kind = TYPES[String(body.to || '')];
     const b64 = String(body.pdf || '');
     if (!kind || !b64) return out({ ok: false, why: 'empty' }, 400);
@@ -79,8 +86,6 @@ Deno.serve(async (req) => {
     if (pdf.length > MAX_BYTES) return out({ ok: false, why: 'big' });
     if (pdf.length < 5 || String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]) !== '%PDF') return out({ ok: false, why: 'notpdf' });
 
-    const ul = parseInt(Deno.env.get('PDFC_USER_DAILY') || '3', 10) || 3;
-    const ml = parseInt(Deno.env.get('PDFC_MONTH_LIMIT') || '400', 10) || 400;
     const { data: t, error: te } = await admin.rpc('pdfc_take', { p_user: uid, p_user_limit: ul, p_month_limit: ml });
     if (te) return out({ ok: false, why: 'busy' });
     if (t === 'user') return out({ ok: false, why: 'user_limit' });
@@ -89,7 +94,7 @@ Deno.serve(async (req) => {
 
     const lang = LANGS.includes(String(body.lang || '')) ? String(body.lang) : 'en-US';
     const res = await convert(id, secret, pdf, kind, { lang });
-    return out({ ok: true, b64: bytesToB64(res), mime: kind.mime });
+    return out({ ok: true, b64: bytesToB64(res), mime: kind.mime, left: await leftNow(), limit: ul });
   } catch (_e) {
     if (admin && uid && taken) { try { await admin.rpc('pdfc_refund', { p_user: uid }); } catch (_x) { /* ignore */ } }
     return out({ ok: false, why: 'busy' });

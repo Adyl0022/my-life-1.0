@@ -335,7 +335,7 @@ const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same re
 
 // Opens in two steps so the screen slides in at once: soft placeholders first, the real content a moment later.
 export default function Documents() {
-  return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault"><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
+  return <Late delay={650} fadeMs={900} shell={<RecordPage title="Documents" sub="Your Personal Document Vault"><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
 }
 
 function DocumentsInner() {
