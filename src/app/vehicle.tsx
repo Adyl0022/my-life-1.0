@@ -251,7 +251,7 @@ function Record() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
           <Reveal>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass flat radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>My Vehicle</Text>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>Mileage, service and road tax</Text>
@@ -259,7 +259,7 @@ function Record() {
           </View>
           {linkedItems.length ? (
             <Pressable onPress={() => router.push('/collection-items?c=vehicle' as any)} accessibilityLabel="Open Personal Collection" style={{ marginTop: 14 }}>
-              <Glass radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
+              <Glass flat radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>IN YOUR PERSONAL COLLECTION</Text>
                 {linkedItems.map((x) => { const w = worthNow(x); return <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{x.name}</Text><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, fontWeight: '700' }}>{w != null ? 'Worth now ~' + cs() + w.toLocaleString() : x.price ? 'Paid ' + cs() + pn(x.price).toLocaleString() : ''}</Text></View>; })}
                 {linkedItems.map((x) => { const ld = x.loan ? ((dbtS && dbtS.debts) || []).find((d) => d.id === x.loan) : null; const left = ld ? remaining(ld) : 0; if (!ld || !(left > 0)) return null; const wv = worthNow(x) != null ? (worthNow(x) as number) : numC(x.price); return <Text key={'l' + x.id} style={{ color: '#ffc46b', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{'Loan left ' + cs() + left.toLocaleString() + (wv > 0 ? ' · Worth minus loan ' + (wv - left < 0 ? '-' : '') + cs() + Math.abs(wv - left).toLocaleString() : '')}</Text>; })}
@@ -269,14 +269,14 @@ function Record() {
           ) : null}
           {vpapers.length ? (
             <Pressable onPress={() => router.push('/documents')} accessibilityLabel="Open Documents" style={{ marginTop: 14 }}>
-              <Glass radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
+              <Glass flat radius={20} style={{ paddingVertical: 12, paddingHorizontal: 16 }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>LICENCE AND INSURANCE PAPERS</Text>
                 {vpapers.map((d) => { const so = statusOf(d); return <View key={d.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{d.lock ? 'Locked paper' : d.title}</Text><Text style={{ color: so.col, fontSize: 12.5, fontWeight: '700' }}>{so.txt}</Text></View>; })}
                 <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 8 }}>Kept in Documents. Tap to open.</Text>
               </Glass>
             </Pressable>
           ) : null}
-          <Glass radius={24} style={{ marginTop: 14, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Glass flat radius={24} style={{ marginTop: 14, paddingVertical: 10, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <LinearGradient colors={['rgba(255,143,171,.4)', 'rgba(183,148,255,.24)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
             <Logo />
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Keep every record</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, marginTop: 4 }}>Logs, service and spending in one place</Text></View>
@@ -323,7 +323,7 @@ function Record() {
           <ProfileCard d={d} upd={(fn) => upd(fn)} name={catName} />
 
           {/* Suggestions */}
-          <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+          <Glass flat radius={24} style={{ marginTop: 12, padding: 14 }}>
             <LinearGradient colors={['rgba(255,143,171,.2)', 'rgba(183,148,255,.1)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <LinearGradient colors={PG} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16 }}>✦</Text></LinearGradient>
@@ -344,7 +344,7 @@ function Record() {
           <MaintCard d={d} upd={(fn) => upd(fn)} latest={allOdo} cat={catName} />
 
           {/* Monthly mileage */}
-          <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+          <Glass flat radius={24} style={{ marginTop: 12, padding: 14 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <View><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Monthly Mileage</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 4 }}>{M[monthsArr[0].m] + ' ' + monthsArr[0].y + ' – ' + M[monthsArr[5].m] + ' ' + monthsArr[5].y} · km</Text></View>
               <View style={{ flexDirection: 'row', gap: 6 }}><Arrow t="‹" label="Earlier months" op={mPg > 0 ? 1 : 0.35} onPress={() => setMPage(Math.max(0, mPg - 1))} /><Arrow t="›" label="Later months" op={mPg < mAuto ? 1 : 0.35} onPress={() => setMPage(Math.min(mAuto, mPg + 1))} /></View>
@@ -364,7 +364,7 @@ function Record() {
           </Glass>
 
           {/* Yearly mileage */}
-          <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+          <Glass flat radius={24} style={{ marginTop: 12, padding: 14 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <View><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Yearly Mileage</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 4 }}>{yearsArr[0] + ' – ' + yearsArr[4]} · km</Text></View>
               <View style={{ flexDirection: 'row', gap: 6 }}><Arrow t="‹" label="Earlier years" op={yPg > 0 ? 1 : 0.35} onPress={() => setYPage(Math.max(0, yPg - 1))} /><Arrow t="›" label="Later years" op={yPg < yAuto ? 1 : 0.35} onPress={() => setYPage(Math.min(yAuto, yPg + 1))} /></View>
@@ -386,7 +386,7 @@ function Record() {
           <FuelCard d={d} upd={(fn) => upd(fn)} />
 
           {/* Maintenance spending */}
-          <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+          <Glass flat radius={24} style={{ marginTop: 12, padding: 14 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Maintenance Spending</Text><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cs()}{money(expTotal)}</Text></View>
             <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11, marginTop: 2 }}>All time total</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}><Stat l="This month" v={cs() + num(sCurV)} /><Stat l="Last month" v={cs() + num(sPrevV)} /><Stat l="vs last month" v={diffS} vc={sd > 0 ? '#ffb3a0' : sd < 0 ? '#7df0c6' : W} bg={sd > 0 ? 'rgba(255,143,107,.16)' : sd < 0 ? 'rgba(94,231,181,.16)' : undefined} /></View>

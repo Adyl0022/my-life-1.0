@@ -26,7 +26,7 @@ export async function readWithAi(uri: string): Promise<AiReadResult> {
 }
 
 export function aiReadNote(why: string): string {
-  if (why === 'off') return 'Turn on Online AI first (Assistant settings), then try again.';
+  if (why === 'off') return 'Online AI is off. Turn it on in Settings, Language and AI, then try again.';
   if (why === 'login') return 'Sign in first to use Read with AI.';
   if (why === 'user_limit') return 'Your daily limit for Online AI is used up. You can use it again tomorrow.';
   if (why === 'global_limit') return 'Online AI is busy today (the daily quota is full). Try again tomorrow.';
