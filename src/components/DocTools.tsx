@@ -1,5 +1,5 @@
 import { readWithAi, aiReadNote } from '../lib/aiRead';
-import { setOnline } from '../lib/onlineAi';
+import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -202,7 +202,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             </View>
             <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
-              const run = () => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg)); setRdBusy(0); }); };
+              const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== 'off') { softLayout(); setRdMsg('off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg)); softLayout(); setRdBusy(0); }); };
               return (
               <View style={{ marginTop: 14, borderRadius: 20, shadowColor: '#8a7bff', shadowOpacity: Platform.OS === 'ios' ? 0.45 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
               <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 1.5 }}>

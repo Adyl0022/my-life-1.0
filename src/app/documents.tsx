@@ -749,13 +749,11 @@ function DocumentsInner() {
       ) : (
         <>
           <View style={{ marginTop: 16, borderRadius: 28 }}>
-          <View style={{ padding: 14, borderRadius: 28, borderWidth: 1, borderColor: '#b794ff66', backgroundColor: '#2b2766', overflow: 'hidden' }}>
-            
-            <LinearGradient colors={['#b794ff44', '#b794ff12', 'rgba(255,255,255,.02)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <View style={{ padding: 14, borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,.26)', backgroundColor: 'rgba(255,255,255,.07)' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><LineIcon name="chart" c="#c9b8ff" size={22} /><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Document Overview</Text></View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {([['permit', '#b794ff', String(docs.length), 'Total Documents'], ['cloud', '#5ee7df', storage, 'Storage Used'], ['cal', '#ffd24a', String(addedMonth), 'Added This Month']] as [string, string, string, string][]).map(([ic, col, v, l]) => (
-                <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, borderRadius: 20, borderWidth: 1, borderColor: col + '66', backgroundColor: '#3a3680' }}>
+                <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6, borderRadius: 20, borderWidth: 1, borderColor: col + '55', backgroundColor: 'rgba(255,255,255,.05)' }}>
                   <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: col + '2e', borderWidth: 1, borderColor: col + '88', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={ic} c={col} size={19} /></View>
                   <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{v}</Text>
                   <Text style={{ color: dim, fontSize: 11, textAlign: 'center', marginTop: 2, height: 28, lineHeight: 14 }}>{l}</Text>
