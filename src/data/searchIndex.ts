@@ -305,6 +305,22 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "documents dokumen passport pasport mykad ic cidb permit bank card kad member warranty waranti insurance agreement certificate sijil scan imbas scanner straighten crop enhance camscanner luruskan expiry tamat tempoh reminder peringatan renew renewing soon negara country another country luar negara issued in how to renew perbaharui lock kunci fingerprint cap jari biometric share kongsi watermark copy salin pdf pages halaman"
  },
  {
+  "t": "File info",
+  "s": "See what is inside any file and check it for warning signs",
+  "m": "Documents",
+  "c": "#9d7bff",
+  "h": "Record.dc.html",
+  "k": "file info maklumat fail virus malware safe selamat check semak metadata exif author pengarang camera kamera place lokasi gps word excel powerpoint zip picture gambar pdf macro hidden tersembunyi clean copy salinan bersih share kongsi ai studio understand"
+ },
+ {
+  "t": "Tax Records and tax relief",
+  "s": "Keep tax papers and receipts, and add up your relief by group",
+  "m": "Documents",
+  "c": "#ffd593",
+  "h": "Record.dc.html",
+  "k": "tax cukai relief pelepasan receipt resit limit had lhdn ea form ec form pcb income pendapatan year tahun 2026 income tax return withholding records export csv pdf"
+ },
+ {
   "t": "My ID & Cards",
   "s": "Bank, member, ID and student cards as real looking cards",
   "m": "Documents",
