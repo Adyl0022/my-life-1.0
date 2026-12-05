@@ -97,7 +97,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#22d3ee', g: 'UNDERSTAND' },
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
-  { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'member', c: '#f59e0b', g: 'CAPTURE', custom: true },
+  { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'card', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
   { k: 'pdf', name: 'PDF Tools', sub: '25 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
