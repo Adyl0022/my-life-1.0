@@ -1,0 +1,53 @@
+// My Life 1.0 "Read with AI": reads the words in one photo (handwriting too) with an AI that can see pictures, through OpenRouter.
+// It uses the same OPENROUTER_API_KEY and the same daily limits as ai-chat (the ai_take function in the database).
+// Optional secret: OPENROUTER_VISION_MODELS  comma separated model ids that can read pictures, tried in order.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Content-Type': 'application/json' };
+const out = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: CORS });
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return out({ ok: false, why: 'method' }, 405);
+  try {
+    const url = Deno.env.get('SUPABASE_URL')!; const sk = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const key = Deno.env.get('OPENROUTER_API_KEY');
+    if (!key) return out({ ok: false, why: 'config' });
+    const admin = createClient(url, sk, { auth: { persistSession: false } });
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const { data: u } = await admin.auth.getUser(jwt);
+    if (!u || !u.user) return out({ ok: false, why: 'auth' }, 401);
+
+    const body = await req.json().catch(() => ({}));
+    const img = String(body.img || '').replace(/^data:image\/\w+;base64,/, '');
+    if (!img || img.length > 3_500_000) return out({ ok: false, why: 'image' }, 400);
+
+    const ul = parseInt(Deno.env.get('AI_USER_DAILY') || '10', 10) || 10;
+    const gl = parseInt(Deno.env.get('AI_GLOBAL_DAILY') || '40', 10) || 40;
+    const { data: t, error: te } = await admin.rpc('ai_take', { p_user: u.user.id, p_user_limit: ul, p_global_limit: gl });
+    if (te) return out({ ok: false, why: 'busy' });
+    if (t === 'user') return out({ ok: false, why: 'user_limit' });
+    if (t === 'global') return out({ ok: false, why: 'global_limit' });
+
+    const prompt = 'Read this photo and copy out every word exactly as written, including handwriting. Keep the same lines and order. Do not explain, translate, summarise or add anything. If a word is unclear, write your best guess. Reply with the text only.';
+    const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'google/gemma-3-27b-it:free,qwen/qwen2.5-vl-72b-instruct:free,meta-llama/llama-3.2-11b-vision-instruct:free').split(',').map((s) => s.trim()).filter(Boolean);
+    for (const model of models) {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
+      try {
+        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST', signal: ctl.signal,
+          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://adyl0022.github.io/my-life-1.0/', 'X-Title': 'My Life' },
+          body: JSON.stringify({ model, max_tokens: 1500, temperature: 0, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }] }),
+        });
+        clearTimeout(to);
+        if (!r.ok) continue;
+        const j = await r.json();
+        const text = String(j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+        if (text) return out({ ok: true, text: text.slice(0, 6000) });
+      } catch (_e) { clearTimeout(to); }
+    }
+    return out({ ok: false, why: 'busy' });
+  } catch (_e) {
+    return out({ ok: false, why: 'busy' });
+  }
+});

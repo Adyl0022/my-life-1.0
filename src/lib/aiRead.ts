@@ -1,0 +1,36 @@
+import { Platform } from 'react-native';
+import { supabase } from './supabase';
+import { getSession } from './auth';
+import { onlineOn } from './onlineAi';
+
+// "Read with AI": the person taps a button and the photo is sent over the internet, through our own server, to an AI that can see pictures.
+// It reads handwriting far better than the reader on the phone. Nothing is sent unless the person taps the button and Online AI is on.
+export type AiReadResult = { text: string } | { why: 'off' | 'login' | 'user_limit' | 'global_limit' | 'busy' | 'offline' | 'web' };
+
+export async function readWithAi(uri: string): Promise<AiReadResult> {
+  if (Platform.OS === 'web') return { why: 'web' };
+  if (!onlineOn()) return { why: 'off' };
+  if (!getSession()) return { why: 'login' };
+  try {
+    const M = await import('expo-image-manipulator');
+    const ref = await M.ImageManipulator.manipulate(uri).resize({ width: 1400 }).renderAsync();
+    const o = await ref.saveAsync({ format: M.SaveFormat.JPEG, compress: 0.72, base64: true });
+    if (!o.base64) return { why: 'busy' };
+    const { data, error } = await supabase.functions.invoke('ai-read', { body: { img: o.base64 } });
+    if (error || !data) return { why: 'offline' };
+    if (data.ok && data.text) return { text: String(data.text) };
+    const w = String(data.why || '');
+    if (w === 'user_limit' || w === 'global_limit') return { why: w };
+    return { why: 'busy' };
+  } catch (e) { return { why: 'offline' }; }
+}
+
+export function aiReadNote(why: string): string {
+  if (why === 'off') return 'Turn on Online AI first (Assistant settings), then try again.';
+  if (why === 'login') return 'Sign in first to use Read with AI.';
+  if (why === 'user_limit') return 'Your daily limit for Online AI is used up. You can use it again tomorrow.';
+  if (why === 'global_limit') return 'Online AI is busy today (the daily quota is full). Try again tomorrow.';
+  if (why === 'web') return 'Read with AI works in the phone app.';
+  if (why === 'offline') return 'Could not reach Online AI. Check your internet and try again.';
+  return 'Online AI could not read this photo. Try again in a moment.';
+}
