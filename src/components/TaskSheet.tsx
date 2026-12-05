@@ -17,12 +17,12 @@ const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStar
 const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
 
 // Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
-export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event' | 'move'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
+export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event' | 'move' | 'filter' | 'limit'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
     <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
       <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-        {kind === 'move' ? <Path d="M5 19v-5a5 5 0 015-5h10M16 4.5L20.5 9L16 13.5" /> : kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
+        {kind === 'move' ? <Path d="M5 19v-5a5 5 0 015-5h10M16 4.5L20.5 9L16 13.5" /> : kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'filter' ? <><Path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><Circle cx={15} cy={7} r={2.2} /><Circle cx={9} cy={17} r={2.2} /></> : kind === 'limit' ? <><Path d="M4 17a8 8 0 0116 0" /><Path d="M12 17l3.6-5" /><Circle cx={12} cy={17} r={1.4} fill="#fff" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
       </Svg>
     </LinearGradient>
     <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>
@@ -40,11 +40,11 @@ export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task
 export const Lbl = ({ t }: { t: string }) => <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>;
 
 // A text box with the same glow and shine as the search boxes.
-export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number }) => {
+export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength, keyboardType }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number; keyboardType?: any }) => {
   const [f, setF] = useState(false);
   return (
     <GlowField focused={f} radius={15}>
-      <TextInput value={value} onChangeText={onChangeText} onFocus={() => setF(true)} onBlur={() => setF(false)} autoFocus={autoFocus} onSubmitEditing={onSubmitEditing} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} maxLength={maxLength} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel={placeholder} style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 13, outlineStyle: 'none' } as any} />
+      <TextInput value={value} onChangeText={onChangeText} onFocus={() => setF(true)} onBlur={() => setF(false)} autoFocus={autoFocus} onSubmitEditing={onSubmitEditing} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} maxLength={maxLength} keyboardType={keyboardType} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel={placeholder} style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 13, outlineStyle: 'none' } as any} />
     </GlowField>
   );
 };

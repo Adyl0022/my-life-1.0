@@ -13,6 +13,7 @@ import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { EqPills } from './TabSlide';
+import { FileCheck, PdfSafety } from './FileCheck';
 import { confirmDelete } from '../lib/dialog';
 import { pickPages, scanPages } from '../lib/photo';
 import { ocrOnPhone, MAX_OCR_PAGES } from '../lib/pdfOcr';
@@ -48,7 +49,7 @@ const TOOLS: Tool[] = [
   { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
   { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#c056e8', c2: '#7a1f9e', group: 'EDIT' },
-  { k: 'info', name: 'File info', sub: 'Title, author and more', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
+  { k: 'info', name: 'File info', sub: 'Details and safety check', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
   { k: 'lock', name: 'Lock PDF', sub: 'Open only with a password', icon: 'lock', c: '#3f7cf0', c2: '#1b3f9c', group: 'PROTECT' },
   { k: 'unlock', name: 'Unlock PDF', sub: 'Remove the password', icon: 'unlock', c: '#2f9fe8', c2: '#14568f', group: 'PROTECT' },
 ];
@@ -101,8 +102,8 @@ function Pick({ icon, title, sub, onPress, disabled }: { icon: string; title: st
 const num = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && +v >= lo && +v <= hi;
 
 /** AI Studio, part 4: PDF tools made on the phone. */
-export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void }) {
-  const [tool, setTool] = useState(''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
+export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void; start?: string }) {
+  const [tool, setTool] = useState(start || ''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
   const [files, setFiles] = useState<PdfPick[]>([]); const [file, setFile] = useState<PdfPick | null>(null); const [n, setN] = useState(0);
   const [rng, setRng] = useState(''); const [err, setErr] = useState('');
   const [pics, setPics] = useState<string[]>([]); const [q, setQ] = useState<Q>('medium'); const [cmode, setCmode] = useState(0); const [wd, setWd] = useState(0);
@@ -114,6 +115,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
+  const [imode, setImode] = useState(0);
   const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
@@ -121,7 +123,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
   // Jump to another tool with the same file already chosen.
   const goTool = async (k: string) => { light(); const f0 = file, n0 = n, l0 = locked; open(k); setFile(f0); setN(n0); setLocked(l0); if (k === 'form' && f0 && !l0) { try { const b = await P.readB64(f0.uri); const ff0 = await P.formFieldsB64(b); setFf(ff0); const v: Record<string, string> = {}; ff0.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e) { setFf([]); } } };
-  const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
+  const back = () => { if (tool && tool !== start) { setTool(''); reset(); } else onClose(); };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
@@ -161,7 +163,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-              {TOOLS.filter((t) => t.group === g).map((t, i, arr) => (
+              {TOOLS.filter((t) => t.group === g && t.k !== 'info').map((t, i, arr) => (
                 <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: arr.length % 2 === 1 && i === arr.length - 1 ? '100%' : '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                   <View style={{ height: 126, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
                     <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -498,6 +500,9 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   } else if (tool === 'info') {
     body = (
       <>
+        <View style={{ marginTop: 14, marginBottom: 4 }}><EqPills tabs={['PDF', 'Other file']} index={imode} onChange={setImode} colors={['#7c9cff', '#b794ff']} fontSize={13} /></View>
+        {imode === 1 ? <FileCheck /> : (
+      <>
         {fileStep()}
         {file && locked ? <Btn label="Open Unlock PDF" primary={false} onPress={() => goTool('unlock')} /> : null}
         {ready ? (
@@ -594,13 +599,16 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
             {!editMeta ? <Btn label="Change these details" primary={false} onPress={() => setEditMeta(true)} /> : null}
           </Step>
         ) : null}
+        {ready && file && !locked ? <PdfSafety uri={file.uri} name={file.name} size={file.size} n={3} /> : null}
         {ready && editMeta ? (
-          <Step n={3} title="Change the details">
+          <Step n={5} title="Change the details">
             {([['TITLE', 'title', 'Example: Bank statement, November', 'The name other apps show for this file.'], ['AUTHOR', 'author', 'Who made the file', 'Empty it to take your name off before you share the file.'], ['SUBJECT', 'subject', 'What the file is about', 'One short line about what is inside.'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords', 'Example: bank, statement, 2026', 'Words that help a search find this file.']] as const).map(([l, k2, ph, why]) => (<Field key={k2} label={l}><Inp value={meta[k2]} onChangeText={(v: string) => { setMeta({ ...meta, [k2]: v }); reset(); }} placeholder={ph} /><Text style={{ color: dim, fontSize: 11.5, marginTop: 5, lineHeight: 16 }}>{why}</Text></Field>))}
             <Note t="A box you leave empty is removed from the file." />
           </Step>
         ) : null}
-        {ready && editMeta ? make(4, 'Save the details', () => run('Saving…', () => one((b) => P.writeMetaB64(b, meta))), false) : null}
+        {ready && editMeta ? make(6, 'Save the details', () => run('Saving…', () => one((b) => P.writeMetaB64(b, meta))), false) : null}
+      </>
+        )}
       </>
     );
   }

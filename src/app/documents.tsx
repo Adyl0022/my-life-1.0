@@ -35,7 +35,7 @@ import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
-import { Late, SkelPage } from '../components/Late';
+import { Late, SkelPage, Reveal } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -366,7 +366,7 @@ function DocumentsInner() {
   useEffect(() => { if (lk.loaded && lk.locked) askUnlock(); }, [lk.loaded, lk.locked]);
   const [tab, setTab] = useState(0); const [all, setAll] = useState(false); const [exp, setExp] = useState(false);
   const [catKey, setCatKey] = useState(''); const [back, setBack] = useState<'home' | 'all'>('home');
-  const [q, setQ] = useState(''); const [flt, setFlt] = useState<DocFilter>(NO_FILTER); const [fs, setFs] = useState(false);
+  const [q, setQ] = useState(''); const [tf, setTf] = useState(0); const [flt, setFlt] = useState<DocFilter>(NO_FILTER); const [fs, setFs] = useState(false);
   const [f, setF] = useState<Form | null>(null); const [auto, setAuto] = useState<'' | 'scan' | 'upload'>(''); const [det, setDet] = useState(0);
   const [cc, setCc] = useState<'' | 'new' | 'edit'>(''); const [mg, setMg] = useState(false); const [hp, setHp] = useState(false); const [addS, setAddS] = useState(false); const [pend, setPend] = useState<'' | 'scan' | 'upload'>(''); const [pickCat, setPickCat] = useState(false);
   const storage = useStorageUsed(docs);
@@ -395,8 +395,9 @@ function DocumentsInner() {
   }, [docs, q, flt, otx]);
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return docs.filter((d) => catKeyOf(d) === catKey && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
-  }, [docs, catKey, q]);
+    const tc = catKey === 'tax' ? findCat(cats, 'tax') : null;
+    return docs.filter((d) => catKeyOf(d) === catKey && (!tc || tf === 2 || ((kindOf(d, tc) === 'Receipt') === (tf === 0))) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
+  }, [docs, catKey, q, tf, cats]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
   const openEdit = (d: Doc) => { const c = catFor(d); setAuto(''); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
   const save = () => {
@@ -545,7 +546,7 @@ function DocumentsInner() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <DocArt />}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -554,6 +555,7 @@ function DocumentsInner() {
         {crumb(back === 'all' ? 'All categories' : 'Home', () => setCatKey(''))}
         <Intro plain title={cat.name} text={cat.desc} colors={[cat.c + '80', 'rgba(183,148,255,.4)']} />
         {cat.key === 'tax' ? <TaxRelief receipts={docs.filter((d) => catKeyOf(d) === 'tax' && kindOf(d, cat) === 'Receipt')} onOpen={(d) => openDet(d.id)} /> : null}
+        {cat.key === 'tax' ? <View style={{ marginTop: 12 }}><EqPills tabs={['Receipts', 'Income papers', 'All records']} index={tf} onChange={setTf} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View> : null}
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
         {(() => {
           const wkOf = (d: Doc) => (d.lock ? null : walletKind(cat.key, kindOf(d, cat)));
@@ -561,7 +563,19 @@ function DocumentsInner() {
           return (<>
             {cards.length ? <CardWallet docs={cards} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null}
             {cards.length && rest.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>OTHER PAPERS</Text> : null}
-            {rest.length ? rest.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />) : cards.length ? null : empty(!!q.trim(), cat.icon)}
+            {(() => {
+              if (!rest.length) return cards.length ? null : empty(!!q.trim(), cat.icon);
+              // Papers of different record types are kept apart, part by part, each under its own small title.
+              const kd = (d: Doc) => (d.cat ? kindOf(d, cat) : legacyKindLabel(d));
+              const key = (d: Doc) => (cat.key === 'tax' ? (kd(d) === 'Receipt' ? 'Receipts' : 'Income papers') : kd(d));
+              const order = cat.key === 'tax' ? ['Receipts', 'Income papers'] : [...cat.kinds, ...Array.from(new Set(rest.map(kd))).filter((k) => !cat.kinds.includes(k))];
+              const names = Array.from(new Set(rest.map(key))).sort((x, y) => (order.indexOf(x) < 0 ? 99 : order.indexOf(x)) - (order.indexOf(y) < 0 ? 99 : order.indexOf(y)));
+              if (names.length < 2) return rest.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />);
+              return names.map((nm) => {
+                const g = rest.filter((d) => key(d) === nm);
+                return (<View key={nm}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 }}>{nm.toUpperCase() + ' · ' + g.length}</Text>{g.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />)}</View>);
+              });
+            })()}
           </>);
         })()}
         <Pressable onPress={() => openNew(cat)} accessibilityLabel={'Add to ' + cat.name} style={{ marginTop: 16 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 50, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add to {cat.name}</Text></LinearGradient></Pressable>
@@ -729,7 +743,7 @@ function DocumentsInner() {
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
     return page('Your Personal Document Vault', (
-    <FadeIn key="home">
+    <FadeIn key="home"><Reveal>
       {searchBar('Search documents…')}
       <View style={{ marginTop: 12 }}>{tabsBar}</View>
       {searching ? (
@@ -768,6 +782,6 @@ function DocumentsInner() {
           {expRows.length ? expRows.slice(0, 3).map(expRow) : soft('Nothing is expiring soon', 'All your papers are fine for the next 90 days.')}
         </>
       )}
-    </FadeIn>
+    </Reveal></FadeIn>
   ), true);
 }

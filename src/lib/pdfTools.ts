@@ -281,6 +281,16 @@ export async function readB64(uri: string): Promise<string> {
 /** Checks a picked PDF is not too big and not locked. Returns '' when it is fine, or the message to show. */
 export async function pdfProblem(p: PdfPick): Promise<string> {
   if (p.size > MAX_PDF_MB * 1048576) return p.name + ' is bigger than ' + MAX_PDF_MB + ' MB.';
+  // A picture or Word file picked by mistake: say what it is, instead of calling it damaged.
+  try {
+    const FS = await import('expo-file-system/legacy'); const h = await FS.readAsStringAsync(p.uri, { encoding: 'base64' as any, position: 0, length: 16 }); const u = b64ToU8(h);
+    const at = (t: string, o = 0) => t.split('').every((c, i) => u[o + i] === c.charCodeAt(0));
+    if (u.length >= 4 && !at('%PDF')) {
+      if ((u[0] === 0xff && u[1] === 0xd8) || (u[0] === 0x89 && at('PNG', 1)) || at('GIF8') || at('RIFF') || at('ftyp', 4)) return p.name + ' is a picture, not a PDF. Use "Pictures to PDF" to make it a PDF, or open it in File info to see what is inside it.';
+      if (at('PK')) return p.name + ' is not a PDF (it looks like a Word, Excel, PowerPoint or ZIP file). Open it in File info to see what is inside it and check it.';
+      return p.name + ' is not a PDF file. Open it in File info to see what it is.';
+    }
+  } catch (e) { /* the normal check below decides */ }
   try { const n = await pageCountB64(await readB64(p.uri)); if (n > MAX_PAGES) return p.name + ' has more than ' + MAX_PAGES + ' pages.'; return ''; }
   catch (e: any) { return /encrypt/i.test(String(e && e.message)) ? '' : p.name + ' could not be opened. It may be damaged.'; } // a locked file is accepted here, each tool says what to do
 }

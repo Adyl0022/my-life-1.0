@@ -2,6 +2,15 @@
 // A category is a set of record types plus the boxes that fit them. Nothing is stored per category except the answers,
 // so a new category (or a custom one) never needs a new table. Old documents keep their data; they are only shown in a category.
 import { validDate, type Doc } from './documents';
+import { regionCountry } from './region';
+
+// Record types of Tax Records. Malaysia keeps its own names; every other country gets general ones.
+const TAX_MY = ['EA form', 'EC form', 'PCB statement'];
+const TAX_GEN = ['Income statement', 'Tax return', 'Tax withholding record'];
+const TAX_ALL = ['Commission statement', 'Business income record', 'Other income document'];
+const INC = [...TAX_MY, ...TAX_GEN, ...TAX_ALL];
+const TAXID = [...TAX_MY, ...TAX_GEN];
+const taxKinds = (): string[] => (regionCountry().cc === 'MY' ? [...TAX_MY, ...TAX_ALL, 'Receipt'] : [...TAX_GEN, ...TAX_ALL, 'Receipt']);
 
 export type FieldKind = 't' | 'd' | 's' | 'c' | 'm' | 'n' | 'l'; // text, date, choose one, choose or type, money, number, long text
 export type Field = { k: string; l: string; t: FieldKind; o?: string[]; ph?: string; for?: string[] };
@@ -78,10 +87,10 @@ export const CATS: Cat[] = [
   },
   {
     key: 'tax', name: 'Tax Records', group: 'special', icon: 'money', c: '#ffd593', legacy: 'other', desc: 'Income papers and receipts for each tax year', blurb: 'Income records and receipts by year',
-    kinds: ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document', 'Receipt'], exp: { mode: 'none', label: '' }, remind: 'off', sensitive: 'A receipt is only a record. Whether it counts for relief is for you to check against the official rules of that tax year. The Relief summary above adds up your receipts by group, and it is only a record.',
+    get kinds(): string[] { return taxKinds(); }, exp: { mode: 'none', label: '' }, remind: 'off', sensitive: 'A receipt is only a record. Whether it counts for relief is for you to check against the official rules of that tax year. The Relief summary above adds up your receipts by group, and it is only a record.',
     sections: [
       { h: 'TAX YEAR', fs: [T('year', 'Tax year', 'e.g. 2026')] },
-      { h: 'INCOME', fs: [T('payer', 'Employer or payer', undefined, ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document']), T('tin', 'Tax identification number', undefined, ['EA form', 'EC form', 'PCB statement']), M('gross', 'Gross income', ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document']), M('pcb', 'Tax deducted (PCB)', ['EA form', 'EC form', 'PCB statement']), D('docDate', 'Document date', ['EA form', 'EC form', 'PCB statement', 'Salary statement', 'Commission statement', 'Business income record', 'Other income document'])] },
+      { h: 'INCOME', fs: [T('payer', 'Employer or payer', undefined, INC), T('tin', 'Tax identification number', undefined, TAXID), M('gross', 'Gross income', INC), M('pcb', 'Tax deducted', TAXID), D('docDate', 'Document date', INC)] },
       { h: 'RECEIPT', fs: [T('merchant', 'Merchant name', undefined, ['Receipt']), T('receiptNo', 'Receipt number (optional)', undefined, ['Receipt']), D('pdate', 'Purchase date', ['Receipt']), M('amount', 'Amount', ['Receipt']), C('cur', 'Currency', CUR, ['Receipt']), C('relief', 'Relief or deduction group', [], ['Receipt']), S('elig', 'Eligibility', ['Not checked yet', 'I checked, it qualifies', 'I checked, it does not qualify'], ['Receipt'])] },
     ],
   },

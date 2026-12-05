@@ -5,7 +5,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Txt';
-import { W } from './Ui';
+import { W, Sheet } from './Ui';
+import { PopCard } from './PopCard';
+import { SheetHead, BigBtn, FormScroll, Lbl } from './TaskSheet';
 import { chip, Tile } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { statusOf, type Doc } from '../lib/documents';
@@ -120,6 +122,16 @@ const sheet = (onClose: () => void, title: React.ReactNode, children: React.Reac
     </Pressable>
   </Modal>
 );
+const newSheet = (onClose: () => void, title: string, children: React.ReactNode, foot?: React.ReactNode, right?: React.ReactNode) => (
+  <Sheet onClose={onClose}>
+    <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+      <SheetHead kind="filter" title={title} right={right} onClose={onClose} />
+      <FormScroll>{children}</FormScroll>
+      {foot}
+    </PopCard>
+  </Sheet>
+);
+const labF = (x: string) => <Lbl t={x.charAt(0) + x.slice(1).toLowerCase()} />;
 const lab = (x: string) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 8 }}>{x}</Text>;
 function Opts<T extends string>({ o, v, on, c = '#8ea8ff' }: { o: [T, string][]; v: T; on: (x: T) => void; c?: string }) {
   return (<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{o.map(([k, n]) => (<Pressable key={k} onPress={() => { tap(); on(k); }} accessibilityLabel={n}><View style={{ ...chip(v === k, c), paddingVertical: 8 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>))}</View>);
@@ -129,20 +141,20 @@ const doneBtn = (t: string, onPress: () => void) => (
 );
 
 export function FilterSheet({ f, setF, cats, onClose }: { f: DocFilter; setF: (x: DocFilter) => void; cats: Cat[]; onClose: () => void }) {
-  return sheet(onClose, 'Filter and sort',
+  return newSheet(onClose, 'Filter and sort',
     <>
-      {lab('CATEGORY')}
+      {labF('CATEGORY')}
       <Opts o={[['', 'All'], ...cats.map((c): [string, string] => [c.key, c.name])]} v={f.cat} on={(x) => setF({ ...f, cat: x })} />
-      {lab('FILE TYPE')}
+      {labF('FILE TYPE')}
       <Opts o={[['', 'All'], ['yes', 'Has pictures'], ['no', 'No pictures']]} v={f.pic} on={(x) => setF({ ...f, pic: x as DocFilter['pic'] })} />
-      {lab('STATUS')}
+      {labF('STATUS')}
       <Opts o={[['', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['expired', 'Expired']]} v={f.status} on={(x) => setF({ ...f, status: x as DocFilter['status'] })} c="#8fe9e2" />
-      {lab('SORT BY')}
+      {labF('SORT BY')}
       <Opts o={[['name', 'Name'], ['added', 'Date added'], ['expiry', 'Expiry date'], ['updated', 'Last updated']]} v={f.sort} on={(x) => setF({ ...f, sort: x as DocFilter['sort'] })} c="#ffd593" />
     </>,
-    <View style={{ flexDirection: 'row', gap: 10 }}>
-      <Pressable onPress={() => setF(NO_FILTER)} accessibilityLabel="Reset filters" style={{ marginTop: 14 }}><View style={{ height: 48, paddingHorizontal: 20, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Reset</Text></View></Pressable>
-      <View style={{ flex: 1 }}>{doneBtn('Show results', onClose)}</View>
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+      <Pressable onPress={() => setF(NO_FILTER)} accessibilityLabel="Reset filters" style={{ marginTop: 18 }}><View style={{ height: 54, paddingHorizontal: 20, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Reset</Text></View></Pressable>
+      <View style={{ flex: 1 }}><BigBtn t="Show results" onPress={onClose} /></View>
     </View>);
 }
 

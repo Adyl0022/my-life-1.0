@@ -7,7 +7,8 @@ export function Skel({ h, w, r = 20, style }: { h: number; w?: number | string; 
   useEffect(() => { const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true })])); a.start(); return () => a.stop(); }, []);
   return <Animated.View style={[{ height: h, width: (w as any) || '100%', borderRadius: r, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.07)', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }, style]} />;
 }
-export const SkelPage = () => (
+export const SkelPage = () => null;   // only the page title shows while the sections are being built; they fill in one by one
+export const SkelPageOld = () => (
   <View style={{ paddingTop: 6 }}>
     <Skel h={74} r={22} />
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}><Skel h={120} w="48.5%" /><Skel h={120} w="48.5%" /></View>
@@ -20,13 +21,13 @@ export const SkelPage = () => (
  * Shows a light page with soft placeholders at once. The real screen is built behind it, then the placeholders fade away.
  * The screen slides in without waiting, and nothing blank flashes in between.
  */
-export function Late({ shell, children, delay = 380 }: { shell: React.ReactNode; children: React.ReactNode; delay?: number }) {
+export function Late({ shell, children, delay = 90 }: { shell: React.ReactNode; children: React.ReactNode; delay?: number }) {
   const [ready, setReady] = useState(false); const [gone, setGone] = useState(false); const [shown, setShown] = useState(false); const [done, setDone] = useState(false); const fade = useRef(new Animated.Value(1)).current;
   useEffect(() => { const t = setTimeout(() => setReady(true), delay); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (!ready) return;
     // Wait until the heavy screen has been drawn, then fade the placeholders out slowly.
-    const t = setTimeout(() => { setShown(true); setTimeout(() => setDone(true), 2600); Animated.timing(fade, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => setGone(true)); }, 220);
+    const t = setTimeout(() => { setShown(true); setTimeout(() => setDone(true), 3200); Animated.timing(fade, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => setGone(true)); }, 40);
     return () => clearTimeout(t);
   }, [ready]);
   return (
@@ -39,7 +40,9 @@ export function Late({ shell, children, delay = 380 }: { shell: React.ReactNode;
 
 // While a heavy screen is opening, its sections wait here, then rise in one at a time (soft fade and a small slide up).
 const LateCtx = createContext<{ staged: boolean; shown: boolean; done: boolean }>({ staged: false, shown: true, done: true });
-const flat = (c: React.ReactNode): React.ReactNode[] => React.Children.toArray(c).flatMap((x: any) => (x && x.type === React.Fragment ? flat(x.props.children) : [x]));
+// Empty slots keep their place, so a section that appears later never makes the ones after it start over.
+type Slot = { k: string; el: React.ReactNode };
+const flat = (c: React.ReactNode, path = ''): Slot[] => { const out: Slot[] = []; React.Children.forEach(c, (x: any, i: number) => { const k = path + i; if (x && x.type === React.Fragment) out.push(...flat(x.props.children, k + '.')); else if (x != null && x !== false && x !== true) out.push({ k, el: x }); }); return out; };
 function RiseItem({ i, shown, done, children }: { i: number; shown: boolean; done: boolean; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(done ? 1 : 0)).current;
   useEffect(() => {
@@ -50,7 +53,15 @@ function RiseItem({ i, shown, done, children }: { i: number; shown: boolean; don
   return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 export function Reveal({ children }: { children: React.ReactNode }) {
-  const { staged, shown, done } = useContext(LateCtx);
+  const { staged, done } = useContext(LateCtx);
+  const items = staged ? flat(children) : [];
+  // Sections are built one at a time, so the phone never freezes while a big page opens and each one appears as soon as it is ready.
+  const [n, setN] = useState(done ? items.length : Math.min(1, items.length));
+  useEffect(() => {
+    if (!staged || n >= items.length) return;
+    if (done) { setN(items.length); return; }
+    const t = setTimeout(() => setN((x) => x + 1), 110); return () => clearTimeout(t);
+  }, [n, items.length, done, staged]);
   if (!staged) return <>{children}</>;
-  return <>{flat(children).map((c, i) => <RiseItem key={(c as any)?.key ?? i} i={i} shown={shown} done={done}>{c}</RiseItem>)}</>;
+  return <>{items.slice(0, n).map((c) => <RiseItem key={c.k} i={0} shown done={done}>{c.el}</RiseItem>)}</>;
 }

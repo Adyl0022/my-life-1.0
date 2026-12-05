@@ -36,7 +36,7 @@ export const PDF_ABOUT: Record<string, [string, string]> = {
   mark: ['Puts words, such as COPY, across every page.', 'Useful to show a copy is only for one purpose.'],
   crop: ['Trims the white edges of every page.', 'Useful to remove wide margins or the edge of a scan.'],
   headfoot: ['Adds text at the top and bottom of every page.', 'Useful for a title, a name or a reference on each page.'],
-  info: ['Shows and changes the hidden labels inside a PDF, such as its title and author.', 'Useful to take your name off before you share a file.'],
+  info: ['Looks inside a PDF, picture, Word, Excel, PowerPoint, ZIP or text file, and checks it for warning signs.', 'Useful to take your name and place off a file before you share it, or to check a file before you open it.'],
   lock: ['Puts a password on a PDF so only people with it can open it.', 'Useful for private papers. Keep the password safe, it cannot be recovered.'],
   unlock: ['Removes the password from a PDF you can already open.', 'Useful so you do not have to type the password each time.'],
 };
