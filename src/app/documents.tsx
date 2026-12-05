@@ -38,7 +38,7 @@ import { DocBackup } from '../components/DocBackup';
 import { Late, SkelPage } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
-import { DocNav, FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
+import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
 import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, DOCREM_DEFAULT, REM_DAYS, type DocRem, typeOf, statusOf, bySoon, validDate, readText, guessType, scanPhoto, ymd, type Doc, type DocStore, type DocTab, type Remind, type Read } from '../lib/documents';
@@ -431,7 +431,8 @@ function DocumentsInner() {
     setCs({ ...cs, custom: cs.custom.filter((x) => x.id !== id), hidden: hidden.filter((x) => x !== cat.key), order: (cs.order || []).filter((x) => x !== cat.key), home: (cs.home || HOME_DEFAULT).filter((x) => x !== cat.key) });
     setCc(''); setCatKey('');
   };
-  const nav = <DocNav tab={tab} setTab={goTab} />;
+  // Home, AI Studio, Files and Settings sit in one long sliding bar near the top, the same style as the tabs in Habit & Health.
+  const tabsBar = <EqPills tabs={['Home', 'AI Studio', 'Files', 'Settings']} index={tab} onChange={goTab} colors={['#7c9cff', '#b794ff']} fontSize={13} />;
   if (lk.locked) {
     return (
       <RecordPage title="Documents" sub="Locked" bg={<LateArt><DocArt /></LateArt>}>
@@ -544,7 +545,7 @@ function DocumentsInner() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <DocArt />} footer={nav}>{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <DocArt />}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -729,6 +730,7 @@ function DocumentsInner() {
     return page('Your Personal Document Vault', (
     <FadeIn key="home">
       {searchBar('Search documents…')}
+      <View style={{ marginTop: 12 }}>{tabsBar}</View>
       {searching ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}><Text style={{ flex: 1, color: dim, fontSize: 12.5 }}>{results.length} {results.length === 1 ? 'result' : 'results'}</Text>{filterOn(flt) ? <Pressable onPress={() => setFlt(NO_FILTER)} accessibilityLabel="Clear filters"><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '700' }}>Clear filters</Text></Pressable> : null}</View>
@@ -766,5 +768,5 @@ function DocumentsInner() {
         </>
       )}
     </FadeIn>
-  ));
+  ), true);
 }
