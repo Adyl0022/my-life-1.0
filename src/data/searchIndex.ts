@@ -342,7 +342,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   "m": "Documents",
   "c": "#8ea8ff",
   "h": "Record.dc.html",
-  "k": "lock unlock kunci buka password kata laluan zip pdf encrypt sulit protect file fail"
+  "k": "lock unlock recovery code forgot password lupa kata laluan kunci buka password kata laluan zip pdf encrypt sulit protect file fail"
  },
  {
   "t": "Read with AI",

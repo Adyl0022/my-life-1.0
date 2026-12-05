@@ -10,6 +10,7 @@ import { ToolAbout } from './ToolAbout';
 import { LiveWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
 import * as K from '../lib/fileLock';
+import { OWNER_PUB } from '../lib/ownerKey';
 import { EMPTY_FILES, live, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
 import { useStored } from '../lib/store';
 import * as Haptics from '../lib/haptics';
@@ -27,6 +28,7 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
   const lk = mode === 'lock'; const web = Platform.OS === 'web';
   const [file, setFile] = useState<Chosen | null>(null); const [showFiles, setShowFiles] = useState(false);
   const [method, setMethod] = useState<Method>('pdf'); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [show, setShow] = useState(false);
+  const [help, setHelp] = useState(false); const [rc, setRc] = useState(''); const [copied, setCopied] = useState(false); const [forgot, setForgot] = useState(false); const [sec, setSec] = useState('');
   const [guide, setGuide] = useState(true); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [out, setOut] = useState<P.PdfOut | null>(null);
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => r.kind !== 'scan');
   const kind = file ? kindOf(file.name) : 'other';
@@ -42,8 +44,8 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
     if (methods[0]) methods[0].rec = true;
   }
   const meth = methods.find((m) => m.k === method) ? method : methods[0] ? methods[0].k : 'zip';
-  const reset = () => { setOut(null); setErr(''); };
-  const choose = (f: Chosen | null) => { if (!f) return; setFile(f); setPw(''); setPw2(''); reset(); setShowFiles(false); const k = kindOf(f.name); setMethod(k === 'pdf' || k === 'image' || k === 'text' ? 'pdf' : 'mylife'); };
+  const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
+  const choose = (f: Chosen | null) => { if (!f) return; setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); const k = kindOf(f.name); setMethod(k === 'pdf' || k === 'image' || k === 'text' ? 'pdf' : 'mylife'); };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
@@ -51,7 +53,8 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
   const heads = async (uri: string): Promise<Uint8Array> => { const FS: any = await import('expo-file-system/legacy'); return P.b64ToU8(await FS.readAsStringAsync(uri, { encoding: 'base64', position: 0, length: 16 })); };
   const go = async () => {
     if (!file || web) return; setErr(''); setOut(null);
-    if (lk) { if (pw.length < 4) { setErr('Not valid password. Use at least 4 characters.'); return; } if (pw !== pw2) { setErr('The two passwords do not match.'); return; } }
+    if (!lk && forgot) { if (!sec.trim()) { setErr('Type the recovery code.'); return; } if (pw.length < 4) { setErr('Not valid password. Use at least 4 characters.'); return; } if (pw !== pw2) { setErr('The two passwords do not match.'); return; } }
+    else if (lk) { if (pw.length < 4) { setErr('Not valid password. Use at least 4 characters.'); return; } if (pw !== pw2) { setErr('The two passwords do not match.'); return; } }
     else if (!pw) { setErr('Type the password.'); return; }
     const cap = (meth === 'pdf' && kind === 'pdf' ? P.MAX_PDF_MB : K.MAX_LOCK_MB) * 1048576;
     if (file.size > cap) { setErr(file.name + ' is bigger than ' + Math.round(cap / 1048576) + ' MB.'); return; }
@@ -67,15 +70,17 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
         } else if (meth === 'zip') {
           setBusy('Locking…'); const data = P.b64ToU8(await P.readB64(file.uri)); const z = K.zipLocked([{ name: file.name, data }], pw); await done(await P.saveFile(P.u8ToB64(z), '.zip', 'application/zip', 'Password ZIP'));
         } else {
-          setBusy('Locking… this can take a few seconds'); const data = P.b64ToU8(await P.readB64(file.uri)); const m = await K.mylifeLock(file.name, data, pw); await done(await P.saveFile(P.u8ToB64(m), '.mlk', 'application/octet-stream', 'My Life 1.0 lock'));
+          setBusy('Locking… this can take a few seconds'); const data = P.b64ToU8(await P.readB64(file.uri)); const m = await K.mylifeLock(file.name, data, pw, help && OWNER_PUB ? OWNER_PUB : ''); setRc(m.code); await done(await P.saveFile(P.u8ToB64(m.file), '.mlk', 'application/octet-stream', 'My Life 1.0 lock'));
         }
       } else {
         setBusy('Opening…'); const h = await heads(file.uri); const at = (t: string) => t.split('').every((c, i) => h[i] === c.charCodeAt(0));
         if (at('%PDF')) {
           const b = await P.readB64(file.uri); if (!(await P.isLockedB64(b))) { setErr('This PDF is not locked, so there is nothing to open.'); setBusy(''); return; }
           const r = await P.unlockB64(b, pw); await done(await P.savePdf(r.b64, r.pages, '-unlocked'));
-        } else if (at('MLK1')) {
-          setBusy('Opening… this can take a few seconds'); const o = await K.mylifeOpen(P.b64ToU8(await P.readB64(file.uri)), pw); const e = extOf(o.name); await done(await P.saveFile(P.u8ToB64(o.data), e ? '.' + e : '', MIME[e] || 'application/octet-stream', o.name));
+        } else if (at('MLK1') || at('MLK2')) {
+          setBusy('Opening… this can take a few seconds');
+          if (forgot) { const nf = await K.mylifeReset(P.b64ToU8(await P.readB64(file.uri)), sec, pw); await done(await P.saveFile(P.u8ToB64(nf), '.mlk', 'application/octet-stream', 'My Life 1.0 lock, new password')); setBusy(''); return; }
+          const o = await K.mylifeOpen(P.b64ToU8(await P.readB64(file.uri)), pw); const e = extOf(o.name); await done(await P.saveFile(P.u8ToB64(o.data), e ? '.' + e : '', MIME[e] || 'application/octet-stream', o.name));
         } else if (at('PK')) {
           const z = P.b64ToU8(await P.readB64(file.uri)); if (!K.zipIsLocked(z)) { setErr('This ZIP has no password, so there is nothing to open.'); setBusy(''); return; }
           const items = K.zipOpen(z, pw); if (!items.length) { setErr('The ZIP is empty.'); setBusy(''); return; }
@@ -84,7 +89,7 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
         } else { setErr('This file has no password that My Life 1.0 can open. It works with locked PDF, ZIP and My Life 1.0 lock files.'); }
       }
     } catch (e: any) {
-      const m = String((e && e.message) || ''); setErr(m === 'password' ? 'The password is not correct.' : m === 'latin' ? 'This text has letters that a PDF cannot write here. Use Password ZIP instead.' : m === 'unsupported' ? 'This kind of lock is not supported.' : m === 'notzip' ? 'This ZIP could not be read. It may be damaged.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is already locked.' : 'Could not finish. Please try again.');
+      const m = String((e && e.message) || ''); setErr(m === 'password' ? (forgot ? 'The recovery code is not correct.' : 'The password is not correct.') : m === 'norecovery' ? 'This file was locked before recovery codes existed, so it has no recovery code.' : m === 'latin' ? 'This text has letters that a PDF cannot write here. Use Password ZIP instead.' : m === 'unsupported' ? 'This kind of lock is not supported.' : m === 'notzip' ? 'This ZIP could not be read. It may be damaged.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is already locked.' : 'Could not finish. Please try again.');
     }
     setBusy('');
   };
@@ -144,16 +149,25 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
           </Step>
         ) : null}
         {file ? (
-          <Step n={lk ? 3 : 2} title={lk ? 'Choose a password' : 'Type the password'}>
-            <Field label="PASSWORD"><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); setOut(null); }} placeholder={lk ? 'At least 4 characters' : 'Password of this file'} secureTextEntry={!show} autoCapitalize="none" /></Field>
+          <Step n={lk ? 3 : 2} title={lk ? 'Choose a password' : forgot ? 'Set a new password' : 'Type the password'}>
+            <Field label={!lk && forgot ? 'NEW PASSWORD' : 'PASSWORD'}><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); setOut(null); }} placeholder={lk || forgot ? 'At least 4 characters' : 'Password of this file'} secureTextEntry={!show} autoCapitalize="none" /></Field>
+            {lk && meth === 'mylife' && OWNER_PUB ? (
+              <Pressable onPress={() => { light(); setHelp(!help); }} accessibilityLabel="Allow the app maker to help me recover this file" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.16)', backgroundColor: help ? 'rgba(142,168,255,.14)' : 'rgba(255,255,255,.05)' }}>
+                <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: help ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{help ? <Text style={{ color: '#10162c', fontSize: 13, fontWeight: '900' }}>✓</Text> : null}</View>
+                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Allow the app maker to help me recover this file</Text><Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 2 }}>Off by default. If you turn it on and forget both the password and the recovery code, the app maker can give you a helper key. The app maker cannot read your file without you sending it.</Text></View>
+              </Pressable>
+            ) : null}
             {lk ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
             <Pressable onPress={() => { light(); setShow(!show); }} accessibilityLabel={show ? 'Hide password' : 'Show password'} style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{show ? 'Hide the password' : 'Show the password'}</Text></Pressable>
+            {!lk && forgot ? <Field label="RECOVERY CODE"><Inp value={sec} onChangeText={(v: string) => { setSec(v); setErr(''); }} placeholder="Code shown when the file was locked" autoCapitalize="characters" autoCorrect={false} /></Field> : null}
+            {!lk && forgot ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same new password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
+            {!lk && unlockKind === 'My Life 1.0 lock' ? <Pressable onPress={() => { light(); setForgot(!forgot); setErr(''); }} accessibilityLabel="Forgot password" style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{forgot ? 'I remember the password' : 'Forgot password?'}</Text></Pressable> : null}
             {err ? <Note warn t={err} /> : <Note t={lk ? 'Remember it. It cannot be recovered, and it is not saved anywhere. Use letters and numbers that are hard to guess.' : 'Only open files you have the right to open. The new file has no password.'} />}
           </Step>
         ) : null}
         {file ? (
           <Step n={lk ? 4 : 3} title="Make it">
-            <Btn label={lk ? 'Lock the file' : 'Unlock the file'} disabled={web || !!busy} onPress={go} />
+            <Btn label={lk ? 'Lock the file' : forgot ? 'Set the new password' : 'Unlock the file'} disabled={web || !!busy} onPress={go} />
             <Note t="The original file is not changed." />
           </Step>
         ) : null}
@@ -163,7 +177,15 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
             <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
             <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{lk ? 'Your file is locked' : 'Your file is open'}</Text>
             <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{(out.label ? out.label + ' · ' : '') + P.sizeText(out.bytes)}</Text>
-            {lk && meth === 'mylife' ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 8, lineHeight: 17 }}>Only My Life 1.0 can open this file. Keep the password safe. To open it, use Unlock a file.</Text> : null}
+            {lk && meth === 'mylife' ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 8, lineHeight: 17 }}>Only My Life 1.0 can open this file. Keep the password and the recovery code safe. To open it, use Unlock a file.</Text> : null}
+            {lk && meth === 'mylife' && rc ? (
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.08)' }}>
+                <Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>RECOVERY CODE</Text>
+                <Text selectable style={{ color: W, fontSize: 18, fontWeight: '800', letterSpacing: 1, marginTop: 6 }}>{rc}</Text>
+                <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 6 }}>Write it down or save it somewhere safe. It is shown only once. If you forget the password, this code lets you set a new one.</Text>
+                <Pressable onPress={async () => { light(); try { const C: any = await import('expo-clipboard'); await C.setStringAsync(rc); setCopied(true); } catch (e) { setErr('Could not copy. Write the code down instead.'); } }} accessibilityLabel="Copy the recovery code" style={{ marginTop: 8, alignSelf: 'flex-start' }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{copied ? 'Copied' : 'Copy the code'}</Text></Pressable>
+              </View>
+            ) : null}
             <Btn label="Share or save the file" onPress={share} />
           </View>
         ) : null}

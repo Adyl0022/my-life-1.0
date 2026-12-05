@@ -5,6 +5,8 @@ import { pbkdf2, pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha1 } from '@noble/hashes/legacy.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
+import { x25519 } from '@noble/curves/ed25519.js';
 import { ecb, gcm } from '@noble/ciphers/aes.js';
 import { zipSync, unzipSync, deflateSync, inflateSync } from 'fflate';
 
@@ -122,23 +124,78 @@ export function zipOpen(z: Uint8Array, pw: string): ZItem[] {
 }
 
 // ---------- My Life 1.0 lock ----------
-const MAGIC = [0x4d, 0x4c, 0x4b, 0x31]; // "MLK1"
-const ITER = 50000;
-/** Scrambles a file so only My Life 1.0 can open it again. */
-export async function mylifeLock(name: string, data: Uint8Array, pw: string): Promise<Uint8Array> {
-  const salt = rnd(16); const iv = rnd(12); const key = await pbkdf2Async(sha256, enc(pw), salt, { c: ITER, dkLen: 32 }); const nm = enc(name);
-  const plain = concat([new Uint8Array([nm.length >> 8, nm.length & 255]), nm, data]);
-  const ct = gcm(key, iv).encrypt(plain); const it = new Uint8Array([(ITER >>> 24) & 255, (ITER >>> 16) & 255, (ITER >>> 8) & 255, ITER & 255]);
-  return concat([new Uint8Array(MAGIC), it, salt, iv, ct]);
+// The file is scrambled with one random key. That key is kept in small "boxes", and any one of them opens it:
+//   1. the password of the person   2. a recovery code the person writes down   3. (only if the person agrees) the app maker's public key.
+const MAGIC1 = [0x4d, 0x4c, 0x4b, 0x31]; // "MLK1" older files, password only
+const MAGIC2 = [0x4d, 0x4c, 0x4b, 0x32]; // "MLK2"
+const ITER = 50000; const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const hexToU8 = (h: string) => { const o = new Uint8Array(h.length / 2); for (let i = 0; i < o.length; i++) o[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16); return o; };
+const u8ToHex = (u: Uint8Array) => Array.from(u).map((b) => b.toString(16).padStart(2, '0')).join('');
+const normCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const isMylifeLocked = (u: Uint8Array) => u.length > 48 && (MAGIC1.every((m, i) => u[i] === m) || MAGIC2.every((m, i) => u[i] === m));
+const be16 = (n: number) => new Uint8Array([(n >> 8) & 255, n & 255]);
+type Wrap = { t: number; d: Uint8Array };
+const pwKey = (pw: string, salt: Uint8Array, c: number) => pbkdf2Async(sha256, enc(pw), salt, { c, dkLen: 32 });
+const codeKey = (code: string, salt: Uint8Array) => pbkdf2(sha256, enc(normCode(code)), salt, { c: 5000, dkLen: 32 });
+const ownerKey = (shared: Uint8Array) => hkdf(sha256, shared, undefined, enc('MLK2-owner'), 32);
+const box = (key: Uint8Array, fk: Uint8Array) => { const iv = rnd(12); return concat([iv, gcm(key, iv).encrypt(fk)]); };
+const unbox = (key: Uint8Array, b: Uint8Array) => gcm(key, b.subarray(0, 12)).decrypt(b.subarray(12));
+const u32be = (n: number) => new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+
+async function pwWrap(pw: string, fk: Uint8Array): Promise<Wrap> { const salt = rnd(16); const k = await pwKey(pw, salt, ITER); return { t: 1, d: concat([u32be(ITER), salt, box(k, fk)]) }; }
+function packFile(wraps: Wrap[], bodyIv: Uint8Array, ct: Uint8Array): Uint8Array {
+  return concat([new Uint8Array(MAGIC2), new Uint8Array([wraps.length]), ...wraps.flatMap((w) => [new Uint8Array([w.t]), be16(w.d.length), w.d]), bodyIv, ct]);
 }
-export const isMylifeLocked = (u: Uint8Array) => u.length > 48 && MAGIC.every((m, i) => u[i] === m);
+function readFile(u: Uint8Array): { wraps: Wrap[]; bodyIv: Uint8Array; ct: Uint8Array } {
+  const n = u[4]; let p = 5; const wraps: Wrap[] = [];
+  for (let i = 0; i < n; i++) { const t = u[p]; const l = (u[p + 1] << 8) | u[p + 2]; wraps.push({ t, d: u.subarray(p + 3, p + 3 + l) }); p += 3 + l; }
+  return { wraps, bodyIv: u.subarray(p, p + 12), ct: u.subarray(p + 12) };
+}
+function newCode(): string { const r = rnd(20); let s = ''; for (let i = 0; i < 20; i++) s += CODE_CHARS[r[i] % 32]; return s.match(/.{4}/g)!.join('-'); }
+
+/** What a locked My Life 1.0 file offers: a recovery code, and the app maker's help. */
+export function mylifeInfo(u: Uint8Array): { v: 1 | 2; recovery: boolean; owner: boolean } | null {
+  if (!isMylifeLocked(u)) return null;
+  if (MAGIC1.every((m, i) => u[i] === m)) return { v: 1, recovery: false, owner: false };
+  try { const f = readFile(u); return { v: 2, recovery: f.wraps.some((w) => w.t === 2), owner: f.wraps.some((w) => w.t === 3) }; } catch (e) { return null; }
+}
+/** Scrambles a file so only My Life 1.0 can open it again. Gives back the file and the recovery code (shown to the person once). */
+export async function mylifeLock(name: string, data: Uint8Array, pw: string, ownerPub = ''): Promise<{ file: Uint8Array; code: string }> {
+  const fk = rnd(32); const bodyIv = rnd(12); const nm = enc(name);
+  const plain = concat([be16(nm.length), nm, data]); const ct = gcm(fk, bodyIv).encrypt(plain);
+  const wraps: Wrap[] = [await pwWrap(pw, fk)];
+  const code = newCode(); const rs = rnd(16); wraps.push({ t: 2, d: concat([rs, box(codeKey(code, rs), fk)]) });
+  if (ownerPub && ownerPub.length === 64) { const eph = rnd(32); const ep = x25519.getPublicKey(eph); const sh = x25519.getSharedSecret(eph, hexToU8(ownerPub)); wraps.push({ t: 3, d: concat([ep, box(ownerKey(sh), fk)]) }); }
+  return { file: packFile(wraps, bodyIv, ct), code };
+}
+async function openWith(u: Uint8Array, fk: Uint8Array): Promise<ZItem> {
+  const f = readFile(u); let plain: Uint8Array; try { plain = gcm(fk, f.bodyIv).decrypt(f.ct); } catch (e) { throw new Error('password'); }
+  const nl = (plain[0] << 8) | plain[1]; return { name: dec(plain.subarray(2, 2 + nl)), data: plain.subarray(2 + nl) };
+}
+async function fkFromPassword(u: Uint8Array, pw: string): Promise<Uint8Array> {
+  const f = readFile(u); const w = f.wraps.find((x) => x.t === 1); if (!w) throw new Error('password');
+  const c = ((w.d[0] << 24) | (w.d[1] << 16) | (w.d[2] << 8) | w.d[3]) >>> 0; const salt = w.d.subarray(4, 20);
+  try { return unbox(await pwKey(pw, salt, Math.min(c, 1000000)), w.d.subarray(20)); } catch (e) { throw new Error('password'); }
+}
 /** Opens a file locked by My Life 1.0. Throws 'password' when the password is not right. */
 export async function mylifeOpen(u: Uint8Array, pw: string): Promise<ZItem> {
   if (!isMylifeLocked(u)) throw new Error('notlocked');
-  const c = ((u[4] << 24) | (u[5] << 16) | (u[6] << 8) | u[7]) >>> 0; const salt = u.subarray(8, 24); const iv = u.subarray(24, 36); const ct = u.subarray(36);
-  const key = await pbkdf2Async(sha256, enc(pw), salt, { c: Math.min(c, 1000000), dkLen: 32 }); let plain: Uint8Array;
-  try { plain = gcm(key, iv).decrypt(ct); } catch (e) { throw new Error('password'); }
-  const nl = (plain[0] << 8) | plain[1]; return { name: dec(plain.subarray(2, 2 + nl)), data: plain.subarray(2 + nl) };
+  if (MAGIC1.every((m, i) => u[i] === m)) {
+    const c = ((u[4] << 24) | (u[5] << 16) | (u[6] << 8) | u[7]) >>> 0; const key = await pwKey(pw, u.subarray(8, 24), Math.min(c, 1000000)); let plain: Uint8Array;
+    try { plain = gcm(key, u.subarray(24, 36)).decrypt(u.subarray(36)); } catch (e) { throw new Error('password'); }
+    const nl = (plain[0] << 8) | plain[1]; return { name: dec(plain.subarray(2, 2 + nl)), data: plain.subarray(2 + nl) };
+  }
+  return openWith(u, await fkFromPassword(u, pw));
+}
+/** Forgot the password: the recovery code (or a helper key from the app maker, 64 letters and numbers) opens the file, and a new password is set. Gives back the new locked file. */
+export async function mylifeReset(u: Uint8Array, secret: string, newPw: string): Promise<Uint8Array> {
+  const info = mylifeInfo(u); if (!info || info.v !== 2) throw new Error('norecovery');
+  const f = readFile(u); const s = secret.trim(); let fk: Uint8Array | null = null;
+  if (/^[0-9a-fA-F]{64}$/.test(s)) fk = hexToU8(s.toLowerCase());
+  else { const w = f.wraps.find((x) => x.t === 2); if (w) { try { fk = unbox(codeKey(s, w.d.subarray(0, 16)), w.d.subarray(16)); } catch (e) { fk = null; } } }
+  if (!fk) throw new Error('password');
+  try { gcm(fk, f.bodyIv).decrypt(f.ct); } catch (e) { throw new Error('password'); }
+  return packFile([await pwWrap(newPw, fk), ...f.wraps.filter((w) => w.t !== 1)], f.bodyIv, f.ct);
 }
 
 /** A plain ZIP of several files (used when a locked ZIP holds more than one file). */
