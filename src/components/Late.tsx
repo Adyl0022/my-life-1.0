@@ -45,28 +45,30 @@ const LateCtx = createContext<{ staged: boolean; shown: boolean; done: boolean }
 type Slot = { k: string; el: React.ReactNode };
 const flat = (c: React.ReactNode, path = ''): Slot[] => { const out: Slot[] = []; React.Children.forEach(c, (x: any, i: number) => { const k = path + i; if (x && x.type === React.Fragment) out.push(...flat(x.props.children, k + '.')); else if (x != null && x !== false && x !== true) out.push({ k, el: x }); }); return out; };
 function RiseItem({ i, shown, done, children }: { i: number; shown: boolean; done: boolean; children: React.ReactNode }) {
+  // done here means: this section was already there when the page had settled, so it needs no entrance.
   const v = useRef(new Animated.Value(done ? 1 : 0)).current;
   const [fin, setFin] = useState(done);
   useEffect(() => {
     if (!shown || done) return;
-    const a = Animated.timing(v, { toValue: 1, duration: 760, delay: Math.min(i, 9) * 130, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    const a = Animated.timing(v, { toValue: 1, duration: 900, delay: Math.min(i, 9) * 130, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
     a.start(({ finished }) => { if (finished) setFin(true); }); return () => a.stop();
   }, [shown]);
   // When it has settled, the wrapper keeps no opacity or movement at all, so nothing is left to be drawn through a layer.
-  return <Animated.View style={fin || done ? undefined : { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+  return <Animated.View style={fin || done ? undefined : { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>{children}</Animated.View>;
 }
 export function Reveal({ children }: { children: React.ReactNode }) {
   const { staged, done } = useContext(LateCtx);
   const items = staged ? flat(children) : [];
   // Sections are built one at a time, so the phone never freezes while a big page opens and each one appears as soon as it is ready.
-  const [n, setN] = useState(done ? items.length : Math.min(1, items.length));
+  // They keep coming one at a time even after the page has settled, so a long page never drops its lower half in all at once.
+  const born = useRef(done); // true when the page was already settled at the start, so nothing needs to animate
+  const [n, setN] = useState(born.current ? items.length : Math.min(1, items.length));
   useEffect(() => {
     if (!staged || n >= items.length) return;
-    if (done) { setN(items.length); return; }
-    const t = setTimeout(() => setN((x) => x + 1), 110); return () => clearTimeout(t);
-  }, [n, items.length, done, staged]);
+    const t = setTimeout(() => setN((x) => x + 1), 150); return () => clearTimeout(t);
+  }, [n, items.length, staged]);
   if (!staged) return <>{children}</>;
-  return <>{items.slice(0, n).map((c) => <RiseItem key={c.k} i={0} shown done={done}>{c.el}</RiseItem>)}</>;
+  return <>{items.slice(0, n).map((c) => <RiseItem key={c.k} i={0} shown done={born.current}>{c.el}</RiseItem>)}</>;
 }
 
 /** Makes the sections inside appear one at a time again, for a tab that was opened after the page had settled (for example Home after AI Studio). */

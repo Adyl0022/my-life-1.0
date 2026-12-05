@@ -33,7 +33,7 @@ const f = (s: string) => pn(s || '');
 const daysTo = (s: string) => { const a = new Date(s + 'T00:00:00').getTime(); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((a - n.getTime()) / 86400000); };
 
 export const Card = ({ title, sub, children, right }: { title: string; sub?: string; children: React.ReactNode; right?: React.ReactNode }) => (
-  <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
+  <Glass flat radius={24} style={{ marginTop: 12, padding: 14 }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
       <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{title}</Text>{sub ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{sub}</Text> : null}</View>
       {right}
@@ -52,7 +52,7 @@ export function ProfileCard({ d, upd, name }: P<Ext> & { name: string }) {
   const [ed, setEd] = useState(false); const [m, setM] = useState(''); const [pl, setPl] = useState('');
   const pr = d.profile;
   return (
-    <Glass radius={22} style={{ marginTop: 12, padding: 14 }}>
+    <Glass flat radius={22} style={{ marginTop: 12, padding: 14 }}>
       {!ed ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>

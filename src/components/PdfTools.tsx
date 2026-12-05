@@ -458,7 +458,6 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
-        {(tool === 'toword' || tool === 'toexcel' || tool === 'toppt') && !file ? <Notice title="Needs a PDF with words" text="This works on a PDF that has words you can select, like one made from a Word file. A scan is only a picture of a paper, with no words inside. Choose your file below and it is checked for you." /> : null}
         {fileStep()}
         {(tool === 'toword' || tool === 'toexcel' || tool === 'toppt') && file && !locked && pinfo ? (pinfo!.kind === 'text' || pinfo!.kind === 'mixed' ? (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}><Text style={{ color: '#5ee7b5', fontSize: 14.5, fontWeight: '800' }}>✓ This PDF has words</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It can be converted.</Text></View>

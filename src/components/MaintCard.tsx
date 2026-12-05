@@ -89,7 +89,7 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
       <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 10.5, fontWeight: '700', marginTop: 1 }}>{l}</Text>
     </View>);
   return (
-    <Glass radius={32} style={{ marginTop: 12, padding: 18, overflow: 'hidden' }}>
+    <Glass flat radius={32} style={{ marginTop: 12, padding: 18, overflow: 'hidden' }}>
       <LinearGradient pointerEvents="none" colors={['rgba(255,143,171,.30)', 'rgba(183,148,255,.16)', 'rgba(124,156,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 11, fontWeight: '800', letterSpacing: 2 }}>{(cat + ' score').toUpperCase()}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 }}>
