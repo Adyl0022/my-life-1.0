@@ -49,7 +49,7 @@ function Card({ k, name, sub, c, on, onPress, i }: { k: ObPick; name: string; su
 
 // Step 2: one page for each module the person chose. What it is for, the three things worth knowing, and a button to try it now.
 export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: number; bottom: number }; onDone: (path?: string, seen?: ModKey[]) => void }) {
-  const soft = useSoftFont(); const [w, setW] = useState(0); const [i, setI] = useState(0); const ref = useRef<any>(null); const max = useRef(0);
+  const soft = useSoftFont(); const [w, setW] = useState(0); const [i, setI] = useState(0); const sx = useRef(new Animated.Value(0)).current; const ref = useRef<any>(null); const max = useRef(0);
   const last = i === list.length - 1; const m = MOD_INTRO[list[i]]; const col = modColor(list[i]);
   const go = (n: number) => { if (!w) return; ref.current && ref.current.scrollTo({ x: n * w, animated: true }); setI(n); max.current = Math.max(max.current, n); };
   const seen = () => list.slice(0, max.current + 1);
@@ -60,11 +60,12 @@ export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: numbe
         <Pressable onPress={() => onDone(undefined, seen())} accessibilityRole="button" accessibilityLabel="Skip the guide" hitSlop={10}><Text style={{ color: DIM, fontSize: 14, fontWeight: '700' }}>Skip</Text></Pressable>
       </View>
       {w ? (
-        <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => { const n = Math.round(e.nativeEvent.contentOffset.x / w); setI(n); max.current = Math.max(max.current, n); }} style={{ flex: 1 }}>
-          {list.map((k) => {
+        <Animated.ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16} onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: sx } } }], { useNativeDriver: ND })} onMomentumScrollEnd={(e) => { const n = Math.round(e.nativeEvent.contentOffset.x / w); setI(n); max.current = Math.max(max.current, n); }} style={{ flex: 1 }}>
+          {list.map((k, pi) => {
             const mi = MOD_INTRO[k]; const c = modColor(k);
+            const rg = [(pi - 1) * w, pi * w, (pi + 1) * w];
             return (
-              <ScrollView key={k} style={{ width: w }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: Math.max(ins.bottom, 14) + 200 }}>
+              <Animated.View key={k} style={{ width: w, opacity: sx.interpolate({ inputRange: rg, outputRange: [0, 1, 0], extrapolate: 'clamp' }), transform: [{ scale: sx.interpolate({ inputRange: rg, outputRange: [0.93, 1, 0.93], extrapolate: 'clamp' }) }, { translateY: sx.interpolate({ inputRange: rg, outputRange: [14, 0, 14], extrapolate: 'clamp' }) }] }}><ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 22, paddingBottom: Math.max(ins.bottom, 14) + 200 }}>
                 {k === 'assistant'
                   ? <View style={{ width: 76, height: 76, alignItems: 'center', justifyContent: 'center' }}><OrbSvg size={72} uid="gdorb" spin={7} /></View>
                   : <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: c + '30', borderWidth: 1.5, borderColor: c + 'aa', alignItems: 'center', justifyContent: 'center' }}><Ico k={k} c="#fff" size={38} /></View>}
@@ -79,10 +80,10 @@ export function Guide({ list, ins, onDone }: { list: ModKey[]; ins: { top: numbe
                     </View>
                   </View>
                 ))}
-              </ScrollView>
+              </ScrollView></Animated.View>
             );
           })}
-        </ScrollView>
+        </Animated.ScrollView>
       ) : <View style={{ flex: 1 }} />}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
         <LinearGradient pointerEvents="none" colors={['rgba(11,20,48,0)', 'rgba(11,20,48,.92)', 'rgba(11,20,48,.98)']} locations={[0, 0.45, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
@@ -136,9 +137,9 @@ export function OnboardingGate() {
   const phase: Phase | 'check' = res && res.uid === uid ? res.phase : 'check';
   useEffect(() => {
     if (phase === 'show') { was.current = true; Animated.timing(body, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }
-    if (phase === 'hide') Animated.timing(fade, { toValue: 0, duration: 420, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => setRes((r) => (r && r.uid === uid ? { uid, phase: 'gone' } : r)));
+    if (phase === 'hide') Animated.timing(fade, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => setRes((r) => (r && r.uid === uid ? { uid, phase: 'gone' } : r)));
   }, [phase]);
-  useEffect(() => { if (gl) Animated.timing(body, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [gl]);
+  useEffect(() => { if (gl) Animated.timing(body, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [gl]);
 
   if (!gated || !user || phase === 'gone') return null;
 
@@ -150,7 +151,7 @@ export function OnboardingGate() {
     // "Documents & Records" also explains My Record (vehicle and collection), right after Documents.
     if (chosen.includes('documents') && !chosen.includes('record')) { const at = chosen.indexOf('documents') + 1; chosen = [...chosen.slice(0, at), 'record', ...chosen.slice(at)]; }
     if (!chosen.length) { setRes({ uid, phase: 'hide' }); return; }
-    body.setValue(0); setGl([...chosen, ...EXTRAS]); setBusy(false);
+    Animated.timing(body, { toValue: 0, duration: 380, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(() => { setGl([...chosen, ...EXTRAS]); setBusy(false); });
   };
   const done = (path?: string, seen?: ModKey[]) => {
     if (closing.current) return; closing.current = true;
@@ -164,7 +165,7 @@ export function OnboardingGate() {
     setRes({ uid, phase: 'hide' });
   };
   // The country page fades away slowly, then the module page fades in.
-  const toPick = () => Animated.timing(body, { toValue: 0, duration: 320, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => { setStep('pick'); Animated.timing(body, { toValue: 1, duration: 560, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); });
+  const toPick = () => Animated.timing(body, { toValue: 0, duration: 380, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => { setStep('pick'); Animated.timing(body, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); });
   const toggle = (k: ObPick) => setPick((p) => (k === 'all' ? (p.includes('all') ? [] : ['all']) : p.includes(k) ? p.filter((x) => x !== k) : [...p.filter((x) => x !== 'all'), k]));
   const n = pick.filter((x) => x !== 'all').length;
   const showBody = phase === 'show' || (phase === 'hide' && was.current);
@@ -174,7 +175,7 @@ export function OnboardingGate() {
       <StillBg />
       {phase === 'check' ? <LateSpin /> : null}
       {showBody ? (
-        <Animated.View style={{ flex: 1, opacity: body }}>
+        <Animated.View style={{ flex: 1, opacity: body, transform: [{ translateY: body.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: body.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }}>
           {gl ? <Guide list={gl} ins={ins} onDone={done} /> : step === 'region' ? <ObRegion ins={ins} onNext={toPick} /> : <>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 26, paddingHorizontal: 20, paddingBottom: Math.max(ins.bottom, 14) + 172 }}>
             <ObHead step={2} label="Step 2 of 2" lead="Welcome to " accent="My Life 1.0" sub="Your whole life in one place. Choose what matters most to you." />

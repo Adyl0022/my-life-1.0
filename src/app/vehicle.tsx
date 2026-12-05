@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Late, SkelPage } from '../components/Late';
+import { Late, SkelPage, Reveal } from '../components/Late';
 import { RecordPage } from '../components/RecordHubUi';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -249,6 +249,7 @@ function Record() {
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><RecArt /></View>
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
+          <Reveal>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: "800", letterSpacing: -0.3 }}>My Vehicle</Text>
@@ -456,6 +457,7 @@ function Record() {
           </Glass>
           <DocsCard d={d} upd={(fn) => upd(fn)} />
           <ExportCard name={catName} d={d} latest={latest} />
+          </Reveal>
         </ScrollView>
 
         {quick ? (

@@ -1,4 +1,5 @@
 import { MoveBtn } from './MoveBtn';
+import Svg, { Path } from 'react-native-svg';
 import { LookPicker, CardPreview } from './CardWallet';
 import { walletKind } from '../lib/cardLook';
 import React, { useState } from 'react';
@@ -208,17 +209,19 @@ export function ManageSheet({ rows, st, setSt, counts, onNew, onEditOwn, onClose
       </Pressable>
       <View style={{ marginTop: 4 }}>
         {secs.map((x) => (
-          <View key={x.k} style={{ marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14, paddingBottom: 4 }}>
+          <View key={x.k} style={{ marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14 }}>
             <Pressable onPress={() => { tap(); setShut(shut.includes(x.k) ? shut.filter((y) => y !== x.k) : [...shut, x.k]); }} accessibilityLabel={(shut.includes(x.k) ? 'Open ' : 'Close ') + x.n}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 14, paddingBottom: 4 }}>
-                <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{x.n + '  ·  ' + x.rows.length}</Text>
-                <Text style={{ color: dim, fontSize: 12, fontWeight: '800' }}>{shut.includes(x.k) ? 'Expand' : 'Collapse'}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 56 }}>
+                <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: '#8fe9e2' }} />
+                <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800', letterSpacing: 0.3 }}>{x.n.charAt(0) + x.n.slice(1).toLowerCase()}</Text>
+                <View style={{ minWidth: 26, height: 24, paddingHorizontal: 8, borderRadius: 12, backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{x.rows.length}</Text></View>
+                <Svg width={18} height={18} viewBox="0 0 24 24" style={{ transform: [{ rotate: shut.includes(x.k) ? '0deg' : '90deg' }] }}><Path d="M9 5l7 7-7 7" stroke={dim} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
               </View>
             </Pressable>
             {shut.includes(x.k) ? null : x.rows.map((c, i) => {
               const op = openK === c.key; const pn = home.includes(c.key); const n = counts[c.key] || 0;
               return (
-                <View key={c.key} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                <View key={c.key} style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
                     <Pressable onPress={() => { tap(); setOpenK(op ? '' : c.key); }} accessibilityLabel={(op ? 'Close options of ' : 'Options of ') + c.name} style={{ flex: 1 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

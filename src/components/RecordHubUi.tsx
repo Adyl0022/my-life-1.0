@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Reveal } from './Late';
 import { View, ScrollView, Animated, Easing } from 'react-native';
 const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
@@ -137,7 +138,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
             {right}
           </View>
           {onBack ? <View style={{ height: 18 }} /> : null}
-          {children}
+          <Reveal>{children}</Reveal>
         </KbScroll>
       </SafeAreaView>
       {footer}
