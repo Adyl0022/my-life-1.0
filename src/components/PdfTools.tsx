@@ -27,7 +27,7 @@ import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
 import { CropPad, type Margins } from './CropPad';
 import { clearBackground } from '../lib/sigImage';
-import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore } from '../lib/files';
+import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
 
 const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -173,10 +173,10 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const one = async (f: (b: string) => Promise<{ b64: string; pages: number }>) => { const r = await f(await P.readB64(file!.uri)); return P.savePdf(r.b64, r.pages); };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= files.length) return; const a = [...files]; [a[i], a[j]] = [a[j], a[i]]; setFiles(a); };
 
-  const fileList = (mode: number, onPick: (r: (typeof filePdfs)[number]) => void) => (
+  const fileList = (mode: number, onPick: (r: FileRec) => void, list: FileRec[] = filePdfs, what = 'PDF') => (
     <View style={{ marginTop: 10 }}>
-      <Pick icon="permit" title={fpl === mode ? 'Hide your Files' : 'Choose from Files'} sub={filePdfs.length ? filePdfs.length + (filePdfs.length === 1 ? ' PDF in your Files' : ' PDFs in your Files') : 'No PDF in your Files yet'} disabled={web || !!busy || !filePdfs.length} onPress={() => { light(); setFpl(fpl === mode ? 0 : mode); }} />
-      {fpl === mode ? filePdfs.slice(0, 60).map((r) => (
+      <Pick icon="permit" title={fpl === mode ? 'Hide your Files' : 'Choose from Files'} sub={list.length ? list.length + (list.length === 1 ? ' ' + what + ' in your Files' : ' ' + what + 's in your Files') : 'No ' + what + ' in your Files yet'} disabled={web || !!busy || !list.length} onPress={() => { light(); setFpl(fpl === mode ? 0 : mode); }} />
+      {fpl === mode ? list.slice(0, 60).map((r) => (
         <Pressable key={r.id} onPress={() => onPick(r)} accessibilityLabel={r.name}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(r.size)}</Text></View></Pressable>
       )) : null}
     </View>
@@ -288,6 +288,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       <>
         <Step n={1} title="Choose the pictures">
           <Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Each picture becomes one page" disabled={web || !!busy} onPress={pickPics} />
+          {fileList(3, (r) => { setFpl(0); reset(); setPics([...pics, ...((r.pages && r.pages.length ? r.pages : [r.uri]))].slice(0, 30)); }, live(fst || EMPTY_FILES).filter((r) => r.kind === 'image' || r.kind === 'scan'), 'picture')}
           <View style={{ marginTop: 10 }}><Pick icon="scan" title="Scan pages with the camera" sub="Several pages in a row, with filters" disabled={web || !!busy} onPress={scanPics} /></View>
           {pics.length ? <View style={{ marginTop: 12 }}><DragList rowH={64} items={pics.map((u, i) => ({ key: u + i, title: 'Page ' + (i + 1), thumb: u }))} onMove={(a, b) => { light(); const arr = [...pics]; const [x] = arr.splice(a, 1); arr.splice(b, 0, x); setPics(arr); reset(); }} onRemove={(i) => confirmDelete('this picture', () => { setPics(pics.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this picture?', yes: 'Remove' })} /></View> : null}
           {pics.length > 1 ? <Note t="You can drag. Hold the three lines on the left of a picture and move it up or down to choose which page it becomes. The arrows do the same, one step at a time." /> : null}
@@ -296,10 +297,18 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       </>
     );
   } else if (tool === 'words') {
-    body = withDocs.length || wfiles.length ? (
+    body = true ? (
       <>
         <Step n={1} title="Choose a paper or a file">
           {withDocs.map((d) => (<Pressable key={d.id} onPress={() => { light(); setWd(d.id); setWfile(null); reset(); }} accessibilityLabel={d.title}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: wd === d.id && !wfile ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: wd === d.id && !wfile ? 'rgba(142,168,255,.25)' : 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text></View></Pressable>))}
+          <View style={{ marginTop: 10 }}><Pick icon="permit" title="Choose a file from your phone" sub="A PDF, Word, text, sheet, slide or picture" disabled={web || !!wfBusy} onPress={async () => {
+            light(); setWfMsg('');
+            try { const g = await pickFiles(); if (!g.length) return; const a = g[0]; setWfBusy(-1);
+              const rec: FileRec = { id: -1, name: a.name, kind: kindOf(a.name), mime: a.mime, uri: a.uri, size: a.size, at: Date.now(), src: 'upload' };
+              if (!readableFile(rec)) setWfMsg('This kind of file has no words to read.'); else { const t = await wordsOfFile(rec); if (!t.trim()) setWfMsg('No words were found in this file.'); else { setWfile({ id: -1, title: a.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), text: t }); setWd(0); reset(); } } } catch (e) { setWfMsg('Could not read that file.'); }
+            setWfBusy(0); }} /></View>
+          {wfBusy === -1 ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>Reading the words…</Text> : null}
+          {wfile && wfile.id === -1 ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 8 }}>Chosen: {wfile.title}</Text> : null}
           {wfiles.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>FROM YOUR FILES</Text> : null}
           {wfiles.slice(0, 40).map((r) => { const on = !!wfile && wfile.id === r.id; return (
             <Pressable key={'f' + r.id} disabled={!!wfBusy} accessibilityLabel={r.name} onPress={async () => {
@@ -556,7 +565,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
               <Pressable onPress={() => confirmDelete('this file', () => { setZf(zf.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
             </View>
           ))}
-          <View style={{ marginTop: zf.length ? 12 : 0 }}><Pick icon="permit" title={zf.length ? 'Add more files' : 'Choose files'} sub={zf.length ? zf.length + (zf.length === 1 ? ' file · ' : ' files · ') + P.sizeText(tot) : 'Any kind of file, up to ' + P.MAX_ZIP_MB + ' MB in all'} disabled={web || !!busy} onPress={async () => { reset(); try { const got = await P.pickAnyFiles(); if (got.length) setZf([...zf, ...got]); } catch (e) { setMsg('Could not open the file picker.'); } }} /></View>
+          <View style={{ marginTop: zf.length ? 12 : 0 }}><Pick icon="permit" title={zf.length ? 'Add more files from your phone' : 'Choose files from your phone'} sub={zf.length ? zf.length + (zf.length === 1 ? ' file · ' : ' files · ') + P.sizeText(tot) : 'Any kind of file, up to ' + P.MAX_ZIP_MB + ' MB in all'} disabled={web || !!busy} onPress={async () => { reset(); try { const got = await P.pickAnyFiles(); if (got.length) setZf([...zf, ...got]); } catch (e) { setMsg('Could not open the file picker.'); } }} /></View>
+          {fileList(4, (r) => { setFpl(0); reset(); if (!zf.some((x) => x.uri === r.uri)) setZf([...zf, { uri: r.uri, name: r.name, size: r.size }]); }, live(fst || EMPTY_FILES).filter((r) => !r.del && r.kind !== 'scan'), 'file')}
         </Step>
         {make(2, 'Make a ZIP file', () => { if (tot > P.MAX_ZIP_MB * 1048576) { setMsg('The files are more than ' + P.MAX_ZIP_MB + ' MB in all. Choose fewer files.'); return; }
           run('Packing…', async () => { const items: { name: string; b64: string }[] = []; for (const f of zf) items.push({ name: f.name, b64: await P.readB64(f.uri) }); const o = await P.saveFile(await P.zipB64(items), '.zip', 'application/zip', zf.length + (zf.length === 1 ? ' file' : ' files') + ' in one ZIP'); return o; }); }, !zf.length)}
