@@ -93,6 +93,21 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
+// The words the camera or AI found on the paper: three lines at first, all of it after See all.
+function Detected({ text, label, soft }: { text: string; label: string; soft?: () => void }) {
+  const [all, setAll] = useState(false);
+  const t = text.replace(/[ \t]+/g, ' ').trim();
+  if (!t) return null;
+  const long = t.length > 150 || t.split('\n').length > 3;
+  return (
+    <View style={{ marginTop: 10, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+      <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>{label}</Text>
+      <Text numberOfLines={all ? undefined : 3} style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18 }}>{t}</Text>
+      {long ? <Pressable onPress={() => { if (soft) soft(); setAll(!all); }} accessibilityLabel={all ? 'Show less' : 'See all'} style={{ alignSelf: 'flex-start', paddingTop: 8 }}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>{all ? 'Show less' : 'See all'}</Text></Pressable> : null}
+    </View>
+  );
+}
+
 type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
@@ -201,7 +216,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#5ee7b5', fontSize: 11.5, marginTop: 2 }}>{nWords(w)} words · {nLines(w)} lines read</Text></View>
               <Pressable onPress={() => { light(); set(sel.filter((x) => x !== d.id)); }} accessibilityLabel={'Change ' + d.title}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Change</Text></Pressable>
             </View>
-            <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
+            <Detected text={w} label="WORDS FOUND ON YOUR PAPER" soft={softLayout} />
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
               const msgHere = rdMsg.startsWith(d.id + '|') ? rdMsg.slice(String(d.id).length + 1) : '';
               const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== d.id + '|off') { softLayout(); setRdMsg(d.id + '|off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(d.id + '|' + (r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg))); softLayout(); setRdBusy(0); }); };
@@ -348,6 +363,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words in ' + nLines(words(one)) + ' lines', 'Scored each line by how important it looks', 'Picked the best lines']} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} />
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>AFTER · SUMMARY</Text>
                   <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', lineHeight: 21 }}>{overviewLine(catOf(one).name, words(one))}</Text>
                   {summarize(words(one), 4).map((l, i) => <Text key={i} style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 19 }}>• {l}</Text>)}
                 </Step>
@@ -356,6 +373,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 ai.none ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 12 }}>{ai.none}</Text> : (
                   <Step n="✓" title="Result" tone="#5ee7b5">
                     <Proc rows={['Sent the words to the AI model on this phone', 'Checked every figure against the paper']} />
+                    <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} />
+                    <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>AFTER · SUMMARY</Text>
                     <Text style={{ color: W, fontSize: 14, lineHeight: 21 }}>{ai.text}</Text>
                     {ai.bad.length ? <Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>These figures are not in the paper: {ai.bad.join(', ')}. Do not trust them.</Text> : <Text style={{ color: '#5ee7b5', fontSize: 12, marginTop: 10 }}>Every figure in this text is also in the paper.</Text>}
                     {ai.cut ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Only the first part of a long paper was used.</Text> : null}
@@ -405,7 +424,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {tr ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', lname(from) + ' to ' + lname(to), 'Translated on this phone']} />
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{lname(to).toUpperCase()}</Text>
+                  <Detected text={words(one)} label={'BEFORE · WORDS FOUND ON YOUR PAPER (' + lname(from).toUpperCase() + ')'} soft={softLayout} />
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>{'AFTER · ' + lname(to).toUpperCase()}</Text>
                   <Text style={{ color: W, fontSize: 14, marginTop: 8, lineHeight: 21 }}>{tr}</Text>
                   <Pressable onPress={async () => { light(); setTrMsg((await copyText(tr)) ? 'Copied. It clears from the clipboard after 1 minute.' : 'Could not copy.'); }} accessibilityLabel="Copy translation" style={{ marginTop: 12 }}><View style={{ height: 42, borderRadius: 14, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Copy translation</Text></View></Pressable>
                   <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Machine translation can be wrong, so check important details. It is not saved.</Text>
