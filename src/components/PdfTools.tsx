@@ -22,6 +22,7 @@ import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
+import { LiveWork, Rise } from './LiveWork';
 import { SignPad } from './SignPad';
 import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
@@ -735,7 +736,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
           {body}
-          {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
+          {busy ? <LiveWork label={busy} online={['toword', 'toexcel', 'toppt'].includes(tool) || (tool === 'ocr' && omode === 1)} /> : null}
           {out ? (
             <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
@@ -743,10 +744,10 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                 <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Result</Text>
               </View>
               {[file ? 'Read ' + (file.name || 'your file') : files.length ? 'Read ' + files.length + (files.length === 1 ? ' file' : ' files') : 'Read what you chose', (cur ? cur.name : 'The tool') + ' was done on this phone', out.parts ? 'Made ' + out.parts.length + (out.parts.length === 1 ? ' file' : ' files') : 'Made ' + (out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')) + ' · ' + P.sizeText(out.bytes)].map((r, i) => (
-                <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}>
+                <Rise key={i} delay={150 + i * 450}><View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}>
                   <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(94,231,181,.25)', borderWidth: 1, borderColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}><Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '900' }}>✓</Text></View>
                   <Text style={{ flex: 1, color: W, fontSize: 13.5, lineHeight: 19 }}>{r}</Text>
-                </View>
+                </View></Rise>
               ))}
               {out.parts ? (
                 <>

@@ -7,6 +7,7 @@ import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
 import { Btn, Note, Step, Field, Pick } from './PdfTools';
 import { ToolAbout } from './ToolAbout';
+import { LiveWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
 import * as K from '../lib/fileLock';
 import { EMPTY_FILES, live, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
@@ -156,7 +157,7 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
             <Note t="The original file is not changed." />
           </Step>
         ) : null}
-        {busy ? <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
+        {busy ? <LiveWork label={busy} /> : null}
         {out ? (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(255,255,255,.06)' }}>
             <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
