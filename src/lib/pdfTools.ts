@@ -82,9 +82,10 @@ export async function cropB64(b64: string, pct: number): Promise<{ b64: string; 
 }
 export type Corner = 'tl' | 'tr' | 'bl' | 'br';
 /** Puts a picture (a signature, a stamp or a logo) on one page. */
-export async function stampB64(b64: string, img: { b64: string; png: boolean }, o: { page: number; corner: Corner; widthPct: number }): Promise<{ b64: string; pages: number }> {
+export async function stampB64(b64: string, img: { b64: string; png: boolean }, o: { page: number; corner: Corner; widthPct: number; at?: { x: number; y: number } }): Promise<{ b64: string; pages: number }> {
   const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64); const pic = img.png ? await d.embedPng(img.b64) : await d.embedJpg(img.b64);
   const pg = d.getPage(o.page - 1); const { width, height } = pg.getSize(); const w = (width * o.widthPct) / 100; const h = (w * pic.height) / pic.width; const m = 24;
+  if (o.at) { pg.drawImage(pic, { x: Math.max(0, Math.min(width - w, o.at.x * width)), y: Math.max(0, Math.min(height - h, height - o.at.y * height - h)), width: w, height: h }); return { b64: await d.saveAsBase64(), pages: d.getPageCount() }; }
   pg.drawImage(pic, { x: o.corner === 'tl' || o.corner === 'bl' ? m : width - m - w, y: o.corner === 'tl' || o.corner === 'tr' ? height - m - h : m, width: w, height: h });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }
@@ -378,3 +379,8 @@ export async function fingerprintB64(b64: string): Promise<string> {
   return Array.from(new Uint8Array(h)).map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+
+/** The width and height of one page of a PDF (1 is the first page). */
+export async function pageSizeB64(b64: string, page: number): Promise<{ w: number; h: number }> {
+  const { PDFDocument } = await pl(); const d = await PDFDocument.load(b64, { updateMetadata: false }); const pg = d.getPage(Math.max(0, Math.min(d.getPageCount() - 1, page - 1))); const { width, height } = pg.getSize(); return { w: width, h: height };
+}

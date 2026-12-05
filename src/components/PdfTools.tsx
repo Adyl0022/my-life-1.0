@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Modal, Platform, ActivityIndicator } from 'react-native';
+import { View, Modal, Platform, ActivityIndicator, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -23,6 +23,7 @@ import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
 import { SignPad } from './SignPad';
+import { DragPlace, type At } from './DragPlace';
 import { clearBackground } from '../lib/sigImage';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore } from '../lib/files';
 
@@ -114,6 +115,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [deg, setDeg] = useState<90 | 180 | 270>(90); const [allp, setAllp] = useState(0);
   const [npos, setNpos] = useState<NumPos>('center'); const [nstart, setNstart] = useState('1'); const [ntot, setNtot] = useState(0);
   const [wm, setWm] = useState('CONFIDENTIAL'); const [wop, setWop] = useState(0.25); const [cp, setCp] = useState(5);
+  const [sat, setSat] = useState<At>({ x: 0.62, y: 0.88 }); const [pgAsp, setPgAsp] = useState(0.707); const [picAsp, setPicAsp] = useState(2);
+  const corner = (c: Corner, wp: number, pa: number, asp: number): At => { const fw = wp / 100; const fh = (fw / pa) * asp; const mx = 0.04, my = 0.04; return { x: c === 'tl' || c === 'bl' ? mx : Math.max(0, 1 - fw - mx), y: c === 'tl' || c === 'tr' ? my : Math.max(0, 1 - fh - my) }; };
   const [showPad, setShowPad] = useState(false); const [sigBusy, setSigBusy] = useState(false);
   const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
   const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp>('move'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
@@ -124,6 +127,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const [ftx, setFtx] = useStored<Record<string, string>>('ml_filetext', {});
   const wfiles = live(fst || EMPTY_FILES).filter(readableFile);
+  React.useEffect(() => { if (!sig) return; let on = true; Image.getSize(sig, (w, h) => { if (on && w && h) setPicAsp(w / h); }, () => {}); return () => { on = false; }; }, [sig]);
+  React.useEffect(() => { if (tool !== 'sign' || !file) return; let on = true; (async () => { try { const pg = +spage >= 1 ? +spage : 1; const z = await P.pageSizeB64(await P.readB64(file.uri), pg); if (on && z.w && z.h) setPgAsp(z.w / z.h); } catch (e) { /* keep the last shape */ } })(); return () => { on = false; }; }, [tool, file, spage]);
   const [wfile, setWfile] = useState<{ id: number; title: string; text: string } | null>(null); const [wfBusy, setWfBusy] = useState(0); const [wfMsg, setWfMsg] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
@@ -349,10 +354,16 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
             </Step>
             <Step n={3} title="Where to put it">
               <Field label="PAGE"><Inp value={spage} onChangeText={(v: string) => { setSpage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
-              <Field label="CORNER"><Chips items={[{ k: 'tl' as const, name: 'Top left' }, { k: 'tr' as const, name: 'Top right' }, { k: 'bl' as const, name: 'Bottom left' }, { k: 'br' as const, name: 'Bottom right' }]} value={scorner} onChange={setScorner} /></Field>
-              <Field label="SIZE"><Chips items={[{ k: 15, name: 'Small' }, { k: 25, name: 'Medium' }, { k: 40, name: 'Large' }]} value={ssize} onChange={setSsize} /></Field>
+              {sig ? (
+                <Field label="DRAG IT WHERE YOU WANT IT">
+                  <DragPlace aspect={pgAsp} pic={sig} picAspect={picAsp} widthPct={ssize} at={sat} onAt={setSat} label={'Page ' + (+spage >= 1 ? +spage : 1)} />
+                  <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Hold the picture and move it. The white box is the page, with lines that divide it in three, so you can find the bottom or the middle. The page words are not drawn here.</Text>
+                </Field>
+              ) : null}
+              <Field label="OR JUMP TO A CORNER"><Chips items={[{ k: 'tl' as const, name: 'Top left' }, { k: 'tr' as const, name: 'Top right' }, { k: 'bl' as const, name: 'Bottom left' }, { k: 'br' as const, name: 'Bottom right' }]} value={scorner} onChange={(c: Corner) => { setScorner(c); setSat(corner(c, ssize, picAsp, pgAsp)); }} /></Field>
+              <Field label="SIZE"><Chips items={[{ k: 15, name: 'Small' }, { k: 25, name: 'Medium' }, { k: 40, name: 'Large' }]} value={ssize} onChange={(v: number) => { setSsize(v); setSat((a) => { const fh = (v / 100 / picAsp) * pgAsp; return { x: Math.min(a.x, Math.max(0, 1 - v / 100)), y: Math.min(a.y, Math.max(0, 1 - fh)) }; }); }} /></Field>
             </Step>
-            {make(4, 'Put it on the page', () => { if (!num(spage, 1, n)) { setErr('Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.')); return; } run('Adding…', async () => { const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(sig).resize({ width: 800 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG }); const img = { b64: await P.readB64(o.uri), png: true }; return one((b) => P.stampB64(b, img, { page: +spage, corner: scorner, widthPct: ssize })); }); }, !sig)}
+            {make(4, 'Put it on the page', () => { if (!num(spage, 1, n)) { setErr('Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.')); return; } run('Adding…', async () => { const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(sig).resize({ width: 800 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG }); const img = { b64: await P.readB64(o.uri), png: true }; return one((b) => P.stampB64(b, img, { page: +spage, corner: scorner, widthPct: ssize, at: sat })); }); }, !sig)}
             <Note t="This puts a picture on the page. It is not a legally certified digital signature." />
           </>
         ) : null}
