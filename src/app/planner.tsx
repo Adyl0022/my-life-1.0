@@ -22,7 +22,7 @@ import { useStored } from '../lib/store';
 import { holsIn, type MyHol } from '../lib/myHolidays';
 import { TOP } from '../lib/layout';
 import { useRegion, regionCountry, weekStart } from '../lib/region';
-import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
+import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache, useHolFix, holFixKey } from '../lib/myEvents';
 import { usePrayer } from '../lib/prayer';
 import { useHidden } from '../lib/hidden';
 import { HData, HEMPTY, getDay, cupsGoal, keyOfDate, dateOf } from '../lib/habit';
@@ -739,6 +739,7 @@ export default function Planner() {
   const upcoming = sorted.filter((x) => !x.done), completed = sorted.filter((x) => x.done);
   const [mc, setMc, mcOk] = useStored<MyCache>('ml_myevents', EMPTY_CACHE);
   const [mh, setMh] = useStored<{ list: MyHol[]; next: number }>('ml_my_holidays', { list: [], next: 1 });
+  const [hfix, setHfix] = useHolFix(); const [fixFor, setFixFor] = useState<{ e: any; date: string } | null>(null);
   const [hAdd, setHAdd] = useState<{ name: string; date: string; yearly: boolean } | null>(null);
   const [rg] = useRegion();
   useEffect(() => { if (!mcOk) return; fetchMy(mc, today, false, rg.cc).then((n) => { if (n) setMc(n); }); }, [mcOk, today, rg.cc]);
@@ -1398,8 +1399,9 @@ export default function Planner() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
-                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{e.days === 0 ? 'Today' : e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}{e.moon ? ' · may shift 1 day' : ''}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{e.days === 0 ? 'Today' : e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}{e.fixed ? ' · your date' : e.moon ? ' · may shift 1 day' : ''}</Text>
                       </View>
+                      <Ic t="✎" label="Adjust date" onPress={() => setFixFor({ e, date: e.date })} />
                       <Pressable disabled={added} onPress={() => addHol(e)}>
                         <View style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{added ? 'Added' : '+ Add'}</Text></View>
                       </Pressable>
@@ -1417,8 +1419,9 @@ export default function Planner() {
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
-                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'In ' + e.days + ' days'}{e.moon ? ' · may shift 1 day' : ''}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'In ' + e.days + ' days'}{e.fixed ? ' · your date' : e.moon ? ' · may shift 1 day' : ''}</Text>
                       </View>
+                      <Ic t="✎" label="Adjust date" onPress={() => setFixFor({ e, date: e.date })} />
                       <Pressable disabled={added} onPress={() => addHol(e)}>
                         <View style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{added ? 'Added' : '+ Add'}</Text></View>
                       </Pressable>
@@ -1450,7 +1453,8 @@ export default function Planner() {
                   return (
                     <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.2)', marginTop: 10 }}>
                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffd24a' }} />
-                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{regionCountry().name + ' public holiday' + (e.moon ? ' · may shift 1 day' : '')}</Text></View>
+                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{e.mine ? 'Added by you' : regionCountry().name + ' public holiday' + (e.fixed ? ' · your date' : e.moon ? ' · may shift 1 day' : '')}</Text></View>
+                      {e.mine ? null : <Ic t="✎" label="Adjust date" onPress={() => setFixFor({ e, date: e.date })} />}
                       <Pressable disabled={added} onPress={() => addHol(e)}><View style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{added ? 'Added' : '+ Add'}</Text></View></Pressable>
                     </View>
                   );
@@ -1582,6 +1586,22 @@ export default function Planner() {
               </>)}
               </FormScroll>
               <BigBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} dim={!add.name.trim()} onPress={saveAdd} />
+            </PopCard>
+          </Sheet>
+        )}
+        {fixFor && (
+          <Sheet onClose={() => setFixFor(null)}>
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="event" title="Adjust date" onClose={() => setFixFor(null)} />
+              <FormScroll>
+              <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 14 }}>{fixFor.e.name}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{'Official date: ' + (fixFor.e.orig || fixFor.e.date) + '. If the date in your country is different, pick the right one. Saved on this phone.'}</Text>
+              <Lbl t="Right date" />
+              <DateField value={fixFor.date} onChange={(v) => setFixFor({ ...fixFor, date: v })} style={{ alignSelf: 'stretch' }} />
+              {fixFor.e.fixed ? <Pressable buzz onPress={() => { const k = holFixKey(fixFor.e); const n = { ...hfix }; delete n[k]; setHfix(n); setFixFor(null); say('Back to the official date'); }} accessibilityLabel="Use the official date" style={{ marginTop: 14 }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '800' }}>Use the official date again</Text></Pressable> : null}
+              <Pressable buzz onPress={() => confirmDelete('this day from the calendar', () => { setHfix({ ...hfix, [holFixKey(fixFor.e)]: { hide: true } }); setFixFor(null); say('Removed from the calendar'); }, { title: 'Remove this day?', message: 'It is not a day off in your country. It is hidden from your calendar only.', yes: 'Remove' })} accessibilityLabel="Not a holiday here" style={{ marginTop: 14 }}><Text style={{ color: '#ff9aa8', fontSize: 13.5, fontWeight: '800' }}>Not a holiday here</Text></Pressable>
+              </FormScroll>
+              <BigBtn t="Save date" dim={!fixFor.date || fixFor.date === fixFor.e.date} onPress={() => { const o = fixFor.e.orig || fixFor.e.date; const k = holFixKey(fixFor.e); const n = { ...hfix }; if (fixFor.date === o) delete n[k]; else n[k] = { date: fixFor.date }; setHfix(n); setCalM(fixFor.date.slice(0, 7)); setCalSel(fixFor.date); setFixFor(null); say('Date saved'); }} />
             </PopCard>
           </Sheet>
         )}

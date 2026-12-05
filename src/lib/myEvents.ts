@@ -1,8 +1,23 @@
 // Big Malaysian events (federal public holidays + major Islamic dates), built into the app so it works offline.
 // Source: official Malaysian public holiday lists (2026–2027). Lunar dates (Raya, Haji, Awal Muharram, Maulidur Rasul,
 // Ramadan, Deepavali) can move by a day depending on moon sighting; the app shows a note for those.
+import { useEffect, useState } from 'react';
 import { builtinYear } from './holidays';
-export type MyEv = { date: string; name: string; kind: 'islam' | 'national' | 'cultural'; moon?: boolean };
+import { getItem, setItem } from './store';
+export type MyEv = { date: string; name: string; kind: 'islam' | 'national' | 'cultural'; moon?: boolean; orig?: string; fixed?: boolean };
+
+// The person can correct a public holiday that is on the wrong date in their country (or hide one that does not apply). Kept on this phone.
+// The key is the official date and name, so the correction stays with that holiday.
+export type HolFix = Record<string, { date?: string; hide?: boolean }>;
+let FIX: HolFix = {}; const fixSubs = new Set<() => void>();
+getItem('ml_hol_fix', {}).then((v: any) => { FIX = v && typeof v === 'object' ? v : {}; fixSubs.forEach((f) => f()); });
+export const holFixKey = (e: { date: string; name: string; orig?: string }) => (e.orig || e.date) + '|' + e.name;
+export function setHolFix(next: HolFix) { FIX = next; setItem('ml_hol_fix', next); fixSubs.forEach((f) => f()); }
+export function useHolFix(): [HolFix, (n: HolFix) => void] {
+  const [, n] = useState(0);
+  useEffect(() => { const f = () => n((x) => x + 1); fixSubs.add(f); return () => { fixSubs.delete(f); }; }, []);
+  return [FIX, setHolFix];
+}
 
 const L: MyEv[] = [
   { date: '2026-11-08', name: 'Deepavali', kind: 'cultural', moon: true },
@@ -72,6 +87,20 @@ export async function fetchMy(cache: MyCache, today: string, force = false, cc =
 }
 
 export function upcomingMy(today: string, n = 6, cache: MyCache = EMPTY_CACHE, cc = 'MY'): (MyEv & { days: number })[] {
+  const nf = Object.keys(FIX).length;
+  if (!nf) return upcomingRaw(today, n, cache, cc);
+  const t = new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)).getTime();
+  const out: (MyEv & { days: number })[] = [];
+  for (const e of upcomingRaw(today, n + nf + 2, cache, cc)) {
+    const f = FIX[e.date + '|' + e.name]; if (f && f.hide) continue;
+    const date = f && f.date && /^\d{4}-\d{2}-\d{2}$/.test(f.date) ? f.date : e.date;
+    if (date < today) continue;
+    out.push({ ...e, date, orig: e.date, fixed: date !== e.date, moon: date !== e.date ? false : e.moon, days: Math.round((new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).getTime() - t) / 86400000) });
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, n);
+}
+
+function upcomingRaw(today: string, n = 6, cache: MyCache = EMPTY_CACHE, cc = 'MY'): (MyEv & { days: number })[] {
   const y0 = +today.slice(0, 4);
   const mine = (cache.cc || 'MY') === cc; const cy = mine ? cache.years : {};
   if (cc !== 'MY') { // other countries: the built-in table where we have one, otherwise what the online service gave us
