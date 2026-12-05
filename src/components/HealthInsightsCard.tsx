@@ -12,7 +12,7 @@ import type { Watch, Sev, Calc } from '../lib/healthWatch';
 const T = '#5ee7df'; const W = '#fff'; const DIM = 'rgba(255,255,255,.7)';
 const AC: any = Animated.createAnimatedComponent(Circle);
 const SC: Record<Sev, string> = { important: '#ff8fab', care: '#ffc46b', info: '#8fe9e2' };
-const SN: Record<Sev, string> = { important: 'IMPORTANT', care: 'WATCH', info: 'NOTE' };
+const SN: Record<Sev, string> = { important: 'IMPORTANT', care: 'CAUTION', info: 'NOTE' };
 const SHOW = 3;
 
 // The score ring: a ring of 60 small ticks that light up one by one, a glowing arc inside it and a bright dot at the tip. The arc fills slowly and the number counts up, again whenever the score changes.

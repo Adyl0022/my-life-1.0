@@ -152,12 +152,12 @@ export function healthWatch(h: HData, tasks: TaskLite[] = [], ctx: Ctx = {}): Wa
   const nm = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
   const nI = out.filter((a) => a.sev === 'important').length, nC = out.filter((a) => a.sev === 'care').length, nN = out.length - nI - nC;
   const lp = nI * 3 + nC; const headT = level === 2 ? 'High load on your body' : level === 1 ? 'Moderate load' : 'Light load';
-  const sevN = (a: Alert) => (a.sev === 'important' ? 'Important' : a.sev === 'care' ? 'Watch' : 'Note');
+  const sevN = (a: Alert) => (a.sev === 'important' ? 'Important' : a.sev === 'care' ? 'Caution' : 'Note');
   const scoreCalc: Calc | null = score == null ? null : { steps: [
     { t: 'Start at 100', rows: [['Every week starts with a full score', '100']] },
-    { t: 'Take off points for each warning', rows: out.length ? out.map((a) => [a.title + '  ·  ' + sevN(a), '−' + ptsOf(a)] as [string, string]) : [['No warnings this week', '0']], sum: 'Taken off  −' + pen, note: 'Important takes off 22, Watch 10 and Note 3.' },
+    { t: 'Take off points for each warning', rows: out.length ? out.map((a) => [a.title + '  ·  ' + sevN(a), '−' + ptsOf(a)] as [string, string]) : [['No warnings this week', '0']], sum: 'Taken off  −' + pen, note: 'Important takes off 22, Caution 10 and Note 3.' },
     { t: 'Your score', rows: [['100 − ' + pen, String(Math.max(0, 100 - pen))], ...(100 - pen < 8 ? [['The score never shows lower than', '8'] as [string, string]] : [])], sum: 'Score  ' + score },
-    { t: 'How heavy the load is', rows: [[nm(nI, 'Important warning') + ' × 3 points', String(nI * 3)], [nm(nC, 'Watch warning') + ' × 1 point', String(nC)], [nm(nN, 'Note') + ' × 0 points', '0']], sum: 'Load points  ' + lp, note: '3 or more is High load, 1 to 2 is Moderate load, 0 is Light load.' },
+    { t: 'How heavy the load is', rows: [[nm(nI, 'Important warning') + ' × 3 points', String(nI * 3)], [nm(nC, 'Caution warning') + ' × 1 point', String(nC)], [nm(nN, 'Note') + ' × 0 points', '0']], sum: 'Load points  ' + lp, note: '3 or more is High load, 1 to 2 is Moderate load, 0 is Light load.' },
   ], result: score + ' out of 100  ·  ' + headT, note: 'Warnings come from your last 7 days, plus 14 to 30 days for blood pressure and weight.', raise: out.filter((a) => a.sev !== 'info').slice(0, 3).map((a) => [a.title, '+' + Math.min(ptsOf(a), 100 - score)] as [string, string]) };
   const sleepCalc: Calc | null = cur.sleep == null ? null : { steps: [
     { t: 'Your nights', rows: cur.sl.map((d) => [dayName(d.o), hm(d.x.sleep)] as [string, string]), sum: 'Average  ' + hm(cur.avg) + ' over ' + nm(cur.sl.length, 'night'), note: 'Only nights you logged count.' },
