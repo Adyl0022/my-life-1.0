@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { View, Modal, ScrollView } from 'react-native';
+import { View } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
-import { Inp, W } from './Ui';
+import { W, Sheet } from './Ui';
+import { PopCard } from './PopCard';
+import { SheetHead, Lbl, GInp, BigBtn, FormScroll } from './TaskSheet';
 import { EqPills } from './TabSlide';
 import { useStored } from '../lib/store';
 import { cs } from '../lib/region';
@@ -118,30 +120,23 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
       <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>{(isMy() ? 'Standard limits are for the 2025 tax year and can change each year, so you can edit them. ' : 'Set the limit of each group yourself. ') + 'This is only a record of your receipts. Check the official rules of the tax year before you claim. Nothing is sent online.'}</Text>
 
       {ed ? (
-        <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => setEd(false)}>
-          <Pressable fx={false} onPress={() => setEd(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.72)', justifyContent: 'center', padding: 18 }}>
-            <Pressable fx={false} onPress={() => {}} style={{ maxHeight: '82%', backgroundColor: '#1c2458', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 16 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>My limits</Text>
-                <Pressable onPress={() => setEd(false)} accessibilityLabel="Close" style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>✕</Text></Pressable>
-              </View>
-              <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{'The most you can claim for each group in a year, in ' + cs().trim() + '. Leave it empty for no limit.'}</Text>
-              <ScrollView style={{ marginTop: 8 }} showsVerticalScrollIndicator={false}>
-                {groups.map((g) => (
-                  <View key={g.k} style={{ marginTop: 10 }}>
-                    <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1, marginBottom: 6 }}>{g.k.toUpperCase()}</Text>
-                    <Inp value={draft[g.k] || ''} onChangeText={(v: string) => setDraft({ ...draft, [g.k]: v })} placeholder="No limit" keyboardType="decimal-pad" maxLength={12} />
-                    {tried && bad(draft[g.k] || '') ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>Not valid. Type a number, like 2500.</Text> : null}
-                  </View>
-                ))}
-              </ScrollView>
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                {isMy() ? <Pressable onPress={stdEd} accessibilityLabel="Use standard limits" style={{ flex: 1 }}><View style={{ height: 46, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{isMy() ? 'Standard limits' : 'Clear all'}</Text></View></Pressable> : null}
-                <Pressable onPress={saveEd} accessibilityLabel="Save limits" style={{ flex: 1 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#1a1030', fontSize: 14, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
+        <Sheet onClose={() => setEd(false)}>
+          <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+            <SheetHead kind="edit" title="My limits" onClose={() => setEd(false)} />
+            <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>{'The most you can claim for each group in a year, in ' + cs().trim() + '. Leave it empty for no limit.'}</Text>
+            <FormScroll>
+              {groups.map((g) => (
+                <View key={g.k}>
+                  <Lbl t={g.k} />
+                  <GInp value={draft[g.k] || ''} onChangeText={(v: string) => setDraft({ ...draft, [g.k]: v })} placeholder="No limit" keyboardType="decimal-pad" maxLength={12} />
+                  {tried && bad(draft[g.k] || '') ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 6, marginLeft: 4 }}>Not valid. Type a number, like 2500.</Text> : null}
+                </View>
+              ))}
+              {isMy() ? <Pressable onPress={stdEd} accessibilityLabel="Use standard limits" style={{ marginTop: 16 }}><View style={{ height: 46, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Standard limits</Text></View></Pressable> : null}
+            </FormScroll>
+            <BigBtn t="Save" onPress={saveEd} />
+          </PopCard>
+        </Sheet>
       ) : null}
     </View>
   );
