@@ -184,7 +184,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Pressable disabled={rdBusy === d.id} onPress={() => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(aiReadNote(r.why)); setRdBusy(0); }); }} accessibilityLabel="Read with AI" style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: rdBusy === d.id ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                   <View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#8ea8ff', backgroundColor: 'rgba(142,168,255,.22)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{rdBusy === d.id ? 'Reading with AI…' : 'Read with AI'}</Text></View>
                 </Pressable>
-                <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Best for handwriting or when the words above look wrong. This sends the photo over the internet to Online AI. It can still make mistakes, so check the words.</Text>
+                <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Best for handwriting or when the words above look wrong. This sends the photo over the internet to Online AI, and may use a Google AI service. Do not use it for ID cards or other private papers. It can still make mistakes, so check the words.</Text>
                 {rdMsg ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{rdMsg}</Text> : null}
               </View>
             ); })()}

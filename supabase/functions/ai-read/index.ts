@@ -1,6 +1,7 @@
 // My Life 1.0 "Read with AI": reads the words in one photo (handwriting too) with an AI that can see pictures, through OpenRouter.
 // It uses the same OPENROUTER_API_KEY and the same daily limits as ai-chat (the ai_take function in the database).
-// Optional secret: OPENROUTER_VISION_MODELS  comma separated model ids that can read pictures, tried in order.
+// Optional secrets: OPENROUTER_VISION_MODELS  comma separated model ids that can read pictures, tried in order.
+//                   GEMINI_API_KEY (Google AI Studio key) and GEMINI_MODEL (default gemini-flash-latest): a third try when OpenRouter fails.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Content-Type': 'application/json' };
@@ -44,6 +45,24 @@ Deno.serve(async (req) => {
         const j = await r.json();
         const text = String(j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
         if (text) return out({ ok: true, text: text.slice(0, 6000) });
+      } catch (_e) { clearTimeout(to); }
+    }
+    const gk = Deno.env.get('GEMINI_API_KEY');
+    if (gk) {
+      const gm = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gm + ':generateContent', {
+          method: 'POST', signal: ctl.signal,
+          headers: { 'x-goog-api-key': gk, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }], generationConfig: { temperature: 0, maxOutputTokens: 1500 } }),
+        });
+        clearTimeout(to);
+        if (r.ok) {
+          const j = await r.json();
+          const text = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
+          if (text) return out({ ok: true, text: text.slice(0, 6000) });
+        }
       } catch (_e) { clearTimeout(to); }
     }
     return out({ ok: false, why: 'busy' });
