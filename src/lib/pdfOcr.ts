@@ -5,6 +5,8 @@ import { Platform } from 'react-native';
 import { u8ToB64, savePdf, type PdfOut } from './pdfTools';
 
 export const MAX_OCR_PAGES = 40;
+// A page that has fonts but no picture was made from text (by an app or a word processor), so it is not a scan.
+const hasFonts = (page: any, PL: any): boolean => { try { const res = page.node.Resources(); const f = res && res.lookupMaybe(PL.PDFName.of('Font'), PL.PDFDict); return !!f && f.entries().length > 0; } catch (e) { return false; } };
 
 export async function ocrOnPhone(b64: string, onProgress: (done: number, total: number) => void): Promise<PdfOut> {
   if (Platform.OS === 'web') throw new Error('web');
@@ -14,7 +16,7 @@ export async function ocrOnPhone(b64: string, onProgress: (done: number, total: 
   if (total > MAX_OCR_PAGES) throw new Error('pages');
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const clean = (t: string) => t.replace(/[^\x20-\x7E -ÿ]/g, ' ').replace(/\s{2,}/g, ' ').trim();
-  let done = 0, skipped = 0, empty = 0; let k = 0;
+  let done = 0, skipped = 0, empty = 0, texty = 0; let k = 0;
   for (const page of pages) {
     k++; onProgress(k - 1, total);
     try {
@@ -29,7 +31,7 @@ export async function ocrOnPhone(b64: string, onProgress: (done: number, total: 
         const w = Number(o.dict.lookup(PDFName.of('Width')).asNumber()); const h = Number(o.dict.lookup(PDFName.of('Height')).asNumber());
         if (!best || w * h > best.w * best.h) best = { bytes: o.contents as Uint8Array, w, h };
       }
-      if (!best) { skipped++; continue; }
+      if (!best) { skipped++; if (hasFonts(page, PL)) texty++; continue; }
       const uri = (FS.cacheDirectory || '') + 'ocr-page-' + k + '.jpg';
       await FS.writeAsStringAsync(uri, u8ToB64(best.bytes), { encoding: 'base64' });
       const r = await rec.recognize(uri, 'Latin'); try { await FS.deleteAsync(uri, { idempotent: true }); } catch (e) { /* ignore */ }
@@ -43,7 +45,7 @@ export async function ocrOnPhone(b64: string, onProgress: (done: number, total: 
     } catch (e) { skipped++; }
   }
   onProgress(total, total);
-  if (!done) throw new Error(skipped >= total ? 'notscan' : 'nowords');
+  if (!done) throw new Error(skipped >= total ? (texty ? 'hastext' : 'notscan') : 'nowords');
   const out = await doc.saveAsBase64();
   const o = await savePdf(out, total, '-searchable');
   return { ...o, label: done + (done === 1 ? ' page' : ' pages') + ' made searchable' + (skipped + empty ? '. ' + (skipped + empty) + ' could not be read.' : '') };
@@ -53,7 +55,7 @@ export async function ocrOnPhone(b64: string, onProgress: (done: number, total: 
 export async function pagePictures(b64: string, max = 12): Promise<string[]> {
   if (Platform.OS === 'web') throw new Error('web');
   const PL: any = await import('pdf-lib'); const { PDFDocument, PDFName, PDFRawStream, PDFDict } = PL; const FS: any = await import('expo-file-system/legacy');
-  const doc = await PDFDocument.load(b64); const pages = doc.getPages(); if (pages.length > max) throw new Error('pages');
+  const doc = await PDFDocument.load(b64); const pages = doc.getPages(); if (pages.length > max) { const er: any = new Error('pages'); er.n = pages.length; throw er; }
   const out: string[] = []; let k = 0; const stamp = Date.now();
   for (const page of pages) {
     k++; const res = page.node.Resources(); const xo = res && res.lookupMaybe(PDFName.of('XObject'), PDFDict); let best: any = null;
@@ -64,7 +66,7 @@ export async function pagePictures(b64: string, max = 12): Promise<string[]> {
       const w = Number(o.dict.lookup(PDFName.of('Width')).asNumber()); const h = Number(o.dict.lookup(PDFName.of('Height')).asNumber());
       if (!best || w * h > best.w * best.h) best = { bytes: o.contents as Uint8Array, w, h };
     }
-    if (!best) throw new Error('notscan');
+    if (!best) throw new Error(hasFonts(page, PL) ? 'hastext' : 'notscan');
     const uri = (FS.cacheDirectory || '') + 'hide-page-' + stamp + '-' + k + '.jpg'; await FS.writeAsStringAsync(uri, u8ToB64(best.bytes), { encoding: 'base64' }); out.push(uri);
   }
   return out;

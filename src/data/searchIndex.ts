@@ -321,6 +321,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "holiday cuti custom own my sendiri tambah add calendar kalendar day off company school local public holiday cuti umum"
  },
  {
+  "t": "Choose from Files in AI Studio",
+  "s": "Use a PDF, Word or text file from Files in AI Studio tools",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
+ },
+ {
   "t": "Read with AI",
   "s": "Read handwriting or a hard to read photo with Online AI",
   "m": "Documents",

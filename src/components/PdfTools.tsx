@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
@@ -21,6 +21,8 @@ import * as P from '../lib/pdfTools';
 import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
+import { useStored } from '../lib/store';
+import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore } from '../lib/files';
 
 const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -117,8 +119,9 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
   const [imode, setImode] = useState(0);
   const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
-  const [cvLeft, setCvLeft] = useState<{ left: number; limit: number } | null>(null);
-  useEffect(() => { if (busy || !tool) return; let on = true; P.convertLeftToday().then((x) => { if (on) setCvLeft(x); }); return () => { on = false; }; }, [tool, busy, okSend]);
+  const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const [ftx, setFtx] = useStored<Record<string, string>>('ml_filetext', {});
+  const wfiles = live(fst || EMPTY_FILES).filter(readableFile);
+  const [wfile, setWfile] = useState<{ id: number; title: string; text: string } | null>(null); const [wfBusy, setWfBusy] = useState(0); const [wfMsg, setWfMsg] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
@@ -129,7 +132,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const choose = async (multi: boolean): Promise<PdfPick[]> => {
@@ -262,12 +265,24 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       </>
     );
   } else if (tool === 'words') {
-    body = withDocs.length ? (
+    body = withDocs.length || wfiles.length ? (
       <>
-        <Step n={1} title="Choose a paper">
-          {withDocs.map((d) => (<Pressable key={d.id} onPress={() => { light(); setWd(d.id); reset(); }} accessibilityLabel={d.title}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: wd === d.id ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: wd === d.id ? 'rgba(142,168,255,.25)' : 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text></View></Pressable>))}
+        <Step n={1} title="Choose a paper or a file">
+          {withDocs.map((d) => (<Pressable key={d.id} onPress={() => { light(); setWd(d.id); setWfile(null); reset(); }} accessibilityLabel={d.title}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: wd === d.id && !wfile ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: wd === d.id && !wfile ? 'rgba(142,168,255,.25)' : 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text></View></Pressable>))}
+          {wfiles.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>FROM YOUR FILES</Text> : null}
+          {wfiles.slice(0, 40).map((r) => { const on = !!wfile && wfile.id === r.id; return (
+            <Pressable key={'f' + r.id} disabled={!!wfBusy} accessibilityLabel={r.name} onPress={async () => {
+              light(); setWfMsg(''); setWfBusy(r.id);
+              try { let t = (ftx && ftx[String(r.id)]) || ''; if (!t.trim()) { t = await wordsOfFile(r); if (t.trim()) setFtx({ ...(ftx || {}), [String(r.id)]: t }); }
+                if (!t.trim()) setWfMsg('No words were found in this file.'); else { setWfile({ id: r.id, title: r.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), text: t }); setWd(0); reset(); } } catch (e) { setWfMsg('Could not read that file.'); }
+              setWfBusy(0); }}>
+              <View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.14)', backgroundColor: on ? 'rgba(142,168,255,.25)' : 'rgba(255,255,255,.05)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 11, marginTop: 1 }}>{wfBusy === r.id ? 'Reading the words…' : kindMeta(r.kind).n}</Text></View>
+              </View>
+            </Pressable>); })}
+          {wfMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10 }}>{wfMsg}</Text> : null}
         </Step>
-        {make(2, 'Make a PDF of the words', () => run('Making the PDF…', async () => { const d = docs.find((x) => x.id === wd)!; return P.wordsToPdf(d.title, otx[String(d.id)] || ''); }), !wd)}
+        {make(2, 'Make a PDF of the words', () => run('Making the PDF…', async () => { if (wfile) return P.wordsToPdf(wfile.title, wfile.text); const d = docs.find((x) => x.id === wd)!; return P.wordsToPdf(d.title, otx[String(d.id)] || ''); }), !wd && !wfile)}
       </>
     ) : <Notice title="No saved words yet" text="This tool turns the saved words of a paper into a PDF. No paper has saved words yet. In AI Studio, scan or upload a paper and its words are saved, then come back here." />;
   } else if (tool === 'numbers') {
@@ -492,7 +507,6 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
               <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: okSend ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: okSend ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{okSend ? <Text style={{ color: '#0b1430', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
               <Text style={{ color: W, fontSize: 13.5, flex: 1, lineHeight: 19 }}>I agree to send this file online to be converted</Text>
             </Pressable>
-            {cvLeft ? <Text style={{ color: cvLeft.left > 0 ? '#8fe9e2' : '#ffd593', fontSize: 12, fontWeight: '700', marginTop: 10 }}>{cvLeft.left === 0 ? 'No online conversions left today. You can use it again tomorrow.' : cvLeft.left + ' of ' + cvLeft.limit + (cvLeft.limit === 1 ? ' online conversion' : ' online conversions') + ' left today'}</Text> : null}
           </Step>
         ) : null}
         {ready && !big ? (tool === 'ocr' && omode === 0 ? make(3, 'Make the searchable PDF', () => run('Reading page 1…', async () => ocrOnPhone(await P.readB64(file!.uri), (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : make(tool === 'ocr' ? 5 : tool === 'topics' ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend)) : null}

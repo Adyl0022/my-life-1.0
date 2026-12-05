@@ -10,7 +10,7 @@ export function Detected({ text, label, soft, onSave }: { text: string; label: s
   if (!t) return null;
   const long = t.length > 150 || t.split('\n').length > 3;
   return (
-    <View style={{ marginTop: 10, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+    <View style={{ marginTop: 10, marginBottom: 6, padding: 11, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' }}>
       <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>{label}</Text>
       {ed ? (
         <View>
