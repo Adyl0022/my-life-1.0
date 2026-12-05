@@ -55,6 +55,12 @@ export default function Home() {
   const hid = useHidden(); const mord = useModOrder();
   const name = useName();
   const [hd] = useStored<HData>('ml_habit', HEMPTY); const ht = getDay(hd, 0); const hcg = cupsGoal(hd);
+  // The Documents screen is loaded quietly in the background, so opening it from here is quick and smooth.
+  React.useEffect(() => {
+    const t1 = setTimeout(() => { try { require('../documents'); } catch (e) {} }, 3000);
+    const t2 = setTimeout(() => { try { require('../record'); } catch (e) {} }, 3600);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, []);
   const go = (k: string) => { const r = ({ Planner: '/planner', Islamic: '/islamic', Finance: '/finance', Record: '/record', Habit: '/habit', Family: '/family', Documents: '/documents' } as Record<string, string>)[k]; if (r) router.push(r as any); };
   const usage = useUsage(16);
   const mins = Math.floor(usage.today.sec / 60);

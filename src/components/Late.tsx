@@ -46,12 +46,14 @@ type Slot = { k: string; el: React.ReactNode };
 const flat = (c: React.ReactNode, path = ''): Slot[] => { const out: Slot[] = []; React.Children.forEach(c, (x: any, i: number) => { const k = path + i; if (x && x.type === React.Fragment) out.push(...flat(x.props.children, k + '.')); else if (x != null && x !== false && x !== true) out.push({ k, el: x }); }); return out; };
 function RiseItem({ i, shown, done, children }: { i: number; shown: boolean; done: boolean; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(done ? 1 : 0)).current;
+  const [fin, setFin] = useState(done);
   useEffect(() => {
     if (!shown || done) return;
     const a = Animated.timing(v, { toValue: 1, duration: 760, delay: Math.min(i, 9) * 130, easing: Easing.out(Easing.cubic), useNativeDriver: true });
-    a.start(); return () => a.stop();
+    a.start(({ finished }) => { if (finished) setFin(true); }); return () => a.stop();
   }, [shown]);
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+  // When it has settled, the wrapper keeps no opacity or movement at all, so nothing is left to be drawn through a layer.
+  return <Animated.View style={fin || done ? undefined : { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 export function Reveal({ children }: { children: React.ReactNode }) {
   const { staged, done } = useContext(LateCtx);
