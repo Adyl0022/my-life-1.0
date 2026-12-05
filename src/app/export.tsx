@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LiveWork } from '../components/LiveWork';
 import { View, ScrollView, Platform, Share } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
@@ -157,6 +158,7 @@ export default function Export() {
               <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{!any ? 'Choose what to include' : phase === 1 ? 'Preparing your file...' : phase === 2 ? 'Done. Export again' : 'Export as ' + FMT[fmt].name}</Text>
             </LinearGradient>
           </Pressable>
+          {phase === 1 ? <LiveWork label={FMT[fmt].k === 'pdf' ? 'Making the PDF…' : 'Preparing your file…'} steps={FMT[fmt].k === 'json' ? ['Gathering your data', 'Packing your photos', 'Writing the backup', 'Getting it ready to share'] : undefined} /> : null}
           {msg ? <View style={{ marginTop: 10 }}><Text style={{ color: phase === 2 ? '#8fe9e2' : '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{msg}</Text></View> : <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{file}</Text>}
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 17, marginTop: 14 }}>The file is built on your device from your own data, and only you decide where it goes.</Text>
         </ScrollView>

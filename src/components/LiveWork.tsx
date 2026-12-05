@@ -9,6 +9,7 @@ const W = '#fff'; const dim = 'rgba(255,255,255,.66)';
 export function stepsFor(label: string, online = false): string[] {
   const l = label.toLowerCase();
   const pick = (a: string[]) => (online ? ['Sending the file safely', ...a.slice(0, 2), 'Getting the answer back', 'Checking it'] : a);
+  if (/export|making the pdf|preparing/.test(l)) return ['Gathering your records', 'Laying out the pages', 'Writing the PDF', 'Getting it ready to share'];
   if (/lock/.test(l) && !/unlock/.test(l)) return ['Opening the file', 'Scrambling it with AES-256', 'Adding your password', 'Saving the locked file'];
   if (/unlock|opening/.test(l)) return ['Opening the locked file', 'Checking the password', 'Unscrambling the file', 'Saving the new copy'];
   if (/merg|join/.test(l)) return ['Opening your files', 'Reading every page', 'Joining them in your order', 'Writing the new PDF'];

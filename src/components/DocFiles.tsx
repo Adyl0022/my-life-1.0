@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { LiveWork } from './LiveWork';
 import { SafeImage } from './SafeImage';
 import { View, Modal, ScrollView, ActivityIndicator, Platform, Alert, useWindowDimensions } from 'react-native';
 import { Pressable } from './Press';
@@ -641,8 +642,8 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       ) : null}
       {busy ? (
         <Modal visible transparent animationType="fade" statusBarTranslucent>
-          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ paddingVertical: 22, paddingHorizontal: 28, borderRadius: 22, backgroundColor: '#241338', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" size="large" /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{busy}</Text></View>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
+            {/^Making the PDF/.test(busy) ? <View style={{ width: '100%', maxWidth: 420 }}><LiveWork label={busy} /></View> : <View style={{ paddingVertical: 22, paddingHorizontal: 28, borderRadius: 22, backgroundColor: '#241338', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" size="large" /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{busy}</Text></View>}
           </View>
         </Modal>
       ) : null}
