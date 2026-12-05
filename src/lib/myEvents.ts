@@ -6,7 +6,7 @@ import { builtinYear } from './holidays';
 import { getItem, setItem } from './store';
 export type MyEv = { date: string; name: string; kind: 'islam' | 'national' | 'cultural'; moon?: boolean; orig?: string; fixed?: boolean };
 
-// The person can correct a public holiday that is on the wrong date in their country (or hide one that does not apply). Kept on this phone.
+// The person can correct a public holiday that is on the wrong date in their country (or hide one that does not apply). Kept in your account, so it follows you to another phone.
 // The key is the official date and name, so the correction stays with that holiday.
 export type HolFix = Record<string, { date?: string; hide?: boolean }>;
 let FIX: HolFix = {}; const fixSubs = new Set<() => void>();
@@ -15,7 +15,7 @@ export const holFixKey = (e: { date: string; name: string; orig?: string }) => (
 export function setHolFix(next: HolFix) { FIX = next; setItem('ml_hol_fix', next); fixSubs.forEach((f) => f()); }
 export function useHolFix(): [HolFix, (n: HolFix) => void] {
   const [, n] = useState(0);
-  useEffect(() => { const f = () => n((x) => x + 1); fixSubs.add(f); return () => { fixSubs.delete(f); }; }, []);
+  useEffect(() => { const f = () => n((x) => x + 1); fixSubs.add(f); getItem('ml_hol_fix', {}).then((v: any) => { const nv = v && typeof v === 'object' ? v : {}; if (JSON.stringify(nv) !== JSON.stringify(FIX)) { FIX = nv; fixSubs.forEach((g) => g()); } }); return () => { fixSubs.delete(f); }; }, []);
   return [FIX, setHolFix];
 }
 
