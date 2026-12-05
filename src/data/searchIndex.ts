@@ -313,6 +313,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "file info maklumat fail virus malware safe selamat check semak metadata exif author pengarang camera kamera place lokasi gps word excel powerpoint zip picture gambar pdf macro hidden tersembunyi clean copy salinan bersih share kongsi ai studio understand"
  },
  {
+  "t": "Add my own holiday",
+  "s": "Put a day off that is not on the calendar, this year or every year",
+  "m": "Daily Planner",
+  "c": "#ffb86b",
+  "h": "Planner.dc.html",
+  "k": "holiday cuti custom own my sendiri tambah add calendar kalendar day off company school local public holiday cuti umum"
+ },
+ {
   "t": "Read with AI",
   "s": "Read handwriting or a hard to read photo with Online AI",
   "m": "Documents",

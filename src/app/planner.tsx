@@ -19,6 +19,7 @@ import { GlowField } from '../components/Shine';
 import { Inp, DateField, TimeField, time12, pickDate, Pill, SBtn, Sheet, Toast, todayStr, W, GP } from '../components/Ui';
 import { parseQuick } from '../lib/quickParse';
 import { useStored } from '../lib/store';
+import { holsIn, type MyHol } from '../lib/myHolidays';
 import { TOP } from '../lib/layout';
 import { useRegion, regionCountry, weekStart } from '../lib/region';
 import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
@@ -737,6 +738,8 @@ export default function Planner() {
   const sorted = d.events.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const upcoming = sorted.filter((x) => !x.done), completed = sorted.filter((x) => x.done);
   const [mc, setMc, mcOk] = useStored<MyCache>('ml_myevents', EMPTY_CACHE);
+  const [mh, setMh] = useStored<{ list: MyHol[]; next: number }>('ml_my_holidays', { list: [], next: 1 });
+  const [hAdd, setHAdd] = useState<{ name: string; date: string; yearly: boolean } | null>(null);
   const [rg] = useRegion();
   useEffect(() => { if (!mcOk) return; fetchMy(mc, today, false, rg.cc).then((n) => { if (n) setMc(n); }); }, [mcOk, today, rg.cc]);
   const my = upcomingMy(today, 5, mc, rg.cc);
@@ -744,7 +747,7 @@ export default function Planner() {
   // Calendar tab: the month in view, the day picked, the dots on each day, and what is coming in the next 30 days.
   const cy = +calM.slice(0, 4), cmn = +calM.slice(5, 7);
   const dim = new Date(cy, cmn, 0).getDate(); const lead = (new Date(cy, cmn - 1, 1).getDay() - weekStart() + 7) % 7;
-  const monthHol = upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM);
+  const monthHol: any[] = [...upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM), ...holsIn(mh.list, calM + '-01', calM + '-31')];
   const holOn = (dt: string) => monthHol.filter((e) => e.date === dt);
   const evOn = (dt: string) => d.events.filter((x) => x.date === dt);
   const goMonth = (n: number) => { const m = fmtD(new Date(cy, cmn - 1 + n, 1)).slice(0, 7); setCalM(m); setCalSel(m === today.slice(0, 7) ? today : m + '-01'); };
@@ -752,7 +755,7 @@ export default function Planner() {
   const dayDiff = (dt: string) => Math.round((parseD(dt).getTime() - parseD(today).getTime()) / 86400000);
   const diffTxt = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? n + ' days' : n === -1 ? 'Yesterday' : -n + ' days ago');
   const horizon = addDays(today, 30);
-  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, mc, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
+  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, mc, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' })), ...holsIn(mh.list, today, horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
   const myMore = upcomingMy(today, 25, mc, rg.cc).slice(5);
   const addHol = (e: any) => { setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name: e.name, date: e.date, remind: '1 day before', done: false }] }); say('Added to your events'); };
   const [shown, setShown] = useState<{ e: any; leaving: boolean; fresh: boolean }[]>(() => my.map((e) => ({ e, leaving: false, fresh: false })));
@@ -1354,6 +1357,32 @@ export default function Planner() {
                 </View>
               </Glass>
 
+              <Sec t="My holidays" hint="added by you" c="#ffb86b" n={mh.list.length} />
+              <Glass radius={22} style={{ padding: 12 }}>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18 }}>A day off that is not on the calendar, like a company, school or local holiday. It shows on the calendar for the year you pick, or every year.</Text>
+                {[...mh.list].sort((a, b) => (a.date < b.date ? -1 : 1)).map((h) => {
+                  const pp = h.date.split('-');
+                  return (
+                    <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: '#ffb86b' }}>
+                        <Text style={{ color: '#ffb86b', fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{h.name}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{h.yearly ? 'Every year' : 'Only ' + pp[0]}</Text>
+                      </View>
+                      <Ic t="✕" label="Remove holiday" onPress={() => confirmDelete('this holiday', () => setMh({ ...mh, list: mh.list.filter((x) => x.id !== h.id) }))} />
+                    </View>
+                  );
+                })}
+                <Pressable buzz onPress={() => setHAdd({ name: '', date: calSel, yearly: false })} accessibilityLabel="Add a holiday" style={{ marginTop: 14 }}>
+                  <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
+                    <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
+                    <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Add a holiday</Text>
+                  </LinearGradient>
+                </Pressable>
+              </Glass>
+
               <Sec t={regionCountry().flag + ' ' + regionCountry().name + ' events'} hint="auto · official calendar" c="#ffd27d" n={my.length} />
               <Glass radius={22} style={{ padding: 12, paddingBottom: 4 }}>
                 {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays found for {regionCountry().name} yet. Connect to the internet once and they will appear here.</Text> : null}
@@ -1553,6 +1582,23 @@ export default function Planner() {
               </>)}
               </FormScroll>
               <BigBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} dim={!add.name.trim()} onPress={saveAdd} />
+            </PopCard>
+          </Sheet>
+        )}
+        {hAdd && (
+          <Sheet onClose={() => setHAdd(null)}>
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="event" title="New holiday" onClose={() => setHAdd(null)} />
+              <FormScroll>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>A day off that is not on the calendar. Saved on this phone.</Text>
+              <Lbl t="Holiday name" />
+              <GInp autoFocus value={hAdd.name} onChangeText={(v: string) => setHAdd({ ...hAdd, name: v })} placeholder="Holiday name" />
+              <Lbl t="on" />
+              <DateField value={hAdd.date} onChange={(v) => setHAdd({ ...hAdd, date: v })} style={{ alignSelf: 'stretch' }} />
+              <Lbl t="Repeat" />
+              <EqPills tabs={['This year only', 'Every year']} index={hAdd.yearly ? 1 : 0} onChange={(i) => setHAdd({ ...hAdd, yearly: i === 1 })} colors={GP} fontSize={13.5} />
+              </FormScroll>
+              <BigBtn t="Add holiday" dim={!hAdd.name.trim() || !hAdd.date} onPress={() => { const nm = hAdd.name.trim(); if (!nm || !hAdd.date) return; setMh({ list: [...mh.list, { id: mh.next, name: nm, date: hAdd.date, yearly: hAdd.yearly }], next: mh.next + 1 }); setCalM(hAdd.date.slice(0, 7)); setCalSel(hAdd.date); setHAdd(null); say('Holiday added'); }} />
             </PopCard>
           </Sheet>
         )}
