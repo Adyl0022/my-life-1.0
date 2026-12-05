@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
@@ -50,8 +50,10 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const [pdfShots, setPdfShots] = useState<string[]>([]); const [kept, setKept] = useState<string[]>([]);
   const [tx, setTx] = useState<{ b64: string; name: string; words: string[] } | null>(null); const [txSel, setTxSel] = useState<string[]>([]); const [txAll, setTxAll] = useState(false); const [txOut, setTxOut] = useState<P.PdfOut | null>(null); const [txN, setTxN] = useState(0);
   const guess = (words: string[]): string[] => { const bx: Box[] = words.map((t, i) => ({ text: t, left: (i % 8) * 100, top: Math.floor(i / 8) * 20, width: 90, height: 14 })); return sensitiveBoxes(bx).map((i) => words[i]); };
+  const [gone, setGone] = useState<string[]>([]);
   const shots0 = docs.flatMap((d) => ((d.photos && d.photos.length ? d.photos : d.photo ? [d.photo] : []) as string[]).map((u) => ({ u, t: d.title }))).slice(0, 12);
-  const shots = pdfShots.length ? pdfShots.map((u, i) => ({ u, t: 'Page ' + (i + 1) })) : shots0;
+  useEffect(() => { let live = true; (async () => { if (Platform.OS === 'web') return; try { const FS: any = await import('expo-file-system/legacy'); const miss: string[] = []; for (const x of shots0) { if (x.u.indexOf('file:') !== 0) continue; try { const i = await FS.getInfoAsync(x.u); if (!i.exists) miss.push(x.u); } catch (e) { /* keep it */ } } if (live) setGone(miss); } catch (e) { /* keep all */ } })(); return () => { live = false; }; }, [docs.length]);
+  const shots = pdfShots.length ? pdfShots.map((u, i) => ({ u, t: 'Page ' + (i + 1) })) : shots0.filter((x) => !gone.includes(x.u));
 
   const choose = async (u: string) => {
     light(); setUri(u); setOut(''); setMsg(''); setBoxes([]); setSel([]); setSize(null); setBusy('Reading the words…');
