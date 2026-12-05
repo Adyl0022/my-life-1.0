@@ -31,7 +31,7 @@ import { ToolAbout, AI_ABOUT } from './ToolAbout';
 import * as Haptics from '../lib/haptics';
 import { scanDocument, docFromGallery } from '../lib/photo';
 import { scanPhoto } from '../lib/documents';
-import { Platform } from 'react-native';
+import { Platform, Animated, Easing, LayoutAnimation } from 'react-native';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { marginTop: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -45,6 +45,8 @@ function Shell({ title, sub, onClose, children }: { title: string; sub: string; 
   );
 }
 
+/** Lets the boxes below slide to their new place slowly when the choice changes, instead of jumping. */
+const softLayout = () => { try { LayoutAnimation.configureNext({ duration: 420, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) { /* ignore */ } };
 function Go({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 14, opacity: disabled ? 0.5 : 1 }}>
@@ -108,6 +110,25 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
 /** Cuts long words into parts the phone voice can read one after the other. */
+
+/** Shows that the AI is working: a light band sweeps across the button and three dots pulse, so the screen never looks frozen. */
+function Working({ on, label }: { on: boolean; label: string }) {
+  const v = React.useRef(new Animated.Value(0)).current; const d = React.useRef(new Animated.Value(0)).current; const [w, setW] = React.useState(0);
+  React.useEffect(() => {
+    if (!on) return;
+    const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
+    const b = Animated.loop(Animated.timing(d, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }));
+    a.start(); b.start(); return () => { a.stop(); b.stop(); v.setValue(0); d.setValue(0); };
+  }, [on]);
+  const dot = (k: number) => <Animated.View key={k} style={{ width: 6, height: 6, borderRadius: 3, marginLeft: 5, backgroundColor: '#fff', opacity: d.interpolate({ inputRange: [0, k / 3, (k + 1) / 3, 1], outputRange: k === 0 ? [1, 1, 0.3, 0.3] : [0.3, 1, 0.3, 0.3] }) }} />;
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', height: '100%' }}>
+      {on && w ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 90, left: 0, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-90, w] }) }, { skewX: '-18deg' }] }}><LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.32)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /></Animated.View> : null}
+      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{label}</Text>
+      {on ? <View style={{ flexDirection: 'row', marginLeft: 6 }}>{[0, 1, 2].map(dot)}</View> : null}
+    </View>
+  );
+}
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
@@ -181,16 +202,24 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             </View>
             <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
-              const run = () => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why)); setRdBusy(0); }); };
+              const run = () => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg)); setRdBusy(0); }); };
               return (
-              <View style={{ marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(52,64,140,.55)' }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <View style={{ width: 32, height: 32, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(142,168,255,.7)', backgroundColor: 'rgba(142,168,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15 }}>✦</Text></View>
-                  <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Read with AI</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>Best for handwriting or words that look wrong</Text></View>
+              <View style={{ marginTop: 14, borderRadius: 20, shadowColor: '#8a7bff', shadowOpacity: Platform.OS === 'ios' ? 0.45 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
+              <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 1.5 }}>
+              <View style={{ borderRadius: 18.5, overflow: 'hidden', backgroundColor: '#25276a' }}>
+                <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.18)', 'rgba(94,231,223,.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                <View style={{ padding: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 18 }}>✦</Text></LinearGradient>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View></View>
+                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Best for handwriting or words that look wrong</Text>
+                  </View>
                 </View>
-                <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 12, opacity: rdBusy === d.id ? 0.7 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                  <View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: '#8ea8ff', backgroundColor: 'rgba(142,168,255,.32)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{rdBusy === d.id ? 'Reading with AI…' : 'Read with AI'}</Text></View>
+                <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                  <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, overflow: 'hidden' }}><Working on={rdBusy === d.id} label={rdBusy === d.id ? 'Reading your paper' : '✦  Read with AI'} /></LinearGradient>
                 </Pressable>
+                {rdBusy === d.id ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17, marginTop: 10 }}>Looking at your photo. This can take up to half a minute.</Text> : null}
                 {rdMsg === 'off' ? (
                   <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.12)' }}>
                     <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>Online AI is off. Turn it on to use Read with AI. You can switch it off again in Settings, Language and AI.</Text>
@@ -198,6 +227,9 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   </View>
                 ) : rdMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{rdMsg}</Text> : null}
                 <Text style={{ color: dim, fontSize: 11.5, lineHeight: 17, marginTop: 12 }}>The photo is sent over the internet to Online AI and may go to a Google service. Do not use it for ID cards or other private papers. AI can make mistakes, so check the words.</Text>
+                </View>
+              </View>
+              </LinearGradient>
               </View>
             ); })()}
           </View>
@@ -297,8 +329,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             <>
               <Step n={2} title="How to make it">
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Chip on={sumMode === 'rules'} label="Main lines" onPress={() => { setSumMode('rules'); setDone(false); setAi(null); }} />
-                  <Chip on={sumMode === 'ai'} label="Simple words (AI)" onPress={() => { setSumMode('ai'); setDone(false); setAi(null); }} />
+                  <Chip on={sumMode === 'rules'} label="Main lines" onPress={() => { if (sumMode === 'rules') return; softLayout(); setSumMode('rules'); setDone(false); setAi(null); }} />
+                  <Chip on={sumMode === 'ai'} label="Simple words (AI)" onPress={() => { if (sumMode === 'ai') return; softLayout(); setSumMode('ai'); setDone(false); setAi(null); }} />
                 </View>
                 {sumMode === 'ai' ? (
                   <>
@@ -309,7 +341,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{sumMode === 'rules' ? 'Picks the most important lines by simple rules. Every line is copied from the paper, so nothing is made up. Works on every phone.' : 'An AI model on this phone rewrites the paper in simple words. It only works if you downloaded the AI model in My Life Assistant. Nothing is sent online.'}</Text>
               </Step>
               <Step n={3} title="Make the summary">
-                {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
+                {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
               </Step>
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
