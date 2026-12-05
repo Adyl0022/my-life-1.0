@@ -252,7 +252,10 @@ function Record() {
           <Reveal>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
-            <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: "800", letterSpacing: -0.3 }}>My Vehicle</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>My Vehicle</Text>
+              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>Mileage, service and road tax</Text>
+            </View>
           </View>
           {linkedItems.length ? (
             <Pressable onPress={() => router.push('/collection-items?c=vehicle' as any)} accessibilityLabel="Open Personal Collection" style={{ marginTop: 14 }}>
