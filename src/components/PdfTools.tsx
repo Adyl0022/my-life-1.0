@@ -22,6 +22,7 @@ import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
+import { LiveWork, Rise } from './LiveWork';
 import { SignPad } from './SignPad';
 import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
@@ -57,13 +58,11 @@ const TOOLS: Tool[] = [
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
   { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#c056e8', c2: '#7a1f9e', group: 'EDIT' },
   { k: 'info', name: 'File info', sub: 'Details and safety', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
-  { k: 'lock', name: 'Lock PDF', sub: 'Add a password', icon: 'lock', c: '#3f7cf0', c2: '#1b3f9c', group: 'PROTECT' },
-  { k: 'unlock', name: 'Unlock PDF', sub: 'Remove the password', icon: 'unlock', c: '#2f9fe8', c2: '#14568f', group: 'PROTECT' },
 ];
-const GROUPS = ['CONVERT', 'OPTIMIZE', 'ORGANIZE', 'EDIT', 'PROTECT'];
+const GROUPS = ['CONVERT', 'OPTIMIZE', 'ORGANIZE', 'EDIT'];
 const card = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
 
-function Btn({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
+export function Btn({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
   const t = <Text style={{ color: W, fontSize: primary ? 16 : 14, fontWeight: '800' }}>{label}</Text>;
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 12, opacity: disabled ? 0.45 : 1 }}>
@@ -72,11 +71,11 @@ function Btn({ label, onPress, primary = true, disabled }: { label: string; onPr
     </Pressable>
   );
 }
-const Note = ({ t, warn }: { t: string; warn?: boolean }) => warn
+export const Note = ({ t, warn }: { t: string; warn?: boolean }) => warn
   ? <Notice kind="error" title="Could not finish" text={t} />
   : <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{t}</Text>;
 /** One numbered step, so every tool reads the same way: choose, set, make. */
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+export function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <View style={{ ...card, marginTop: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
@@ -94,7 +93,7 @@ function Chips<T extends string | number>({ items, value, onChange }: { items: {
     </View>
   );
 }
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (<View style={{ marginTop: 12 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>{label}</Text>{children}</View>);
+export const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (<View style={{ marginTop: 12 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>{label}</Text>{children}</View>);
 function DragPlaceHF({ aspect, hh, hf, hhAt, hfAt, setHh, setHf }: { aspect: number; hh: string; hf: string; hhAt: At; hfAt: At; setHh: (a: At) => void; setHf: (a: At) => void }) {
   const [w, setW] = useState(280); const W = Math.min(w, 330); const H = Math.round(W / (aspect || 0.707));
   return (
@@ -104,7 +103,7 @@ function DragPlaceHF({ aspect, hh, hf, hhAt, hfAt, setHh, setHf }: { aspect: num
     </View>
   );
 }
-function Pick({ icon, title, sub, onPress, disabled }: { icon: string; title: string; sub?: string; onPress: () => void; disabled?: boolean }) {
+export function Pick({ icon, title, sub, onPress, disabled }: { icon: string; title: string; sub?: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={title} style={{ opacity: disabled ? 0.5 : 1 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(142,168,255,.08)' }}>
@@ -156,7 +155,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /encrypt/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const [fpl, setFpl] = useState(0);
@@ -187,7 +186,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         <Pick icon="permit" title={file ? file.name : 'Choose a PDF file'} sub={file ? (locked ? 'Locked with a password · ' : n + (n === 1 ? ' page · ' : ' pages · ')) + P.sizeText(file.size) : 'Up to ' + P.MAX_PDF_MB + ' MB'} disabled={web || !!busy} onPress={() => choose1()} />
         {fileList(1, (r) => { setFpl(0); choose1([{ uri: r.uri, name: r.name, size: r.size }]); })}
       </Step>
-      {file && locked && tool !== 'unlock' ? <Notice title="This PDF is locked" text="Use Unlock PDF first, then try again." /> : null}
+      {file && locked && tool !== 'unlock' ? <Notice title="This PDF is locked" text="Open Lock & Unlock in AI Studio, choose Unlock a file, then try again." /> : null}
       {file && !locked && n > 0 && tool === 'unlock' ? <Notice title="This PDF is not locked" text="It has no password to remove." /> : null}
     </>
   );
@@ -625,7 +624,6 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {imode === 1 ? <FileCheck /> : (
       <>
         {fileStep()}
-        {file && locked ? <Btn label="Open Unlock PDF" primary={false} onPress={() => goTool('unlock')} /> : null}
         {ready ? (
           <Step n={2} title="About this file">
             <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Read on this phone. Nothing is sent anywhere and nothing is changed.</Text>
@@ -668,7 +666,6 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
               if (I && I.pages >= 6) tips.push({ k: 'split', t: 'Split PDF', why: 'It has ' + I.pages + ' pages. Send only the part you need.' });
               if (turned) tips.push({ k: 'rotate', t: 'Rotate pages', why: turned + (turned === 1 ? ' page is' : ' pages are') + ' set to turn. Check they open the right way up.' });
               if (I && (I.sizeName.indexOf('Mixed') === 0 || I.orient === 'Mixed')) tips.push({ k: 'size', t: 'Page size', why: 'The pages are not all the same size or direction.' });
-              if (meta0.author) tips.push({ k: 'lock', t: 'Lock PDF', why: 'It names an author. Add a password if the file is private.' });
               const text = [file ? file.name : '', ...groups.map(([g, rows]) => g + '\n' + rows.map(([l, v]) => l + ': ' + v).join('\n')), I && I.fonts.length ? 'FONTS\n' + I.fonts.map((f) => f.name + (f.embedded ? '' : ' (not stored in the file)')).join('\n') : '', fp ? 'FINGERPRINT (SHA-256)\n' + fp : ''].filter(Boolean).join('\n\n');
               return (
                 <>
@@ -739,7 +736,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
           {body}
-          {busy ? <View style={{ ...card, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{busy}</Text></View> : null}
+          {busy ? <LiveWork label={busy} online={['toword', 'toexcel', 'toppt'].includes(tool) || (tool === 'ocr' && omode === 1)} /> : null}
           {out ? (
             <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
@@ -747,10 +744,10 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                 <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Result</Text>
               </View>
               {[file ? 'Read ' + (file.name || 'your file') : files.length ? 'Read ' + files.length + (files.length === 1 ? ' file' : ' files') : 'Read what you chose', (cur ? cur.name : 'The tool') + ' was done on this phone', out.parts ? 'Made ' + out.parts.length + (out.parts.length === 1 ? ' file' : ' files') : 'Made ' + (out.label ? out.label : out.pages + (out.pages === 1 ? ' page' : ' pages')) + ' · ' + P.sizeText(out.bytes)].map((r, i) => (
-                <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}>
+                <Rise key={i} delay={150 + i * 450}><View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 4 }}>
                   <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(94,231,181,.25)', borderWidth: 1, borderColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}><Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '900' }}>✓</Text></View>
                   <Text style={{ flex: 1, color: W, fontSize: 13.5, lineHeight: 19 }}>{r}</Text>
-                </View>
+                </View></Rise>
               ))}
               {out.parts ? (
                 <>

@@ -22,6 +22,8 @@ import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
+import { LiveWork } from './LiveWork';
+import { LockSheet } from './LockFiles';
 import { HideInfoSheet } from './HideInfo';
 import { PdfIcon, Notice } from './PdfIcons';
 import * as PT from '../lib/pdfTools';
@@ -73,18 +75,36 @@ function Step({ n, title, children, tone }: { n: number | string; title: string;
     </View>
   );
 }
-/** What was done, line by line, so the person can see how the answer was made. */
+/** What was done, line by line. Each line appears one after the other, with a small spinner that turns into a tick, so the answer is seen being made. */
 function Proc({ rows }: { rows: string[] }) {
   return (
     <View style={{ marginBottom: 4 }}>
-      {rows.map((r, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 5 }}>
-          <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(94,231,181,.25)', borderWidth: 1, borderColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}><Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '900' }}>✓</Text></View>
-          <Text style={{ flex: 1, color: W, fontSize: 13.5, lineHeight: 19 }}>{r}</Text>
-        </View>
-      ))}
+      {rows.map((r, i) => <ProcRow key={i} text={r} i={i} />)}
     </View>
   );
+}
+function ProcRow({ text, i }: { text: string; i: number }) {
+  const a = React.useRef(new Animated.Value(0)).current; const t = React.useRef(new Animated.Value(0)).current; const [ok, setOk] = React.useState(false);
+  React.useEffect(() => {
+    const d = 120 + i * 520;
+    Animated.sequence([Animated.delay(d), Animated.timing(a, { toValue: 1, duration: 480, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start();
+    const k = setTimeout(() => { setOk(true); Animated.spring(t, { toValue: 1, friction: 5, tension: 70, useNativeDriver: true }).start(); }, d + 620);
+    return () => clearTimeout(k);
+  }, []);
+  return (
+    <Animated.View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 5, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+      <Animated.View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: ok ? 'rgba(94,231,181,.25)' : 'rgba(183,148,255,.22)', borderWidth: 1, borderColor: ok ? '#5ee7b5' : '#b794ff', alignItems: 'center', justifyContent: 'center', marginTop: 1, transform: [{ scale: ok ? t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) : 1 }] }}>
+        <Text style={{ color: ok ? '#5ee7b5' : '#b794ff', fontSize: 11, fontWeight: '900' }}>{ok ? '✓' : '…'}</Text>
+      </Animated.View>
+      <Text style={{ flex: 1, color: W, fontSize: 13.5, lineHeight: 19 }}>{text}</Text>
+    </Animated.View>
+  );
+}
+/** Shows its content softly after a pause, so a result builds up part by part. */
+function Rise({ delay, children }: { delay: number; children: React.ReactNode }) {
+  const a = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => { Animated.sequence([Animated.delay(delay), Animated.timing(a, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }, []);
+  return <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
 }
 const Chip = ({ on, label, onPress, c = '#8ea8ff' }: { on: boolean; label: string; onPress: () => void; c?: string }) => (
   <Pressable onPress={() => { light(); onPress(); }} accessibilityLabel={label}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: on ? c : 'rgba(255,255,255,.14)', backgroundColor: on ? c + '55' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{label}</Text></View></Pressable>
@@ -96,7 +116,18 @@ const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo';
+/** One found detail: a small label above, the value below, with a coloured bar. Neat and easy to read. */
+const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
+  <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
+    <View style={{ width: 3, borderRadius: 2, backgroundColor: warn ? '#ffd593' : '#5ee7b5' }} />
+    <View style={{ flex: 1 }}>
+      <Text style={{ color: dim, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1 }}>{k.toUpperCase()}</Text>
+      <Text selectable style={{ color: warn ? '#ffd593' : W, fontSize: 16, fontWeight: '800', marginTop: 3, lineHeight: 22 }}>{v}</Text>
+    </View>
+  </View>
+);
+
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'unlock';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
@@ -109,10 +140,12 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
   { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'card', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
-  { k: 'pdf', name: 'PDF Tools', sub: '24 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
+  { k: 'pdf', name: 'PDF Tools', sub: '22 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
+  { k: 'lock', name: 'Lock a file', sub: 'Put a password on a file', icon: 'lock', c: '#3f7cf0', g: 'LOCK & UNLOCK', custom: true },
+  { k: 'unlock', name: 'Unlock a file', sub: 'Open a locked file', icon: 'unlock', c: '#2f9fe8', g: 'LOCK & UNLOCK', custom: true },
 ];
-const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
+const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
 
 /** Shows that the AI is working: a light band sweeps across the button and three dots pulse, so the screen never looks frozen. */
@@ -249,7 +282,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                   <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, overflow: 'hidden' }}><Working on={rdBusy === d.id} label={rdBusy === d.id ? 'Reading your paper' : '✦  Read with AI'} /></LinearGradient>
                 </Pressable>
-                {rdBusy === d.id ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17, marginTop: 10 }}>Looking at your photo. This can take up to half a minute.</Text> : null}
+                {rdBusy === d.id ? <LiveWork online label="Reading your paper with AI…" steps={['Sending the photo safely', 'The AI is looking at your photo', 'Reading every line, even the handwriting', 'Writing the words down', 'Checking them']} /> : null}
                 {msgHere === 'off' ? (
                   <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.12)' }}>
                     <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>Online AI is off. Turn it on to use Read with AI. You can switch it off again in Settings, Language and AI.</Text>
@@ -297,7 +330,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 ) : null}
               </>
             ) : null}
-            {src.busy ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 10, fontWeight: '700' }}>Reading the words on this phone…</Text> : null}
+            {src.busy ? <LiveWork label="Reading the words on this phone…" /> : null}
             {src.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{src.msg}</Text> : null}
             {saved.length ? (
               <>
@@ -342,6 +375,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       <SmartChatSheet visible={dlAi} onClose={() => setDlAi(false)} />
       {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
+      {tool === 'lock' || tool === 'unlock' ? <LockSheet mode={tool} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
       {tool === 'fileinfo' ? <PdfToolsSheet start="info" docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
 
@@ -365,7 +399,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {xo ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words from the paper', 'Put them in a ' + (xf === 'doc' ? 'Word file' : 'text file')]} />
-                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
+                  <Rise delay={1700}><Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} /></Rise>
                   <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{xo.label} · {PT.sizeText(xo.bytes)}</Text>
                   <Go label="Share the file" onPress={async () => { light(); if (!(await PT.sharePdf(xo))) setXmsg('Could not open sharing on this phone.'); }} />
                 </Step>
@@ -395,6 +429,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               <Step n={3} title="Make the summary">
                 {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
+                {aiBusy ? <LiveWork label="The AI model is writing the summary…" /> : null}
               </Step>
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
@@ -453,6 +488,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                       </Pressable>
                     )))}
                     <Go label={trBusy ? 'Translating…' : need.length ? 'Download the pack first' : 'Translate'} disabled={trBusy || need.length > 0} onPress={() => { light(); runTr(one); }} />
+                    {trBusy ? <LiveWork label="Translating your paper…" /> : null}
                   </View>
                 )}
                 {trMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10 }}>{trMsg}</Text> : null}
@@ -476,7 +512,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
         <Shell title="Search inside papers" sub="Names, numbers and saved words" onClose={close}>
           <View style={{ marginTop: 16 }}><SearchField value={q} onChangeText={setQ} placeholder="Search words in your papers…" /></View>
           {q.trim() && !found.length && !fileHits.length && !fIdx ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
-          {fIdx ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginTop: 12 }}>Reading the words in your Files…</Text> : null}
+          {fIdx ? <LiveWork label="Reading the words in your Files…" /> : null}
           {found.map(({ d, inWords, inTitle }) => (
             <Pressable key={d.id} onPress={() => { if (d.id < 0) return; close(); onOpen(d); }} accessibilityLabel={'Open ' + d.title}>
               <View style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{catOf(d).name}{inTitle ? ' · in the title' : ''}</Text>{inWords ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>“{inWords}”</Text> : null}</View>
@@ -503,12 +539,13 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
-                  <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>{one.title}</Text>
-                  {one.id > 0 ? <Row k="Category" v={catOf(one).name} /> : null}
-                  {one.number ? <Row k="Number" v={maskNum(one.number)} /> : null}
-                  {one.expiry ? <Row k="End date" v={one.expiry} /> : null}
-                  {kd.length ? kd.map((x, i) => <Row key={i} k={x.label} v={x.value} />) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No dates, amounts or contacts were found in the words.</Text>}
-                  <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Please check them against the paper.</Text>
+                  <Rise delay={2100}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>THE DETAILS</Text>
+                  <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 4 }}>{one.title}</Text></Rise>
+                  {one.id > 0 ? <Rise delay={2400}><Detail k="Category" v={catOf(one).name} /></Rise> : null}
+                  {one.number ? <Rise delay={2600}><Detail k="Number" v={maskNum(one.number)} /></Rise> : null}
+                  {one.expiry ? <Rise delay={2800}><Detail k="End date" v={one.expiry} /></Rise> : null}
+                  {kd.length ? kd.map((x, i) => <Rise key={i} delay={3000 + i * 260}><Detail k={x.label} v={x.value} /></Rise>) : <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No dates, amounts or contacts were found in the words.</Text>}
+                  <Rise delay={3300}><Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Please check them against the paper.</Text></Rise>
                 </Step>
               ); })() : null}
             </>

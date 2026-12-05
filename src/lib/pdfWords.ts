@@ -89,4 +89,84 @@ export async function pdfWords(b64: string): Promise<{ text: string; why?: 'scan
   } catch (e: any) { return { text: '', why: String(e && e.message) === 'pages' ? 'scan-big' : 'nothing' }; }
 }
 
+
+const unlatin = (s: string): Uint8Array => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+const hx = (n: number, w: number) => n.toString(16).toUpperCase().padStart(w, '0');
+
+/** Finds the words in the text of a PDF made of text. With words to hide given, they are taken out of the PDF itself (not only covered),
+ *  so they cannot be copied back. The spot is left blank. Works on the text of the pages, not on pictures. */
+export async function pdfHideWords(b64: string, targets: string[] | null, maxPages = 40): Promise<{ tokens: string[]; b64?: string; hidden: number }> {
+  const PL: any = await import('pdf-lib'); const { PDFDocument, PDFName, PDFDict, PDFArray, PDFRawStream, PDFStream } = PL;
+  const doc = await PDFDocument.load(b64, { ignoreEncryption: true }); const ctx = doc.context; const pages = doc.getPages().slice(0, maxPages);
+  const decode = (o: any): Uint8Array | null => { try { if (o instanceof PDFRawStream) return PL.decodePDFRawStream(o).decode(); if (o instanceof PDFStream) return o.getContents(); } catch (e) { /* ignore */ } return null; };
+  type F = { cm: Map<number, string> | null; two: boolean; sp: number };
+  const fontCache = new Map<any, F>();
+  const fontOf = (ref: any): F => {
+    if (fontCache.has(ref)) return fontCache.get(ref)!;
+    let cm: Map<number, string> | null = null; let two = false;
+    try { const f = ctx.lookup(ref, PDFDict); const st = f.get(PDFName.of('Subtype')); two = !!st && String(st) === '/Type0'; const tu = f.get(PDFName.of('ToUnicode')); if (tu) { const d = decode(ctx.lookup(tu)); if (d) cm = parseCmap(latin(d)); } } catch (e) { /* ignore */ }
+    let sp = cm ? -1 : 32; if (cm) { for (const [c, t] of cm.entries()) if (t === ' ') { sp = c; break; } }
+    const r = { cm, two, sp }; fontCache.set(ref, r); return r;
+  };
+  const want = targets ? targets.filter((t) => t.length > 0).sort((a, b) => b.length - a.length) : null;
+  const tokens: string[] = []; let hidden = 0;
+  for (const page of pages) {
+    try {
+      const fonts: Record<string, any> = {};
+      const res = page.node.Resources(); const fd = res && res.lookupMaybe(PDFName.of('Font'), PDFDict);
+      if (fd) for (const [k, v] of fd.entries()) fonts[String(k).replace(/^\//, '')] = v;
+      const ce = page.node.Contents(); const parts: any[] = [];
+      if (ce instanceof PDFArray) { for (let i = 0; i < ce.size(); i++) parts.push(ctx.lookup(ce.get(i))); } else if (ce) parts.push(ce);
+      let content = ''; for (const pt of parts) { const d = decode(pt); if (d) content += latin(d) + '\n'; }
+      let cur: F = { cm: null, two: false, sp: 32 };
+      type It = { num?: number; codes?: number[]; f?: F };
+      type Op = { s: number; e: number; kind: 'TJ' | 'Tj'; suffix: string; items: It[] };
+      const ops: Op[] = []; const atoms: { op: number; it: number; ci: number; a: number; b: number }[] = []; let text = '';
+      const codesOf = (raw: string, hex: boolean, f: F): number[] => {
+        const out: number[] = [];
+        if (hex) { const h = raw.replace(/\s+/g, ''); const w = f.two ? 4 : 2; for (let i = 0; i < h.length; i += w) out.push(parseInt(h.slice(i, i + w).padEnd(w, '0'), 16)); }
+        else { const u = unescapeLit(raw); if (f.two) { for (let i = 0; i + 1 < u.length + 1; i += 2) out.push((u.charCodeAt(i) << 8) | (u.charCodeAt(i + 1) || 0)); } else for (let i = 0; i < u.length; i++) out.push(u.charCodeAt(i)); }
+        return out;
+      };
+      const strOf = (c: number, f: F): string => (f.cm ? (f.cm.has(c) ? f.cm.get(c)! : '') : String.fromCharCode(c));
+      const addStr = (raw: string, hex: boolean, oi: number, items: It[]) => {
+        const codes = codesOf(raw, hex, cur); const idx = items.length; items.push({ codes, f: cur });
+        codes.forEach((c, ci) => { const t = strOf(c, cur); atoms.push({ op: oi, it: idx, ci, a: text.length, b: text.length + t.length }); text += t; });
+      };
+      const re = /\/([^\s/\[\]()<>]+)\s+[-\d.]+\s+Tf|\[((?:[^\]\\]|\\.)*)\]\s*TJ|(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>)\s*(?:Tj|'|")|\bET\b|\bT\*|-?[\d.]+\s+(-?[\d.]+)\s+T[dD]/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(content))) {
+        if (m[1]) { const ref = fonts[m[1]]; cur = ref ? fontOf(ref) : { cm: null, two: false, sp: 32 }; }
+        else if (m[2] !== undefined) {
+          const oi = ops.length; const items: It[] = []; ops.push({ s: m.index, e: m.index + m[0].length, kind: 'TJ', suffix: '', items });
+          const parts2 = m[2].match(/\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>|-?[\d.]+/g) || [];
+          for (const x of parts2) { if (x[0] === '(') addStr(x.slice(1, -1), false, oi, items); else if (x[0] === '<') addStr(x.slice(1, -1), true, oi, items); else { items.push({ num: parseFloat(x) }); if (parseFloat(x) < -500) text += ' '; } }
+        } else if (m[3]) {
+          const oi = ops.length; const items: It[] = []; ops.push({ s: m.index, e: m.index + m[3].length, kind: 'Tj', suffix: '', items });
+          addStr(m[3].slice(1, -1), m[3][0] === '<', oi, items);
+        } else if (m[4] !== undefined) { if (Math.abs(parseFloat(m[4])) > 0.5) text += '\n'; }
+        else text += '\n';
+      }
+      if (!want) { text.split(/\s+/).forEach((t) => { if (t) tokens.push(t); }); continue; }
+      const mark = new Uint8Array(text.length + 1);
+      for (const t of want) { let i = text.indexOf(t); while (i >= 0) { for (let k = i; k < i + t.length; k++) mark[k] = 1; i = text.indexOf(t, i + t.length); } }
+      const gone = new Set<string>(); let pageHidden = 0;
+      for (const a of atoms) { let h = false; for (let k = a.a; k < a.b; k++) if (mark[k]) h = true; if (h) { gone.add(a.op + ':' + a.it + ':' + a.ci); pageHidden++; } }
+      if (!pageHidden) continue;
+      const rep: { s: number; e: number; t: string }[] = [];
+      ops.forEach((op, oi) => {
+        let touched = false; op.items.forEach((it, ii) => { if (it.codes) it.codes.forEach((_c, ci) => { if (gone.has(oi + ':' + ii + ':' + ci)) touched = true; }); });
+        if (!touched) return;
+        const strItem = (it: It, ii: number): string => { const f = it.f!; const w = f.two ? 4 : 2; let h = ''; (it.codes || []).forEach((c, ci) => { if (gone.has(oi + ':' + ii + ':' + ci)) { if (f.sp >= 0) h += hx(f.sp, w); } else h += hx(c, w); }); return '<' + h + '>'; };
+        if (op.kind === 'TJ') rep.push({ s: op.s, e: op.e, t: '[' + op.items.map((it, ii) => (it.num !== undefined ? String(it.num) : strItem(it, ii))).join(' ') + '] TJ' });
+        else rep.push({ s: op.s, e: op.e, t: strItem(op.items[0], 0) });
+      });
+      rep.sort((a, b) => b.s - a.s); let c2 = content; for (const r of rep) c2 = c2.slice(0, r.s) + r.t + c2.slice(r.e);
+      const st = ctx.flateStream(unlatin(c2)); page.node.set(PDFName.of('Contents'), ctx.register(st)); hidden += pageHidden;
+    } catch (e) { /* skip this page */ }
+  }
+  if (!want) return { tokens, hidden: 0 };
+  return { tokens, hidden, b64: hidden ? await doc.saveAsBase64() : undefined };
+}
+
 export { b64ToU8 };

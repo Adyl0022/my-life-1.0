@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LiveWork } from './LiveWork';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
@@ -73,7 +74,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
         <Step n={1} title="Scan the card">
           <Btn label="Scan with the camera" onPress={() => pick(true)} disabled={busy || web} />
           <Btn label="Choose a photo" primary={false} onPress={() => pick(false)} disabled={busy || web} />
-          {busy ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}><ActivityIndicator color="#b794ff" /><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Reading the card…</Text></View> : null}
+          {busy ? <LiveWork label="Reading the card…" steps={['Looking at the card', 'Finding the name and the numbers', 'Finding the email and the address', 'Putting the details together']} /> : null}
           {msg ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
         </Step>
         <Step n={2} title="Check the details">

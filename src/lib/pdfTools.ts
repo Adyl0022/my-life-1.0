@@ -232,11 +232,12 @@ export async function fillFormB64(b64: string, values: Record<string, string>): 
 const cl = async () => import('@cantoo/pdf-lib');
 export async function isLockedB64(b64: string): Promise<boolean> {
   const { PDFDocument } = await cl();
-  try { await PDFDocument.load(b64); return false; } catch (e: any) { return /encrypt/i.test(String(e && e.message)); }
+  try { await PDFDocument.load(b64); return false; } catch (e: any) { return /is encrypted|EncryptedPDF/i.test(String(e && e.message) + String(e && e.name)); }
 }
 /** The same pages, protected with a password. Anyone who has the password can open it in any PDF app. */
 export async function lockB64(b64: string, password: string): Promise<{ b64: string; pages: number }> {
-  const { PDFDocument } = await cl(); const d = await PDFDocument.load(b64);
+  const { PDFDocument, PDFName } = await cl(); const d = await PDFDocument.load(b64);
+  try { d.catalog.delete(PDFName.of('Metadata')); } catch (e) { /* a PDF/A claim blocks a password, so it is dropped */ }
   d.encrypt({ userPassword: password, ownerPassword: password, permissions: { printing: 'highResolution', copying: true, modifying: false } as any });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
 }

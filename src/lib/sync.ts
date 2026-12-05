@@ -120,6 +120,7 @@ async function saveMeta() { try { await AsyncStorage.setItem(META, JSON.stringif
 
 // Called by setItem after every local save.
 export async function markDirty(k: string) {
+  if (k === 'ml_files') { if (getSession() && photoSyncOn()) { clearTimeout(timer); timer = setTimeout(() => { syncNow(); }, 4000); } return; }
   if (!SYNC_KEYS.includes(k) || !getSession()) return;
   stamp[k] = Date.now(); dirty.add(k);
   try { const m = await loadMeta(); m[k] = Math.max(m[k] || 0, stamp[k]); delete stamp[k]; await saveMeta(); } catch (e) {}
@@ -185,6 +186,8 @@ export async function syncNow(): Promise<boolean> {
     await saveMeta();
     if (toPush.length) { await pushKeys(uid, toPush); toPush.forEach((k) => dirty.delete(k)); }
     if (ph && !m.__ph) { m.__ph = 1; await saveMeta(); }
+    // Files (File Manager): the owner account only. Fenced, so a problem here never stops the rest of the sync.
+    if (ph) { try { const F = await import('./filesSync'); await F.syncFiles(uid); } catch (e) { /* the next sync tries again */ } }
     syncState.last = Date.now(); syncState.err = '';
     return true;
   } catch (e: any) { syncState.err = e?.message || 'sync failed'; return false; }
@@ -201,6 +204,7 @@ export async function forgetSyncState() { meta = {}; fresh = true; dirty = new S
 export async function wipeCloud(): Promise<boolean> {
   const s = getSession(); if (!s) return true;
   const { error } = await supabase.from('user_data').delete().eq('user_id', s.user.id);
+  if (photoSyncOn()) { try { const F = await import('./filesSync'); await F.wipeFilesCloud(s.user.id); } catch (e) { /* ignore */ } }
   if (photoSyncOn()) { try { const { data } = await supabase.storage.from(BUCKET).list(s.user.id, { limit: 1000 }); if (data && data.length) await supabase.storage.from(BUCKET).remove(data.map((f: any) => s.user.id + '/' + f.name)); upped = new Set(); await AsyncStorage.removeItem(UPKEY); } catch (e) {} }
   return !error;
 }
