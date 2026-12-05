@@ -510,6 +510,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {cmp ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read both papers', 'Compared the details side by side', diff ? 'Compared ' + nLines(words(one)) + ' lines with ' + nLines(words(two)) + ' lines' : 'Words are not saved for both, so only the details were compared']} />
+                  <Detected text={words(one)} label={'BEFORE · WORDS FOUND ON ' + one.title.toUpperCase()} soft={softLayout} />
+                  <Detected text={words(two)} label={'BEFORE · WORDS FOUND ON ' + two.title.toUpperCase()} soft={softLayout} />
                   <View style={{ marginTop: 4 }}>
                     {(Object.keys(field(one)) as (keyof ReturnType<typeof field>)[]).map((k) => { const a = field(one)[k], b = field(two)[k]; const same = a === b; return (
                       <View key={k} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: dim, fontSize: 11.5 }}>{k}{same ? ' · same' : ' · different'}</Text><Text style={{ color: same ? W : '#ffd593', fontSize: 13.5, fontWeight: '700', marginTop: 2 }}>{a}</Text>{same ? null : <Text style={{ color: '#5ee7df', fontSize: 13.5, fontWeight: '700', marginTop: 2 }}>{b}</Text>}</View>
