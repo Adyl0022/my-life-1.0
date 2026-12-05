@@ -37,10 +37,10 @@ const TOOLS: Tool[] = [
   { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
-  { k: 'topics', name: 'PDF to pictures', sub: 'JPG or PNG, one per page', icon: 'topics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'topics', name: 'PDF to pictures', sub: 'One picture per page', icon: 'topics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Saved words of a paper', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
-  { k: 'ocr', name: 'Make searchable', sub: 'Read the words of a scan', icon: 'ocr', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
+  { k: 'words', name: 'Words to PDF', sub: 'Words of a paper', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'ocr', name: 'Make searchable', sub: 'Words of a scan', icon: 'ocr', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
   { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
   { k: 'zip', name: 'Make a ZIP', sub: 'Pack files into one', icon: 'zip', c: '#22b8a0', c2: '#0f6b5e', group: 'OPTIMIZE' },
@@ -50,14 +50,14 @@ const TOOLS: Tool[] = [
   { k: 'remove', name: 'Remove pages', sub: 'Take pages out', icon: 'remove', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
   { k: 'rotate', name: 'Rotate pages', sub: 'Turn pages around', icon: 'rotate', c: '#f59e0b', c2: '#a35a00', group: 'ORGANIZE' },
   { k: 'organize', name: 'Organize pages', sub: 'Move, copy, add blank', icon: 'organize', c: '#f97316', c2: '#9a3412', group: 'ORGANIZE' },
-  { k: 'sign', name: 'Sign or stamp', sub: 'Put a picture on a page', icon: 'sign', c: '#a855f7', c2: '#5a1f9e', group: 'EDIT' },
-  { k: 'form', name: 'Fill form', sub: 'Fill the boxes of a form', icon: 'form', c: '#7f5af0', c2: '#3b2a96', group: 'EDIT' },
+  { k: 'sign', name: 'Sign or stamp', sub: 'Picture on a page', icon: 'sign', c: '#a855f7', c2: '#5a1f9e', group: 'EDIT' },
+  { k: 'form', name: 'Fill form', sub: 'Fill in a form', icon: 'form', c: '#7f5af0', c2: '#3b2a96', group: 'EDIT' },
   { k: 'numbers', name: 'Page numbers', sub: 'Number every page', icon: 'numbers', c: '#9b59ff', c2: '#4a1fa0', group: 'EDIT' },
-  { k: 'mark', name: 'Watermark', sub: 'Text across every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
+  { k: 'mark', name: 'Watermark', sub: 'Words on every page', icon: 'mark', c: '#b44cff', c2: '#6a1fb0', group: 'EDIT' },
   { k: 'crop', name: 'Crop margins', sub: 'Trim the edges', icon: 'crop', c: '#8a6bff', c2: '#3d2a9e', group: 'EDIT' },
   { k: 'headfoot', name: 'Header and footer', sub: 'Text top and bottom', icon: 'headfoot', c: '#c056e8', c2: '#7a1f9e', group: 'EDIT' },
-  { k: 'info', name: 'File info', sub: 'Details and safety check', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
-  { k: 'lock', name: 'Lock PDF', sub: 'Open only with a password', icon: 'lock', c: '#3f7cf0', c2: '#1b3f9c', group: 'PROTECT' },
+  { k: 'info', name: 'File info', sub: 'Details and safety', icon: 'info', c: '#9d7bff', c2: '#4b34a8', group: 'EDIT' },
+  { k: 'lock', name: 'Lock PDF', sub: 'Add a password', icon: 'lock', c: '#3f7cf0', c2: '#1b3f9c', group: 'PROTECT' },
   { k: 'unlock', name: 'Unlock PDF', sub: 'Remove the password', icon: 'unlock', c: '#2f9fe8', c2: '#14568f', group: 'PROTECT' },
 ];
 const GROUPS = ['CONVERT', 'OPTIMIZE', 'ORGANIZE', 'EDIT', 'PROTECT'];
@@ -211,7 +211,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                     <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
                     <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
                       <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
-                      <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{t.sub}</Text></View>
+                      <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{t.sub}</Text></View>
                     </View>
                   </View>
                 </Pressable>
