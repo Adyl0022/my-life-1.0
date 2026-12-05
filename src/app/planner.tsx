@@ -1357,9 +1357,9 @@ export default function Planner() {
                 </View>
               </Glass>
 
-              <Sec t="My holidays" hint="added by you" c="#ffb86b" n={mh.list.length} />
+              <Sec t="My special days" hint="added by you" c="#ffb86b" n={mh.list.length} />
               <Glass radius={22} style={{ padding: 12 }}>
-                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18 }}>A day off that is not on the calendar, like a company, school or local holiday. It shows on the calendar for the year you pick, or every year.</Text>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18 }}>A day that is not on the calendar yet, like a day off at work or school, a local holiday or an occasion that matters to you. It shows on the calendar for the year you pick, or every year.</Text>
                 {[...mh.list].sort((a, b) => (a.date < b.date ? -1 : 1)).map((h) => {
                   const pp = h.date.split('-');
                   return (
@@ -1371,14 +1371,14 @@ export default function Planner() {
                         <Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{h.name}</Text>
                         <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{h.yearly ? 'Every year' : 'Only ' + pp[0]}</Text>
                       </View>
-                      <Ic t="✕" label="Remove holiday" onPress={() => confirmDelete('this holiday', () => setMh({ ...mh, list: mh.list.filter((x) => x.id !== h.id) }))} />
+                      <Ic t="✕" label="Remove special day" onPress={() => confirmDelete('this special day', () => setMh({ ...mh, list: mh.list.filter((x) => x.id !== h.id) }))} />
                     </View>
                   );
                 })}
-                <Pressable buzz onPress={() => setHAdd({ name: '', date: calSel, yearly: false })} accessibilityLabel="Add a holiday" style={{ marginTop: 14 }}>
+                <Pressable buzz onPress={() => setHAdd({ name: '', date: calSel, yearly: false })} accessibilityLabel="Add a special day" style={{ marginTop: 14 }}>
                   <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
                     <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
-                    <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Add a holiday</Text>
+                    <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Add a special day</Text>
                   </LinearGradient>
                 </Pressable>
               </Glass>
@@ -1588,17 +1588,17 @@ export default function Planner() {
         {hAdd && (
           <Sheet onClose={() => setHAdd(null)}>
             <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
-              <SheetHead kind="event" title="New holiday" onClose={() => setHAdd(null)} />
+              <SheetHead kind="event" title="New special day" onClose={() => setHAdd(null)} />
               <FormScroll>
-              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>A day off that is not on the calendar. Saved on this phone.</Text>
-              <Lbl t="Holiday name" />
-              <GInp autoFocus value={hAdd.name} onChangeText={(v: string) => setHAdd({ ...hAdd, name: v })} placeholder="Holiday name" />
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>A day that is not on the calendar yet. Saved on this phone.</Text>
+              <Lbl t="Name of the day" />
+              <GInp autoFocus value={hAdd.name} onChangeText={(v: string) => setHAdd({ ...hAdd, name: v })} placeholder="Name of the day" />
               <Lbl t="on" />
               <DateField value={hAdd.date} onChange={(v) => setHAdd({ ...hAdd, date: v })} style={{ alignSelf: 'stretch' }} />
               <Lbl t="Repeat" />
               <EqPills tabs={['This year only', 'Every year']} index={hAdd.yearly ? 1 : 0} onChange={(i) => setHAdd({ ...hAdd, yearly: i === 1 })} colors={GP} fontSize={13.5} />
               </FormScroll>
-              <BigBtn t="Add holiday" dim={!hAdd.name.trim() || !hAdd.date} onPress={() => { const nm = hAdd.name.trim(); if (!nm || !hAdd.date) return; setMh({ list: [...mh.list, { id: mh.next, name: nm, date: hAdd.date, yearly: hAdd.yearly }], next: mh.next + 1 }); setCalM(hAdd.date.slice(0, 7)); setCalSel(hAdd.date); setHAdd(null); say('Holiday added'); }} />
+              <BigBtn t="Add special day" dim={!hAdd.name.trim() || !hAdd.date} onPress={() => { const nm = hAdd.name.trim(); if (!nm || !hAdd.date) return; setMh({ list: [...mh.list, { id: mh.next, name: nm, date: hAdd.date, yearly: hAdd.yearly }], next: mh.next + 1 }); setCalM(hAdd.date.slice(0, 7)); setCalSel(hAdd.date); setHAdd(null); say('Special day added'); }} />
             </PopCard>
           </Sheet>
         )}

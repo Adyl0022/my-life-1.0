@@ -313,8 +313,8 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "file info maklumat fail virus malware safe selamat check semak metadata exif author pengarang camera kamera place lokasi gps word excel powerpoint zip picture gambar pdf macro hidden tersembunyi clean copy salinan bersih share kongsi ai studio understand"
  },
  {
-  "t": "Add my own holiday",
-  "s": "Put a day off that is not on the calendar, this year or every year",
+  "t": "Add my special day",
+  "s": "Put a day that is not on the calendar yet, this year or every year",
   "m": "Daily Planner",
   "c": "#ffb86b",
   "h": "Planner.dc.html",
