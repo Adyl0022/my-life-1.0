@@ -685,7 +685,7 @@ function DocumentsInner() {
               <TimeField required value={drm.time} onChange={(v: string) => setDrm({ ...drm, time: v || '09:00' })} />
             </View>
           ) : null}
-          <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Reminders are made on this phone. These choices are saved to your account, so they follow you to another phone. A paper set to None in its own form gets no reminder, and a locked paper keeps its name out of the message.</Text>
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Reminders are made on this phone. A paper set to None in its own form gets no reminder, and a locked paper keeps its name out of the message.</Text>
         </View>
 
         <View style={sbox}>

@@ -1595,7 +1595,7 @@ export default function Planner() {
               <SheetHead kind="event" title="Adjust date" onClose={() => setFixFor(null)} />
               <FormScroll>
               <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 14 }}>{fixFor.e.name}</Text>
-              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{'Official date: ' + (fixFor.e.orig || fixFor.e.date) + '. If the date in your country is different, pick the right one. Saved to your account.'}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{'Official date: ' + (fixFor.e.orig || fixFor.e.date) + '. If the date in your country is different, pick the right one.'}</Text>
               <Lbl t="Right date" />
               <DateField value={fixFor.date} onChange={(v) => setFixFor({ ...fixFor, date: v })} style={{ alignSelf: 'stretch' }} />
               {fixFor.e.fixed ? <Pressable buzz onPress={() => { const k = holFixKey(fixFor.e); const n = { ...hfix }; delete n[k]; setHfix(n); setFixFor(null); say('Back to the official date'); }} accessibilityLabel="Use the official date" style={{ marginTop: 14 }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '800' }}>Use the official date again</Text></Pressable> : null}
@@ -1610,7 +1610,7 @@ export default function Planner() {
             <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
               <SheetHead kind="event" title="New custom day" onClose={() => setHAdd(null)} />
               <FormScroll>
-              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>What is a custom day? A day you mark on your calendar yourself, for example a holiday that is missing from your country's list, a day off at work or school, or a date that matters to you. It shows as a yellow dot with the public holidays. Unlike an event, it has no time and no reminder. Saved to your account, so it follows you to another phone.</Text>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>What is a custom day? A day you mark on your calendar yourself, for example a holiday that is missing from your country's list, a day off at work or school, or a date that matters to you. It shows as a yellow dot with the public holidays. Unlike an event, it has no time and no reminder.</Text>
               <Lbl t="Name of the day" />
               <GInp autoFocus value={hAdd.name} onChangeText={(v: string) => setHAdd({ ...hAdd, name: v })} placeholder="Name of the day" />
               <Lbl t="on" />
