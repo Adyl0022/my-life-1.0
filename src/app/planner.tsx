@@ -525,7 +525,7 @@ const Sec = ({ t, hint, right, c = '#8ea8ff', n }: { t: string; hint: string; ri
       <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800', flexShrink: 1 }}>{t}</Text>
       {n != null ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b1030', fontSize: 11, fontWeight: '800' }}>{n}</Text></View> : null}
     </View>
-    <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginLeft: 10, flex: 1 }}>{hint}</Text>{right}
+    <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginLeft: 10, flex: 1 }}>{hint.charAt(0).toUpperCase() + hint.slice(1)}</Text>{right}
   </View>
 );
 const Empty = ({ t, c = '#8ea8ff' }: { t: string; c?: string }) => (
@@ -1495,7 +1495,7 @@ export default function Planner() {
                           <View style={{ position: 'absolute', top: '50%', marginTop: on ? -8 : -6, width: on ? 16 : 12, height: on ? 16 : 12, borderRadius: 8, backgroundColor: on ? x.c : 'rgba(20,24,70,1)', borderWidth: 2.5, borderColor: x.c, shadowColor: x.c, shadowOpacity: on ? 0.9 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
                         </View>
                         <View style={{ flex: 1, minWidth: 0, paddingVertical: 10, paddingRight: 10 }}>
-                          <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: on ? '#d8ceff' : W, fontSize: 15, fontWeight: '800' }}>{x.name}</Text>
+                          <Text style={{ color: on ? '#d8ceff' : W, fontSize: 15, fontWeight: '800' }}>{x.name}</Text>
                           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 1 }}>{DAYN[pd.getDay()]}</Text>
                         </View>
                         {nd === 0 ? (
