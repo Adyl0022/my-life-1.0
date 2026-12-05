@@ -10,6 +10,7 @@ import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
 import { pickPages } from '../lib/photo';
 import { scanBoxes, sensitiveBoxes, type Box } from '../lib/docAi';
+import { Detected } from './Detected';
 import { fileStamp } from '../lib/exporter';
 import * as P from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
@@ -130,6 +131,8 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
               </View>
             </Step>
             <Step n={3} title="Make it">
+              <Detected text={boxes.map((b) => b.text).join(' ')} label="BEFORE · WORDS FOUND IN THE PICTURE" />
+              <Detected text={boxes.map((b, i) => (sel.includes(i) ? '█'.repeat(Math.min(8, Math.max(3, b.text.length))) : b.text)).join(' ')} label="AFTER · WHAT STAYS VISIBLE" />
               <Text style={{ color: dim, fontSize: 12.5 }}>{sel.length} {sel.length === 1 ? 'word' : 'words'} will be hidden.</Text>
               <Btn label="Paint over and save" disabled={web || !!busy || (!sel.length && !pdfShots.length)} onPress={make} />
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The black paint becomes part of the new picture, so it cannot be taken off. Your original is not changed.</Text>
