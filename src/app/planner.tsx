@@ -515,7 +515,7 @@ const MyRow = ({ leaving, fresh, children }: { leaving: boolean; fresh: boolean;
   const p = useRef(new Animated.Value(fresh ? 0 : 1)).current;
   useEffect(() => { Animated.timing(p, { toValue: leaving ? 0 : 1, duration: 500, useNativeDriver: false }).start(); }, [leaving]);
   return (
-    <Animated.View style={{ height: p.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }), marginBottom: p.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }), opacity: p, overflow: 'hidden', transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [leaving ? 40 : -40, 0] }) }] }}>{children}</Animated.View>
+    <Animated.View style={{ maxHeight: p.interpolate({ inputRange: [0, 1], outputRange: [0, 140] }), marginBottom: p.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }), opacity: p, overflow: 'hidden', transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [leaving ? 40 : -40, 0] }) }] }}>{children}</Animated.View>
   );
 };
 const Sec = ({ t, hint, right, c = '#8ea8ff', n }: { t: string; hint: string; right?: React.ReactNode; c?: string; n?: number }) => (
@@ -1394,7 +1394,7 @@ export default function Planner() {
                   const pp = e.date.split('-');
                   return (
                     <MyRow key={e.date + e.name} leaving={sx.leaving} fresh={sx.fresh}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
+                      <View style={{ width: 44, height: 46, flexShrink: 0, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
                         <Text style={{ color: c, fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
@@ -1414,7 +1414,7 @@ export default function Planner() {
                   const pp = e.date.split('-');
                   return (
                     <View key={'m' + e.date + e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
+                      <View style={{ width: 44, height: 46, flexShrink: 0, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
                         <Text style={{ color: c, fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
                       </View>
                       <View style={{ flex: 1 }}>

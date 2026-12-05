@@ -53,30 +53,56 @@ Deno.serve(async (req) => {
       }
       return '';
     };
+    const geminiModels = async (gk: string): Promise<string[]> => {
+      const own = (Deno.env.get('GEMINI_MODEL') || '').trim();
+      const list: string[] = own ? [own] : [];
+      try {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 8000);
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': gk }, signal: ctl.signal });
+        clearTimeout(to);
+        if (r.ok) {
+          const j = await r.json();
+          const ver = (n: string) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || '0');
+          const found = (j?.models || [])
+            .filter((m: any) => (m?.supportedGenerationMethods || []).includes('generateContent'))
+            .map((m: any) => String(m.name || '').replace(/^models\//, ''))
+            .filter((n: string) => /flash/.test(n) && !/image|tts|live|audio|embed|robot|computer|native|exp|thinking|customtools|latest/.test(n))
+            .sort((a: string, b: string) => (ver(b) - ver(a)) || (/lite/.test(a) ? 1 : 0) - (/lite/.test(b) ? 1 : 0) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0));
+          list.push(...found.slice(0, 3));
+          if (!found.length) dbg.push('g-nolist');
+        } else dbg.push('g-list' + r.status);
+      } catch (_e) { dbg.push('g-list-err'); }
+      list.push('gemini-flash-latest');
+      return [...new Set(list)];
+    };
     const viaGemini = async (): Promise<string> => {
       const gk = (Deno.env.get('GEMINI_API_KEY') || '').replace(/\s+/g, ''); if (!gk) { dbg.push('g-nokey'); return ''; }
-      const own = (Deno.env.get('GEMINI_MODEL') || '').trim();
-      const models = own ? [own, 'gemini-2.5-flash'] : ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+      const models = (await geminiModels(gk)).slice(0, 4);
       for (const gm of models) {
-        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 25000);
-        try {
-          const gen: Record<string, unknown> = { temperature: 0, maxOutputTokens: 2000 };
-          if (gm.includes('2.5')) gen.thinkingConfig = { thinkingBudget: 0 };
-          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gm + ':generateContent', {
-            method: 'POST', signal: ctl.signal,
-            headers: { 'x-goog-api-key': gk, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }], generationConfig: gen }),
-          });
-          clearTimeout(to);
-          if (r.ok) {
-            const j = await r.json();
-            const g = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
-            if (g) return g;
-            dbg.push('g-empty:' + gm);
-            continue;
-          }
-          dbg.push('g' + r.status + ':' + gm + ':' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 70));
-        } catch (_e) { clearTimeout(to); dbg.push('g-err:' + gm + ':' + String((_e as any)?.name || '')); }
+        const v = parseFloat((gm.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || '0');
+        for (const think of v >= 3 ? ['level', 'none'] : v >= 2.5 ? ['budget', 'none'] : ['none']) {
+          const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 22000);
+          try {
+            const gen: Record<string, unknown> = { temperature: 0, maxOutputTokens: 3000 };
+            if (think === 'level') gen.thinkingConfig = { thinkingLevel: 'low' };
+            if (think === 'budget') gen.thinkingConfig = { thinkingBudget: 0 };
+            const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gm + ':generateContent', {
+              method: 'POST', signal: ctl.signal,
+              headers: { 'x-goog-api-key': gk, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }], generationConfig: gen }),
+            });
+            clearTimeout(to);
+            if (r.ok) {
+              const j = await r.json();
+              const g = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
+              if (g) return g;
+              dbg.push('g-empty:' + gm);
+              break;
+            }
+            dbg.push('g' + r.status + ':' + gm + ':' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 60));
+            if (r.status !== 400) break;
+          } catch (_e) { clearTimeout(to); dbg.push('g-err:' + gm + ':' + String((_e as any)?.name || '')); break; }
+        }
       }
       return '';
     };
