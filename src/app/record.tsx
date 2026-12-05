@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { RecordPage, Intro, HalfCard, VehicleCard } from '../components/RecordHubUi';
@@ -8,6 +8,13 @@ import { RecordCarousel } from '../components/RecordCarousel';
 // My Record is the door. Each kind of record has its own screen.
 export default function RecordHub() {
   const router = useRouter(); // Documents stays here even when its Dashboard module is switched off in Settings.
+  // While the person looks at this page, the three screens behind it are loaded quietly, so opening one is quick.
+  useEffect(() => {
+    const a = setTimeout(() => { try { require('./documents'); } catch (e) {} }, 1200);
+    const b = setTimeout(() => { try { require('./collection'); } catch (e) {} }, 1800);
+    const c = setTimeout(() => { try { require('./vehicle'); } catch (e) {} }, 2400);
+    return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
+  }, []);
   return (
     <RecordPage title="My Record" sub="Everything you keep, in one place" bg={<RecordBg />}>
       <Intro plain title="Keep what matters" text="Papers, vehicle and belongings, all saved" />

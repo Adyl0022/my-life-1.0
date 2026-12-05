@@ -149,7 +149,7 @@ export function FileCheck() {
         <Pressable onPress={choose} accessibilityLabel="Choose a file">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.55)', backgroundColor: 'rgba(142,168,255,.08)' }}>
             <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(142,168,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={'permit' as any} c="#fff" size={21} /></View>
-            <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{file ? file.name : 'Choose any file'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{file ? 'Tap to choose another' : 'Picture, Word, Excel, PowerPoint, ZIP, text… up to ' + MAX_MB + ' MB'}</Text></View>
+            <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{file ? file.name : 'Choose any file'}</Text><Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>{file ? 'Tap to choose another' : 'Pictures, Word, Excel, PowerPoint, ZIP and text files'}</Text>{file ? null : <Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{'Up to ' + MAX_MB + ' MB'}</Text>}</View>
             <Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Choose</Text>
           </View>
         </Pressable>
