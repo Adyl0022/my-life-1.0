@@ -22,6 +22,7 @@ export type Scan = {
 };
 
 export const MAX_MB = 25;
+const NO = 'Not in this file';
 const dec = (u: Uint8Array, a = 0, b = u.length) => { const parts: string[] = []; for (let i = a; i < b; i += 8192) parts.push(String.fromCharCode.apply(null, u.subarray(i, Math.min(b, i + 8192)) as any)); return parts.join(''); };       // latin1, one byte per letter
 const utf8 = (u: Uint8Array) => { try { return new TextDecoder('utf-8', { fatal: false }).decode(u); } catch (e) { return dec(u); } };
 export const extOf = (n: string) => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; };
@@ -208,13 +209,13 @@ function pdfFlags(u: Uint8Array, f: Finding[], rows: Row[]) {
   if (/\/EmbeddedFile\b/.test(norm)) add(f, 'caution', 'risk', 'Has another file hidden inside', 'A file is attached inside this PDF. Look at what it is before you open it.');
   if (/\/(RichMedia|Flash|SWF|3D)\b/.test(norm)) add(f, 'caution', 'risk', 'Has video, Flash or 3D content', 'Old PDF viewers had security problems with this kind of content.');
   if (/\/(SubmitForm|ImportData|GoToR)\b/.test(norm)) add(f, 'note', 'risk', 'Can send form data or open other files', 'A form in this PDF can send what you type to an address.');
-  const uris = count(norm, /\/URI\s*\(/g); if (uris) rows.push(['Web links', String(uris)]);
+  const uris = count(norm, /\/URI\s*\(/g);
   if (/\/Encrypt\b/.test(all)) add(f, 'note', 'risk', 'The file is locked', 'Its insides cannot be read, so some warning signs may be missed.');
   // privacy: the usual details
   const meta = (k: string) => { const r2 = new RegExp('/' + k + '\\s*\\(([^)]{1,120})\\)').exec(all); return r2 ? r2[1] : ''; };
   const author = meta('Author'), creator = meta('Creator'), producer = meta('Producer');
   if (author.trim()) add(f, 'caution', 'privacy', 'Author name is stored in the file', 'The author field says "' + author.replace(/[^\x20-\x7e]/g, '').slice(0, 40) + '". Anyone you share it with can read this.');
-  if (creator || producer) rows.push(['Made with', (creator || producer).replace(/[^\x20-\x7e]/g, '').slice(0, 60)]);
+  rows.push(['Author', author.trim() ? author.replace(/[^\x20-\x7e]/g, '').slice(0, 60) : NO], ['Made with', (creator || producer) ? (creator || producer).replace(/[^\x20-\x7e]/g, '').slice(0, 60) : NO], ['Web links', uris ? String(uris) : 'None found'], ['JavaScript', /\/(JavaScript|JS)\b/.test(norm) ? 'Yes' : 'None found'], ['Files hidden inside', /\/EmbeddedFile\b/.test(norm) ? 'Yes' : 'None found']);
 }
 
 function zipFlags(name: string, u: Uint8Array, f: Finding[], rows: Row[], groups: Group[], isOffice: boolean) {
@@ -245,13 +246,10 @@ function officeFlags(name: string, ext: string, u: Uint8Array, f: Finding[], gro
   const title = tag(core, 'dc:title'), creator = tag(core, 'dc:creator'), last = tag(core, 'cp:lastModifiedBy'), made = tag(core, 'dcterms:created'), mod = tag(core, 'dcterms:modified'), subj = tag(core, 'dc:subject'), kw = tag(core, 'cp:keywords');
   const application = tag(app, 'Application'), company = tag(app, 'Company'), pages = tag(app, 'Pages'), slides = tag(app, 'Slides'), words = tag(app, 'Words'), mins = tag(app, 'TotalTime');
   const d = (s: string) => { const t = Date.parse(s); return t ? new Date(t).toDateString() : s; };
-  const info: Row[] = [];
-  if (title) info.push(['Title', title]); if (subj) info.push(['Subject', subj]); if (kw) info.push(['Keywords', kw]);
-  info.push(['Author', creator || 'Not set'], ['Last saved by', last || 'Not set']);
-  if (company) info.push(['Company', company]);
-  if (made) info.push(['Made', d(made)]); if (mod) info.push(['Last changed', d(mod)]);
-  if (application) info.push(['Made with', application]);
-  if (pages) info.push(['Pages', pages]); if (slides) info.push(['Slides', slides]); if (words) info.push(['Words', words]); if (mins && +mins > 0) info.push(['Time spent editing', mins + ' minutes']);
+  const info: Row[] = [['Title', title || NO], ['Subject', subj || NO], ['Keywords', kw || NO], ['Author', creator || NO], ['Last saved by', last || NO], ['Company', company || NO], ['Made', made ? d(made) : NO], ['Last changed', mod ? d(mod) : NO], ['Made with', application || NO]];
+  if (/^(docx|docm|dotx|dotm|odt)$/.test(ext)) info.push(['Pages', pages || NO], ['Words', words || NO]);
+  if (/^(pptx|pptm|potx|ppsx|ppsm|odp)$/.test(ext)) info.push(['Slides', slides || NO]);
+  info.push(['Time spent editing', mins && +mins > 0 ? mins + ' minutes' : NO]);
   groups.push({ title: 'ABOUT THE DOCUMENT', rows: info });
   const names2 = [creator, last].filter((x, i, a) => x && a.indexOf(x) === i);
   if (names2.length) add(f, 'caution', 'privacy', 'Your name is stored in the file', 'It says "' + names2.join('" and "') + '". Anyone you share it with can read this.');
@@ -277,6 +275,11 @@ function officeFlags(name: string, ext: string, u: Uint8Array, f: Finding[], gro
   if (remoteTpl) add(f, 'danger', 'risk', 'Loads a template from the internet', 'This document fetches a file from a website when opened. Attackers use this to run code without a macro in the file.');
   if (ext2) add(f, 'caution', 'risk', 'Links to objects outside the file', ext2 + ' linked items point to other places. They can pull in content from elsewhere.');
   if (names.some((n) => /^(word|xl|ppt)\/(embeddings|activeX)\//i.test(n))) add(f, 'caution', 'risk', 'Has embedded objects', 'Other files or controls are packed inside this document.');
+  const hidRows: Row[] = [['Macros', macro ? 'Yes' : 'None found'], ['Comments', nCom ? String(nCom) : 'None found'], ['Tracked changes', ins + del ? String(ins + del) : 'None found']];
+  if (/^(xlsx|xlsm|xltx|xltm|ods|xlam)$/.test(ext)) hidRows.push(['Hidden sheets', hid ? String(hid) : 'None found']);
+  if (/^(pptx|pptm|potx|ppsx|ppsm|odp)$/.test(ext)) hidRows.push(['Speaker notes', nNotes ? 'On ' + nNotes + (nNotes === 1 ? ' slide' : ' slides') : 'None found']);
+  hidRows.push(['Embedded objects', names.some((n) => /^(word|xl|ppt)\/(embeddings|activeX)\//i.test(n)) ? 'Yes' : 'None found'], ['Links to the internet', remoteTpl || ext2 ? String((remoteTpl ? 1 : 0) + ext2) : 'None found']);
+  groups.push({ title: 'WHAT IS HIDDEN INSIDE', rows: hidRows });
   const prog = names.filter((n) => PROGRAM_EXT.includes(extOf(n)) && !/\.xml$/i.test(n));
   if (prog.length) add(f, 'danger', 'risk', 'A program is packed inside', 'Names: ' + prog.slice(0, 3).join(', ') + '. A normal Office file never holds programs.');
 }
@@ -291,7 +294,7 @@ function oleFlags(u: Uint8Array, f: Finding[], groups: Group[]) {
   }
   const author = /(\u0005SummaryInformation)/.test(w);
   if (author) add(f, 'note', 'privacy', 'Old Office files store author details', 'Open the file and use Save As, or convert it, to remove names from it.');
-  groups.push({ title: 'ABOUT THE FILE', rows: [['Format', 'Old Word, Excel or PowerPoint file'], ['Macros', macro ? 'Yes' : 'None found']] });
+  groups.push({ title: 'ABOUT THE FILE', rows: [['Format', 'Old Word, Excel or PowerPoint file'], ['Macros', macro ? 'Yes' : 'None found'], ['Author, company and dates', 'This app cannot read them in old Office files']] });
 }
 
 function textFlags(name: string, ext: string, txt: string, f: Finding[], groups: Group[]) {
@@ -333,10 +336,10 @@ export function scanBytes(name: string, u: Uint8Array): Scan {
   basic.push(['Name', name], ['Type', LABEL[type] + (ext ? ' (.' + ext + ')' : '')], ['Size', mb(u.length)]);
   if (type === 'jpeg') {
     const x = readExif(u); const rows: Row[] = [];
-    if (x.w && x.h) rows.push(['Size in pixels', x.w + ' × ' + x.h]);
-    rows.push(['Camera', [x.make, x.model].filter(Boolean).join(' ') || 'Not stored'], ['Taken', x.taken ? x.taken.replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3') : 'Not stored']);
-    if (x.software) rows.push(['Edited with', x.software]); if (x.artist) rows.push(['Artist', x.artist]); if (x.copyright) rows.push(['Copyright', x.copyright]);
-    rows.push(['Place', x.gps ? x.gps.lat.toFixed(5) + ', ' + x.gps.lon.toFixed(5) : 'Not stored']);
+    rows.push(['Size in pixels', x.w && x.h ? x.w + ' × ' + x.h : 'Could not be read']);
+    rows.push(['Camera', [x.make, x.model].filter(Boolean).join(' ') || NO], ['Taken', x.taken ? x.taken.replace(/^(\d{4}):(\d\d):(\d\d)/, '$1-$2-$3') : NO]);
+    rows.push(['Edited with', x.software || NO], ['Artist', x.artist || NO], ['Copyright', x.copyright || NO]);
+    rows.push(['Place', x.gps ? x.gps.lat.toFixed(5) + ', ' + x.gps.lon.toFixed(5) : NO + ' (no location saved)']);
     groups.push({ title: 'ABOUT THE PICTURE', rows });
     if (x.gps) add(findings, 'caution', 'privacy', 'Shows where the picture was taken', 'The exact place is stored (' + x.gps.lat.toFixed(4) + ', ' + x.gps.lon.toFixed(4) + '). If it was taken at home, anyone you send it to can find your address.');
     const who = [x.make, x.model].filter(Boolean).join(' '); if (who) add(findings, 'note', 'privacy', 'Shows what phone or camera was used', who + '.');
@@ -345,18 +348,18 @@ export function scanBytes(name: string, u: Uint8Array): Scan {
     const tr = jpegTrailing(u); if (tr > 32) add(findings, 'caution', 'risk', 'Extra data after the picture', tr + ' bytes follow the end of the picture. Something may be hidden there.');
     canClean = true; cleanWhat = 'camera, date and place';
   } else if (type === 'png') {
-    const p = pngInfo(u); groups.push({ title: 'ABOUT THE PICTURE', rows: [['Size in pixels', p.w + ' × ' + p.h], ['Text notes inside', p.texts.length ? p.texts.join(', ') : 'None'], ['Camera details', p.hasExif ? 'Yes' : 'None']] });
+    const p = pngInfo(u); groups.push({ title: 'ABOUT THE PICTURE', rows: [['Size in pixels', p.w + ' × ' + p.h], ['Text notes inside', p.texts.length ? p.texts.join(', ') : 'None found'], ['Camera, date and place', p.hasExif ? 'Stored in the picture' : NO]] });
     if (p.hasExif) add(findings, 'caution', 'privacy', 'Camera details are stored', 'This picture carries camera data, which can include date and place.');
     if (p.texts.length) add(findings, 'note', 'privacy', 'Text notes are stored', 'Notes such as ' + p.texts.slice(0, 3).join(', ') + ' are inside the picture.');
     if (p.trailing > 32) add(findings, 'caution', 'risk', 'Extra data after the picture', p.trailing + ' bytes follow the end of the picture. Something may be hidden there.');
     canClean = p.hasExif || p.texts.length > 0; cleanWhat = 'notes and camera details';
   } else if (type === 'gif' || type === 'webp') {
-    const w = type === 'gif' ? u[6] | (u[7] << 8) : 0, h = type === 'gif' ? u[8] | (u[9] << 8) : 0; groups.push({ title: 'ABOUT THE PICTURE', rows: w ? [['Size in pixels', w + ' × ' + h]] : [['Format', 'WebP']] });
+    const w = type === 'gif' ? u[6] | (u[7] << 8) : 0, h = type === 'gif' ? u[8] | (u[9] << 8) : 0; groups.push({ title: 'ABOUT THE PICTURE', rows: [['Size in pixels', w ? w + ' × ' + h : 'This app cannot read it for WebP'], ['Camera, date and place', 'This app cannot read them in this kind of picture']] });
   } else if (type === 'heic') {
-    groups.push({ title: 'ABOUT THE PICTURE', rows: [['Format', 'HEIC (iPhone and new Android phones)']] });
+    groups.push({ title: 'ABOUT THE PICTURE', rows: [['Format', 'HEIC (iPhone and new Android phones)'], ['Size in pixels', 'This app cannot read it for HEIC'], ['Camera, date and place', 'This app cannot read them in HEIC']] });
     add(findings, 'note', 'privacy', 'May store the place and time', 'HEIC pictures usually keep date and place. This app cannot clean HEIC yet: share it as a JPEG from your gallery, with "location" turned off.');
   } else if (type === 'pdf') {
-    const rows: Row[] = []; pdfFlags(u, findings, rows); groups.push({ title: 'ABOUT THE PDF', rows: rows.length ? rows : [['Format', 'PDF']] });
+    const rows: Row[] = []; pdfFlags(u, findings, rows); groups.push({ title: 'ABOUT THE PDF', rows });
   } else if (type === 'zip') {
     const isOffice = OFFICE.includes(ext) || (() => { try { return zipEntries(u).some((e) => e.name === '[Content_Types].xml'); } catch (e) { return false; } })();
     const rows: Row[] = []; zipFlags(name, u, findings, rows, groups, isOffice);
@@ -367,9 +370,10 @@ export function scanBytes(name: string, u: Uint8Array): Scan {
   } else if (type === 'text') {
     textFlags(name, ext, utf8(u), findings, groups);
   } else if (type === 'rar' || type === '7z' || type === 'gzip') {
-    groups.push({ title: 'ABOUT THE ARCHIVE', rows: [['Format', LABEL[type]]] });
+    groups.push({ title: 'ABOUT THE ARCHIVE', rows: [['Format', LABEL[type]], ['What is inside', 'This app cannot look inside this kind of archive']] });
     add(findings, 'note', 'risk', 'Cannot look inside this kind of archive', 'This app can only open ZIP archives to check them. Open it with a trusted app and scan what is inside.');
   } else if (type === 'unknown') {
+    groups.push({ title: 'ABOUT THE FILE', rows: [['Details', 'This app does not know this kind of file, so it can show only its name and size']] });
     add(findings, 'note', 'risk', 'Unknown kind of file', 'The inside of this file is not one this app knows, so it could only check the name and a few known tricks.');
   }
   // 4. hidden programs inside things that should never hold one
@@ -382,6 +386,8 @@ export function scanBytes(name: string, u: Uint8Array): Scan {
   const risk = findings.filter((x) => x.kind === 'risk'); const priv = findings.filter((x) => x.kind === 'privacy');
   const open: Verdict = risk.some((x) => x.level === 'danger') ? 'danger' : risk.some((x) => x.level === 'caution') ? 'caution' : 'clear';
   const share: Scan['share'] = open === 'danger' ? 'stop' : priv.some((x) => x.level === 'caution') ? 'clean' : 'ready';
+  const full = groups.filter((g) => g.rows.length > 0);   // a box is never shown empty
+  groups.length = 0; full.forEach((g) => groups.push(g));
   groups.unshift({ title: 'THE FILE', rows: basic });
   return { type, label: LABEL[type], ext, size: u.length, groups, findings, open, share, canClean, cleanWhat };
 }

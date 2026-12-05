@@ -64,7 +64,7 @@ export function ScanReport({ s, startAt = 2, about = true }: { s: Scan; startAt?
   return (
     <>
       {about ? <Step n={startAt} title="About this file">
-        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Read on this phone. Nothing is sent anywhere and nothing is changed.</Text>
+        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Read on this phone. Nothing is sent anywhere and nothing is changed. "Not in this file" or "None found" means the app looked and the detail is not there. When the app cannot read something, it says so.</Text>
         {s.groups.map((g) => (
           <View key={g.title} style={{ marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4, marginBottom: 2 }}>{g.title}</Text>
