@@ -121,7 +121,10 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
         <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => setEd(false)}>
           <Pressable fx={false} onPress={() => setEd(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.72)', justifyContent: 'center', padding: 18 }}>
             <Pressable fx={false} onPress={() => {}} style={{ maxHeight: '82%', backgroundColor: '#1c2458', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 16 }}>
-              <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>My limits</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>My limits</Text>
+                <Pressable onPress={() => setEd(false)} accessibilityLabel="Close" style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>✕</Text></Pressable>
+              </View>
               <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>{'The most you can claim for each group in a year, in ' + cs().trim() + '. Leave it empty for no limit.'}</Text>
               <ScrollView style={{ marginTop: 8 }} showsVerticalScrollIndicator={false}>
                 {groups.map((g) => (
