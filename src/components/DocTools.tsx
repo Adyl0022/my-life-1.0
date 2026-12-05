@@ -330,6 +330,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {xo ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words from the paper', 'Put them in a ' + (xf === 'doc' ? 'Word file' : 'text file')]} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} />
                   <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{xo.label} · {PT.sizeText(xo.bytes)}</Text>
                   <Go label="Share the file" onPress={async () => { light(); if (!(await PT.sharePdf(xo))) setXmsg('Could not open sharing on this phone.'); }} />
                 </Step>
@@ -461,6 +462,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {done ? (() => { const kd = keyDetails(words(one)); return (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} />
                   <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>{one.title}</Text>
                   {one.id > 0 ? <Row k="Category" v={catOf(one).name} /> : null}
                   {one.number ? <Row k="Number" v={maskNum(one.number)} /> : null}
@@ -489,6 +491,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {ans ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read your question: “' + asked + '”', 'Looked through ' + nLines(words(one)) + ' lines', ans.length ? 'Found ' + ans.length + (ans.length === 1 ? ' matching line' : ' matching lines') : 'No line matched']} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} />
                   {ans.length ? ans.map((p, i) => (<View key={i} style={{ marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, lineHeight: 20 }}>“{p.text}”</Text><Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>Matches {p.hits} of your words</Text></View>))
                     : <Text style={{ color: '#ffd593', fontSize: 13, lineHeight: 19 }}>I could not find that in this paper. Try other words, or check that the words were read correctly.</Text>}
                 </Step>
