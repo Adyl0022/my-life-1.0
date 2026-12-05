@@ -202,7 +202,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#5ee7b5', fontSize: 11.5, marginTop: 2 }}>{nWords(w)} words · {nLines(w)} lines read</Text></View>
               <Pressable onPress={() => { light(); set(sel.filter((x) => x !== d.id)); }} accessibilityLabel={'Change ' + d.title}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Change</Text></Pressable>
             </View>
-            <Detected text={w} label="WORDS FOUND ON YOUR PAPER" soft={softLayout} />
+            <Detected text={w} label="WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={d.id < 0 ? (t) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined} />
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
               const msgHere = rdMsg.startsWith(d.id + '|') ? rdMsg.slice(String(d.id).length + 1) : '';
               const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== d.id + '|off') { softLayout(); setRdMsg(d.id + '|off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(d.id + '|' + (r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg))); softLayout(); setRdBusy(0); }); };
