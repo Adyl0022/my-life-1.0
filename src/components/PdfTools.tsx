@@ -102,8 +102,8 @@ function Pick({ icon, title, sub, onPress, disabled }: { icon: string; title: st
 const num = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && +v >= lo && +v <= hi;
 
 /** AI Studio, part 4: PDF tools made on the phone. */
-export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void }) {
-  const [tool, setTool] = useState(''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
+export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void; start?: string }) {
+  const [tool, setTool] = useState(start || ''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
   const [files, setFiles] = useState<PdfPick[]>([]); const [file, setFile] = useState<PdfPick | null>(null); const [n, setN] = useState(0);
   const [rng, setRng] = useState(''); const [err, setErr] = useState('');
   const [pics, setPics] = useState<string[]>([]); const [q, setQ] = useState<Q>('medium'); const [cmode, setCmode] = useState(0); const [wd, setWd] = useState(0);
@@ -123,7 +123,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
   const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
   // Jump to another tool with the same file already chosen.
   const goTool = async (k: string) => { light(); const f0 = file, n0 = n, l0 = locked; open(k); setFile(f0); setN(n0); setLocked(l0); if (k === 'form' && f0 && !l0) { try { const b = await P.readB64(f0.uri); const ff0 = await P.formFieldsB64(b); setFf(ff0); const v: Record<string, string> = {}; ff0.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e) { setFf([]); } } };
-  const back = () => { if (tool) { setTool(''); reset(); } else onClose(); };
+  const back = () => { if (tool && tool !== start) { setTool(''); reset(); } else onClose(); };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
@@ -163,7 +163,7 @@ export function PdfToolsSheet({ docs, otx, onClose }: { docs: Doc[]; otx: Record
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-              {TOOLS.filter((t) => t.group === g).map((t, i, arr) => (
+              {TOOLS.filter((t) => t.group === g && t.k !== 'info').map((t, i, arr) => (
                 <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: arr.length % 2 === 1 && i === arr.length - 1 ? '100%' : '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                   <View style={{ height: 126, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
                     <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
