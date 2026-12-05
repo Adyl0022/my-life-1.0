@@ -25,7 +25,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
   const lim = limits || {};
   const years = useMemo(() => Array.from(new Set(receipts.map(docYear).filter(Boolean))).sort().reverse().slice(0, 4), [receipts]);
   const [yi, setYi] = useState(0); const year = years[Math.min(yi, Math.max(years.length - 1, 0))] || '';
-  const [use, setUse] = useState(false); const [how, setHow] = useState(false); const [ed, setEd] = useState(false);
+  const [how, setHow] = useState(false); const [ed, setEd] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({}); const [tried, setTried] = useState(false);
   const sum = useMemo(() => summarise(receipts, year, lim), [receipts, year, limits]);
   const groups = reliefGroups();
@@ -45,8 +45,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
       <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{isMy() ? 'TAX RELIEF SUMMARY' : 'TAX SUMMARY'}</Text>
       <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>{year ? 'Your receipts for ' + year : 'Your receipts by year'}</Text>
       {!receipts.length ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>Add a receipt below and pick its relief group. Your yearly totals and what is left of each limit show here.</Text> : null}
-      <Pressable onPress={() => setUse(!use)} accessibilityLabel="How to use" style={{ alignSelf: 'flex-start', marginTop: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{use ? 'Hide how to use' : 'How to use'}</Text></Pressable>
-      {use ? (
+      {!receipts.length ? (
         <View style={{ marginTop: 6 }}>
           {([['Add a receipt', 'Tap + below and choose Receipt. Fill in the shop, date and amount, then pick its relief group.'], ['See your totals', 'Receipts of one tax year are added up for each group. Tap a group to see its receipts.'], ['Check your limits', 'The bar shows how much of each limit you used. Tap Set my limits to change a limit.']] as const).map(([t, d], k) => (
             <View key={t} style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
