@@ -126,8 +126,9 @@ export function OnboardingGate() {
   const [gl, setGl] = useState<ModKey[] | null>(null);   // the modules explained in step 2, or null while still choosing
   const closing = useRef(false);   // a second tap while the screen is fading out must do nothing
   const fade = useRef(new Animated.Value(1)).current; const was = useRef(false); const body = useRef(new Animated.Value(0)).current;
+  const xf = useRef(new Animated.Value(0)).current; const xg = useRef(new Animated.Value(0)).current; const [regGone, setRegGone] = useState(false);   // country -> modules, modules -> guide: the old page and the new one cross-fade, never a blank gap
   useEffect(() => {
-    let alive = true; closing.current = false; setPick([]); setBusy(false); setGl(null); setStep('region'); was.current = false; fade.setValue(1); body.setValue(0);
+    let alive = true; closing.current = false; setPick([]); setBusy(false); setGl(null); setStep('region'); setRegGone(false); xf.setValue(0); xg.setValue(0); was.current = false; fade.setValue(1); body.setValue(0);
     if (!gated || !user) return;
     // The check may never take long: after a few seconds the person simply goes to Home.
     const timer = setTimeout(() => { if (alive) setRes((r) => (r && r.uid === uid ? r : { uid, phase: 'hide' })); }, 7000);
@@ -139,7 +140,6 @@ export function OnboardingGate() {
     if (phase === 'show') { was.current = true; Animated.timing(body, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }
     if (phase === 'hide') Animated.timing(fade, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => setRes((r) => (r && r.uid === uid ? { uid, phase: 'gone' } : r)));
   }, [phase]);
-  useEffect(() => { if (gl) Animated.timing(body, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, [gl]);
 
   if (!gated || !user || phase === 'gone') return null;
 
@@ -151,7 +151,8 @@ export function OnboardingGate() {
     // "Documents & Records" also explains My Record (vehicle and collection), right after Documents.
     if (chosen.includes('documents') && !chosen.includes('record')) { const at = chosen.indexOf('documents') + 1; chosen = [...chosen.slice(0, at), 'record', ...chosen.slice(at)]; }
     if (!chosen.length) { setRes({ uid, phase: 'hide' }); return; }
-    Animated.timing(body, { toValue: 0, duration: 380, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(() => { setGl([...chosen, ...EXTRAS]); setBusy(false); });
+    setGl([...chosen, ...EXTRAS]); xg.setValue(0);
+    Animated.timing(xg, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(() => setBusy(false));
   };
   const done = (path?: string, seen?: ModKey[]) => {
     if (closing.current) return; closing.current = true;
@@ -165,7 +166,7 @@ export function OnboardingGate() {
     setRes({ uid, phase: 'hide' });
   };
   // The country page fades away slowly, then the module page fades in.
-  const toPick = () => Animated.timing(body, { toValue: 0, duration: 380, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }).start(() => { setStep('pick'); Animated.timing(body, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); });
+  const toPick = () => { setStep('pick'); xf.setValue(0); Animated.timing(xf, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: ND }).start(() => setRegGone(true)); };
   const toggle = (k: ObPick) => setPick((p) => (k === 'all' ? (p.includes('all') ? [] : ['all']) : p.includes(k) ? p.filter((x) => x !== k) : [...p.filter((x) => x !== 'all'), k]));
   const n = pick.filter((x) => x !== 'all').length;
   const showBody = phase === 'show' || (phase === 'hide' && was.current);
@@ -176,7 +177,9 @@ export function OnboardingGate() {
       {phase === 'check' ? <LateSpin /> : null}
       {showBody ? (
         <Animated.View style={{ flex: 1, opacity: body, transform: [{ translateY: body.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: body.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }}>
-          {gl ? <Guide list={gl} ins={ins} onDone={done} /> : step === 'region' ? <ObRegion ins={ins} onNext={toPick} /> : <>
+          {step === 'pick' ? (
+            <Animated.View pointerEvents={gl ? 'none' : 'auto'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: Animated.multiply(xf, xg.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })), transform: [{ translateX: xf.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }, { translateX: xg.interpolate({ inputRange: [0, 1], outputRange: [0, -34] }) }] }}>
+          <>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: Math.max(ins.top, 12) + 26, paddingHorizontal: 20, paddingBottom: Math.max(ins.bottom, 14) + 172 }}>
             <ObHead step={2} label="Step 2 of 2" lead="Welcome to " accent="My Life 1.0" sub="Your whole life in one place. Choose what matters most to you." />
             <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, marginTop: 22 }}>CHOOSE ONE OR MORE</Text>
@@ -207,7 +210,19 @@ export function OnboardingGate() {
               </View>
             </View>
           </View>
-          </>}
+          </>
+            </Animated.View>
+          ) : null}
+          {step === 'region' || !regGone ? (
+            <Animated.View pointerEvents={step === 'region' ? 'auto' : 'none'} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: xf.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: xf.interpolate({ inputRange: [0, 1], outputRange: [0, -34] }) }] }}>
+              <ObRegion ins={ins} onNext={toPick} />
+            </Animated.View>
+          ) : null}
+          {gl ? (
+            <Animated.View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: xg, transform: [{ translateX: xg.interpolate({ inputRange: [0, 1], outputRange: [34, 0] }) }] }}>
+              <Guide list={gl} ins={ins} onDone={done} />
+            </Animated.View>
+          ) : null}
         </Animated.View>
       ) : null}
     </Animated.View>

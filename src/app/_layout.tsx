@@ -1,4 +1,4 @@
-import { Stack, usePathname } from 'expo-router';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { useEffect, useRef } from 'react';
 import { trackModule } from '../lib/modules';
@@ -148,6 +148,14 @@ export default function Root() {
   useRegion(); // keeps the chosen currency ready for every screen and notification
   useLockWatcher();
   const [sess, authReady] = useSession(); const lic = useLicense();
+  // Signing out from Settings leaves the app standing on the Settings tab. Whoever signs in next (or registers) must start on Home, not on that old screen.
+  const rt = useRouter(); const lastUid = useRef<string | null | undefined>(undefined); const nowUid = sess ? sess.user.id : '';
+  useEffect(() => {
+    if (!authReady) return;
+    if (lastUid.current === undefined) { lastUid.current = nowUid; return; }
+    if (!lastUid.current && nowUid) setTimeout(() => { try { rt.navigate('/' as any); } catch (e) { /* stays where it is */ } }, 0);
+    lastUid.current = nowUid;
+  }, [nowUid, authReady]);
   useEffect(() => { encryptExisting(); }, []);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
   return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);

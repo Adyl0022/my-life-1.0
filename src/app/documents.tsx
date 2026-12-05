@@ -35,7 +35,7 @@ import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
-import { Late, SkelPage } from '../components/Late';
+import { Late, SkelPage, Reveal } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -545,7 +545,7 @@ function DocumentsInner() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <DocArt />}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -729,7 +729,7 @@ function DocumentsInner() {
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
     return page('Your Personal Document Vault', (
-    <FadeIn key="home">
+    <FadeIn key="home"><Reveal>
       {searchBar('Search documents…')}
       <View style={{ marginTop: 12 }}>{tabsBar}</View>
       {searching ? (
@@ -768,6 +768,6 @@ function DocumentsInner() {
           {expRows.length ? expRows.slice(0, 3).map(expRow) : soft('Nothing is expiring soon', 'All your papers are fine for the next 90 days.')}
         </>
       )}
-    </FadeIn>
+    </Reveal></FadeIn>
   ), true);
 }
