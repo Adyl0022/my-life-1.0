@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     const dbg: string[] = [];
     const prompt = 'Read this photo and copy out every word exactly as written, including handwriting. Keep the same lines and order. Do not explain, translate, summarise or add anything. If a word is unclear, write your best guess. Reply with the text only.';
     const viaOpenRouter = async (): Promise<string> => {
-      const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'openrouter/free,google/gemma-3-27b-it:free,qwen/qwen2.5-vl-72b-instruct:free,meta-llama/llama-3.2-11b-vision-instruct:free').split(',').map((s) => s.trim()).filter(Boolean);
+      const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'openrouter/free').split(',').map((s) => s.trim()).filter(Boolean);
       for (const model of models) {
         const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
         try {
@@ -55,26 +55,31 @@ Deno.serve(async (req) => {
     };
     const viaGemini = async (): Promise<string> => {
       const gk = (Deno.env.get('GEMINI_API_KEY') || '').replace(/\s+/g, ''); if (!gk) { dbg.push('g-nokey'); return ''; }
-      const gm = (Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest').trim();
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
-      try {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gm + ':generateContent', {
-          method: 'POST', signal: ctl.signal,
-          headers: { 'x-goog-api-key': gk, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }], generationConfig: { temperature: 0, maxOutputTokens: 1500 } }),
-        });
-        clearTimeout(to);
-        if (r.ok) {
-          const j = await r.json();
-          const g = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
-          if (!g) dbg.push('g-empty');
-          return g;
-        }
-        dbg.push('g' + r.status + ':' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 90));
-      } catch (_e) { clearTimeout(to); dbg.push('g-err:' + String((_e as any)?.name || '') + ':' + String((_e as any)?.message || '').slice(0, 60)); }
+      const own = (Deno.env.get('GEMINI_MODEL') || '').trim();
+      const models = own ? [own, 'gemini-2.5-flash'] : ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite'];
+      for (const gm of models) {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 25000);
+        try {
+          const gen: Record<string, unknown> = { temperature: 0, maxOutputTokens: 2000 };
+          if (gm.includes('2.5')) gen.thinkingConfig = { thinkingBudget: 0 };
+          const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + gm + ':generateContent', {
+            method: 'POST', signal: ctl.signal,
+            headers: { 'x-goog-api-key': gk, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: img } }] }], generationConfig: gen }),
+          });
+          clearTimeout(to);
+          if (r.ok) {
+            const j = await r.json();
+            const g = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
+            if (g) return g;
+            dbg.push('g-empty:' + gm);
+            continue;
+          }
+          dbg.push('g' + r.status + ':' + gm + ':' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 70));
+        } catch (_e) { clearTimeout(to); dbg.push('g-err:' + gm + ':' + String((_e as any)?.name || '')); }
+      }
       return '';
     };
-    // READ_FIRST (optional secret): gemini (default) or openrouter. The other one is the backup.
     const first = (Deno.env.get('READ_FIRST') || 'gemini').toLowerCase() === 'openrouter' ? [viaOpenRouter, viaGemini] : [viaGemini, viaOpenRouter];
     for (const f of first) { const text = await f(); if (text) return out({ ok: true, text: text.slice(0, 6000) }); }
     return out({ ok: false, why: 'busy', dbg: dbg.join(' ') });

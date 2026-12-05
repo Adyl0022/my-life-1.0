@@ -1,4 +1,5 @@
 import { readWithAi, aiReadNote } from '../lib/aiRead';
+import Svg, { Path } from 'react-native-svg';
 import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, ActivityIndicator } from 'react-native';
@@ -202,7 +203,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             </View>
             <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
-              const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== 'off') { softLayout(); setRdMsg('off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg)); softLayout(); setRdBusy(0); }); };
+              const msgHere = rdMsg.startsWith(d.id + '|') ? rdMsg.slice(String(d.id).length + 1) : '';
+              const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== d.id + '|off') { softLayout(); setRdMsg(d.id + '|off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(d.id + '|' + (r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg))); softLayout(); setRdBusy(0); }); };
               return (
               <View style={{ marginTop: 14, borderRadius: 20, shadowColor: '#8a7bff', shadowOpacity: Platform.OS === 'ios' ? 0.45 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
               <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 1.5 }}>
@@ -210,22 +212,22 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.18)', 'rgba(94,231,223,.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                 <View style={{ padding: 14 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 18 }}>✦</Text></LinearGradient>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 2 C12.8 7.5 16.5 11.2 22 12 C16.5 12.8 12.8 16.5 12 22 C11.2 16.5 7.5 12.8 2 12 C7.5 11.2 11.2 7.5 12 2 Z" fill="#fff" /></Svg></LinearGradient>
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View></View>
-                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Best for handwriting or words that look wrong</Text>
+                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>For handwriting and unclear words</Text>
                   </View>
                 </View>
                 <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                   <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, overflow: 'hidden' }}><Working on={rdBusy === d.id} label={rdBusy === d.id ? 'Reading your paper' : '✦  Read with AI'} /></LinearGradient>
                 </Pressable>
                 {rdBusy === d.id ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17, marginTop: 10 }}>Looking at your photo. This can take up to half a minute.</Text> : null}
-                {rdMsg === 'off' ? (
+                {msgHere === 'off' ? (
                   <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.12)' }}>
                     <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>Online AI is off. Turn it on to use Read with AI. You can switch it off again in Settings, Language and AI.</Text>
                     <Pressable onPress={() => { light(); setOnline(true); run(); }} accessibilityLabel="Turn on Online AI" style={({ pressed }) => ({ alignSelf: 'flex-start', marginTop: 8, transform: [{ scale: pressed ? 0.97 : 1 }] })}><View style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#ffd593', backgroundColor: 'rgba(255,213,147,.2)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>Turn on Online AI and read</Text></View></Pressable>
                   </View>
-                ) : rdMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{rdMsg}</Text> : null}
+                ) : msgHere ? <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{msgHere}</Text> : null}
                 <Text style={{ color: dim, fontSize: 11.5, lineHeight: 17, marginTop: 12 }}>The photo is sent over the internet to Online AI and may go to a Google service. Do not use it for ID cards or other private papers. AI can make mistakes, so check the words.</Text>
                 </View>
               </View>
