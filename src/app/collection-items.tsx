@@ -138,6 +138,16 @@ export default function Screen() {
   const HW = hasWorth(cat); const worth = HW ? mine.reduce((t, x) => t + (worthNow(x) != null ? (worthNow(x) as number) : num(x.price)), 0) : 0;
   const guessed = HW && mine.some((x) => worthNow(x) != null);
   const missing = HW ? mine.filter((x) => worthNow(x) == null).length : 0;
+  const show = (arr: Item[]) => (grid ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          {arr.map((x) => { const s = wStatus(x); return <GridCard key={x.id} a11y={'Open ' + x.name} tile={<Tile icon={kindIcon(cat, x.kind)} line={kindEmoji(cat, x.kind) as any} c={ac} />} photo={photosOf(x)[0]} label={x.kind.toUpperCase()} title={x.name} sub={x.price ? rm(num(x.price)) : undefined}
+            status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />; })}
+        </View>
+      ) : arr.map((x) => {
+        const s = wStatus(x);
+        return <ItemRow key={x.id} a11y={'Open ' + x.name} tile={<Tile icon={kindIcon(cat, x.kind)} line={kindEmoji(cat, x.kind) as any} c={ac} />} photo={photosOf(x)[0]} label={x.kind.toUpperCase()} title={x.name} sub={[x.bought ? 'Bought ' + dmy(x.bought) : '', x.price ? rm(num(x.price)) : ''].filter(Boolean).join(' · ') || undefined}
+          status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />;
+      }));
   const inW = mine.filter((x) => { const s = wStatus(x); return s && s.n != null && s.n >= 0; }).length;
   const openNew = () => setF(blank(cat));
   // Coming from a paid-off commitment: the form opens already filled in, and nothing is saved until you tap Save.
@@ -163,16 +173,12 @@ export default function Screen() {
       {mine.length && C.warranty ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{inW + ' of ' + mine.length + ' still in warranty. '}{guessed ? 'Worth now uses the number you typed, or a guess from the price, age, kind, brand and condition.' + (missing ? ' ' + missing + (missing === 1 ? ' item has' : ' items have') + ' no date bought, so ' + (missing === 1 ? 'it is' : 'they are') + ' counted at the price you paid.' : ' A guess can be different from real prices.') : 'To see what your gadgets are worth now, add the price and the date bought to each one, or type the worth yourself.'}</Text> : null}
       {mine.length && HW && !C.warranty ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{guessed ? 'Worth now uses the number you typed, or a guess from the price, age, kind and condition.' + (missing ? ' ' + missing + (missing === 1 ? ' vehicle has' : ' vehicles have') + ' no date bought, so ' + (missing === 1 ? 'it is' : 'they are') + ' counted at the price you paid.' : ' A guess can be different from real prices.') : 'To see what your vehicles are worth now, add the price and the date bought to each one, or type the worth yourself.'}</Text> : null}
       {mine.length ? <View style={{ marginTop: 12 }}><EqPills tabs={['List', 'Grid']} index={grid ? 1 : 0} onChange={(i) => setViews({ ...(views || {}), [cat]: i ? 'grid' : 'list' })} colors={['#7c9cff', '#b794ff']} fontSize={13} width={190} /></View> : null}
-      {list.length ? (grid ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-          {list.map((x) => { const s = wStatus(x); return <GridCard key={x.id} a11y={'Open ' + x.name} tile={<Tile icon={kindIcon(cat, x.kind)} line={kindEmoji(cat, x.kind) as any} c={ac} />} photo={photosOf(x)[0]} label={x.kind.toUpperCase()} title={x.name} sub={x.price ? rm(num(x.price)) : undefined}
-            status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />; })}
-        </View>
-      ) : list.map((x) => {
-        const s = wStatus(x);
-        return <ItemRow key={x.id} a11y={'Open ' + x.name} tile={<Tile icon={kindIcon(cat, x.kind)} line={kindEmoji(cat, x.kind) as any} c={ac} />} photo={photosOf(x)[0]} label={x.kind.toUpperCase()} title={x.name} sub={[x.bought ? 'Bought ' + dmy(x.bought) : '', x.price ? rm(num(x.price)) : ''].filter(Boolean).join(' · ') || undefined}
-          status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />;
-      })) : <Empty e={q.trim() ? 'search' : C.e} t={q.trim() ? 'Nothing found' : 'Nothing here yet'} s={q.trim() ? 'Try another word.' : 'Tap + to add your first ' + C.one + '.'} />}
+      {list.length ? (() => {
+        // Different kinds are kept apart, each under its own small title.
+        const names = Array.from(new Set(list.map((x) => x.kind))).sort((a, b) => { const ia = C.kinds.findIndex((k) => k[0] === a), ib = C.kinds.findIndex((k) => k[0] === b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+        if (names.length < 2) return show(list);
+        return names.map((nm) => { const g = list.filter((x) => x.kind === nm); return (<View key={nm}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 2 }}>{nm.toUpperCase() + ' · ' + g.length}</Text>{show(g)}</View>); });
+      })() : <Empty e={q.trim() ? 'search' : C.e} t={q.trim() ? 'Nothing found' : 'Nothing here yet'} s={q.trim() ? 'Try another word.' : 'Tap + to add your first ' + C.one + '.'} />}
       {cur && !f ? (
         <Detail still art={<StillArt />} hero={(hasWorth(cur.cat) || cur.cat === 'lifestyle' || cur.cat === 'property') && cur.kind !== 'Rent' && assetNow(cur) > 0 ? { label: 'WORTH NOW', value: rm(assetNow(cur)), sub: hasWorth(cur.cat) && worthMine(cur) <= 0 && worthNow(cur) != null ? 'A guess from the price, age, kind, brand and condition.' : num(cur.worth || '') > 0 ? 'The number you typed.' : cur.cat === 'lifestyle' ? 'A slow drop each year from the price you paid.' : 'Counted at the price you paid.', c: '#8fe9e2' } : undefined} label={cur.kind.toUpperCase()} title={cur.name} tile={<Tile icon={kindIcon(cat, cur.kind)} line={kindEmoji(cat, cur.kind) as any} c={ac} size={84} />} photo={photosOf(cur)[0]}
           lines={[...(cur.price ? [['Price', rm(num(cur.price))] as [string, string]] : []), ...(cur.bought ? [['Bought', dmy(cur.bought)] as [string, string]] : []), ...(C.warranty ? [['Warranty ends', cur.warranty ? dmy(cur.warranty) : 'No warranty'] as [string, string]] : []), ...(cur.note ? [['Note', cur.note] as [string, string]] : [])]}
