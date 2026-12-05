@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Reveal } from './Late';
+import { Reveal, SlowArt } from './Late';
 import { View, ScrollView, Animated, Easing, Platform } from 'react-native';
 const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
@@ -121,7 +121,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {still ? (<></>) : (<>
       <Drift dx={-28} dy={26} dur={7000}><Blob size={320} color={tone ? tone.a : "rgba(255,143,171,.38)"} style={{ right: -100, top: -40 }} /></Drift>
       <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift></>)}
-      {still ? <StillArt /> : null}
+      {still ? <SlowArt delay={500} duration={2600}><StillArt /></SlowArt> : null}
       {art ? <PageArt /> : null}
       {bg}
       {art ? <Sky shooting={false} /> : null}
