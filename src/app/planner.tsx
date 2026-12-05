@@ -568,7 +568,7 @@ export default function Planner() {
   const [qa, setQa] = useState(''); const [qf, setQf] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   // The glow follows real focus: it goes out when you tap somewhere else, hide the keyboard or leave this screen.
-  const qref = useRef<any>(null);
+  const qref = useRef<any>(null); const pageRef = useRef<any>(null); const holRef = useRef<any>(null);
   const qoff = () => { try { qref.current?.blur?.(); } catch (e) {} setQf(false); };
   useEffect(() => { const h = Keyboard.addListener('keyboardDidHide', qoff); return () => h.remove(); }, []);
   useFocusEffect(React.useCallback(() => qoff, []));
@@ -1127,7 +1127,7 @@ export default function Planner() {
       <Blob size={300} color="rgba(124,156,255,.38)" style={{ right: -100, top: -40 }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0.78 }}><PlannerArt /></View>
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
+        <ScrollView ref={pageRef} keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Daily Planner</Text>
@@ -1384,6 +1384,7 @@ export default function Planner() {
                 </Pressable>
               </Glass>
 
+              <View ref={holRef} collapsable={false}>
               <Sec t={regionCountry().flag + ' ' + regionCountry().name + ' events'} hint="auto · official calendar" c="#ffd27d" n={my.length} />
               <Glass radius={22} style={{ padding: 12, paddingBottom: 4 }}>
                 {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays found for {regionCountry().name} yet. Connect to the internet once and they will appear here.</Text> : null}
@@ -1428,8 +1429,9 @@ export default function Planner() {
                     </View>
                   );
                 }) : null}
-                {myMore.length ? <Pressable onPress={() => setHolMore(!holMore)} accessibilityLabel={holMore ? 'Show fewer holidays' : 'Show more holidays'} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{holMore ? 'Show less' : 'See more'}</Text><Chevron open={holMore} size={24} /></Pressable> : null}
+                {myMore.length ? <Pressable onPress={() => { if (holMore) { try { holRef.current && pageRef.current && holRef.current.measureLayout(findNodeHandle(pageRef.current) as any, (_x: number, y: number) => { pageRef.current && pageRef.current.scrollTo({ y: Math.max(0, y - 14), animated: true }); }, () => {}); } catch (e) { } } try { LayoutAnimation.configureNext({ duration: 420, update: { type: 'easeInEaseOut' }, delete: { type: 'easeInEaseOut', property: 'opacity' }, create: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) { } setHolMore(!holMore); }} accessibilityLabel={holMore ? 'Show fewer holidays' : 'Show more holidays'} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{holMore ? 'Show less' : 'See more'}</Text><Chevron open={holMore} size={24} /></Pressable> : null}
               </Glass>
+              </View>
 
               <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginTop: 14, padding: 16, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

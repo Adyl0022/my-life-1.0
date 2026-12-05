@@ -10,6 +10,7 @@ import { scanDocument, docFromGallery } from '../lib/photo';
 import { scanPhoto } from '../lib/documents';
 import { readCard, toVcard, emailOk, phoneOk, EMPTY_CARD, type Card } from '../lib/bizCard';
 import { copyText } from './DocShare';
+import { Detected } from './Detected';
 import { fileStamp } from '../lib/exporter';
 import * as Haptics from '../lib/haptics';
 
@@ -34,7 +35,7 @@ const Lab = ({ t }: { t: string }) => <Text style={{ color: '#8fe9e2', fontSize:
 
 /** Business card: scan a card, check what was read, and save it as a contact. Everything is read on this phone. */
 export function BizCardSheet({ onClose }: { onClose: () => void }) {
-  const [c, setC] = useState<Card>(EMPTY_CARD); const [got, setGot] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [tried, setTried] = useState(false); const [done, setDone] = useState('');
+  const [raw, setRaw] = useState(''); const [c, setC] = useState<Card>(EMPTY_CARD); const [got, setGot] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [tried, setTried] = useState(false); const [done, setDone] = useState('');
   const web = Platform.OS === 'web';
   const pick = async (cam: boolean) => {
     setBusy(true); setMsg(''); setDone('');
@@ -44,7 +45,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
         const text = await scanPhoto(uri);
         if (text === null) setMsg('This phone cannot read words from a photo. You can type the details in.');
         else if (!text.trim()) setMsg('No words were found. Try a brighter photo with the card flat, or type the details in.');
-        else { setC(readCard(text)); setTried(false); }
+        else { setRaw(text); setC(readCard(text)); setTried(false); }
         setGot(true);
       }
     } catch (e: any) { setMsg(e && e.message === 'camera' ? 'Camera access is off. Allow it in Settings, or choose a photo instead.' : 'Could not open the photo. Please try again.'); }
@@ -76,6 +77,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
           {msg ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
         </Step>
         <Step n={2} title="Check the details">
+          {raw ? <Detected text={raw} label="WORDS FOUND ON THE CARD" onSave={(t) => { setRaw(t); setC(readCard(t)); setTried(false); setDone(''); }} /> : null}
           {got ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>Reading can be wrong, so check each box and fix what is not right.</Text> : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>Scan a card first, or type the details in.</Text>}
           <Lab t="NAME" /><Inp value={c.name} onChangeText={set('name')} placeholder="Full name" maxLength={60} />
           {tried && !c.name.trim() ? err('Please enter a name.') : null}

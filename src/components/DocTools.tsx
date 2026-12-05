@@ -17,6 +17,7 @@ import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
 import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
+import { Detected } from './Detected';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
 import { HideInfoSheet } from './HideInfo';
@@ -157,6 +158,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     setSb(false);
   } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
+  const editWords = (d: Doc | undefined) => (d && d.id < 0 ? (t: string) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setCmp(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined);
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
   useEffect(() => () => { tidyTemp(); }, []);
   const close = () => { setTool(''); setTimeout(() => { tidyTemp(); }, 150000); tidyTemp(); };
@@ -201,7 +203,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#5ee7b5', fontSize: 11.5, marginTop: 2 }}>{nWords(w)} words · {nLines(w)} lines read</Text></View>
               <Pressable onPress={() => { light(); set(sel.filter((x) => x !== d.id)); }} accessibilityLabel={'Change ' + d.title}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Change</Text></Pressable>
             </View>
-            <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
+            <Detected text={w} label="WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={d.id < 0 ? (t) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined} />
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
               const msgHere = rdMsg.startsWith(d.id + '|') ? rdMsg.slice(String(d.id).length + 1) : '';
               const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== d.id + '|off') { softLayout(); setRdMsg(d.id + '|off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(d.id + '|' + (r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg))); softLayout(); setRdBusy(0); }); };
@@ -315,6 +317,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {xo ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words from the paper', 'Put them in a ' + (xf === 'doc' ? 'Word file' : 'text file')]} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
                   <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{xo.label} · {PT.sizeText(xo.bytes)}</Text>
                   <Go label="Share the file" onPress={async () => { light(); if (!(await PT.sharePdf(xo))) setXmsg('Could not open sharing on this phone.'); }} />
                 </Step>
@@ -348,6 +351,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words in ' + nLines(words(one)) + ' lines', 'Scored each line by how important it looks', 'Picked the best lines']} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>AFTER · SUMMARY</Text>
                   <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', lineHeight: 21 }}>{overviewLine(catOf(one).name, words(one))}</Text>
                   {summarize(words(one), 4).map((l, i) => <Text key={i} style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 19 }}>• {l}</Text>)}
                 </Step>
@@ -356,6 +361,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 ai.none ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 12 }}>{ai.none}</Text> : (
                   <Step n="✓" title="Result" tone="#5ee7b5">
                     <Proc rows={['Sent the words to the AI model on this phone', 'Checked every figure against the paper']} />
+                    <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
+                    <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>AFTER · SUMMARY</Text>
                     <Text style={{ color: W, fontSize: 14, lineHeight: 21 }}>{ai.text}</Text>
                     {ai.bad.length ? <Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>These figures are not in the paper: {ai.bad.join(', ')}. Do not trust them.</Text> : <Text style={{ color: '#5ee7b5', fontSize: 12, marginTop: 10 }}>Every figure in this text is also in the paper.</Text>}
                     {ai.cut ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Only the first part of a long paper was used.</Text> : null}
@@ -405,7 +412,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {tr ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', lname(from) + ' to ' + lname(to), 'Translated on this phone']} />
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{lname(to).toUpperCase()}</Text>
+                  <Detected text={words(one)} label={'BEFORE · WORDS FOUND ON YOUR PAPER (' + lname(from).toUpperCase() + ')'} soft={softLayout} onSave={editWords(one)} />
+                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>{'AFTER · ' + lname(to).toUpperCase()}</Text>
                   <Text style={{ color: W, fontSize: 14, marginTop: 8, lineHeight: 21 }}>{tr}</Text>
                   <Pressable onPress={async () => { light(); setTrMsg((await copyText(tr)) ? 'Copied. It clears from the clipboard after 1 minute.' : 'Could not copy.'); }} accessibilityLabel="Copy translation" style={{ marginTop: 12 }}><View style={{ height: 42, borderRadius: 14, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Copy translation</Text></View></Pressable>
                   <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Machine translation can be wrong, so check important details. It is not saved.</Text>
@@ -441,6 +449,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {done ? (() => { const kd = keyDetails(words(one)); return (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
                   <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>{one.title}</Text>
                   {one.id > 0 ? <Row k="Category" v={catOf(one).name} /> : null}
                   {one.number ? <Row k="Number" v={maskNum(one.number)} /> : null}
@@ -469,6 +478,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {ans ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read your question: “' + asked + '”', 'Looked through ' + nLines(words(one)) + ' lines', ans.length ? 'Found ' + ans.length + (ans.length === 1 ? ' matching line' : ' matching lines') : 'No line matched']} />
+                  <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
                   {ans.length ? ans.map((p, i) => (<View key={i} style={{ marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, lineHeight: 20 }}>“{p.text}”</Text><Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>Matches {p.hits} of your words</Text></View>))
                     : <Text style={{ color: '#ffd593', fontSize: 13, lineHeight: 19 }}>I could not find that in this paper. Try other words, or check that the words were read correctly.</Text>}
                 </Step>
@@ -487,6 +497,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               {cmp ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read both papers', 'Compared the details side by side', diff ? 'Compared ' + nLines(words(one)) + ' lines with ' + nLines(words(two)) + ' lines' : 'Words are not saved for both, so only the details were compared']} />
+                  <Detected text={words(one)} label={'BEFORE · WORDS FOUND ON ' + one.title.toUpperCase()} soft={softLayout} onSave={editWords(one)} />
+                  <Detected text={words(two)} label={'BEFORE · WORDS FOUND ON ' + two.title.toUpperCase()} soft={softLayout} onSave={editWords(two)} />
                   <View style={{ marginTop: 4 }}>
                     {(Object.keys(field(one)) as (keyof ReturnType<typeof field>)[]).map((k) => { const a = field(one)[k], b = field(two)[k]; const same = a === b; return (
                       <View key={k} style={{ paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: dim, fontSize: 11.5 }}>{k}{same ? ' · same' : ' · different'}</Text><Text style={{ color: same ? W : '#ffd593', fontSize: 13.5, fontWeight: '700', marginTop: 2 }}>{a}</Text>{same ? null : <Text style={{ color: '#5ee7df', fontSize: 13.5, fontWeight: '700', marginTop: 2 }}>{b}</Text>}</View>

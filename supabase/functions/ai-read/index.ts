@@ -78,10 +78,12 @@ Deno.serve(async (req) => {
     const viaGemini = async (): Promise<string> => {
       const gk = (Deno.env.get('GEMINI_API_KEY') || '').replace(/\s+/g, ''); if (!gk) { dbg.push('g-nokey'); return ''; }
       const models = (await geminiModels(gk)).slice(0, 4);
-      for (const gm of models) {
+      // All the models are asked at the same time. The first one that answers wins, so one busy model never makes the user wait.
+      const ctls: AbortController[] = [];
+      const one = async (gm: string): Promise<string> => {
         const v = parseFloat((gm.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || '0');
         for (const think of v >= 3 ? ['level', 'none'] : v >= 2.5 ? ['budget', 'none'] : ['none']) {
-          const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 22000);
+          const ctl = new AbortController(); ctls.push(ctl); const to = setTimeout(() => ctl.abort(), 40000);
           try {
             const gen: Record<string, unknown> = { temperature: 0, maxOutputTokens: 3000 };
             if (think === 'level') gen.thinkingConfig = { thinkingLevel: 'low' };
@@ -97,14 +99,20 @@ Deno.serve(async (req) => {
               const g = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
               if (g) return g;
               dbg.push('g-empty:' + gm);
-              break;
+              return '';
             }
-            dbg.push('g' + r.status + ':' + gm + ':' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 60));
-            if (r.status !== 400) break;
-          } catch (_e) { clearTimeout(to); dbg.push('g-err:' + gm + ':' + String((_e as any)?.name || '')); break; }
+            dbg.push('g' + r.status + ':' + gm + ':' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 40));
+            if (r.status !== 400) return '';
+          } catch (_e) { clearTimeout(to); dbg.push('g-err:' + gm + ':' + String((_e as any)?.name || '')); return ''; }
         }
-      }
-      return '';
+        return '';
+      };
+      return await new Promise<string>((resolve) => {
+        let left = models.length; if (!left) resolve('');
+        for (const gm of models) {
+          one(gm).then((t) => { if (t) { resolve(t); ctls.forEach((c) => { try { c.abort(); } catch (_e) { /* ignore */ } }); } else if (--left <= 0) resolve(''); }).catch(() => { if (--left <= 0) resolve(''); });
+        }
+      });
     };
     const first = (Deno.env.get('READ_FIRST') || 'gemini').toLowerCase() === 'openrouter' ? [viaOpenRouter, viaGemini] : [viaGemini, viaOpenRouter];
     for (const f of first) { const text = await f(); if (text) return out({ ok: true, text: text.slice(0, 6000) }); }
