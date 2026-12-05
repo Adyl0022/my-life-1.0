@@ -313,6 +313,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "file info maklumat fail virus malware safe selamat check semak metadata exif author pengarang camera kamera place lokasi gps word excel powerpoint zip picture gambar pdf macro hidden tersembunyi clean copy salinan bersih share kongsi ai studio understand"
  },
  {
+  "t": "Read with AI",
+  "s": "Read handwriting or a hard to read photo with Online AI",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "read with ai handwriting tulisan tangan ocr scan imbas nota note photo gambar words perkataan online ai salah wrong garbled mengarut ai studio summary"
+ },
+ {
   "t": "Tax Records and tax relief",
   "s": "Keep tax papers and receipts, and add up your relief by group",
   "m": "Documents",

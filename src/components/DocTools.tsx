@@ -1,3 +1,4 @@
+import { readWithAi, aiReadNote } from '../lib/aiRead';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -115,7 +116,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
   const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
-  const [fresh, setFresh] = useState<{ id: number; text: string; title: string }[]>([]); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
+  const [fresh, setFresh] = useState<{ id: number; text: string; title: string; uri?: string }[]>([]); const [rdBusy, setRdBusy] = useState(0); const [rdMsg, setRdMsg] = useState(''); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
   const docs = useMemo(() => [...fresh.map((x) => ({ id: x.id, title: x.title, type: 'other', cat: '', number: '', expiry: '' }) as unknown as Doc), ...docs0.filter((d) => otx0 && otx0[String(d.id)])], [fresh, docs0, otx0]);
   const otx = useMemo(() => { const o: Record<string, string> = { ...(otx0 || {}) }; fresh.forEach((x) => { o[String(x.id)] = x.text; }); return o; }, [fresh, otx0]);
@@ -127,7 +128,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
         const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
         if (text === null) setSmsg('This phone cannot read words from a photo.');
         else if (!text.trim()) setSmsg('No words were found in that photo. Try a clearer, brighter photo.');
-        else { const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = (cam ? 'Snap' : 'Photo') + ' · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); setFresh((p) => [{ id, text, title }, ...p]); setSel(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); }
+        else { const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = (cam ? 'Snap' : 'Photo') + ' · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); setFresh((p) => [{ id, text, title, uri }, ...p]); setSel(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); }
       }
     } catch (e) { setSmsg('Could not read that photo. Please try again.'); }
     setSb(false);
@@ -178,6 +179,15 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <Pressable onPress={() => { light(); set(sel.filter((x) => x !== d.id)); }} accessibilityLabel={'Change ' + d.title}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Change</Text></Pressable>
             </View>
             <Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>“{w.replace(/\s+/g, ' ').slice(0, 140)}”</Text>
+            {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null; return (
+              <View style={{ marginTop: 10 }}>
+                <Pressable disabled={rdBusy === d.id} onPress={() => { light(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(aiReadNote(r.why)); setRdBusy(0); }); }} accessibilityLabel="Read with AI" style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: rdBusy === d.id ? 0.6 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: '#8ea8ff', backgroundColor: 'rgba(142,168,255,.22)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{rdBusy === d.id ? 'Reading with AI…' : 'Read with AI'}</Text></View>
+                </Pressable>
+                <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Best for handwriting or when the words above look wrong. This sends the photo over the internet to Online AI, and may use a Google AI service. Do not use it for ID cards or other private papers. It can still make mistakes, so check the words.</Text>
+                {rdMsg ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{rdMsg}</Text> : null}
+              </View>
+            ); })()}
           </View>
         ); })}
         {!full ? (
