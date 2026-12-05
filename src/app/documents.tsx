@@ -35,7 +35,7 @@ import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
-import { Late, SkelPage, Reveal } from '../components/Late';
+import { Late, SkelPage, Reveal, Stage } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -743,7 +743,7 @@ function DocumentsInner() {
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
     return page('Your Personal Document Vault', (
-    <FadeIn key="home"><Reveal>
+    <FadeIn key="home"><Stage><Reveal>
       {searchBar('Search documents…')}
       <View style={{ marginTop: 12 }}>{tabsBar}</View>
       {searching ? (
@@ -782,6 +782,6 @@ function DocumentsInner() {
           {expRows.length ? expRows.slice(0, 3).map(expRow) : soft('Nothing is expiring soon', 'All your papers are fine for the next 90 days.')}
         </>
       )}
-    </Reveal></FadeIn>
+    </Reveal></Stage></FadeIn>
   ), true);
 }
