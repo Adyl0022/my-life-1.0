@@ -129,7 +129,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
           <View style={{ ...SB, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.1)' }}><Text style={{ color: '#5ee7b5', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>RESULT</Text><Text style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{money(sum.total) + ' counted. Each group is then compared with its limit.'}</Text></View>
         </View>
       ) : null}
-      <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>{(isMy() ? 'Standard limits are for the 2025 tax year and can change each year, so you can edit them. ' : 'Set the limit of each group yourself. ') + 'This is only a record of your receipts. Check the official rules of the tax year before you claim. Nothing is sent online.'}</Text>
+      <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>{(isMy() ? 'Standard limits are for the 2026 tax year and can change each year, so you can edit them. ' : 'Set the limit of each group yourself. ') + 'This is only a record of your receipts. Check the official rules of the tax year before you claim. Nothing is sent online.'}</Text>
 
       {ed ? (
         <Sheet onClose={() => setEd(false)}>

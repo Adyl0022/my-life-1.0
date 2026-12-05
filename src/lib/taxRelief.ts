@@ -5,14 +5,15 @@ import type { Doc } from './documents';
 
 export type RGroup = { k: string; limit?: number; note?: string };
 
-// Malaysia (LHDN), limits for year of assessment 2025. They can change each year, so the person can edit them.
+// Malaysia (LHDN), limits for year of assessment 2026 (the main limits are the same as 2025). They can change each year, so the person can edit them.
 const MY: RGroup[] = [
-  { k: 'Medical and health', limit: 10000, note: 'Check-ups and vaccinations count up to RM1,000 each' },
+  { k: 'Medical and health', limit: 10000, note: 'Check-ups and registered vaccinations count up to RM1,000. Learning disability support of a child counts up to RM10,000' },
   { k: 'Education', limit: 7000, note: 'Courses and self-development count up to RM2,000' },
   { k: 'Lifestyle', limit: 2500, note: 'Books, phone, computer, internet, courses' },
   { k: 'Sports', limit: 1000, note: 'Equipment, facilities, gym and competitions' },
+  { k: 'Tourism and arts entrance fees', limit: 1000, note: 'New for 2026. Entrance to local attractions and cultural events' },
   { k: 'Parents care and medical', limit: 8000 },
-  { k: 'Childcare and kindergarten', limit: 3000, note: 'For children aged six and below' },
+  { k: 'Childcare and kindergarten', limit: 3000, note: 'Children aged 12 and below, including registered day-care centres' },
   { k: 'Breastfeeding equipment', limit: 1000 },
   { k: 'Life insurance and EPF', limit: 7000 },
   { k: 'Education and medical insurance', limit: 4000 },
@@ -21,7 +22,7 @@ const MY: RGroup[] = [
   { k: 'SOCSO and EIS', limit: 350 },
   { k: 'Housing loan interest', limit: 7000, note: 'RM5,000 for homes above RM500,000' },
   { k: 'Disabled person equipment', limit: 6000 },
-  { k: 'EV charging and composting', limit: 2500 },
+  { k: 'EV charging and composting', limit: 2500, note: 'Also home CCTV and food waste grinders for 2026' },
   { k: 'Donation', note: 'No fixed amount. Check the rule for approved donations' },
   { k: 'Zakat', note: 'Counts as a rebate. Check the rule for the year' },
   { k: 'Other' },
