@@ -31,7 +31,7 @@ import { ToolAbout, AI_ABOUT } from './ToolAbout';
 import * as Haptics from '../lib/haptics';
 import { scanDocument, docFromGallery } from '../lib/photo';
 import { scanPhoto } from '../lib/documents';
-import { Platform, Animated, Easing } from 'react-native';
+import { Platform, Animated, Easing, LayoutAnimation } from 'react-native';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { marginTop: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -45,6 +45,8 @@ function Shell({ title, sub, onClose, children }: { title: string; sub: string; 
   );
 }
 
+/** Lets the boxes below slide to their new place slowly when the choice changes, instead of jumping. */
+const softLayout = () => { try { LayoutAnimation.configureNext({ duration: 420, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) { /* ignore */ } };
 function Go({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 14, opacity: disabled ? 0.5 : 1 }}>
@@ -327,8 +329,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             <>
               <Step n={2} title="How to make it">
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Chip on={sumMode === 'rules'} label="Main lines" onPress={() => { setSumMode('rules'); setDone(false); setAi(null); }} />
-                  <Chip on={sumMode === 'ai'} label="Simple words (AI)" onPress={() => { setSumMode('ai'); setDone(false); setAi(null); }} />
+                  <Chip on={sumMode === 'rules'} label="Main lines" onPress={() => { if (sumMode === 'rules') return; softLayout(); setSumMode('rules'); setDone(false); setAi(null); }} />
+                  <Chip on={sumMode === 'ai'} label="Simple words (AI)" onPress={() => { if (sumMode === 'ai') return; softLayout(); setSumMode('ai'); setDone(false); setAi(null); }} />
                 </View>
                 {sumMode === 'ai' ? (
                   <>
@@ -339,7 +341,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{sumMode === 'rules' ? 'Picks the most important lines by simple rules. Every line is copied from the paper, so nothing is made up. Works on every phone.' : 'An AI model on this phone rewrites the paper in simple words. It only works if you downloaded the AI model in My Life Assistant. Nothing is sent online.'}</Text>
               </Step>
               <Step n={3} title="Make the summary">
-                {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
+                {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
               </Step>
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
