@@ -1,4 +1,4 @@
-import { readWithAi, aiReadNote } from '../lib/aiRead';
+import { readWithAi, aiReadNote, aiLeftToday } from '../lib/aiRead';
 import Svg, { Path } from 'react-native-svg';
 import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -157,6 +157,9 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     } catch (e) { setSmsg('Could not read that photo. Please try again.'); }
     setSb(false);
   } };
+  const [rdLeft, setRdLeft] = useState<{ left: number; limit: number } | null>(null);
+  const hasScan = fresh.some((x) => !!x.uri);
+  useEffect(() => { if (!hasScan || rdBusy) return; let on = true; aiLeftToday().then((x) => { if (on) setRdLeft(x); }); return () => { on = false; }; }, [hasScan, rdBusy]);
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
   const editWords = (d: Doc | undefined) => (d && d.id < 0 ? (t: string) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setCmp(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined);
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
@@ -218,6 +221,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View></View>
                     <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>For handwriting and unclear words</Text>
+                    {rdLeft ? <Text style={{ color: rdLeft.left > 0 ? '#8fe9e2' : '#ffd593', fontSize: 11.5, fontWeight: '700', marginTop: 4 }}>{rdLeft.left === 0 ? 'No uses left today. You can use it again tomorrow.' : rdLeft.left + ' of ' + rdLeft.limit + ' uses left today'}</Text> : null}
                   </View>
                 </View>
                 <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
