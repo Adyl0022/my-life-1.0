@@ -553,7 +553,7 @@ export default function Accounts() {
                 </View>
               </>);
             })();
-            const histEl = (<>{canMode ? <View style={{ marginTop: 14 }}><EqPills tabs={['Net Worth', 'Money in accounts']} index={mm ? 1 : 0} onChange={(i) => setNwMode(i)} colors={['#b794ff', '#5ee7b5']} /></View> : null}{histBody}</>);
+            const histEl = (<>{canMode ? <View style={{ marginTop: 14 }}><EqPills tabs={['Net Worth', 'Money in accounts']} index={mm ? 1 : 0} onChange={(i) => setNwMode(i)} colors={['#b794ff', '#5ee7b5']} /></View> : null}{histBody}<Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>This history is saved to your account, so it follows you to another phone.</Text></>);
             return (
               <Glass radius={24} style={{ marginTop: 14, padding: 16 }}>
                 <LinearGradient colors={['rgba(142,168,255,.3)', 'rgba(183,148,255,.18)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
