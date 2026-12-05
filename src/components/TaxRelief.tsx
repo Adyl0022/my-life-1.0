@@ -133,7 +133,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
                 ))}
               </ScrollView>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                <Pressable onPress={stdEd} accessibilityLabel="Use standard limits" style={{ flex: 1 }}><View style={{ height: 46, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{isMy() ? 'Standard limits' : 'Clear all'}</Text></View></Pressable>
+                {isMy() ? <Pressable onPress={stdEd} accessibilityLabel="Use standard limits" style={{ flex: 1 }}><View style={{ height: 46, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{isMy() ? 'Standard limits' : 'Clear all'}</Text></View></Pressable> : null}
                 <Pressable onPress={saveEd} accessibilityLabel="Save limits" style={{ flex: 1 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#1a1030', fontSize: 14, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
               </View>
             </Pressable>
