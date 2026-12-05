@@ -31,7 +31,7 @@ import { ToolAbout, AI_ABOUT } from './ToolAbout';
 import * as Haptics from '../lib/haptics';
 import { scanDocument, docFromGallery } from '../lib/photo';
 import { scanPhoto } from '../lib/documents';
-import { Platform } from 'react-native';
+import { Platform, Animated, Easing } from 'react-native';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { marginTop: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -108,6 +108,25 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
 /** Cuts long words into parts the phone voice can read one after the other. */
+
+/** Shows that the AI is working: a light band sweeps across the button and three dots pulse, so the screen never looks frozen. */
+function Working({ on, label }: { on: boolean; label: string }) {
+  const v = React.useRef(new Animated.Value(0)).current; const d = React.useRef(new Animated.Value(0)).current; const [w, setW] = React.useState(0);
+  React.useEffect(() => {
+    if (!on) return;
+    const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.sin), useNativeDriver: true }));
+    const b = Animated.loop(Animated.timing(d, { toValue: 1, duration: 1200, easing: Easing.linear, useNativeDriver: true }));
+    a.start(); b.start(); return () => { a.stop(); b.stop(); v.setValue(0); d.setValue(0); };
+  }, [on]);
+  const dot = (k: number) => <Animated.View key={k} style={{ width: 6, height: 6, borderRadius: 3, marginLeft: 5, backgroundColor: '#fff', opacity: d.interpolate({ inputRange: [0, k / 3, (k + 1) / 3, 1], outputRange: k === 0 ? [1, 1, 0.3, 0.3] : [0.3, 1, 0.3, 0.3] }) }} />;
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', height: '100%' }}>
+      {on && w ? <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, width: 90, left: 0, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-90, w] }) }, { skewX: '-18deg' }] }}><LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.32)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /></Animated.View> : null}
+      <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{label}</Text>
+      {on ? <View style={{ flexDirection: 'row', marginLeft: 6 }}>{[0, 1, 2].map(dot)}</View> : null}
+    </View>
+  );
+}
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
@@ -196,8 +215,9 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   </View>
                 </View>
                 <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                  <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{rdBusy === d.id ? 'Reading with AI…' : '✦  Read with AI'}</Text></LinearGradient>
+                  <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, overflow: 'hidden' }}><Working on={rdBusy === d.id} label={rdBusy === d.id ? 'Reading your paper' : '✦  Read with AI'} /></LinearGradient>
                 </Pressable>
+                {rdBusy === d.id ? <Text style={{ color: '#8fe9e2', fontSize: 12, lineHeight: 17, marginTop: 10 }}>Looking at your photo. This can take up to half a minute.</Text> : null}
                 {rdMsg === 'off' ? (
                   <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.12)' }}>
                     <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>Online AI is off. Turn it on to use Read with AI. You can switch it off again in Settings, Language and AI.</Text>
