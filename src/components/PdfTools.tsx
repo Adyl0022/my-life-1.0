@@ -500,7 +500,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   } else if (tool === 'info') {
     body = (
       <>
-        <EqPills tabs={['PDF', 'Other file']} index={imode} onChange={setImode} colors={['#7c9cff', '#b794ff']} fontSize={13} />
+        <View style={{ marginTop: 14, marginBottom: 4 }}><EqPills tabs={['PDF', 'Other file']} index={imode} onChange={setImode} colors={['#7c9cff', '#b794ff']} fontSize={13} /></View>
         {imode === 1 ? <FileCheck /> : (
       <>
         {fileStep()}
