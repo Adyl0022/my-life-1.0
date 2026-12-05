@@ -22,6 +22,8 @@ import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
+import { SignPad } from './SignPad';
+import { clearBackground } from '../lib/sigImage';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore } from '../lib/files';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -112,6 +114,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [deg, setDeg] = useState<90 | 180 | 270>(90); const [allp, setAllp] = useState(0);
   const [npos, setNpos] = useState<NumPos>('center'); const [nstart, setNstart] = useState('1'); const [ntot, setNtot] = useState(0);
   const [wm, setWm] = useState('CONFIDENTIAL'); const [wop, setWop] = useState(0.25); const [cp, setCp] = useState(5);
+  const [showPad, setShowPad] = useState(false); const [sigBusy, setSigBusy] = useState(false);
   const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
   const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp>('move'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
@@ -212,8 +215,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {fileStep()}
         {ready ? (
           <Step n={2} title={rm ? 'Pages to remove' : 'Pages to keep'}>
-            <Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); reset(); }} placeholder="e.g. 1-3, 5" />
-            {err ? <Note warn t={err} /> : <Note t={rm ? 'Type the pages to take out. The others stay.' : 'Type the pages to keep. They are put in the order you type, so 3, 1 puts page 3 first.'} />}
+            <Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); reset(); }} placeholder="For example 1-3, 5" />
+            {err ? <Note warn t={err} /> : <Note t={rm ? 'Type the page numbers you want to take out, with a comma between them. For example 2, 3 takes out page 2 and page 3. A range like 2-5 takes out pages 2 to 5. All the other pages stay.' : 'Type the page numbers you want to keep, with a comma between them. For example 1, 4 keeps page 1 and page 4. A range like 2-5 keeps pages 2 to 5. The pages come out in the order you type them, so 4, 1 puts page 4 first.'} />}
           </Step>
         ) : null}
         {ready ? make(3, rm ? 'Remove the pages' : 'Make a new PDF', () => { const r = P.parseRanges(rng, n); if (typeof r === 'string') { setErr(r); return; } const keep = rm ? P.keepPages(r, n) : r; if (!keep.length) { setMsg('That would leave no pages.'); return; } run('Making the PDF…', () => one((b) => P.extractB64(b, keep))); }, false) : null}
@@ -327,8 +330,22 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {ready ? (
           <>
             <Step n={2} title="Choose the picture">
-              <Pick icon="photo" title={sig ? 'Picture chosen' : 'Choose a picture'} sub="A signature, stamp or logo. A picture with a clear background looks best." disabled={!!busy} onPress={async () => { reset(); try { const g = await pickPages(); if (g[0]) setSig(g[0]); } catch (e) { setMsg('Could not open the picture.'); } }} />
-              {sig ? <View style={{ marginTop: 12 }}><SafeImage source={{ uri: sig }} style={{ width: 120, height: 64, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.9)' }} resizeMode="contain" /></View> : null}
+              <Pick icon="photo" title={sig ? 'Signature ready' : 'Choose a picture'} sub={sigBusy ? 'Clearing the paper behind it…' : 'A photo of your signature, a stamp or a logo. The paper behind it is removed, so only the ink is put on the PDF.'} disabled={!!busy || sigBusy} onPress={async () => {
+                reset(); setSigBusy(true);
+                try {
+                  const g = await pickPages();
+                  if (g[0]) {
+                    const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(g[0]).resize({ width: 700 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG });
+                    const clean = clearBackground(await P.readB64(o.uri)); const FS: any = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'sign-' + Date.now() + '.png';
+                    await FS.writeAsStringAsync(to, clean, { encoding: 'base64' }); setSig(to);
+                  }
+                } catch (e) { setMsg('Could not open the picture.'); }
+                setSigBusy(false);
+              }} />
+              <View style={{ height: 8 }} />
+              <Pick icon="photo" title="Sign with your finger" sub="Draw your signature in a box. It is made into a see-through picture." disabled={!!busy || sigBusy} onPress={() => { reset(); setShowPad(true); }} />
+              {sig ? <View style={{ marginTop: 12 }}><SafeImage source={{ uri: sig }} style={{ width: 160, height: 84, borderRadius: 10, backgroundColor: '#f4f5fb' }} resizeMode="contain" /><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 6 }}>This is how it looks. The light box is only here so you can see it. On the PDF there is no box.</Text></View> : null}
+              {showPad ? <SignPad onClose={() => setShowPad(false)} onDone={(u) => { setSig(u); setShowPad(false); }} /> : null}
             </Step>
             <Step n={3} title="Where to put it">
               <Field label="PAGE"><Inp value={spage} onChangeText={(v: string) => { setSpage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
