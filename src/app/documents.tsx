@@ -366,7 +366,7 @@ function DocumentsInner() {
   useEffect(() => { if (lk.loaded && lk.locked) askUnlock(); }, [lk.loaded, lk.locked]);
   const [tab, setTab] = useState(0); const [all, setAll] = useState(false); const [exp, setExp] = useState(false);
   const [catKey, setCatKey] = useState(''); const [back, setBack] = useState<'home' | 'all'>('home');
-  const [q, setQ] = useState(''); const [tf, setTf] = useState(2); const [flt, setFlt] = useState<DocFilter>(NO_FILTER); const [fs, setFs] = useState(false);
+  const [q, setQ] = useState(''); const [tf, setTf] = useState(0); const [flt, setFlt] = useState<DocFilter>(NO_FILTER); const [fs, setFs] = useState(false);
   const [f, setF] = useState<Form | null>(null); const [auto, setAuto] = useState<'' | 'scan' | 'upload'>(''); const [det, setDet] = useState(0);
   const [cc, setCc] = useState<'' | 'new' | 'edit'>(''); const [mg, setMg] = useState(false); const [hp, setHp] = useState(false); const [addS, setAddS] = useState(false); const [pend, setPend] = useState<'' | 'scan' | 'upload'>(''); const [pickCat, setPickCat] = useState(false);
   const storage = useStorageUsed(docs);
