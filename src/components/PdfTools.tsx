@@ -23,7 +23,9 @@ import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
 import { SignPad } from './SignPad';
-import { DragPlace, type At } from './DragPlace';
+import { DragPlace, DragPad, type At } from './DragPlace';
+import { DragList } from './DragList';
+import { CropPad, type Margins } from './CropPad';
 import { clearBackground } from '../lib/sigImage';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore } from '../lib/files';
 
@@ -93,6 +95,15 @@ function Chips<T extends string | number>({ items, value, onChange }: { items: {
   );
 }
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (<View style={{ marginTop: 12 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginBottom: 6 }}>{label}</Text>{children}</View>);
+function DragPlaceHF({ aspect, hh, hf, hhAt, hfAt, setHh, setHf }: { aspect: number; hh: string; hf: string; hhAt: At; hfAt: At; setHh: (a: At) => void; setHf: (a: At) => void }) {
+  const [w, setW] = useState(280); const W = Math.min(w, 330); const H = Math.round(W / (aspect || 0.707));
+  return (
+    <View onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}>
+      {hh ? <View style={{ marginBottom: 10 }}><Text style={{ color: dim, fontSize: 11, fontWeight: '700', marginBottom: 4 }}>HEADER</Text><DragPad aspect={aspect} at={hhAt} fw={0.4} fh={0.04} onAt={setHh} label="Page 1"><Text numberOfLines={1} style={{ color: '#26307a', fontSize: 10, fontWeight: '700' }}>{hh}</Text></DragPad></View> : null}
+      {hf ? <View><Text style={{ color: dim, fontSize: 11, fontWeight: '700', marginBottom: 4 }}>FOOTER</Text><DragPad aspect={aspect} at={hfAt} fw={0.4} fh={0.04} onAt={setHf} label="Page 1"><Text numberOfLines={1} style={{ color: '#26307a', fontSize: 10, fontWeight: '700' }}>{hf}</Text></DragPad></View> : null}
+    </View>
+  );
+}
 function Pick({ icon, title, sub, onPress, disabled }: { icon: string; title: string; sub?: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={title} style={{ opacity: disabled ? 0.5 : 1 }}>
@@ -117,9 +128,13 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [wm, setWm] = useState('CONFIDENTIAL'); const [wop, setWop] = useState(0.25); const [cp, setCp] = useState(5);
   const [sat, setSat] = useState<At>({ x: 0.62, y: 0.88 }); const [pgAsp, setPgAsp] = useState(0.707); const [picAsp, setPicAsp] = useState(2);
   const corner = (c: Corner, wp: number, pa: number, asp: number): At => { const fw = wp / 100; const fh = (fw / pa) * asp; const mx = 0.04, my = 0.04; return { x: c === 'tl' || c === 'bl' ? mx : Math.max(0, 1 - fw - mx), y: c === 'tl' || c === 'tr' ? my : Math.max(0, 1 - fh - my) }; };
+  const [pnAt, setPnAt] = useState<At>({ x: 0.43, y: 0.93 }); const [wmAt, setWmAt] = useState<At>({ x: 0.25, y: 0.46 }); const [hhAt, setHhAt] = useState<At>({ x: 0.3, y: 0.04 }); const [hfAt, setHfAt] = useState<At>({ x: 0.3, y: 0.93 });
+  const [cm, setCm] = useState<Margins>({ l: 0.05, t: 0.05, r: 0.05, b: 0.05 });
+  const [tText, setTText] = useState(''); const [tSize, setTSize] = useState(14); const [tPage, setTPage] = useState('1'); const [tAt, setTAt] = useState<At>({ x: 0.3, y: 0.45 }); const [ord, setOrd] = useState<number[]>([]);
+  const ctr = (a: At, fw: number, fh: number) => ({ x: a.x + fw / 2, y: a.y + fh / 2 });
   const [showPad, setShowPad] = useState(false); const [sigBusy, setSigBusy] = useState(false);
   const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
-  const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp>('move'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
+  const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp | 'drag'>('drag'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
@@ -128,7 +143,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const [ftx, setFtx] = useStored<Record<string, string>>('ml_filetext', {});
   const wfiles = live(fst || EMPTY_FILES).filter(readableFile);
   React.useEffect(() => { if (!sig) return; let on = true; Image.getSize(sig, (w, h) => { if (on && w && h) setPicAsp(w / h); }, () => {}); return () => { on = false; }; }, [sig]);
-  React.useEffect(() => { if (tool !== 'sign' || !file) return; let on = true; (async () => { try { const pg = +spage >= 1 ? +spage : 1; const z = await P.pageSizeB64(await P.readB64(file.uri), pg); if (on && z.w && z.h) setPgAsp(z.w / z.h); } catch (e) { /* keep the last shape */ } })(); return () => { on = false; }; }, [tool, file, spage]);
+  React.useEffect(() => { if (!['sign', 'numbers', 'mark', 'crop', 'headfoot', 'form'].includes(tool) || !file) return; let on = true; (async () => { try { const pg = tool === 'sign' ? +spage : tool === 'form' ? +tPage : 1; const z = await P.pageSizeB64(await P.readB64(file.uri), pg >= 1 ? pg : 1); if (on && z.w && z.h) setPgAsp(z.w / z.h); } catch (e) { /* keep the last shape */ } })(); return () => { on = false; }; }, [tool, file, spage, tPage]);
+  React.useEffect(() => { if (tool === 'organize' && n) setOrd(Array.from({ length: n }, (_, i) => i + 1)); }, [tool, n, file]);
   const [wfile, setWfile] = useState<{ id: number; title: string; text: string } | null>(null); const [wfBusy, setWfBusy] = useState(0); const [wfMsg, setWfMsg] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
@@ -199,14 +215,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     body = (
       <>
         <Step n={1} title="Choose the PDF files">
-          {files.map((f, i) => (
-            <View key={f.uri + i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
-              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{i + 1}. {f.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{P.sizeText(f.size)}</Text></View>
-              <MoveBtn dir="up" on={i > 0} onPress={() => { light(); move(i, -1); }} label="Move up" />
-              <MoveBtn dir="down" on={i < files.length - 1} onPress={() => { light(); move(i, 1); }} label="Move down" />
-              <Pressable onPress={() => confirmDelete('this file', () => { setFiles(files.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} accessibilityLabel={'Remove ' + f.name}><Text style={{ color: '#ff9aa9', fontSize: 20, paddingHorizontal: 6 }}>×</Text></Pressable>
-            </View>
-          ))}
+          {files.length ? <DragList items={files.map((f, i) => ({ key: f.uri + i, title: (i + 1) + '. ' + f.name, sub: P.sizeText(f.size) }))} onMove={(a, b) => { light(); const arr = [...files]; const [x] = arr.splice(a, 1); arr.splice(b, 0, x); setFiles(arr); reset(); }} onRemove={(i) => confirmDelete('this file', () => { setFiles(files.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this file?', yes: 'Remove' })} /> : null}
+          {files.length > 1 ? <Note t="You can drag. Hold the three lines on the left of a file and move it up or down to change the order. The arrows do the same, one step at a time." /> : null}
           <View style={{ marginTop: files.length ? 12 : 0 }}><Pick icon="permit" title={files.length ? 'Add more PDF files' : 'Choose PDF files'} sub="Joined in the order shown" disabled={web || !!busy} onPress={async () => { const ok = await choose(true); if (ok.length) setFiles([...files, ...ok]); }} /></View>
         </Step>
         {make(2, 'Merge into one PDF', () => run('Merging…', async () => { const list: string[] = []; for (const f of files) list.push(await P.readB64(f.uri)); const r = await P.mergeB64(list); return P.savePdf(r.b64, r.pages); }), files.length < 2)}
@@ -267,7 +277,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         <Step n={1} title="Choose the pictures">
           <Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Each picture becomes one page" disabled={web || !!busy} onPress={pickPics} />
           <View style={{ marginTop: 10 }}><Pick icon="scan" title="Scan pages with the camera" sub="Several pages in a row, with filters" disabled={web || !!busy} onPress={scanPics} /></View>
-          {pics.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{pics.slice(0, 8).map((u, i) => (<SafeImage key={u + i} source={{ uri: u }} style={{ width: 54, height: 72, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)' }} resizeMode="cover" />))}</View> : null}
+          {pics.length ? <View style={{ marginTop: 12 }}><DragList rowH={64} items={pics.map((u, i) => ({ key: u + i, title: 'Page ' + (i + 1), thumb: u }))} onMove={(a, b) => { light(); const arr = [...pics]; const [x] = arr.splice(a, 1); arr.splice(b, 0, x); setPics(arr); reset(); }} onRemove={(i) => confirmDelete('this picture', () => { setPics(pics.filter((_, j) => j !== i)); reset(); }, { title: 'Remove this picture?', yes: 'Remove' })} /></View> : null}
+          {pics.length > 1 ? <Note t="You can drag. Hold the three lines on the left of a picture and move it up or down to choose which page it becomes. The arrows do the same, one step at a time." /> : null}
         </Step>
         {make(2, 'Make a PDF', () => run('Making the PDF…', async () => { const r = await P.picturesToPdf(pics, 'high'); return P.savePdf(r.b64, r.pages); }), !pics.length)}
       </>
@@ -299,12 +310,16 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {fileStep()}
         {ready ? (
           <Step n={2} title="Where and from which number">
-            <Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={npos} onChange={setNpos} />
+            <Field label="DRAG THE NUMBER WHERE YOU WANT IT">
+              <DragPad aspect={pgAsp} at={pnAt} fw={0.14} fh={0.045} onAt={setPnAt} label="Page 1"><Text style={{ color: '#26307a', fontSize: 12, fontWeight: '800' }}>{nstart || '1'}</Text></DragPad>
+              <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold the number and move it on the page. It is put in the same place on every page.</Text>
+            </Field>
+            <Field label="OR JUMP TO"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={npos} onChange={(k: NumPos) => { setNpos(k); setPnAt({ x: k === 'left' ? 0.04 : k === 'right' ? 0.82 : 0.43, y: pnAt.y }); }} /></Field>
             <Field label="FIRST PAGE NUMBER"><Inp value={nstart} onChangeText={(v: string) => { setNstart(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
             <Field label="STYLE"><EqPills tabs={['1, 2, 3', '1 / 3']} index={ntot} onChange={setNtot} colors={['#8ea8ff', '#b794ff']} fontSize={12.5} /></Field>
           </Step>
         ) : null}
-        {ready ? make(3, 'Add page numbers', () => { if (!num(nstart, 1, 9999)) { setErr('Not valid number. Use 1 to 9999.'); return; } run('Numbering…', () => one((b) => P.numbersB64(b, { pos: npos, start: +nstart, ofTotal: !!ntot }))); }, false) : null}
+        {ready ? make(3, 'Add page numbers', () => { if (!num(nstart, 1, 9999)) { setErr('Not valid number. Use 1 to 9999.'); return; } run('Numbering…', () => one((b) => P.numbersB64(b, { pos: npos, start: +nstart, ofTotal: !!ntot, c: ctr(pnAt, 0.14, 0.045) }))); }, false) : null}
       </>
     );
   } else if (tool === 'mark') {
@@ -314,18 +329,29 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {ready ? (
           <Step n={2} title="The watermark">
             <Field label="TEXT"><Inp value={wm} onChangeText={(v: string) => { setWm(v.slice(0, 24)); setErr(''); }} placeholder="e.g. COPY" autoCapitalize="characters" />{err ? <Note warn t={err} /> : null}</Field>
+            <Field label="DRAG IT WHERE YOU WANT IT">
+              <DragPad aspect={pgAsp} at={wmAt} fw={0.5} fh={0.09} onAt={setWmAt} label="Page 1"><Text numberOfLines={1} style={{ color: 'rgba(60,70,130,.7)', fontSize: 14, fontWeight: '800' }}>{wm || 'Your words'}</Text></DragPad>
+              <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold the words and move them on the page. On the PDF they are turned slanted, in the same place on every page.</Text>
+            </Field>
             <Field label="HOW STRONG"><Chips items={[{ k: 0.15, name: 'Light' }, { k: 0.25, name: 'Medium' }, { k: 0.45, name: 'Strong' }]} value={wop} onChange={setWop} /></Field>
           </Step>
         ) : null}
-        {ready ? make(3, 'Add the watermark', () => { if (!wm.trim()) { setErr('Type the words to show.'); return; } run('Adding…', () => one((b) => P.watermarkB64(b, wm.trim(), wop))); }, false) : null}
+        {ready ? make(3, 'Add the watermark', () => { if (!wm.trim()) { setErr('Type the words to show.'); return; } run('Adding…', () => one((b) => P.watermarkB64(b, wm.trim(), wop, ctr(wmAt, 0.5, 0.09)))); }, false) : null}
       </>
     );
   } else if (tool === 'crop') {
     body = (
       <>
         {fileStep()}
-        {ready ? (<Step n={2} title="How much to trim from each edge"><Chips items={[{ k: 3, name: 'A little' }, { k: 5, name: 'Some' }, { k: 8, name: 'More' }, { k: 12, name: 'A lot' }]} value={cp} onChange={setCp} /><Note t="The same amount is trimmed from all four sides of every page. Nothing is deleted from the file, the edges are only hidden." /></Step>) : null}
-        {ready ? make(3, 'Crop the pages', () => run('Cropping…', () => one((b) => P.cropB64(b, cp))), false) : null}
+        {ready ? (
+          <Step n={2} title="Drag the edges to trim">
+            <CropPad aspect={pgAsp} m={cm} onM={(x) => { setCm(x); reset(); }} label="Page 1" />
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold a blue bar on the left, right, top or bottom and move it inward. The dark part is trimmed away.</Text>
+            <Field label="OR THE SAME ON ALL SIDES"><Chips items={[{ k: 3, name: 'A little' }, { k: 5, name: 'Some' }, { k: 8, name: 'More' }, { k: 12, name: 'A lot' }]} value={cp} onChange={(v: number) => { setCp(v); setCm({ l: v / 100, t: v / 100, r: v / 100, b: v / 100 }); reset(); }} /></Field>
+            <Note t="The trim is applied to every page, in the same place. Nothing is deleted from the file, the edges are only hidden." />
+          </Step>
+        ) : null}
+        {ready ? make(3, 'Crop the pages', () => run('Cropping…', () => one((b) => P.cropB64(b, cm))), false) : null}
       </>
     );
   } else if (tool === 'sign') {
@@ -395,18 +421,25 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {fileStep()}
         {ready ? (
           <Step n={2} title="What to do">
-            <Chips items={[{ k: 'move' as const, name: 'Move a page' }, { k: 'copy' as const, name: 'Copy a page' }, { k: 'blank' as const, name: 'Add blank page' }, { k: 'reverse' as const, name: 'Reverse order' }]} value={oop} onChange={(k) => { setOop(k); setErr(''); reset(); }} />
-            {oop !== 'reverse' ? <Field label={lab}><Inp value={oa} onChangeText={(v: string) => { setOa(v); setErr(''); }} placeholder="e.g. 2" keyboardType="number-pad" /></Field> : null}
+            <Chips items={[{ k: 'drag' as const, name: 'Drag pages' }, { k: 'move' as const, name: 'Move a page' }, { k: 'copy' as const, name: 'Copy a page' }, { k: 'blank' as const, name: 'Add blank page' }, { k: 'reverse' as const, name: 'Reverse order' }]} value={oop} onChange={(k) => { setOop(k); setErr(''); reset(); }} />
+            {oop === 'drag' ? (
+              <View style={{ marginTop: 10 }}>
+                <DragList items={ord.map((pg, i) => ({ key: 'p' + pg, title: 'Page ' + pg, sub: pg !== i + 1 ? 'Now in place ' + (i + 1) : undefined }))} onMove={(a, b) => { light(); const arr = [...ord]; const [x] = arr.splice(a, 1); arr.splice(b, 0, x); setOrd(arr); reset(); }} rowH={54} />
+                <Note t="You can drag. Hold the three lines on the left of a page and move it up or down. The arrows do the same, one step at a time. The pages are saved in the order you see." />
+              </View>
+            ) : null}
+            {oop !== 'reverse' && oop !== 'drag' ? <Field label={lab}><Inp value={oa} onChangeText={(v: string) => { setOa(v); setErr(''); }} placeholder="e.g. 2" keyboardType="number-pad" /></Field> : null}
             {oop === 'move' ? <Field label="MOVE IT TO POSITION"><Inp value={ob} onChangeText={(v: string) => { setOb(v); setErr(''); }} placeholder="e.g. 5" keyboardType="number-pad" /></Field> : null}
-            {err ? <Note warn t={err} /> : <Note t={oop === 'reverse' ? 'The last page becomes the first.' : oop === 'move' ? 'The page goes to that place and the others shift.' : oop === 'copy' ? 'The copy is put right after the page.' : 'A blank page the same size is added.'} />}
+            {oop === 'drag' ? null : err ? <Note warn t={err} /> : <Note t={oop === 'reverse' ? 'The last page becomes the first.' : oop === 'move' ? 'The page goes to that place and the others shift.' : oop === 'copy' ? 'The copy is put right after the page.' : 'A blank page the same size is added.'} />}
           </Step>
         ) : null}
         {ready ? make(3, 'Make a new PDF', () => {
+          if (oop === 'drag') { run('Making the PDF…', () => one((b) => P.arrangeB64(b, ord))); return; }
           const bad = 'Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.');
           if (oop === 'move' && (!num(oa, 1, n) || !num(ob, 1, n))) { setErr(bad); return; }
           if (oop === 'copy' && !num(oa, 1, n)) { setErr(bad); return; }
           if (oop === 'blank' && !num(oa, 0, n)) { setErr('Not valid number. Use 0 to ' + n + '.'); return; }
-          const order = P.orderFor(oop, n, +oa, +ob); run('Making the PDF…', () => one((b) => P.arrangeB64(b, order)));
+          const order = P.orderFor(oop as P.OrgOp, n, +oa, +ob); run('Making the PDF…', () => one((b) => P.arrangeB64(b, order)));
         }, false) : null}
         <Note t="The original file is not changed." />
       </>
@@ -433,18 +466,24 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
           <Step n={2} title="The text">
             <Field label="HEADER (TOP OF EVERY PAGE)"><Inp value={hh} onChangeText={(v: string) => { setHh(v.slice(0, 80)); setErr(''); }} placeholder="Empty" /></Field>
             <Field label="FOOTER (BOTTOM OF EVERY PAGE)"><Inp value={hf} onChangeText={(v: string) => { setHf(v.slice(0, 80)); setErr(''); }} placeholder="Empty" /></Field>
-            <Field label="WHERE"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={hpos} onChange={setHpos} /></Field>
+            {hh.trim() || hf.trim() ? (
+              <Field label="DRAG THEM WHERE YOU WANT THEM">
+                <DragPlaceHF aspect={pgAsp} hh={hh.trim()} hf={hf.trim()} hhAt={hhAt} hfAt={hfAt} setHh={setHhAt} setHf={setHfAt} />
+                <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold the header or the footer and move it on the page. Drag one at a time. It is put in the same place on every page.</Text>
+              </Field>
+            ) : null}
+            <Field label="OR JUMP TO"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={hpos} onChange={(k: NumPos) => { setHpos(k); const x = k === 'left' ? 0.06 : k === 'right' ? 0.54 : 0.3; setHhAt({ x, y: hhAt.y }); setHfAt({ x, y: hfAt.y }); }} /></Field>
             {err ? <Note warn t={err} /> : <Note t="Letters, numbers and common signs only." />}
           </Step>
         ) : null}
-        {ready ? make(3, 'Add the text', () => { if (!hh.trim() && !hf.trim()) { setErr('Type a header or a footer.'); return; } run('Adding…', () => one((b) => P.headFootB64(b, { header: hh.trim(), footer: hf.trim(), pos: hpos }))); }, false) : null}
+        {ready ? make(3, 'Add the text', () => { if (!hh.trim() && !hf.trim()) { setErr('Type a header or a footer.'); return; } run('Adding…', () => one((b) => P.headFootB64(b, { header: hh.trim(), footer: hf.trim(), pos: hpos, hc: ctr(hhAt, 0.4, 0.04), fc: ctr(hfAt, 0.4, 0.04) }))); }, false) : null}
       </>
     );
   } else if (tool === 'form') {
     body = (
       <>
         {fileStep('Choose a form')}
-        {ready && ff && !ff.length ? <Notice title="No fill-in boxes" text="This PDF has no boxes to fill. A scanned form is a picture, so it cannot be filled." /> : null}
+        {ready && ff && !ff.length ? <Notice title="No fill-in boxes" text="This PDF has no boxes to fill. You can still type your own words anywhere on a page, below." /> : null}
         {ready && ff && ff.length ? (
           <Step n={2} title="Fill the boxes">
             {ff.map((f) => (
@@ -457,6 +496,22 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
           </Step>
         ) : null}
         {ready && ff && ff.length ? make(3, 'Save the filled form', () => run('Saving…', () => one((b) => P.fillFormB64(b, fv))), false) : null}
+        {ready && ff ? (
+          <>
+            <Step n={ff.length ? 4 : 2} title="Type your own words on a page">
+              <Field label="YOUR WORDS"><Inp value={tText} onChangeText={(v: string) => { setTText(v.slice(0, 80)); setErr(''); reset(); }} placeholder="For example a name, a date or a tick" />{err ? <Note warn t={err} /> : null}</Field>
+              <Field label="PAGE"><Inp value={tPage} onChangeText={(v: string) => { setTPage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" /></Field>
+              <Field label="SIZE"><Chips items={[{ k: 11, name: 'Small' }, { k: 14, name: 'Medium' }, { k: 20, name: 'Large' }]} value={tSize} onChange={setTSize} /></Field>
+              {tText.trim() ? (
+                <Field label="DRAG IT WHERE YOU WANT IT">
+                  <DragPad aspect={pgAsp} at={tAt} fw={Math.min(0.9, Math.max(0.08, tText.length * tSize * 0.0017))} fh={tSize * 0.0034} onAt={setTAt} label={'Page ' + (+tPage >= 1 ? +tPage : 1)}><Text numberOfLines={1} style={{ color: '#111845', fontSize: 11, fontWeight: '700' }}>{tText}</Text></DragPad>
+                  <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold your words and move them on the page. The box shows about where they land.</Text>
+                </Field>
+              ) : null}
+            </Step>
+            {make(ff.length ? 5 : 3, 'Add the words', () => { if (!tText.trim()) { setErr('Type the words to put on the page.'); return; } if (!num(tPage, 1, n)) { setErr('Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.')); return; } const fw = Math.min(0.9, Math.max(0.08, tText.length * tSize * 0.0017)); const fh = tSize * 0.0034; run('Adding…', () => one((b) => P.addTextB64(b, { page: +tPage, text: tText.trim(), size: tSize, c: ctr(tAt, fw, fh) }))); }, false)}
+          </>
+        ) : null}
       </>
     );
   } else if (tool === 'lock' || tool === 'unlock') {

@@ -328,6 +328,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "h": "Record.dc.html",
   "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
  },
+{
+  "t": "Drag to place in PDF Tools",
+  "s": "Drag the signature, page numbers, watermark, crop edges, file order and pages",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
+ },
  {
   "t": "Read with AI",
   "s": "Read handwriting or a hard to read photo with Online AI",
