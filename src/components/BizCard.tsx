@@ -77,7 +77,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
           {msg ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
         </Step>
         <Step n={2} title="Check the details">
-          {raw ? <Detected text={raw} label="WORDS FOUND ON THE CARD" /> : null}
+          {raw ? <Detected text={raw} label="WORDS FOUND ON THE CARD" onSave={(t) => { setRaw(t); setC(readCard(t)); setTried(false); setDone(''); }} /> : null}
           {got ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>Reading can be wrong, so check each box and fix what is not right.</Text> : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>Scan a card first, or type the details in.</Text>}
           <Lab t="NAME" /><Inp value={c.name} onChangeText={set('name')} placeholder="Full name" maxLength={60} />
           {tried && !c.name.trim() ? err('Please enter a name.') : null}
