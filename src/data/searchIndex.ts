@@ -336,6 +336,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "h": "Record.dc.html",
   "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
  },
+{
+  "t": "Lock a file and Unlock a file",
+  "s": "Put a password on any file in AI Studio, or open a locked file",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "lock unlock kunci buka password kata laluan zip pdf encrypt sulit protect file fail"
+ },
  {
   "t": "Read with AI",
   "s": "Read handwriting or a hard to read photo with Online AI",

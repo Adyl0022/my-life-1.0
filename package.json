@@ -7,6 +7,7 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@expo/metro-runtime": "~58.0.17",
     "@fugood/react-native-audio-pcm-stream": "^1.1.4",
+    "@noble/ciphers": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@react-native-async-storage/async-storage": "^2.2.0",
     "@react-native-community/datetimepicker": "^9.2.1",

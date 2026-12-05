@@ -22,6 +22,7 @@ import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
 import { copyText } from './DocShare';
 import { PdfToolsSheet } from './PdfTools';
+import { LockSheet } from './LockFiles';
 import { HideInfoSheet } from './HideInfo';
 import { PdfIcon, Notice } from './PdfIcons';
 import * as PT from '../lib/pdfTools';
@@ -107,7 +108,7 @@ const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   </View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'unlock';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
@@ -120,10 +121,12 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
   { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'card', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
-  { k: 'pdf', name: 'PDF Tools', sub: '24 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
+  { k: 'pdf', name: 'PDF Tools', sub: '22 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
+  { k: 'lock', name: 'Lock a file', sub: 'Put a password on a file', icon: 'lock', c: '#3f7cf0', g: 'LOCK & UNLOCK', custom: true },
+  { k: 'unlock', name: 'Unlock a file', sub: 'Open a locked file', icon: 'unlock', c: '#2f9fe8', g: 'LOCK & UNLOCK', custom: true },
 ];
-const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT'];
+const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
 
 /** Shows that the AI is working: a light band sweeps across the button and three dots pulse, so the screen never looks frozen. */
@@ -353,6 +356,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       <SmartChatSheet visible={dlAi} onClose={() => setDlAi(false)} />
       {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
+      {tool === 'lock' || tool === 'unlock' ? <LockSheet mode={tool} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
       {tool === 'fileinfo' ? <PdfToolsSheet start="info" docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
 
