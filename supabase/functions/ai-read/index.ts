@@ -1,7 +1,8 @@
 // My Life 1.0 "Read with AI": reads the words in one photo (handwriting too) with an AI that can see pictures, through OpenRouter.
 // It uses the same OPENROUTER_API_KEY and the same daily limits as ai-chat (the ai_take function in the database).
 // Optional secrets: OPENROUTER_VISION_MODELS  comma separated model ids that can read pictures, tried in order.
-//                   GEMINI_API_KEY (Google AI Studio key) and GEMINI_MODEL (default gemini-flash-latest): a third try when OpenRouter fails.
+//                   GEMINI_API_KEY (Google AI Studio key) and GEMINI_MODEL (default gemini-flash-latest).
+//                   READ_FIRST  gemini (default) or openrouter: which one is tried first. The other one is the backup.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Content-Type': 'application/json' };
@@ -31,24 +32,27 @@ Deno.serve(async (req) => {
     if (t === 'global') return out({ ok: false, why: 'global_limit' });
 
     const prompt = 'Read this photo and copy out every word exactly as written, including handwriting. Keep the same lines and order. Do not explain, translate, summarise or add anything. If a word is unclear, write your best guess. Reply with the text only.';
-    const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'google/gemma-3-27b-it:free,qwen/qwen2.5-vl-72b-instruct:free,meta-llama/llama-3.2-11b-vision-instruct:free').split(',').map((s) => s.trim()).filter(Boolean);
-    for (const model of models) {
-      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
-      try {
-        const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-          method: 'POST', signal: ctl.signal,
-          headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://adyl0022.github.io/my-life-1.0/', 'X-Title': 'My Life' },
-          body: JSON.stringify({ model, max_tokens: 1500, temperature: 0, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }] }),
-        });
-        clearTimeout(to);
-        if (!r.ok) continue;
-        const j = await r.json();
-        const text = String(j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
-        if (text) return out({ ok: true, text: text.slice(0, 6000) });
-      } catch (_e) { clearTimeout(to); }
-    }
-    const gk = Deno.env.get('GEMINI_API_KEY');
-    if (gk) {
+    const viaOpenRouter = async (): Promise<string> => {
+      const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'google/gemma-3-27b-it:free,qwen/qwen2.5-vl-72b-instruct:free,meta-llama/llama-3.2-11b-vision-instruct:free').split(',').map((s) => s.trim()).filter(Boolean);
+      for (const model of models) {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
+        try {
+          const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST', signal: ctl.signal,
+            headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'HTTP-Referer': 'https://adyl0022.github.io/my-life-1.0/', 'X-Title': 'My Life' },
+            body: JSON.stringify({ model, max_tokens: 1500, temperature: 0, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + img } }] }] }),
+          });
+          clearTimeout(to);
+          if (!r.ok) continue;
+          const j = await r.json();
+          const text = String(j?.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+          if (text) return text;
+        } catch (_e) { clearTimeout(to); }
+      }
+      return '';
+    };
+    const viaGemini = async (): Promise<string> => {
+      const gk = Deno.env.get('GEMINI_API_KEY'); if (!gk) return '';
       const gm = Deno.env.get('GEMINI_MODEL') || 'gemini-flash-latest';
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 40000);
       try {
@@ -60,11 +64,14 @@ Deno.serve(async (req) => {
         clearTimeout(to);
         if (r.ok) {
           const j = await r.json();
-          const text = String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
-          if (text) return out({ ok: true, text: text.slice(0, 6000) });
+          return String((j?.candidates?.[0]?.content?.parts || []).map((x: any) => x?.text || '').join('')).trim();
         }
       } catch (_e) { clearTimeout(to); }
-    }
+      return '';
+    };
+    // READ_FIRST (optional secret): gemini (default) or openrouter. The other one is the backup.
+    const first = (Deno.env.get('READ_FIRST') || 'gemini').toLowerCase() === 'openrouter' ? [viaOpenRouter, viaGemini] : [viaGemini, viaOpenRouter];
+    for (const f of first) { const text = await f(); if (text) return out({ ok: true, text: text.slice(0, 6000) }); }
     return out({ ok: false, why: 'busy' });
   } catch (_e) {
     return out({ ok: false, why: 'busy' });
