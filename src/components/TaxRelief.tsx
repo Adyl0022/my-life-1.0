@@ -136,7 +136,6 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
             <SheetHead kind="edit" title="My limits" onClose={() => setEd(false)} />
             <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>{'The most you can claim for each group in a year, in ' + cs().trim() + '. Leave it empty for no limit.'}</Text>
             <FormScroll>
-              <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10, marginLeft: 4 }}>Your limits are saved to your account, so they follow you to another phone.</Text>
               {groups.map((g) => (
                 <View key={g.k}>
                   <Lbl t={g.k} />
