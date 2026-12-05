@@ -6,6 +6,7 @@ import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
 import { Btn, Note, Step, Field, Pick } from './PdfTools';
+import { ToolAbout } from './ToolAbout';
 import * as P from '../lib/pdfTools';
 import * as K from '../lib/fileLock';
 import { EMPTY_FILES, live, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
@@ -25,20 +26,23 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
   const lk = mode === 'lock'; const web = Platform.OS === 'web';
   const [file, setFile] = useState<Chosen | null>(null); const [showFiles, setShowFiles] = useState(false);
   const [method, setMethod] = useState<Method>('pdf'); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [out, setOut] = useState<P.PdfOut | null>(null);
+  const [guide, setGuide] = useState(true); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [out, setOut] = useState<P.PdfOut | null>(null);
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => r.kind !== 'scan');
   const kind = file ? kindOf(file.name) : 'other';
-  const methods: { k: Method; name: string; sub: string }[] = [];
+  const methods: { k: Method; name: string; sub: string; rec?: boolean }[] = [];
+  const hard = lk && !!file && ['word', 'sheet', 'slide', 'other', 'zip'].includes(kind);
   if (lk && file) {
     if (kind === 'pdf') methods.push({ k: 'pdf', name: 'Password PDF', sub: 'Stays a PDF. Opens in any PDF app with the password.' });
     if (kind === 'image') methods.push({ k: 'pdf', name: 'Password PDF', sub: 'The picture becomes a PDF page, then it is locked. Opens in any PDF app.' });
     if (kind === 'text') methods.push({ k: 'pdf', name: 'Password PDF', sub: 'The words become a PDF, then it is locked. Opens in any PDF app.' });
-    methods.push({ k: 'zip', name: 'Password ZIP', sub: 'The file goes inside a locked ZIP (AES-256). Opens in 7-Zip, WinZip, ZArchiver and most ZIP apps.' });
-    methods.push({ k: 'mylife', name: 'My Life 1.0 lock', sub: 'Locked with AES-256. Only My Life 1.0 can open it again, in Unlock a file.' });
+    const zipM = { k: 'zip' as Method, name: 'Password ZIP', sub: 'The file goes inside a locked ZIP (AES-256). Opens in 7-Zip, WinZip, ZArchiver and most ZIP apps. Choose this to send it to someone.' };
+    const myM = { k: 'mylife' as Method, name: 'My Life 1.0 lock', sub: 'Locked with AES-256. The file stays exactly as it is. Only My Life 1.0 can open it again, in Unlock a file.', rec: hard };
+    if (hard) methods.push(myM, zipM); else methods.push(zipM, myM);
+    if (methods[0]) methods[0].rec = true;
   }
   const meth = methods.find((m) => m.k === method) ? method : methods[0] ? methods[0].k : 'zip';
   const reset = () => { setOut(null); setErr(''); };
-  const choose = (f: Chosen | null) => { if (!f) return; setFile(f); setPw(''); setPw2(''); reset(); setShowFiles(false); const k = kindOf(f.name); setMethod(k === 'pdf' || k === 'image' || k === 'text' ? 'pdf' : 'zip'); };
+  const choose = (f: Chosen | null) => { if (!f) return; setFile(f); setPw(''); setPw2(''); reset(); setShowFiles(false); const k = kindOf(f.name); setMethod(k === 'pdf' || k === 'image' || k === 'text' ? 'pdf' : 'mylife'); };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
@@ -90,6 +94,33 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <RecordPage title={lk ? 'Lock a file' : 'Unlock a file'} sub={lk ? 'Put a password on any file' : 'Open a file that has a password'} onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot lock or unlock files." /> : null}
+        <ToolAbout what={lk ? ['Puts a password on any file, such as a PDF, picture, Word, Excel or PowerPoint file.', 'Useful for private papers. The password is not saved anywhere, so keep it safe.'] : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0.']} />
+        <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.07)' }}>
+          <Pressable onPress={() => { light(); setGuide(!guide); }} accessibilityLabel="How to use" style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO USE</Text>
+            <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{guide ? 'Hide' : 'Show'}</Text>
+          </Pressable>
+          {guide ? (
+            <View style={{ marginTop: 10 }}>
+              {(lk ? [
+                ['Choose a file', 'Pick it from your phone or from your Files.'],
+                ['Pick how to lock it', 'A PDF, picture or text file can become a locked PDF. Any file can go into a locked ZIP or get the My Life 1.0 lock.'],
+                ['Choose a password', 'Type it twice. Use letters and numbers that are hard to guess. It cannot be recovered if you forget it.'],
+                ['Tap Lock the file', 'Then share or save the new locked file. Your original stays as it is.'],
+              ] : [
+                ['Choose the locked file', 'A locked PDF, a locked ZIP or a My Life 1.0 lock file, from your phone or your Files.'],
+                ['Type the password', 'The one used when the file was locked.'],
+                ['Tap Unlock the file', 'You get a new copy with no password. Share it or save it.'],
+              ]).map(([t, d], i) => (
+                <View key={t} style={{ flexDirection: 'row', gap: 10, marginTop: i ? 12 : 0 }}>
+                  <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(142,168,255,.35)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{i + 1}</Text></View>
+                  <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{d}</Text></View>
+                </View>
+              ))}
+              {lk ? <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 14 }}>Which one? Word, Excel and PowerPoint keep their layout best with the My Life 1.0 lock. If you must send the file to someone who does not have My Life 1.0, use Password ZIP.</Text> : null}
+            </View>
+          ) : null}
+        </View>
         <Step n={1} title="Choose a file">
           <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? (unlockKind ? unlockKind + ' · ' : kindMeta(kind).n + ' · ') + P.sizeText(file.size) : lk ? 'Any file, up to ' + K.MAX_LOCK_MB + ' MB' : 'A locked PDF, ZIP or My Life 1.0 lock file'} disabled={web || !!busy} onPress={phone} />
           <View style={{ marginTop: 10 }}>
@@ -101,10 +132,11 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
         </Step>
         {file && lk ? (
           <Step n={2} title="How to lock it">
+            {hard ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 10 }}>A Word, Excel, PowerPoint or other file cannot become a PDF without losing its layout. We recommend the My Life 1.0 lock, which keeps the file exactly as it is.</Text> : null}
             {methods.map((m) => { const on = m.k === meth; return (
               <Pressable key={m.k} onPress={() => { light(); setMethod(m.k); reset(); }} accessibilityLabel={m.name}>
                 <View style={{ padding: 14, borderRadius: 16, marginBottom: 8, borderWidth: 1.5, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.16)', backgroundColor: on ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.05)' }}>
-                  <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{m.name}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{m.name}</Text>{m.rec ? <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(94,231,181,.2)', borderWidth: 1, borderColor: 'rgba(94,231,181,.6)' }}><Text style={{ color: '#5ee7b5', fontSize: 10.5, fontWeight: '800' }}>Recommended</Text></View> : null}</View>
                   <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>{m.sub}</Text>
                 </View>
               </Pressable>); })}
