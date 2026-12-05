@@ -21,14 +21,14 @@ export const SkelPageOld = () => (
  * Shows a light page with soft placeholders at once. The real screen is built behind it, then the placeholders fade away.
  * The screen slides in without waiting, and nothing blank flashes in between.
  */
-export function Late({ shell, children, delay = 90 }: { shell: React.ReactNode; children: React.ReactNode; delay?: number }) {
+export function Late({ shell, children, delay = 90, fadeMs = 520 }: { shell: React.ReactNode; children: React.ReactNode; delay?: number; fadeMs?: number }) {
   const [ready, setReady] = useState(false); const [gone, setGone] = useState(false); const [shown, setShown] = useState(false); const [done, setDone] = useState(false); const fade = useRef(new Animated.Value(1)).current;
   // The page slides in first with its light shell. The heavy screen is built only after the slide has finished, so the slide never stutters.
   useEffect(() => { const t = setTimeout(() => setReady(true), Math.max(delay, 420)); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (!ready) return;
     // Wait until the heavy screen has been drawn, then fade the placeholders out slowly.
-    const t = setTimeout(() => { setShown(true); setTimeout(() => setDone(true), 3200); Animated.timing(fade, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => setGone(true)); }, 40);
+    const t = setTimeout(() => { setShown(true); setTimeout(() => setDone(true), 3200); Animated.timing(fade, { toValue: 0, duration: fadeMs, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => setGone(true)); }, 40);
     return () => clearTimeout(t);
   }, [ready]);
   return (
