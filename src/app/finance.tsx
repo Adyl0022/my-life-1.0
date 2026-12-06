@@ -1,4 +1,5 @@
 import { SUB_EMPTY, detect as detectSubs, monthlyTotal, rm as rmSub, type SubStore } from '../lib/subs';
+import { AmountField } from '../components/AmountField';
 import { LineIcon } from '../components/LineIcon';
 import { SubChargeCard } from '../components/SubChargeCard';
 import { SAV_EMPTY, SavData, goalSaved, kindOf } from '../lib/savings';
@@ -318,8 +319,8 @@ export default function Finance() {
                           </View>
                         </View>
                       ) : null}
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                        <Inp style={{ flex: 1 }} autoFocus keyboardType="decimal-pad" value={editVal} onChangeText={setEditVal} placeholder={unit === 'cnt' && un ? un[2] : label + ' (' + cu() + ')'} onSubmitEditing={() => saveLine(k)} />
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                        {unit === 'cnt' ? <Inp style={{ flex: 1 }} autoFocus keyboardType="decimal-pad" value={editVal} onChangeText={setEditVal} placeholder={un ? un[2] : label} onSubmitEditing={() => saveLine(k)} /> : <View style={{ width: '100%' }}><AmountField zeroOk autoFocus value={editVal} onChangeText={setEditVal} label={label} /></View>}
                         <Pressable onPress={() => saveLine(k)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
                         <Pressable accessibilityLabel="Cancel" onPress={() => { setEditKey(''); setEditVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
                       </View>
@@ -367,7 +368,7 @@ export default function Finance() {
               <View style={SIN}>
                 <Text style={SECL}>WHAT AND HOW MUCH</Text>
                 <Inp value={fName} onChangeText={setFName} placeholder="What did you buy?" />
-                <Inp form="spend" need="an amount" style={{ marginTop: 8 }} keyboardType="decimal-pad" value={fAmt} onChangeText={setFAmt} placeholder={'Amount (' + cu() + ')'} onSubmitEditing={addSpend} />
+                <View style={{ marginTop: 8 }}><AmountField form="spend" value={fAmt} onChangeText={setFAmt} label="Amount" /></View>
               </View>
               <View style={SIN}>
                 <Text style={SECL}>CATEGORY</Text>
@@ -474,7 +475,7 @@ export default function Finance() {
                     <View style={{ marginTop: 8 }}>
                       <DateField value={remF.date} onChange={(v: string) => setRemF({ ...remF, date: v })} />
                       <Inp style={{ marginTop: 8 }} value={remF.name} onChangeText={(v: string) => setRemF({ ...remF, name: v })} placeholder="What did you buy?" />
-                      <Inp form="spendEdit" need="an amount" style={{ marginTop: 8 }} value={remF.amt} onChangeText={(v: string) => setRemF({ ...remF, amt: v })} keyboardType="decimal-pad" placeholder={'Amount (' + cu() + ')'} />
+                      <View style={{ marginTop: 8 }}><AmountField form="spendEdit" value={remF.amt} onChangeText={(v: string) => setRemF({ ...remF, amt: v })} label="Amount" /></View>
                       {p.cat !== 'Savings' ? (
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                           {cats.filter((x) => x[0] !== 'Savings').map(([n, c]) => <Chip key={n} t={n} on={remF.cat === n} c={c} onPress={() => setRemF({ ...remF, cat: n })} />)}
@@ -533,8 +534,8 @@ export default function Finance() {
                     </View>
                     <View style={{ marginTop: 5, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><View style={{ width: w + '%', height: '100%', borderRadius: 4, backgroundColor: col }} /></View>
                     {editing ? (<>
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8 }}>
-                        <Inp style={{ flex: 1 }} autoFocus form="limit" need="a monthly limit" keyboardType="decimal-pad" value={limVal} onChangeText={setLimVal} placeholder={n + ' limit per month (' + cu() + ')'} onSubmitEditing={() => saveLimit(n)} />
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                        <View style={{ width: '100%' }}><AmountField autoFocus form="limit" value={limVal} onChangeText={setLimVal} label={n + ' limit per month'} /></View>
                         <Pressable onPress={() => saveLimit(n)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
                         <Pressable accessibilityLabel="Cancel" onPress={() => { setLimKey(''); setLimVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
                       </View>

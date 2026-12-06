@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AmountField } from './AmountField';
 import { View, Platform } from 'react-native';
 import { Pressable } from './Press';
 import * as Haptics from '../lib/haptics';
@@ -141,11 +142,9 @@ export function Commitments({ income }: { income: number }) {
             </View>
           ) : null}
           <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
-          {!fixed ? <Inp form="commit" need="the balance left to pay" keyboardType="decimal-pad" value={bal} onChangeText={setBal} placeholder={'Balance left to pay (' + cu() + ')'} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Inp form="commit" need="the monthly amount" style={{ flex: 1 }} keyboardType="decimal-pad" value={mo} onChangeText={setMo} placeholder={'Monthly (' + cu() + ')'} />
-            <Inp form="commit" need="a due day" min={1} max={31} style={{ flex: 1 }} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={submit} />
-          </View>
+          {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
+          <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
+          <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={submit} />
           {accD.accs.length ? (
             <View>
               <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>PAY FROM (OPTIONAL)</Text>
