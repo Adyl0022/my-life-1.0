@@ -1,3 +1,4 @@
+import { OrbMini } from './OrbLive';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -61,14 +62,7 @@ export function LiveWork({ label, steps, online }: { label: string; steps?: stri
       </Animated.View>
       <View style={{ padding: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center' }}>
-            {rings.map((v, i) => <Animated.View key={i} style={{ position: 'absolute', width: 58, height: 58, borderRadius: 29, borderWidth: 1.5, borderColor: i === 1 ? '#8fe9e2' : '#b794ff', opacity: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.6, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.15] }) }] }} />)}
-            <Animated.View style={{ transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-              <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>✦</Text>
-              </LinearGradient>
-            </Animated.View>
-          </View>
+          <OrbMini size={40} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={2} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{head}</Text>
             <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>{shown}<Text style={{ color: '#8fe9e2' }}>{typed < cur.length ? '▍' : ''}</Text></Text>

@@ -122,3 +122,29 @@ export function OrbLive({ size = 92 }: { size?: number }) {
     </View>
   );
 }
+
+// The same live orb in a small square, for work cards: the colour lights swirl, the star stays still, pulses ripple out, a comet orbits and sparkles float.
+export function OrbMini({ size = 40 }: { size?: number }) {
+  const box = size * 1.75, c = box / 2;
+  const swirl = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const b = Animated.loop(Animated.timing(swirl, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: true })); b.start(); return () => { b.stop(); }; }, []);
+  const R = size / 2;
+  return (
+    <View style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
+      <Pulse size={size * 1.05} delay={0} />
+      <Pulse size={size * 1.05} delay={1400} />
+      <Track radius={R * 1.5} />
+      <Comet radius={R * 1.5} ms={9000} color="#8fe9e2" size={8} star />
+      <Comet radius={R * 1.5} ms={9000} start={200} color="#ffd27a" size={4} />
+      <View style={{ width: size, height: size }}>
+        <Animated.View style={{ position: 'absolute', left: 0, top: 0, transform: [{ rotate: swirl.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}><OrbPart size={size} uid="lm-a" part="base" /></Animated.View>
+        <View style={{ position: 'absolute', left: 0, top: 0 }}><OrbPart size={size} uid="lm-z" part="top2" /></View>
+        <View style={{ position: 'absolute', left: 0, top: 0 }}><OrbPart size={size} uid="lm-s" part="star" /></View>
+      </View>
+      <Spark x={c - size * 0.75} y={c - size * 0.55} s={5} c="#8fe9e2" ms={2600} delay={0} flare />
+      <Spark x={c + size * 0.78} y={c - size * 0.5} s={6} c="#c9b8ff" ms={3100} delay={500} flare />
+      <Spark x={c + size * 0.6} y={c + size * 0.62} s={4} c="#ff8fe0" ms={2800} delay={1100} />
+      <Spark x={c - size * 0.62} y={c + size * 0.66} s={5} c="#ffd27a" ms={3300} delay={300} />
+    </View>
+  );
+}

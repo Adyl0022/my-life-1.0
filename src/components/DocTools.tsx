@@ -209,7 +209,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
   const editWords = (d: Doc | undefined) => (d && d.id < 0 ? (t: string) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setCmp(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined);
-  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); };
+  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); setFresh([]); setShowFiles(false); setSmsg(''); setXo(null); };
   useEffect(() => () => { tidyTemp(); }, []);
   const close = () => { setTool(''); setTimeout(() => { tidyTemp(); }, 150000); tidyTemp(); };
   const found = useMemo(() => {
@@ -359,7 +359,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {TGROUPS.map((g) => (
         <View key={g}>
           <Lab t={g} />
-          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(40,34,92,.78)', overflow: 'hidden' }}>
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
             {TOOLS.filter((t) => t.g === g).map((t, ix) => (
               <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>

@@ -191,7 +191,25 @@ export function keyDetails(text: string): Detail[] {
   const out: Detail[] = []; if (!text.trim()) return out;
   const seen = new Set<string>();
   datesIn(text).forEach((d) => { const k = d.date + d.label; if (!seen.has(k)) { seen.add(k); out.push({ label: d.label === 'Date' ? 'Date' : d.label + ' date', value: d.date }); } });
-  const money = text.match(/(?:RM|MYR|USD|US\$|SGD|S\$|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD|Rp|[$£€¥₹₩฿₫₱])\s?\d[\d.,]*|\d[\d.,]*\s?(?:RM|MYR|USD|US\$|SGD|S\$|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD)\b/gi) || []; Array.from(new Set(money.map((x) => x.replace(/\s+/g, ' ')))).slice(0, 6).forEach((m) => out.push({ label: 'Amount', value: m }));
+  const CUR = /\b(RM|MYR|USD|SGD|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD)\b|(Rp|[$£€¥₹₩฿₫₱])/i;
+  const numOf = (v: string) => { const m = v.match(/\d[\d,]*(?:\.\d+)?/); return m ? Number(m[0].replace(/,/g, '')) : NaN; };
+  const asPlain = (n: string) => (/\.\d{1,2}$/.test(n) ? n : n);
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean); const totals: { cur: string; num: string; n: number }[] = [];
+  const KEY = /\b(grand\s*total|net\s*total|total\s*(?:payable|amount|due|paid)?|amount\s*(?:due|payable)|balance\s*due|payable|jumlah(?:\s*bayaran)?|bayaran)\b/i;
+  const ONLY = /^(?:(?:RM|MYR|USD|SGD|GBP|EUR|Rp|[$£€¥₹])\s?)?(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)$/i;
+  const docCur = (text.match(CUR) || [''])[0].toUpperCase();
+  lines.forEach((l, i) => {
+    if (!KEY.test(l)) return; const km = l.match(KEY)!; let cur = (l.match(CUR) || [''])[0].toUpperCase(); let num = '';
+    const rest = l.slice((km.index || 0) + km[0].length); const same = rest.match(/(?:RM|MYR|USD|SGD|GBP|EUR|Rp|[$£€¥₹])?\s?\d{1,3}(?:,\d{3})*\.\d{2}|(?:RM|MYR|USD|SGD|GBP|EUR|Rp|[$£€¥₹])\s?\d[\d,]*/i);
+    if (same) { num = (same[0].match(/\d[\d,]*(?:\.\d+)?/) || [''])[0]; const c2 = (same[0].match(CUR) || [''])[0]; if (c2) cur = c2.toUpperCase(); }
+    else for (let k = 1; k <= 2 && i + k < lines.length && !num; k++) { const m = lines[i + k].match(ONLY); if (m) { num = m[1]; const c2 = (lines[i + k].match(CUR) || [''])[0]; if (c2) cur = c2.toUpperCase(); } }
+    if (num && !isNaN(numOf(num)) && numOf(num) > 0 && !totals.some((t) => t.n === numOf(num))) totals.push({ cur: cur || docCur, num, n: numOf(num) });
+  });
+  totals.slice(0, 2).forEach((t, i) => out.push({ label: i === 0 ? 'Total' : 'Amount', value: (t.cur ? t.cur + ' ' : '') + t.num }));
+  const raw = text.match(/(?:RM|MYR|USD|US\$|SGD|S\$|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD|Rp|[$£€¥₹₩฿₫₱])\s?\d[\d.,]*|\d[\d.,]*\s?(?:RM|MYR|USD|US\$|SGD|S\$|GBP|EUR|JPY|INR|CNY|RMB|AUD|CAD|NZD|IDR|THB|PHP|VND|KRW|SAR|AED|HKD)\b/gi) || [];
+  const hasDec = raw.some((x) => /\.\d{2}\b/.test(x)) || totals.length > 0;
+  const money = raw.filter((x) => { const bare = !/[.,]\d/.test(x); const sym = /^(?:[$£€¥₹₩฿₫₱])/.test(x); if (hasDec && bare && sym) return false; const n = numOf(x); return !totals.some((t) => t.n === n); });
+  Array.from(new Set(money.map((x) => x.replace(/\s+/g, ' ').replace(/[.,]$/, '')))).slice(0, totals.length ? 4 : 6).forEach((m) => out.push({ label: 'Amount', value: m }));
   const mail = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []; Array.from(new Set(mail)).slice(0, 3).forEach((m) => out.push({ label: 'Email', value: m }));
   const tel = text.match(/\+\d{1,3}[\s-]?\(?\d{1,4}\)?[\s-]?\d{3,4}[\s-]?\d{3,4}\b|(?:\+?60|0)1\d[-\s]?\d{3,4}[-\s]?\d{4}\b|\b0[3-9][-\s]?\d{3,4}[-\s]?\d{4}\b/g) || []; Array.from(new Set(tel.map((x) => x.trim()))).slice(0, 3).forEach((m) => out.push({ label: 'Phone', value: m }));
   out.push({ label: 'Words', value: String(text.split(/\s+/).filter(Boolean).length) });

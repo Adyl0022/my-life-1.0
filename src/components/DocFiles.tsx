@@ -29,7 +29,7 @@ const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedb
 function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: number; t: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(40,34,92,.82)', borderWidth: 1, borderColor: c + '88' }}>
+      <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: c + '88' }}>
         <View style={{ width: 66, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1.5, borderColor: c + 'AA' }}><FileGlyph kind={kind} s={28} /><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11.5, fontWeight: '800', marginTop: 5, letterSpacing: 0.3 }}>{({ image: 'IMAGE', scan: 'SCAN', pdf: 'PDF', word: 'DOCX', sheet: 'XLSX', slide: 'PPTX', text: 'TXT', zip: 'ZIP' } as Record<string, string>)[kind] || 'FILE'}</Text></View>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 2 }}>{n}</Text>
