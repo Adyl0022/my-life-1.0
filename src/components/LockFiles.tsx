@@ -91,7 +91,15 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   };
   const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : forgot ? ['Reading the locked file', 'Checking your recovery code', 'Setting the new password', 'Saving the file'] : ['Reading the locked file', 'Checking your password', 'Unlocking it', 'Saving the open file'];
   const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
-  const choose = (f: Chosen | null) => { if (!f) return; if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { setErr(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + '.'); return; } if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
+  const [pickErr, setPickErr] = useState('');
+  const bad = (m: string) => { setPickErr(m); setErr(''); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {}); };
+  const choose = async (f: Chosen | null) => {
+    if (!f) return; setPickErr('');
+    if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { bad(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + ' (' + cf.pick + '). "' + f.name + '" is not one.'); return; }
+    if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { bad('Not valid file. Choose a ' + cf.word + '.'); return; }
+    if (!lk && cf.kinds.length === 1 && cf.kinds[0] === '.mlk') { try { const h = await heads(f.uri); const ok = h[0] === 0x4d && h[1] === 0x4c && h[2] === 0x4b && (h[3] === 0x31 || h[3] === 0x32); if (!ok) { bad('Not valid file. "' + f.name + '" is not a file locked with My Life 1.0.'); return; } } catch (e) { /* the check on Unlock still runs */ } }
+    setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife');
+  };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
@@ -177,6 +185,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
               <Pressable key={r.id} onPress={() => fromFiles(r)} accessibilityLabel={r.name}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{kindMeta(r.kind).n + ' · ' + P.sizeText(r.size)}</Text></View></Pressable>
             )) : null}
           </View>
+          {pickErr ? <View style={{ marginTop: 10 }}><Note warn t={pickErr} /></View> : null}
         </Step>
         {file && lk && methods.length > 1 ? (
           <Step n={2} title="How to lock it">
