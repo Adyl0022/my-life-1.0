@@ -22,6 +22,7 @@ import { EMPTY_COL, thingsValue, rm as rmC, type ColStore } from '../lib/collect
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { cs, useRegion } from '../lib/region';
+import { FreeAfterBills } from '../components/FreeAfterBills';
 import { TransferDone, type TransferInfo } from '../components/TransferDone';
 import { takePhoto } from '../lib/photo';
 import { DEBT_EMPTY, DebtData, type Debt, remaining, monthsLeft, yearsMonths, payoffLabel, ymOf, dueDay, isActive, amountDue } from '../lib/debts';
@@ -346,6 +347,8 @@ export default function Accounts() {
               </View>) : null}
             </View>); })() : null}
           </Glass>
+
+          <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} />
 
           <View style={{ marginTop: 12 }}>
             <Tap onPress={() => setForm({})} label="Add account" style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>

@@ -1,0 +1,56 @@
+import React, { useState } from 'react';
+import { View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable } from './Press';
+import { Text } from './Txt';
+import { Glass } from './Glass';
+import { W } from './Ui';
+import { cs } from '../lib/region';
+import { freeAfterBills, type Bill } from '../lib/freeAfter';
+import type { DebtData } from '../lib/debts';
+import { useSubsG } from '../lib/subs';
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dnice = (d: string) => Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5, 7)) - 1];
+const KC: Record<Bill['kind'], string> = { Commitment: '#b794ff', 'Fixed bill': '#ffc46b', Subscription: '#7c9cff' };
+
+/** Free after bills: the money you can spend now, minus everything still to be paid before the end of this month. */
+export function FreeAfterBills({ canSpend, debts, minKept }: { canSpend: number; debts: DebtData | null | undefined; minKept: boolean }) {
+  useSubsG(); const [open, setOpen] = useState(false);
+  const now = new Date(); const r = freeAfterBills(canSpend, debts, now);
+  const good = !r.short; const col = r.short ? '#ff8fab' : '#5ee7b5';
+  if (!r.bills.length && !(debts && debts.debts.length)) return null;
+  const Row = ({ l, v, c, b }: { l: string; v: string; c?: string; b?: boolean }) => (<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: b ? '800' : '600', paddingRight: 10 }}>{l}</Text><Text style={{ color: c || W, fontSize: 13.5, fontWeight: '800' }}>{v}</Text></View>);
+  const Head = ({ n, t, sum, c }: { n: number; t: string; sum: string; c: string }) => (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.16)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{n}</Text></View><Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '800' }}>{t}</Text><Text style={{ color: c, fontSize: 13.5, fontWeight: '800' }}>{sum}</Text></View>);
+  return (
+    <Glass radius={24} style={{ marginTop: 12, padding: 16 }}>
+      <LinearGradient colors={good ? ['rgba(94,231,181,.3)', 'rgba(124,156,255,.16)'] : ['rgba(255,143,171,.34)', 'rgba(183,148,255,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>FREE AFTER BILLS</Text>
+      <Text style={{ color: col, fontSize: 30, fontWeight: '800', marginTop: 4 }}>{(r.result < 0 ? '-' : '') + cs() + money(Math.abs(r.result))}</Text>
+      <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>{r.bills.length ? 'What is left after ' + r.bills.length + (r.bills.length === 1 ? ' payment' : ' payments') + ' still to pay before the end of ' + MONTH[now.getMonth()] + '.' : 'No payments left to pay this month. All of your Can spend money is free.'}</Text>
+      {r.short ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)', padding: 10 }}><Text style={{ color: '#ffd0da', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your accounts are short by ' + cs() + money(Math.abs(r.result)) + ' for the bills before the end of the month. Move some money in before the due dates.'}</Text></View> : null}
+      {r.bills.length ? (
+        <Pressable onPress={() => setOpen(!open)} accessibilityLabel={open ? 'Hide how it is worked out' : 'Show how it is worked out'} style={{ alignSelf: 'flex-start', marginTop: 12, paddingVertical: 6, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.34)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{open ? 'Hide how it is worked out' : 'Show how it is worked out'}</Text></Pressable>
+      ) : null}
+      {open && r.bills.length ? (
+        <View style={{ marginTop: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.1)', padding: 12 }}>
+          <Head n={1} t="Money you can spend" sum={cs() + money(canSpend)} c={W} />
+          <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 12, lineHeight: 17, marginTop: 4, marginLeft: 34 }}>{minKept ? 'Your money in accounts, without the minimum balances the banks keep.' : 'Your money in accounts.'}</Text>
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.14)', marginVertical: 10 }} />
+          <Head n={2} t="Payments still to pay" sum={'-' + cs() + money(r.total)} c="#ff8fab" />
+          <View style={{ marginTop: 4, marginLeft: 34 }}>
+            {r.bills.map((b, i) => (<View key={b.kind + b.name + b.date + i} style={{ paddingVertical: 7, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700', paddingRight: 10 }}>{b.name}</Text><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{cs() + money(b.amount)}</Text></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}><View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: KC[b.kind], backgroundColor: 'rgba(255,255,255,.06)' }}><Text style={{ color: KC[b.kind], fontSize: 10.5, fontWeight: '800' }}>{b.kind}</Text></View><Text style={{ color: b.overdue ? '#ff8fab' : 'rgba(255,255,255,.66)', fontSize: 11.5, fontWeight: b.overdue ? '800' : '600' }}>{(b.overdue ? 'Not paid yet. Was due ' : 'Due ') + dnice(b.date)}</Text></View>
+            </View>))}
+          </View>
+          <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.14)', marginVertical: 10 }} />
+          <Head n={3} t="What is left" sum={(r.result < 0 ? '-' : '') + cs() + money(Math.abs(r.result))} c={col} />
+          <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 12, lineHeight: 17, marginTop: 4, marginLeft: 34 }}>Step 1 minus Step 2. Bills you marked as paid are not counted again.</Text>
+        </View>
+      ) : null}
+    </Glass>
+  );
+}
