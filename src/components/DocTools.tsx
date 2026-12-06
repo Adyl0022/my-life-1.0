@@ -276,7 +276,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
           <View key={d.id} style={{ padding: 12, borderRadius: 16, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.1)', marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: c.c + '22', borderWidth: 1, borderColor: c.c + '66', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={d.id < 0 ? 'permit' : c.icon} c={d.id < 0 ? '#fff' : c.c} size={21} /></View>
-              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#5ee7b5', fontSize: 11.5, marginTop: 2 }}>{nWords(w)} words · {nLines(w)} lines read</Text></View>
+              <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#5ee7b5', fontSize: 11.5, marginTop: 2 }}>{plural(nWords(w), 'word')} · {plural(nLines(w), 'line')} read</Text></View>
               <Pressable onPress={() => { light(); set(sel.filter((x) => x !== d.id)); }} accessibilityLabel={'Change ' + d.title}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Change</Text></Pressable>
             </View>
             <Detected text={w} label="WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={d.id < 0 ? (t) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined} />
