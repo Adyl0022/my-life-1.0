@@ -1,6 +1,6 @@
 import { OrbMini } from './OrbLive';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, Easing, Modal } from 'react-native';
+import { View, Animated, Easing, Modal, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { showWork, hideWork, updateWork, watchWork, currentWork } from '../lib/liveGate';
@@ -112,12 +112,12 @@ export function LiveCard({ label, steps, online, fail }: { label: string; steps?
               <Text style={{ color: fail ? '#ff9aa8' : '#8fe9e2', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 }}>{fail ? 'STOPPED AT STEP ' + (at + 1) : 'STEP ' + (at + 1) + ' OF ' + total}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
-              <Animated.View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff8fa3', opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }} />
+              <Animated.View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: fail ? 'rgba(255,154,168,.35)' : 'rgba(143,233,226,.25)', borderTopColor: fail ? '#ff9aa8' : '#8fe9e2', transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '1440deg'] }) }] }} />
               <Text style={{ color: W, fontSize: 12, fontWeight: '800', letterSpacing: 0.3 }}>{mm}:{ss}</Text>
             </View>
           </View>
           <View style={{ alignItems: 'center', marginTop: 6 }}><OrbMini size={46} /></View>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', marginTop: 4 }}><Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, flexShrink: 1 }}>{head}</Text>{/[….]\s*$/.test(label) ? <TitleDots /> : null}</View>
+          <WaveTitle text={head} dots={/[….]\s*$/.test(label)} stopped={!!fail} />
           <Text numberOfLines={2} style={{ color: fail ? '#ff9aa8' : '#8fe9e2', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 5, minHeight: 18 }}>{fail ? fail.msg : shown + (typed < cur.length ? '▍' : '')}</Text>
 
           <View style={{ marginTop: 18 }}>
@@ -190,16 +190,26 @@ export function Rise({ delay, children }: { delay: number; children: React.React
   return <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
 }
 
-/** The three dots after a title: they jump one after the other, slowly, so the card feels alive. */
-function TitleDots() {
-  const v = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
+/** The title and its three dots move as one: a soft wave of light runs along the letters and carries on through the dots, then rests a moment and starts again. */
+function WaveTitle({ text, dots, stopped }: { text: string; dots: boolean; stopped: boolean }) {
+  const { width } = useWindowDimensions(); const fs = Math.round(21 * (width < 380 ? Math.max(0.86, width / 380) : 1) * 10) / 10;
+  const words = text.split(' '); const chars: string[] = []; words.forEach((w, wi) => { for (const c of w) chars.push(c); }); const n = chars.length + (dots ? 3 : 0);
+  const w = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const loops = v.map((x, i) => Animated.loop(Animated.sequence([Animated.delay(i * 220), Animated.timing(x, { toValue: 1, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(x, { toValue: 0, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }), Animated.delay((2 - i) * 220 + 400)])));
-    loops.forEach((l) => l.start()); return () => loops.forEach((l) => l.stop());
-  }, []);
+    if (stopped) { w.setValue(-20); return; }
+    const L = Animated.loop(Animated.sequence([Animated.timing(w, { toValue: n + 4, duration: (n + 4) * 95, easing: Easing.linear, useNativeDriver: true }), Animated.delay(500)]));
+    w.setValue(0); L.start(); return () => L.stop();
+  }, [n, stopped]);
+  const fx = (i: number, dot: boolean) => ({ opacity: w.interpolate({ inputRange: [i - 4, i - 3, i, i + 3, i + 4], outputRange: [1, dot ? 0.5 : 0.8, 1, dot ? 0.5 : 0.8, 1], extrapolate: 'clamp' }), transform: [{ translateY: w.interpolate({ inputRange: [i - 3, i, i + 3], outputRange: [0, dot ? -7 : -3, 0], extrapolate: 'clamp' }) }] });
+  let k = 0;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginLeft: 3, marginBottom: 7, gap: 4 }}>
-      {v.map((x, i) => <Animated.View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: i === 1 ? '#b794ff' : i === 2 ? '#7c9cff' : '#8fe9e2', opacity: x.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ translateY: x.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }} />)}
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-end', marginTop: 4, paddingHorizontal: 4 }}>
+      {words.map((wd, wi) => (
+        <View key={wi} style={{ flexDirection: 'row', marginRight: wi < words.length - 1 ? fs * 0.28 : 0 }}>
+          {wd.split('').map((c) => { const i = k++; return <Animated.Text key={i} style={[{ color: W, fontSize: fs, fontWeight: '800', letterSpacing: -0.3 }, fx(i, false)]}>{c}</Animated.Text>; })}
+          {dots && wi === words.length - 1 ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginLeft: 3, marginBottom: fs * 0.3, gap: 4 }}>{[0, 1, 2].map((d) => { const i = k++; return <Animated.View key={'d' + d} style={[{ width: 5, height: 5, borderRadius: 3, backgroundColor: d === 1 ? '#b794ff' : d === 2 ? '#7c9cff' : '#8fe9e2' }, fx(i, true)]} />; })}</View> : null}
+        </View>
+      ))}
     </View>
   );
 }
