@@ -4,7 +4,7 @@ import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore,
 import Svg, { Path } from 'react-native-svg';
 import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Modal, ActivityIndicator } from 'react-native';
+import { View, Modal, ActivityIndicator, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -20,6 +20,7 @@ import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, uns
 import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
+import { holdAnim } from '../lib/liveGate';
 import { copyText } from './DocShare';
 import { PdfToolsSheet, StartAgain, ToolTags, TagLegend, TOOL_TAGS } from './PdfTools';
 import { Tile } from './ColUi';
@@ -187,6 +188,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
   const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
+  const [pasteOpen, setPasteOpen] = useState(false); const [pasteV, setPasteV] = useState(''); const [pasteErr, setPasteErr] = useState(false);
   const [fresh, setFresh] = useState<{ id: number; text: string; title: string; uri?: string }[]>([]); const [rdBusy, setRdBusy] = useState(0); const [rdMsg, setRdMsg] = useState(''); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
   const docs = useMemo(() => [...fresh.map((x) => ({ id: x.id, title: x.title, type: 'other', cat: '', number: '', expiry: '' }) as unknown as Doc), ...docs0.filter((d) => otx0 && otx0[String(d.id)])], [fresh, docs0, otx0]);
@@ -205,11 +207,12 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     setFBusy(0);
   };
   const src: Src = { busy: sb, msg: smsg, add: async (cam, max, sel, setSel) => {
-    setSmsg(''); setSb(true);
+    setSmsg('');
     try {
       const uri = cam ? await scanDocument() : await docFromGallery();
       if (uri) {
-        const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
+        setSb(true);
+        const text = Platform.OS === 'web' ? null : await scanPhoto(uri, undefined, true); await holdAnim(6200);
         if (text === null) setSmsg('This phone cannot read words from a photo.');
         else if (!text.trim()) setSmsg('No words were found in that photo. Try a clearer, brighter photo.');
         else { const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = (cam ? 'Snap' : 'Photo') + ' · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); setFresh((p) => [{ id, text, title, uri }, ...p]); setSel(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); }
@@ -342,6 +345,20 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   </View>
                 ) : null}
               </>
+            ) : null}
+            <Pressable onPress={() => { light(); softLayout(); setPasteOpen(!pasteOpen); setPasteErr(false); }} accessibilityLabel="Type or paste text" style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+              <View style={{ height: 52, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.1)', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
+                <LineIcon name={'warranty' as any} c="#fff" size={20} /><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{pasteOpen ? 'Close the text box' : 'Type or paste text'}</Text>
+              </View>
+            </Pressable>
+            {pasteOpen ? (
+              <View style={{ marginTop: 10 }}>
+                <TextInput value={pasteV} onChangeText={(v) => { setPasteV(v); if (pasteErr) setPasteErr(false); }} multiline autoCorrect={false} autoCapitalize="none" spellCheck={false} placeholder="Type or paste your text here. Spaces, indents, commas, full stops and new lines stay exactly as you write them." placeholderTextColor="rgba(255,255,255,.4)" style={{ color: '#fff', fontSize: 13, lineHeight: 19, minHeight: 130, maxHeight: 300, textAlignVertical: 'top', padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: pasteErr ? '#ff8fab' : 'rgba(142,168,255,.7)', backgroundColor: 'rgba(255,255,255,.07)' }} />
+                {pasteErr ? <Text style={{ color: '#ff8fab', fontSize: 12.5, marginTop: 6 }}>Not valid. Type or paste some words first.</Text> : <Text style={{ color: dim, fontSize: 11.5, lineHeight: 17, marginTop: 6 }}>The text stays on this phone and is not saved.</Text>}
+                <Pressable onPress={() => { if (!pasteV.trim()) { setPasteErr(true); return; } light(); softLayout(); const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = 'Text · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); const text = pasteV.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/^\s*\n/, '').replace(/\s+$/, ''); setFresh((p) => [{ id, text, title }, ...p]); set(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); setPasteV(''); setPasteOpen(false); }} accessibilityLabel="Use this text" style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>Use this text</Text></LinearGradient>
+                </Pressable>
+              </View>
             ) : null}
             {src.busy ? <LiveWork label="Reading the words on this phone…" /> : null}
             {src.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{src.msg}</Text> : null}

@@ -353,6 +353,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
  },
 {
+  "t": "Type or paste text",
+  "s": "In Summary and the other paper tools, type or paste your own text. Spaces, indents, commas, full stops and new lines stay exactly as written",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "summary paste text type copy tampal taip teks format ai studio words found layout line breaks indent"
+ },
+{
   "t": "Free after payments this month",
   "s": "Money you can spend minus the commitments, fixed bills and subscriptions still to pay this month, with a warning when an account is short",
   "m": "Finance",

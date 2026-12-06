@@ -126,11 +126,31 @@ export function readText(type: string, text: string): Read | null {
   if (type === 'bank') { const tail = cardTail(text); const r = readPaper(text); if (!tail) return r; return { ...(r || { sure: false, kind: 'paper' }), number: '•••• ' + tail }; }
   return readPaper(text);
 }
+/** Rebuilds the page the way it looks: a blank line where the gap is bigger, indents where a line starts further in, and every line kept on its own row. */
+export function layoutText(r: any): string {
+  const ls: { t: string; l: number; top: number; h: number; w: number }[] = [];
+  for (const b of (r && r.blocks) || []) for (const ln of b.lines || []) { const f = ln.frame; const t = String(ln.text || '').replace(/\s+$/, ''); if (!t.trim()) continue; if (!f) return ''; ls.push({ t, l: f.left, top: f.top, h: f.height, w: f.width }); }
+  if (ls.length < 2) return ls.map((x) => x.t).join('\n');
+  ls.sort((a, b) => a.top - b.top || a.l - b.l);
+  // Pieces on the same row (a table, or two columns) are joined with spaces in their place.
+  const rows: typeof ls[] = [];
+  for (const x of ls) { const last = rows[rows.length - 1]; if (last && Math.abs((last[0].top + last[0].h / 2) - (x.top + x.h / 2)) < Math.min(last[0].h, x.h) * 0.5) last.push(x); else rows.push([x]); }
+  const cw = ls.reduce((a, x) => a + x.w / Math.max(1, x.t.length), 0) / ls.length || 10;
+  const minL = Math.min(...ls.map((x) => x.l)); const medH = ls.map((x) => x.h).sort((a, b) => a - b)[Math.floor(ls.length / 2)] || 20;
+  let out = ''; let prev: any = null;
+  for (const row of rows) {
+    row.sort((a, b) => a.l - b.l); let line = '';
+    for (const x of row) { const col = Math.min(40, Math.max(0, Math.round((x.l - minL) / cw))); line += (line ? ' '.repeat(Math.max(2, col - line.length)) : ' '.repeat(Math.min(col, 16))) + x.t; }
+    if (prev) { const gap = row[0].top - (prev[0].top + prev[0].h); out += '\n' + (gap > medH * 0.9 ? '\n' : '') + line; } else out = line;
+    prev = row;
+  }
+  return out;
+}
 /** Reads the words in a photo on the phone itself. Nothing is sent anywhere. Returns null when it cannot (web, or the reader is missing). */
-export async function scanPhoto(uri: string, script?: string): Promise<string | null> {
+export async function scanPhoto(uri: string, script?: string, keepLayout?: boolean): Promise<string | null> {
   try {
     const M: any = await import('@react-native-ml-kit/text-recognition');
     const r = await (M.default || M).recognize(uri, script || 'Latin');
-    return r && r.text ? String(r.text) : '';
+    return r && r.text ? (keepLayout ? layoutText(r) : '') || String(r.text) : '';
   } catch (e) { return null; }
 }

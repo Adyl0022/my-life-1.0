@@ -84,7 +84,7 @@ export async function pdfWords(b64: string): Promise<{ text: string; why?: 'scan
   try {
     const { pagePictures } = await import('./pdfOcr'); const { scanPhoto } = await import('./documents'); const FS: any = await import('expo-file-system/legacy');
     const pics = await pagePictures(b64, 10); let t = '';
-    for (const u of pics) { try { const x = await scanPhoto(u); if (x) t += x + '\n\n'; } catch (e) { /* skip */ } try { await FS.deleteAsync(u, { idempotent: true }); } catch (e) { /* ignore */ } }
+    for (const u of pics) { try { const x = await scanPhoto(u, undefined, true); if (x) t += x + '\n\n'; } catch (e) { /* skip */ } try { await FS.deleteAsync(u, { idempotent: true }); } catch (e) { /* ignore */ } }
     return t.trim() ? { text: t.trim().slice(0, 60000) } : { text: '', why: 'nothing' };
   } catch (e: any) { return { text: '', why: String(e && e.message) === 'pages' ? 'scan-big' : 'nothing' }; }
 }
