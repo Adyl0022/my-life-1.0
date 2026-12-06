@@ -73,7 +73,7 @@ export function Btn({ label, onPress, primary = true, disabled }: { label: strin
   );
 }
 /** Small labels that show a tool can use Adobe online or the AI model. */
-export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], summary: ['AI'], translate: ['AI'] };
+export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], summary: ['AI'], translate: ['AI'], ask: ['AI'], details: ['AI'], compare: ['AI'] };
 export function ToolTags({ tags }: { tags?: ('Adobe' | 'AI')[] }) {
   if (!tags || !tags.length) return null;
   return (
