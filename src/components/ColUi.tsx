@@ -2,7 +2,7 @@ import { LineIcon, type LineName } from './LineIcon';
 import { SafeImage } from './SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { useSession } from '../lib/auth';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { KbScroll } from './KbScroll';
 import { View, Modal, ScrollView, Image, KeyboardAvoidingView, Platform, Animated, Easing, StatusBar } from 'react-native';
 import { Pressable } from './Press';
@@ -158,9 +158,18 @@ export function Sections({ children }: { children?: React.ReactNode }) {
   );
 }
 
-export function SheetFrame({ title, sub, onClose, children, noNote, finance }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode; noNote?: boolean; finance?: boolean }) {
+/** smooth + open: the page fades in and rises slowly, and fades out the same way (the parent keeps it mounted and flips open). Without them it opens with the phone's own slide. */
+export function SheetFrame({ title, sub, onClose, children, noNote, finance, smooth, open }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode; noNote?: boolean; finance?: boolean; smooth?: boolean; open?: boolean }) {
+  const [mounted, setMounted] = useState(!!open); const a = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    if (!smooth) return;
+    if (open) { setMounted(true); Animated.timing(a, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }
+    else Animated.timing(a, { toValue: 0, duration: 480, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished) setMounted(false); });
+  }, [open, smooth]);
+  if (smooth && !mounted) return null;
   return (
-    <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal transparent={!!smooth} animationType={smooth ? 'none' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
+      <Animated.View style={smooth ? { flex: 1, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [48, 0] }) }] } : { flex: 1 }}>
       <View style={{ flex: 1, backgroundColor: finance ? '#1a1030' : '#1b0f26' }}>
         {finance ? (<>
           <LinearGradient colors={['#1a1030', '#2a1747', '#3a1d3d']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -177,6 +186,7 @@ export function SheetFrame({ title, sub, onClose, children, noNote, finance }: {
             <Sections>{children}</Sections>
         </KbScroll>
       </View>
+      </Animated.View>
     </Modal>
   );
 }

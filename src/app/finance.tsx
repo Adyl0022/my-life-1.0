@@ -399,8 +399,8 @@ export default function Finance() {
 
 
               <Pressable onPress={() => setAddOpen(true)} accessibilityLabel="Add spending" style={{ marginTop: 12 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable>
-              {addOpen ? (
-                <SheetFrame noNote finance title="Add spending" sub="What you bought and how much" onClose={() => setAddOpen(false)}>
+              {(
+                <SheetFrame noNote finance smooth open={addOpen} title="Add spending" sub="What you bought and how much" onClose={() => setAddOpen(false)}>
                   <View>
                     <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 14 }}>Write what you bought, pick a category and tap Add. It goes into your history for the date you choose.</Text>
               <View style={BOXS}>
@@ -456,7 +456,7 @@ export default function Finance() {
               <Pressable onPress={addSpend} style={{ marginTop: 16 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 16, fontWeight: '800' }}>+  Add spending</Text></LinearGradient></Pressable>
                   </View>
                 </SheetFrame>
-              ) : null}
+              )}
 
             {/* Spending history */}
             <View style={SEC}>
