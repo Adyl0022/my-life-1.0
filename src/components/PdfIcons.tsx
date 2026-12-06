@@ -9,9 +9,26 @@ const page = (x: number, y: number, w: number, h: number, o = 1) => <Rect x={x} 
 const lines = (x: number, y: number, w: number, n = 3) => Array.from({ length: n }, (_, i) => <Line key={i} x1={x} y1={y + i * 4} x2={x + (i === n - 1 ? w * 0.6 : w)} y2={y + i * 4} stroke={S} strokeWidth={1.6} strokeLinecap="round" opacity={0.85} />);
 const arrow = (x1: number, y1: number, x2: number, y2: number, h: [number, number, number, number]) => (<G stroke={S} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none"><Line x1={x1} y1={y1} x2={x2} y2={y2} /><Path d={`M${h[0]} ${h[1]} L${x2} ${y2} L${h[2]} ${h[3]}`} /></G>);
 
+
+/** A small padlock badge for the bottom corner of a file drawing (closed for Lock, open for Unlock). */
+const lockBadge = (open: boolean) => (<G><Circle cx={23.5} cy={23.5} r={7.2} fill="rgba(18,16,60,.7)" stroke={S} strokeWidth={1.6} /><Path d={open ? 'M20.6 22.6 V21.2 A2.9 2.9 0 0 1 26 20.2' : 'M20.8 22.6 V21.2 A2.7 2.7 0 0 1 26.2 21.2 V22.6'} fill="none" stroke={S} strokeWidth={1.6} strokeLinecap="round" /><Rect x={19.6} y={22.6} width={7.8} height={5.4} rx={1.4} fill={open ? '#ffe27a' : S} /></G>);
+const FILES: Record<string, () => React.ReactNode> = {
+  pdf: () => (<>{page(4, 2.5, 19, 25)}{lines(8, 9, 11, 4)}<Rect x={8} y={20} width={7} height={3.4} rx={1.2} fill={S} opacity={0.9} /></>),
+  pic: () => (<><Rect x={3.5} y={5} width={22} height={19} rx={3} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.8} /><Circle cx={10} cy={11} r={2.4} fill={S} /><Path d="M4.5 22 L12 14.5 L16.5 19 L19.5 16 L25 21" fill="none" stroke={S} strokeWidth={1.8} strokeLinejoin="round" strokeLinecap="round" /></>),
+  word: () => (<>{page(4, 2.5, 19, 25)}<Path d="M7.5 9 L10 20 L12.8 12.5 L15.6 20 L18.2 9" fill="none" stroke={S} strokeWidth={1.9} strokeLinejoin="round" strokeLinecap="round" /></>),
+  xls: () => (<>{page(4, 2.5, 19, 25)}<G stroke={S} strokeWidth={1.4} opacity={0.95}><Line x1={8} y1={10} x2={19} y2={10} /><Line x1={8} y1={15} x2={19} y2={15} /><Line x1={8} y1={20} x2={19} y2={20} /><Line x1={13.5} y1={7.5} x2={13.5} y2={22.5} /></G></>),
+  ppt: () => (<><Rect x={3} y={5} width={23} height={16} rx={2.5} fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.8} /><Rect x={7} y={14} width={3} height={4} fill={S} /><Rect x={12} y={11} width={3} height={7} fill={S} /><Rect x={17} y={8.5} width={3} height={9.5} fill={S} /><Line x1={14.5} y1={21} x2={14.5} y2={25} stroke={S} strokeWidth={1.8} strokeLinecap="round" /><Line x1={10} y1={25.5} x2={19} y2={25.5} stroke={S} strokeWidth={1.8} strokeLinecap="round" /></>),
+  txt: () => (<>{page(4, 2.5, 19, 25)}{lines(8, 8.5, 11, 5)}</>),
+  zip: () => (<>{page(4, 2.5, 19, 25)}<G fill={S}><Rect x={12} y={4.5} width={3.6} height={2.8} /><Rect x={14.2} y={7.5} width={3.6} height={2.8} opacity={0.8} /><Rect x={12} y={10.5} width={3.6} height={2.8} /><Rect x={14.2} y={13.5} width={3.6} height={2.8} opacity={0.8} /></G><Rect x={11.5} y={17} width={6} height={4.5} rx={1.5} fill="none" stroke={S} strokeWidth={1.6} /></>),
+  ml: () => (<><Path d="M13.5 2.8 L23.5 6.2 V14 C23.5 19.5 19.5 23.6 13.5 26 C7.5 23.6 3.5 19.5 3.5 14 V6.2 Z" fill="rgba(255,255,255,.22)" stroke={S} strokeWidth={1.8} strokeLinejoin="round" /><Circle cx={13.5} cy={11.5} r={2.6} fill={S} /><Line x1={13.5} y1={13} x2={13.5} y2={18} stroke={S} strokeWidth={2} strokeLinecap="round" /></>),
+  any: () => (<>{page(2.5, 5, 15, 20, 0.7)}{page(7.5, 2.5, 15, 20)}{lines(11, 8.5, 8, 3)}</>),
+};
+
 export function PdfIcon({ k, size = 30 }: { k: string; size?: number }) {
   let g: React.ReactNode = null;
-  if (k === 'merge') g = (<>{page(3, 4, 12, 15)}{page(3, 13, 12, 15)}{arrow(17, 16, 22, 16, [19.5, 13.5, 19.5, 18.5])}{page(22, 6, 8, 20)}{lines(24, 11, 4, 3)}</>);
+  const mk = k.match(/^(lk|ul)-(.+)$/);
+  if (mk && FILES[mk[2]]) g = (<>{FILES[mk[2]]()}{lockBadge(mk[1] === 'ul')}</>);
+  else if (k === 'merge') g = (<>{page(3, 4, 12, 15)}{page(3, 13, 12, 15)}{arrow(17, 16, 22, 16, [19.5, 13.5, 19.5, 18.5])}{page(22, 6, 8, 20)}{lines(24, 11, 4, 3)}</>);
   else if (k === 'extract') g = (<>{page(4, 4, 16, 22)}{lines(7, 10, 10, 4)}{arrow(18, 20, 28, 9, [28, 14, 23, 9])}</>);
   else if (k === 'remove') g = (<>{page(5, 4, 17, 23)}{lines(8, 10, 11, 3)}<Circle cx={23} cy={22} r={7} fill="#ff4d6d" stroke={S} strokeWidth={1.8} /><Line x1={19.5} y1={22} x2={26.5} y2={22} stroke={S} strokeWidth={2.2} strokeLinecap="round" /></>);
   else if (k === 'rotate') g = (<>{page(9, 9, 14, 14)}{lines(12, 14, 8, 2)}<Path d="M26.5 11 A11.5 11.5 0 1 0 27.5 19" fill="none" stroke={S} strokeWidth={2} strokeLinecap="round" /><Path d="M27 5.5 L26.5 11 L21 10" fill="none" stroke={S} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></>);

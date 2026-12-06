@@ -132,7 +132,7 @@ const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
 type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'locktxt' | 'lockhub' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' ;
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
-const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
+const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean; mark?: string }[] = [
   { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6', g: 'UNDERSTAND' },
   { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#a78bfa', g: 'UNDERSTAND' },
   { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24', g: 'UNDERSTAND' },
@@ -145,18 +145,18 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'pdf', name: 'PDF Tools', sub: '23 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
   { k: 'lockhub', name: 'Lock and Unlock', sub: 'Protect a file or open one', icon: 'lock', c: '#3f7cf0', g: 'LOCK & UNLOCK', custom: true },
-  { k: 'lock', name: 'Lock a PDF', sub: 'Password on a PDF', icon: 'lock', c: '#3f7cf0', g: 'LOCK', custom: true },
-  { k: 'lockpic', name: 'Lock a picture', sub: 'Password on a photo', icon: 'lock', c: '#7c6cf0', g: 'LOCK', custom: true },
-  { k: 'lockword', name: 'Lock a Word file', sub: 'Keeps the layout', icon: 'lock', c: '#4a86e8', g: 'LOCK', custom: true },
-  { k: 'lockxls', name: 'Lock an Excel file', sub: 'Keeps the sheets', icon: 'lock', c: '#34b37a', g: 'LOCK', custom: true },
-  { k: 'lockppt', name: 'Lock a PowerPoint', sub: 'Keeps the slides', icon: 'lock', c: '#e8734a', g: 'LOCK', custom: true },
-  { k: 'locktxt', name: 'Lock a text file', sub: 'Notes and plain text', icon: 'lock', c: '#5aa9c9', g: 'LOCK', custom: true },
-  { k: 'lockzip', name: 'Lock into a ZIP', sub: 'Opens in any ZIP app', icon: 'lock', c: '#d9a62e', g: 'LOCK', custom: true },
-  { k: 'lockml', name: 'My Life 1.0 lock', sub: 'Any file, strongest', icon: 'lock', c: '#b07cf0', g: 'LOCK', custom: true },
-  { k: 'unlock', name: 'Unlock any file', sub: 'PDF, ZIP, Word, Excel, picture', icon: 'unlock', c: '#2f9fe8', g: 'UNLOCK', custom: true },
-  { k: 'unlockpdf', name: 'Unlock a PDF', sub: 'Open a locked PDF', icon: 'unlock', c: '#3f7cf0', g: 'UNLOCK', custom: true },
-  { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', g: 'UNLOCK', custom: true },
-  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', g: 'UNLOCK', custom: true },
+  { k: 'lock', name: 'Lock a PDF', sub: 'Password on a PDF', icon: 'lock', c: '#3f7cf0', mark: 'lk-pdf', g: 'LOCK', custom: true },
+  { k: 'lockpic', name: 'Lock a picture', sub: 'Password on a photo', icon: 'lock', c: '#7c6cf0', mark: 'lk-pic', g: 'LOCK', custom: true },
+  { k: 'lockword', name: 'Lock a Word file', sub: 'Keeps the layout', icon: 'lock', c: '#4a86e8', mark: 'lk-word', g: 'LOCK', custom: true },
+  { k: 'lockxls', name: 'Lock an Excel file', sub: 'Keeps the sheets', icon: 'lock', c: '#34b37a', mark: 'lk-xls', g: 'LOCK', custom: true },
+  { k: 'lockppt', name: 'Lock a PowerPoint', sub: 'Keeps the slides', icon: 'lock', c: '#e8734a', mark: 'lk-ppt', g: 'LOCK', custom: true },
+  { k: 'locktxt', name: 'Lock a text file', sub: 'Notes and plain text', icon: 'lock', c: '#5aa9c9', mark: 'lk-txt', g: 'LOCK', custom: true },
+  { k: 'lockzip', name: 'Lock into a ZIP', sub: 'Opens in any ZIP app', icon: 'lock', c: '#d9a62e', mark: 'lk-zip', g: 'LOCK', custom: true },
+  { k: 'lockml', name: 'My Life 1.0 lock', sub: 'Any file, strongest', icon: 'lock', c: '#b07cf0', mark: 'lk-ml', g: 'LOCK', custom: true },
+  { k: 'unlock', name: 'Unlock any file', sub: 'PDF, ZIP, Word, Excel, picture', icon: 'unlock', c: '#2f9fe8', mark: 'ul-any', g: 'UNLOCK', custom: true },
+  { k: 'unlockpdf', name: 'Unlock a PDF', sub: 'Open a locked PDF', icon: 'unlock', c: '#3f7cf0', mark: 'ul-pdf', g: 'UNLOCK', custom: true },
+  { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', mark: 'ul-zip', g: 'UNLOCK', custom: true },
+  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', mark: 'ul-ml', g: 'UNLOCK', custom: true },
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
@@ -448,7 +448,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                         <View style={{ height: 132, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
                           <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                           <LinearGradient colors={[t.c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                          <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
+                          <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.mark || t.icon} size={96} /></View>
                           <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
                             <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
                             <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{t.sub}</Text></View>
