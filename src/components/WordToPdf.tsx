@@ -68,7 +68,7 @@ export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
         {file ? (
           <Step n={2} title="Where to make it">
             <EqPills tabs={['On this phone', 'Online (Adobe)']} index={mode} onChange={(i: number) => { setMode(i); reset(); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
-            <Note t={mode === 0 ? 'Nothing leaves this phone. Works well for letters, reports and notes with headings, lists, tables and pictures. Columns, text boxes, shapes, headers and footers are simplified, and fonts are replaced with standard ones, so lines and pages can break in a different place. Up to ' + MAX_DOCX_MB + ' MB.' : 'Sent online to Adobe. A closer match to the original layout, but the file leaves this phone. Each person can convert a few files a day. Up to ' + P.MAX_CONVERT_MB + ' MB.'} />
+            <Note t={mode === 0 ? 'Nothing leaves this phone. Works well for letters, reports and notes with headings, lists, tables and pictures. Columns, text boxes, shapes, headers and footers are simplified, and fonts are replaced with standard ones, so lines and pages can break in a different place. Up to ' + MAX_DOCX_MB + ' MB.' : 'Sent online to Adobe. A closer match to the original layout, but the file leaves this phone. Adobe has a limit, so each person can convert only a few files a day. Up to ' + P.MAX_CONVERT_MB + ' MB.'} />
           </Step>
         ) : null}
         {big ? <Notice title="This file is too big" text={'This choice takes files up to ' + Math.round(cap / 1048576) + ' MB.'} /> : null}

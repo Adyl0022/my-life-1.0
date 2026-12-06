@@ -337,6 +337,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
  },
 {
+  "t": "PDF to Word, Excel and PowerPoint on your phone",
+  "s": "Make the file on your phone, or online with Adobe",
+  "m": "Documents",
+  "c": "#f2594a",
+  "h": "Record.dc.html",
+  "k": "pdf to word excel powerpoint convert tukar pdf ke word offline phone adobe"
+ },
+{
   "t": "Word to PDF",
   "s": "Make a PDF from a Word file in AI Studio, on your phone or online",
   "m": "Documents",
