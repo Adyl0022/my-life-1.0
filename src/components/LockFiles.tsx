@@ -125,10 +125,9 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={cf.title || 'Unlock any file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
+      <RecordPage right={!busy && (file || out || err || pw || pw2) ? <StartAgain onPress={() => { setFile(null); setPw(''); setPw2(''); setShow(false); setForgot(false); setSec(''); setHelp(false); setShowFiles(false); reset(); }} /> : undefined} title={cf.title || 'Unlock any file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot lock or unlock files." /> : null}
         <ToolAbout what={cf.what.length ? (cf.what as [string, string]) : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0, such as Word, Excel, PowerPoint and pictures.']} />
-        {!busy && (file || out || err || pw || pw2) ? <StartAgain onPress={() => { setFile(null); setPw(''); setPw2(''); setShow(false); setForgot(false); setSec(''); setHelp(false); setShowFiles(false); reset(); }} /> : null}
         <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.07)' }}>
           <Pressable onPress={() => { light(); setGuide(!guide); }} accessibilityLabel="How to use" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO USE</Text>

@@ -91,11 +91,11 @@ export const TagLegend = () => <Text style={{ color: 'rgba(255,255,255,.62)', fo
 /** Puts the tool back to how it was before anything was chosen. */
 export function StartAgain({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignSelf: 'flex-end', marginTop: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', backgroundColor: 'rgba(255,255,255,.1)' }}>
-        <Text style={{ color: '#8fe9e2', fontSize: 16, fontWeight: '900' }}>↺</Text>
-        <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Start again</Text>
+    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignItems: 'center', width: 52 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 20, fontWeight: '700', marginTop: -1 }}>↺</Text>
       </View>
+      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '700', marginTop: 3 }}>Clear</Text>
     </Pressable>
   );
 }
@@ -771,9 +771,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
 
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
-      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
+      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still right={cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : undefined}>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
-          {cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : null}
           {body}
           {busy ? <LiveWork label={busy} online={(['toword', 'toexcel', 'toppt'].includes(tool) && omode === 1) || (tool === 'ocr' && omode === 1)} steps={['toword', 'toexcel', 'toppt'].includes(tool) && omode === 0 ? ['Opening your PDF', 'Reading the words and where they sit', 'Finding headings, lists and tables', tool === 'toword' ? 'Writing the Word file' : tool === 'toexcel' ? 'Putting the tables into cells' : 'Making one slide for each page'] : undefined} /> : null}
           {out ? (

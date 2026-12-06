@@ -96,44 +96,65 @@ function LiveCard({ label, steps, online }: { label: string; steps?: string[]; o
   const shown = cur.slice(0, Math.min(cur.length, typed));
   const mm = Math.floor(sec / 60); const ss = String(sec % 60).padStart(2, '0');
 
+  const total = list.length; const at = Math.min(idx, total - 1);
+  const drift = glow.interpolate({ inputRange: [0, 1], outputRange: [-14, 14] });
   return (
-    <View style={{ marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(36,31,86,.96)', overflow: 'hidden' }} accessibilityLabel={head + '. ' + cur}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }}>
-        <LinearGradient colors={['rgba(124,156,255,.2)', 'rgba(183,148,255,.14)', 'rgba(94,231,223,.1)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
-      </Animated.View>
-      <View style={{ padding: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <OrbMini size={40} />
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={2} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{head}</Text>
-            <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>{shown}<Text style={{ color: '#8fe9e2' }}>{typed < cur.length ? '▍' : ''}</Text></Text>
+    <View style={{ marginTop: 12, borderRadius: 30, padding: 1.5, overflow: 'hidden', shadowColor: '#7c9cff', shadowOpacity: 0.45, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 12 }} accessibilityLabel={head + '. ' + cur}>
+      <LinearGradient colors={['rgba(143,233,226,.85)', 'rgba(183,148,255,.6)', 'rgba(124,156,255,.85)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+      <View style={{ borderRadius: 28.5, backgroundColor: 'rgba(16,14,48,.97)', overflow: 'hidden' }}>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -70, top: -80, width: 230, height: 230, borderRadius: 115, backgroundColor: 'rgba(94,231,223,.16)', transform: [{ translateX: drift }, { translateY: drift }] }} />
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', right: -80, bottom: -90, width: 250, height: 250, borderRadius: 125, backgroundColor: 'rgba(183,148,255,.18)', transform: [{ translateX: Animated.multiply(drift, -1) }, { translateY: drift }] }} />
+        <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,.07)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.5 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={{ padding: 20 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+              <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 }}>STEP {at + 1} OF {total}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+              <Animated.View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff8fa3', opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }} />
+              <Text style={{ color: W, fontSize: 12, fontWeight: '800', letterSpacing: 0.3 }}>{mm}:{ss}</Text>
+            </View>
           </View>
-          <Text style={{ color: dim, fontSize: 12, fontWeight: '700' }}>{mm}:{ss}</Text>
-        </View>
+          <View style={{ alignItems: 'center', marginTop: 6 }}><OrbMini size={46} /></View>
+          <Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, marginTop: -6 }}>{head}</Text>
+          <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 5, minHeight: 18 }}>{shown}{typed < cur.length ? '▍' : ''}</Text>
 
-        <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center' }}>
-          {list.map((_, i) => (
-            <React.Fragment key={i}>
-              <Dot state={i < idx ? 'done' : i === idx ? 'now' : 'next'} beat={beat} />
-              {i < list.length - 1 ? <View style={{ flex: 1, height: 3, borderRadius: 2, marginHorizontal: 4, backgroundColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}>{i < idx ? <LinearGradient colors={['#7c9cff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /> : null}</View> : null}
-            </React.Fragment>
-          ))}
-        </View>
+          <View style={{ marginTop: 18 }}>
+            {list.map((t, i) => <Step2 key={t} text={t} state={i < idx ? 'done' : i === idx ? 'now' : 'next'} last={i === total - 1} beat={beat} bar={bar} />)}
+          </View>
 
-        <View style={{ marginTop: 14 }}>
-          {list.slice(0, idx + 1).slice(-3).map((s, i, arr) => <Line key={s} text={s} done={!(i === arr.length - 1)} beat={beat} />)}
+          <View onLayout={(e) => setBw(e.nativeEvent.layout.width)} style={{ marginTop: 16, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.1)', overflow: 'hidden' }}>
+            {prog != null ? (
+              <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 7, width: Math.round((bw || 200) * prog), borderRadius: 4 }} />
+            ) : (
+              <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '38%', transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-(bw || 200) * 0.4, (bw || 200) * 1.05] }) }] }}>
+                <LinearGradient colors={['rgba(124,156,255,0)', '#b794ff', '#5ee7df', 'rgba(94,231,223,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: 4 }} />
+              </Animated.View>
+            )}
+          </View>
+          <Text style={{ color: 'rgba(255,255,255,.58)', fontSize: 11.5, marginTop: 12, lineHeight: 16, textAlign: 'center' }}>{sec >= 12 ? 'This is taking a little longer than usual. Please keep this screen open.' : online ? 'The file is sent online only for this step.' : 'Done on this phone. Nothing is sent online.'}</Text>
         </View>
+      </View>
+    </View>
+  );
+}
 
-        <View onLayout={(e) => setBw(e.nativeEvent.layout.width)} style={{ marginTop: 14, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}>
-          {prog != null ? (
-            <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 6, width: Math.round((bw || 200) * prog), borderRadius: 3 }} />
-          ) : (
-            <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '38%', transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-(bw || 200) * 0.4, (bw || 200) * 1.05] }) }] }}>
-              <LinearGradient colors={['rgba(124,156,255,0)', '#b794ff', '#5ee7df', 'rgba(94,231,223,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1, borderRadius: 3 }} />
-            </Animated.View>
-          )}
-        </View>
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{sec >= 12 ? 'This is taking a little longer than usual. Please keep this screen open.' : online ? 'The file is sent online only for this step.' : 'Done on this phone. Nothing is sent online.'}</Text>
+/** One step of the timeline: a node, a line down to the next one, and the words. The current step sits in a glowing glass pill with a light moving across it. */
+function Step2({ text, state, last, beat, bar }: { text: string; state: 'done' | 'now' | 'next'; last: boolean; beat: Animated.Value; bar: Animated.Value }) {
+  const pop = useRef(new Animated.Value(state === 'done' ? 1 : 0)).current; const [w, setW] = useState(0);
+  useEffect(() => { Animated.timing(pop, { toValue: state === 'done' ? 1 : 0, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [state]);
+  const now = state === 'now', done = state === 'done';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+      <View style={{ width: 30, alignItems: 'center' }}>
+        {done ? <Animated.View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 8, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}><Text style={{ color: '#0b3a2a', fontSize: 13, fontWeight: '900' }}>✓</Text></Animated.View>
+          : now ? <Animated.View style={{ width: 24, height: 24, borderRadius: 12, marginTop: 8, borderWidth: 2.5, borderColor: '#b794ff', backgroundColor: 'rgba(183,148,255,.3)', transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.12] }) }] }} />
+          : <View style={{ width: 24, height: 24, borderRadius: 12, marginTop: 8, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.25)' }} />}
+        {!last ? <View style={{ flex: 1, width: 2, marginTop: 3, marginBottom: -5, borderRadius: 1, backgroundColor: done ? 'rgba(94,231,181,.7)' : 'rgba(255,255,255,.12)' }} /> : null}
+      </View>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flex: 1, marginLeft: 8, marginBottom: 4, paddingVertical: 10, paddingHorizontal: 13, borderRadius: 16, overflow: 'hidden', backgroundColor: now ? 'rgba(255,255,255,.09)' : 'transparent', borderWidth: 1, borderColor: now ? 'rgba(183,148,255,.55)' : 'transparent' }}>
+        {now ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 70, transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-80, (w || 200) + 10] }) }] }}><LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.16)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /></Animated.View> : null}
+        <Text style={{ color: now ? W : done ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.38)', fontSize: 14.5, fontWeight: now ? '800' : '600' }}>{text}</Text>
       </View>
     </View>
   );
