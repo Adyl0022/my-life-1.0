@@ -78,6 +78,7 @@
         }
       ],
       "react-native-health-connect",
+      "./plugins/withPlayMinify",
       [
         "expo-build-properties",
         {
