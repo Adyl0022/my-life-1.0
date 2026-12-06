@@ -145,7 +145,7 @@ export default function Finance() {
       { text: 'Move to Other', onPress: () => go(true) },
     ]);
   };
-  const [hm, setHm] = useState(''); const [pickM, setPickM] = useState(false); const [addOpen, setAddOpen] = useState(false); const [tip, setTip] = useState(false); const [sortOpen, setSortOpen] = useState(false);
+  const [hm, setHm] = useState(''); const [pickM, setPickM] = useState(false); const [addOpen, setAddOpen] = useState(false); const [tip, setTip] = useState(false); const [barSel, setBarSel] = useState(5); const [sortOpen, setSortOpen] = useState(false);
   const curM = hm || ym;
   const addM = (k: string, d: number) => { const n = parseInt(k.slice(0, 4), 10) * 12 + parseInt(k.slice(5), 10) - 1 + d; return Math.floor(n / 12) + '-' + String((n % 12) + 1).padStart(2, '0'); };
   const monthsWith = Array.from(new Set(all.map((x) => (x.date || '').slice(0, 7)).filter((x) => x.length === 7).concat([ym]))).sort().reverse();
@@ -183,7 +183,7 @@ export default function Finance() {
     setFName(''); setFAmt(''); setFGoal(0); setFPre(''); setFNote(''); setAddOpen(false);
   };
   const dateText = (s: string) => { const p = (s || '').split('-'); return p.length === 3 ? parseInt(p[2], 10) + ' ' + MON[parseInt(p[1], 10) - 1] : ''; };
-  const diffTxt = gc === 0 && gp === 0 ? '-' : gd === 0 ? 'Same' : (gd > 0 ? '+' : '-') + cs() + rnd(Math.abs(gd));
+  const diffTxt = gc === 0 && gp === 0 ? '-' : gd === 0 ? 'Same' : gp > 0 ? gPct + '% ' + (gd > 0 ? 'more' : 'less') : cs() + rnd(Math.abs(gd)) + ' more';
   const note = gc === 0 && gp === 0 ? 'Add your spending to see how this month compares with last month.' : gd === 0 ? 'Same spending as last month.' : gp > 0 ? (gd > 0 ? 'Up ' : 'Down ') + gPct + '% compared with last month.' : 'No spending recorded last month to compare with.';
   const dim = 'rgba(255,255,255,.65)';
 
@@ -366,7 +366,7 @@ export default function Finance() {
               <Pressable onPress={() => setTip(!tip)} accessibilityLabel="What this means" hitSlop={8} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: tip ? '#ffd593' : 'rgba(255,255,255,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: tip ? '#ffd593' : 'rgba(255,255,255,.8)', fontSize: 13, fontWeight: '800' }}>?</Text></Pressable>
             </View>
             <View style={{ flexDirection: 'row', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
-              {([['This month', cs() + rnd(gc), W, undefined], ['Last month', cs() + rnd(gp), W, undefined], ['Change', diffTxt, gd > 0 ? '#ffb3a0' : gd < 0 ? '#7df0c6' : W, gd > 0 ? 'rgba(255,143,107,.16)' : gd < 0 ? 'rgba(94,231,181,.16)' : undefined]] as [string, string, string, string | undefined][]).map(([l, v, vc, bg], k) => (
+              {([['This month', cs() + rnd(gc), W, undefined], ['Last month', cs() + rnd(gp), W, undefined], ['Change', diffTxt, W, undefined]] as [string, string, string, string | undefined][]).map(([l, v, vc, bg], k) => (
                 <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 9, paddingHorizontal: 4, borderLeftWidth: k ? 1 : 0, borderLeftColor: 'rgba(255,255,255,.14)', backgroundColor: bg }}>
                   <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 10.5 }}>{l}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: vc, fontSize: 14, fontWeight: '800', marginTop: 2 }}>{v}</Text>
                 </View>
@@ -375,25 +375,36 @@ export default function Finance() {
             {tip ? (
               <View style={{ marginTop: 8, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', gap: 6 }}>
                 <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17 }}>{note}</Text>
-                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17 }}>{'Last 6 months, in ' + cu() + '. Under each month: ▲ orange means you spent that much more than the month before, ▼ green means that much less.'}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17 }}>{'Last 6 months, in ' + cu() + '. Tap a bar to see that month.'}</Text>
                 <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17 }}>In the history below, tap an item to change anything in it.</Text>
               </View>
             ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 150, marginTop: 22 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 120, marginTop: 16 }}>
               {gm.map((x, i) => {
-                const dd = x.v - x.prev;
+                const on = i === barSel;
+                const bh = x.v > 0 ? Math.max(8, Math.round((x.v / gMax) * 74)) : 6;
+                const rad = { borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 } as const;
                 return (
-                  <View key={x.key} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, height: '100%' }}>
-                    <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 10 }}>{x.v > 0 ? rnd(x.v) : ''}</Text>
-                    {i === 5 && x.v > 0
-                      ? <LinearGradient colors={['#ffc46b', '#ff8fab']} style={{ width: '100%', height: Math.max(8, Math.round((x.v / gMax) * 74)), borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }} />
-                      : <View style={{ width: '100%', height: x.v > 0 ? Math.max(8, Math.round((x.v / gMax) * 74)) : 6, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: x.v > 0 ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.18)' }} />}
-                    <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11 }}>{x.label}</Text>
-                    <Text style={{ height: 13, fontSize: 10.5, fontWeight: '700', color: dd > 0 ? '#ffb3a0' : dd < 0 ? '#7df0c6' : 'rgba(255,255,255,.6)' }}>{x.prev > 0 && (x.v > 0 || i === 5) ? (dd === 0 ? 'same' : (dd > 0 ? '▲ ' : '▼ ') + rnd(Math.abs(dd))) : ''}</Text>
-                  </View>
+                  <Pressable key={x.key} onPress={() => setBarSel(i)} accessibilityLabel={FULLM[parseInt(x.key.slice(5), 10) - 1] + ' spending'} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, height: '100%' }}>
+                    <Text style={{ color: on ? W : 'rgba(255,255,255,.75)', fontSize: 10, fontWeight: on ? '700' : '400' }}>{x.v > 0 ? rnd(x.v) : ''}</Text>
+                    {on && x.v > 0
+                      ? <LinearGradient colors={['#ffc46b', '#ff8fab']} style={{ width: '100%', height: bh, ...rad }} />
+                      : <View style={{ width: '100%', height: bh, ...rad, backgroundColor: x.v > 0 ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.18)' }} />}
+                    <Text style={{ color: on ? '#ffd593' : 'rgba(255,255,255,.7)', fontSize: 11, fontWeight: on ? '800' : '400' }}>{x.label}</Text>
+                  </Pressable>
                 );
               })}
             </View>
+            {(() => {
+              const x = gm[barSel]; const mi = parseInt(x.key.slice(5), 10) - 1; const dd = x.v - x.prev;
+              const line = x.prev <= 0 ? (x.v > 0 ? 'No spending recorded the month before' : 'No spending recorded') : dd === 0 ? 'Same as ' + FULLM[(mi + 11) % 12] : cs() + rnd(Math.abs(dd)) + (dd > 0 ? ' more than ' : ' less than ') + FULLM[(mi + 11) % 12];
+              return (
+                <View style={{ marginTop: 12, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', alignItems: 'center' }}>
+                  <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 12.5, lineHeight: 18 }}><Text style={{ color: '#ffd593', fontWeight: '800' }}>{FULLM[mi]}</Text>{' · ' + cs() + rnd(x.v)}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 18 }}>{line}</Text>
+                </View>
+              );
+            })()}
             </View>
 
 
