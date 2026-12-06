@@ -386,7 +386,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
               {moved ? <Text style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 12 }}>{'✓  ' + moved}</Text> : null}
               <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TOMORROW</Text>
-                {tomorrow.split(' First: ').map((part, i) => (<Text key={i} style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 20, marginTop: i ? 2 : 3 }}>{i ? 'First: ' + part : part}</Text>))}
+                {tomorrow.split('\n').map((part, i) => (<Text key={i} style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 20, marginTop: i ? 2 : 3 }}>{part}</Text>))}
                 {tips.length ? (
                   <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(143,233,226,.22)', gap: 7 }}>
                     <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TIPS FOR TOMORROW</Text>
@@ -1007,7 +1007,8 @@ export default function Planner() {
   const tmFirst = [...d.tasks.filter((x) => x.due === sTmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === sTmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
   const subuhT = solat.find((t) => t.key === 'subuh');
   const tmCount = [tmTk ? tmTk + (tmTk === 1 ? ' task' : ' tasks') : '', tmEv ? tmEv + (tmEv === 1 ? ' event' : ' events') : ''].filter(Boolean).join(' and ');
-  const storyTomorrow = (subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : '') + (tmFirst ? ' First: ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '.' : '') + (!subuhT && !tmCount ? 'Nothing planned yet. Add a few things so you can switch off.' : subuhT && !tmCount ? ' Nothing planned yet. Add a few things so you can switch off.' : '');
+  const tmAll = [...d.tasks.filter((x) => x.due === sTmr && x.status !== 'done').map((x) => ({ n: x.name, t: (x.time as string) || '' })), ...d.events.filter((e) => e.date === sTmr && !e.done).map((e) => ({ n: e.name, t: (e.time as string) || '' }))].sort((a, b) => (a.t && b.t ? (a.t < b.t ? -1 : 1) : a.t ? -1 : b.t ? 1 : 0));
+  const storyTomorrow = [(subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : ''), ...tmAll.map((x, k) => (k + 1) + '. ' + x.n + (x.t ? ' at ' + time12(x.t) : ' (no time set)')), (!tmCount ? (subuhT ? 'Nothing planned yet. Add a few things so you can switch off.' : 'Nothing planned yet. Add a few things so you can switch off.') : '')].filter(Boolean).join('\n');
   // Tips for tomorrow come only from the planner: what is carried over, what is late, how heavy tomorrow looks and whether it has a plan.
   const tmList = d.tasks.filter((x) => x.due === sTmr && x.status !== 'done');
   const carriedPr = sLeft.filter((x) => isP(x.prio))[0];
