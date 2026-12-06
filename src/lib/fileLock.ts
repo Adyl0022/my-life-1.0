@@ -188,14 +188,23 @@ export async function mylifeOpen(u: Uint8Array, pw: string): Promise<ZItem> {
   return openWith(u, await fkFromPassword(u, pw));
 }
 /** Forgot the password: the recovery code (or a helper key from the developer, 64 letters and numbers) opens the file, and a new password is set. Gives back the new locked file. */
-export async function mylifeReset(u: Uint8Array, secret: string, newPw: string): Promise<Uint8Array> {
+function fileKeyFromSecret(u: Uint8Array, secret: string) {
   const info = mylifeInfo(u); if (!info || info.v !== 2) throw new Error('norecovery');
   const f = readFile(u); const s = secret.trim(); let fk: Uint8Array | null = null;
   if (/^[0-9a-fA-F]{64}$/.test(s)) fk = hexToU8(s.toLowerCase());
   else { const w = f.wraps.find((x) => x.t === 2); if (w) { try { fk = unbox(codeKey(s, w.d.subarray(0, 16)), w.d.subarray(16)); } catch (e) { fk = null; } } }
   if (!fk) throw new Error('password');
   try { gcm(fk, f.bodyIv).decrypt(f.ct); } catch (e) { throw new Error('password'); }
+  return { f, fk };
+}
+export async function mylifeReset(u: Uint8Array, secret: string, newPw: string): Promise<Uint8Array> {
+  const { f, fk } = fileKeyFromSecret(u, secret);
   return packFile([await pwWrap(newPw, fk), ...f.wraps.filter((w) => w.t !== 1)], f.bodyIv, f.ct);
+}
+/** Forgot the password: the recovery code (or a helper key) opens the file straight away, with no new password. Gives back the original file. */
+export async function mylifeRecoverOpen(u: Uint8Array, secret: string): Promise<ZItem> {
+  const { fk } = fileKeyFromSecret(u, secret);
+  return openWith(u, fk);
 }
 
 /** A plain ZIP of several files (used when a locked ZIP holds more than one file). */
