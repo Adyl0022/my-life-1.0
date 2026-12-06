@@ -9,6 +9,7 @@ import { Tile } from './ColUi';
 import { MoveBtn } from './MoveBtn';
 import { ToolAbout, PDF_ABOUT } from './ToolAbout';
 import { copyText } from './DocShare';
+import { WordToPdfSheet } from './WordToPdf';
 import { LineIcon } from './LineIcon';
 import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
@@ -36,6 +37,7 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 type Out = PdfOut & { before?: number; parts?: PdfOut[] };
 type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
+  { k: 'word2pdf', name: 'Word to PDF', sub: 'On this phone or online', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
@@ -768,6 +770,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       </>
     );
   }
+
+  if (tool === 'word2pdf') return <WordToPdfSheet onClose={back} />;
 
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
