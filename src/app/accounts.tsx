@@ -346,8 +346,9 @@ export default function Accounts() {
                 {kl.map((a, i) => (<View key={a.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.12)' }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 13, fontWeight: '600', paddingRight: 10 }}>{a.name}</Text><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{cs() + money(keepOf(a))}</Text></View>))}
               </View>) : null}
             </View>); })() : null}
-            <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />
           </Glass>
+
+          <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />
 
           <View style={{ marginTop: 12 }}>
             <Tap onPress={() => setForm({})} label="Add account" style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
