@@ -1,4 +1,6 @@
 import { holdAnim } from '../lib/liveGate';
+import { usePro } from '../lib/pro';
+import { openPaywall } from '../components/Paywall';
 import React, { useState } from 'react';
 import { View, Modal, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -23,7 +25,7 @@ type Chosen = { uri: string; name: string; size: number };
 /** AI Studio, Word to PDF: make a PDF from a Word (.docx) file, on this phone or online with Adobe. */
 export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
   const web = Platform.OS === 'web';
-  const [file, setFile] = useState<Chosen | null>(null); const [showFiles, setShowFiles] = useState(false); const [mode, setMode] = useState(0); const [ok, setOk] = useState(false);
+  const pro = usePro(); const [file, setFile] = useState<Chosen | null>(null); const [showFiles, setShowFiles] = useState(false); const [mode, setMode] = useState(0); const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [out, setOut] = useState<P.PdfOut | null>(null); const [notes, setNotes] = useState<string[]>([]);
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => /\.docx$/i.test(r.name));
   const reset = () => { setOut(null); setErr(''); setNotes([]); };
@@ -69,7 +71,7 @@ export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
         </Step>
         {file ? (
           <Step n={2} title="Where to make it">
-            <EqPills tabs={['On this phone', 'Online (Adobe)']} index={mode} onChange={(i: number) => { setMode(i); reset(); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
+            <EqPills tabs={['On this phone', pro ? 'Online (Adobe)' : 'Online · PRO']} index={mode} onChange={(i: number) => { if (i === 1 && !pro) { openPaywall(); return; } setMode(i); reset(); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
             <Note t={mode === 0 ? 'Nothing leaves this phone. Works well for letters, reports and notes with headings, lists, tables and pictures. Columns, text boxes, shapes, headers and footers are simplified, and fonts are replaced with standard ones, so lines and pages can break in a different place. Up to ' + MAX_DOCX_MB + ' MB.' : 'Sent online to Adobe. A closer match to the original layout, but the file leaves this phone. Adobe has a limit, so each person can convert only a few files a day. Up to ' + P.MAX_CONVERT_MB + ' MB.'} />
           </Step>
         ) : null}

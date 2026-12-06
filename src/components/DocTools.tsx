@@ -1,4 +1,6 @@
 import { readWithAi, aiReadNote } from '../lib/aiRead';
+import { usePro } from '../lib/pro';
+import { openPaywall } from '../components/Paywall';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore, type FileRec } from '../lib/files';
 import Svg, { Path } from 'react-native-svg';
@@ -183,6 +185,7 @@ function Working({ on, label }: { on: boolean; label: string }) {
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
+  const pro = usePro();
   const [hub, setHub] = useState<'' | 'home' | 'lock' | 'unlock'>(''); const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof findAll>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
@@ -282,7 +285,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             <Detected text={w} label="WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={d.id < 0 ? (t) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined} />
             {(() => { const fr = fresh.find((x) => x.id === d.id); if (!fr || !fr.uri) return null;
               const msgHere = rdMsg.startsWith(d.id + '|') ? rdMsg.slice(String(d.id).length + 1) : '';
-              const run = () => { if (rdBusy) return; if (!onlineOn()) { if (rdMsg !== d.id + '|off') { softLayout(); setRdMsg(d.id + '|off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(d.id + '|' + (r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg))); softLayout(); setRdBusy(0); }); };
+              const run = () => { if (rdBusy) return; if (!pro) { openPaywall(); return; } if (!onlineOn()) { if (rdMsg !== d.id + '|off') { softLayout(); setRdMsg(d.id + '|off'); } return; } light(); softLayout(); setRdBusy(d.id); setRdMsg(''); readWithAi(fr.uri as string).then((r) => { if ('text' in r) setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: r.text } : x))); else setRdMsg(d.id + '|' + (r.why === 'off' ? 'off' : aiReadNote(r.why, (r as any).dbg))); softLayout(); setRdBusy(0); }); };
               return (
               <View style={{ marginTop: 14, borderRadius: 20, shadowColor: '#8a7bff', shadowOpacity: Platform.OS === 'ios' ? 0.45 : 0, shadowRadius: 14, shadowOffset: { width: 0, height: 4 } }}>
               <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 20, padding: 1.5 }}>
