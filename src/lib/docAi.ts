@@ -153,6 +153,22 @@ export function askText(text: string, q: string): Passage[] {
   return out.filter((p) => p.hits >= need).sort((a, b) => b.score - a.score).filter((p, i, arr) => arr.findIndex((x) => x.text === p.text) === i).slice(0, 3).map((p) => ({ text: p.text, hits: p.hits }));
 }
 
+export type FindLine = { no: number; text: string; count: number; marks: [number, number][] };
+export type FindAll = { words: { w: string; len: number; count: number }[]; total: number; lines: FindLine[] };
+/** Every place the words of a question appear in a paper: how many times, on which line (blank lines are not counted), and where, so the screen can highlight them. */
+export function findAll(text: string, q: string): FindAll {
+  const ts = terms(q); const groups = ts.map(synOf); const words = ts.map((w) => ({ w, len: w.length, count: 0 })); const lines: FindLine[] = []; let total = 0;
+  if (!ts.length || !text.trim()) return { words, total, lines };
+  let no = 0;
+  text.split(/\r?\n/).forEach((raw) => {
+    if (!raw.trim()) return; no++;
+    const marks: [number, number][] = []; const re = /[A-Za-z0-9\u00c0-\u024f]+/g; let m: RegExpExecArray | null;
+    while ((m = re.exec(raw))) { const tok = m[0].toLowerCase(); const gi = groups.findIndex((g) => g.some((x) => same(tok, x))); if (gi >= 0) { marks.push([m.index, m.index + m[0].length]); words[gi].count++; total++; } }
+    if (marks.length) lines.push({ no, text: raw.replace(/\s+$/, ''), count: marks.length, marks });
+  });
+  return { words, total, lines };
+}
+
 /** The main sentences of a paper, picked by simple scoring (how often its words repeat, where the line sits, whether it holds a date or an amount).
  *  Every sentence is copied exactly as written, so nothing can be made up. */
 export function summarize(text: string, n = 4): string[] {

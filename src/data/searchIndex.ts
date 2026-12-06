@@ -353,6 +353,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
  },
 {
+  "t": "Ask a paper: find a word",
+  "s": "Type a word and see every place it appears in a paper, highlighted, with how many times and on which line. Works for photos, uploads and typed text",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "ask a paper find word search highlight count line cari perkataan kata ai studio"
+ },
+{
   "t": "Type or paste text",
   "s": "In Summary and the other paper tools, type or paste your own text. Spaces, indents, commas, full stops and new lines stay exactly as written",
   "m": "Documents",

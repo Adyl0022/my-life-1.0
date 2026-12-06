@@ -16,7 +16,7 @@ import { SearchField } from './Shine';
 import { LineIcon } from './LineIcon';
 import { Chevron } from './Chevron';
 import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
-import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
+import { askText, findAll, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
 import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
@@ -135,7 +135,7 @@ const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'B
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean; mark?: string }[] = [
   { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6', g: 'UNDERSTAND' },
-  { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#a78bfa', g: 'UNDERSTAND' },
+  { k: 'ask', name: 'Ask a paper', sub: 'Find and highlight words', icon: 'spark', c: '#a78bfa', g: 'UNDERSTAND' },
   { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24', g: 'UNDERSTAND' },
   { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#22d3ee', g: 'UNDERSTAND' },
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
@@ -183,7 +183,7 @@ function Working({ on, label }: { on: boolean; label: string }) {
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
-  const [hub, setHub] = useState<'' | 'home' | 'lock' | 'unlock'>(''); const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof askText>>(null);
+  const [hub, setHub] = useState<'' | 'home' | 'lock' | 'unlock'>(''); const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof findAll>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
@@ -646,7 +646,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'ask' ? (
-        <Shell title="Ask a paper" sub="Search that quotes the paper, not a chat AI" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
+        <Shell title="Ask a paper" sub="Find a word, see every place it is" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           {paper(1, 'Choose your paper', 1, () => setAns(null))}
           {one && words(one) ? (
             <>
@@ -654,15 +654,33 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Inp value={q} onChangeText={(v: string) => { setQ(v); setAns(null); }} placeholder="e.g. When does it end?" />
               </Step>
               <Step n={3} title="Find the answer">
-                <Go label="Find it" disabled={!q.trim()} onPress={() => { light(); setAsked(q.trim()); setAns(askText(words(one), q)); }} />
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Looks for your words in the paper and shows the lines it finds. It does not understand the paper or make up answers.</Text>
+                <Go label="Find it" disabled={!q.trim()} onPress={() => { light(); setAsked(q.trim()); setAns(findAll(words(one), q)); }} />
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Finds every place your words appear in the paper, highlights them, and shows how many times and on which line. It works the same for a photo, an upload or typed text. It does not understand the paper or make up answers.</Text>
               </Step>
               {ans ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read your question: “' + asked + '”', 'Looked through ' + plural(nLines(words(one)), 'line'), ans.length ? 'Found ' + ans.length + (ans.length === 1 ? ' matching line' : ' matching lines') : 'No line matched']} />
+                  <Proc rows={['Read your question: “' + asked + '”', 'Looked through ' + plural(nLines(words(one)), 'line'), ans.total ? 'Found ' + plural(ans.total, 'place') + ' on ' + plural(ans.lines.length, 'line') : 'No line matched']} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
-                  {ans.length ? ans.map((p, i) => (<View key={i} style={{ marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, lineHeight: 20 }}>“{p.text}”</Text><Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>Matches {p.hits} of your words</Text></View>))
-                    : <Text style={{ color: '#ffd593', fontSize: 13, lineHeight: 19 }}>I could not find that in this paper. Try other words, or check that the words were read correctly.</Text>}
+                  {ans.total ? (
+                    <>
+                      <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>AFTER · WHERE YOUR WORDS ARE</Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {ans.words.map((x) => (
+                          <View key={x.w} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: x.count ? 'rgba(255,213,147,.6)' : 'rgba(255,255,255,.2)', backgroundColor: x.count ? 'rgba(255,213,147,.14)' : 'rgba(255,255,255,.05)' }}>
+                            <Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{x.w}</Text>
+                            <Text style={{ color: dim, fontSize: 11, marginTop: 1 }}>{plural(x.len, 'letter') + ' · ' + (x.count ? 'found ' + plural(x.count, 'time') : 'not found')}</Text>
+                          </View>))}
+                      </View>
+                      {ans.lines.slice(0, 25).map((l) => (
+                        <View key={l.no} style={{ marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                          <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', marginBottom: 5 }}>{'Line ' + l.no + ' · ' + plural(l.count, 'match')}</Text>
+                          <Text style={{ color: W, fontSize: 14, lineHeight: 21 }}>
+                            {(() => { const out: React.ReactNode[] = []; let at = 0; l.marks.forEach((mk, i) => { if (mk[0] > at) out.push(l.text.slice(at, mk[0])); out.push(<Text key={i} style={{ backgroundColor: 'rgba(255,213,147,.4)', color: '#fff', fontWeight: '800' }}>{l.text.slice(mk[0], mk[1])}</Text>); at = mk[1]; }); if (at < l.text.length) out.push(l.text.slice(at)); return out; })()}
+                          </Text>
+                        </View>))}
+                      {ans.lines.length > 25 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>Showing the first 25 lines of {ans.lines.length}.</Text> : null}
+                    </>
+                  ) : <Text style={{ color: '#ffd593', fontSize: 13, lineHeight: 19, marginTop: 10 }}>I could not find that in this paper. Try other words, or check that the words were read correctly.</Text>}
                 </Step>
               ) : null}
             </>
