@@ -117,7 +117,7 @@ export function LiveCard({ label, steps, online, fail }: { label: string; steps?
             </View>
           </View>
           <View style={{ alignItems: 'center', marginTop: 6 }}><OrbMini size={46} /></View>
-          <Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, marginTop: 4 }}>{head}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', marginTop: 4 }}><Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, flexShrink: 1 }}>{head}</Text>{/[….]\s*$/.test(label) ? <TitleDots /> : null}</View>
           <Text numberOfLines={2} style={{ color: fail ? '#ff9aa8' : '#8fe9e2', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 5, minHeight: 18 }}>{fail ? fail.msg : shown + (typed < cur.length ? '▍' : '')}</Text>
 
           <View style={{ marginTop: 18 }}>
@@ -188,4 +188,18 @@ export function Rise({ delay, children }: { delay: number; children: React.React
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.sequence([Animated.delay(delay), Animated.timing(a, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }, []);
   return <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
+}
+
+/** The three dots after a title: they jump one after the other, slowly, so the card feels alive. */
+function TitleDots() {
+  const v = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
+  useEffect(() => {
+    const loops = v.map((x, i) => Animated.loop(Animated.sequence([Animated.delay(i * 220), Animated.timing(x, { toValue: 1, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(x, { toValue: 0, duration: 380, easing: Easing.in(Easing.quad), useNativeDriver: true }), Animated.delay((2 - i) * 220 + 400)])));
+    loops.forEach((l) => l.start()); return () => loops.forEach((l) => l.stop());
+  }, []);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginLeft: 3, marginBottom: 7, gap: 4 }}>
+      {v.map((x, i) => <Animated.View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: i === 1 ? '#b794ff' : i === 2 ? '#7c9cff' : '#8fe9e2', opacity: x.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ translateY: x.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }} />)}
+    </View>
+  );
 }
