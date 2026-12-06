@@ -1,4 +1,5 @@
 import { LiveHost } from '../components/LiveWork';
+import { ShortAlertRunner } from '../components/ShortAlertRunner';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { useEffect, useRef } from 'react';
@@ -159,5 +160,5 @@ export default function Root() {
   }, [nowUid, authReady]);
   useEffect(() => { encryptExisting(); }, []);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
-  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><LiveHost /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
+  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><LiveHost /><ShortAlertRunner /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
 }

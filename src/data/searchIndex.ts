@@ -354,11 +354,11 @@ export const SEARCH_INDEX: SearchItem[] = [
  },
 {
   "t": "Free after payments",
-  "s": "Money you can spend minus the commitments, fixed bills and subscriptions still to pay this month",
+  "s": "Money you can spend minus the commitments, fixed bills and subscriptions still to pay this month, with a warning when an account is short",
   "m": "Finance",
   "c": "#5ee7b5",
   "h": "Finance.dc.html",
-  "k": "free after payments free after bills available balance after debts commitments fixed subscriptions due end of month my accounts baki lepas bayar hutang"
+  "k": "not enough money warning notification account short free after payments free after bills available balance after debts commitments fixed subscriptions due end of month my accounts baki lepas bayar hutang"
  },
 {
   "t": "Lock a PDF, picture, Word, Excel, PowerPoint or ZIP, and Unlock a file",

@@ -6,7 +6,10 @@ import { Text } from './Txt';
 import { Glass } from './Glass';
 import { W } from './Ui';
 import { cs } from '../lib/region';
-import { freeAfterBills, type Bill } from '../lib/freeAfter';
+import { freeAfterBills, type Bill, type AccAvail } from '../lib/freeAfter';
+import { Toggle } from './Toggle';
+import { useStored } from '../lib/store';
+import { askShortAlert } from '../lib/shortAlert';
 import type { DebtData } from '../lib/debts';
 import { useSubsG } from '../lib/subs';
 
@@ -17,9 +20,9 @@ const dnice = (d: string) => Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5
 const KC: Record<Bill['kind'], string> = { Commitment: '#b794ff', 'Fixed bill': '#ffc46b', Subscription: '#7c9cff' };
 
 /** Free after payments: the money you can spend now, minus everything still to be paid before the end of this month. */
-export function FreeAfterBills({ canSpend, debts, minKept }: { canSpend: number; debts: DebtData | null | undefined; minKept: boolean }) {
-  useSubsG(); const [open, setOpen] = useState(false);
-  const now = new Date(); const r = freeAfterBills(canSpend, debts, now);
+export function FreeAfterBills({ canSpend, debts, minKept, accs }: { canSpend: number; debts: DebtData | null | undefined; minKept: boolean; accs: AccAvail[] }) {
+  useSubsG(); const [open, setOpen] = useState(false); const [warn, setWarn] = useStored<number>('ml_short_alert', 0); const [wmsg, setWmsg] = useState('');
+  const now = new Date(); const r = freeAfterBills(canSpend, debts, now, accs);
   const good = !r.short; const col = r.short ? '#ff8fab' : '#5ee7b5';
   if (!r.bills.length && !(debts && debts.debts.length)) return null;
   const Row = ({ l, v, c, b }: { l: string; v: string; c?: string; b?: boolean }) => (<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: b ? '800' : '600', paddingRight: 10 }}>{l}</Text><Text style={{ color: c || W, fontSize: 13.5, fontWeight: '800' }}>{v}</Text></View>);
@@ -32,6 +35,19 @@ export function FreeAfterBills({ canSpend, debts, minKept }: { canSpend: number;
       <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>{r.bills.length ? 'What is left after ' + r.bills.length + (r.bills.length === 1 ? ' payment' : ' payments') + ' still to pay before the end of ' + MONTH[now.getMonth()] + '.' : 'No payments left to pay this month. All of your Can spend money is free.'}</Text>
       <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Shows if you can pay every commitment, fixed bill and subscription on time this month, and how much is truly yours to spend after them.</Text>
       {r.short ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)', padding: 10 }}><Text style={{ color: '#ffd0da', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your accounts are short by ' + cs() + money(Math.abs(r.result)) + ' for the bills before the end of the month. Move some money in before the due dates.'}</Text></View> : null}
+      {!r.short && r.accShort.length ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,196,107,.75)', backgroundColor: 'rgba(255,196,107,.14)', padding: 10 }}><Text style={{ color: '#ffe2ad', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>Your money is enough in total, but not in every account.</Text></View> : null}
+      {r.accShort.map((a) => (<View key={a.id} style={{ marginTop: 8, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.55)', backgroundColor: 'rgba(255,143,171,.1)', padding: 10 }}>
+        <Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{'Not enough in ' + a.name}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17, marginTop: 3 }}>{'It pays ' + cs() + money(a.need) + ' (' + a.bills.map((b) => b.name + ', ' + dnice(b.date)).join('; ') + ') but has ' + cs() + money(a.have) + ' to spend.'}</Text>
+        <Text style={{ color: '#ff9aa8', fontSize: 12.5, fontWeight: '800', marginTop: 3 }}>{'Short by ' + cs() + money(a.short) + '. Move money in or pay from another account.'}</Text>
+      </View>))}
+      {r.bills.length ? (
+        <Pressable onPress={async () => { const next = warn === 1 ? 0 : 1; setWmsg(''); if (next === 1) { const ok = await askShortAlert(); if (!ok) { setWmsg('Notifications are off for My Life 1.0. Turn them on in your phone settings, then try again.'); return; } } setWarn(next); }} accessibilityLabel="Warn me before the due date" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.08)' }}>
+          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Warn me before the due date</Text><Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>A notification when an account may not have enough for a payment.</Text></View>
+          <Toggle on={warn === 1} colors={['#5ee7b5', '#5ee7b5']} label="Warn me before the due date" />
+        </Pressable>
+      ) : null}
+      {wmsg ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{wmsg}</Text> : null}
       {r.bills.length ? (
         <Pressable onPress={() => setOpen(!open)} accessibilityLabel={open ? 'Hide how it is worked out' : 'Show how it is worked out'} style={{ alignSelf: 'flex-start', marginTop: 12, paddingVertical: 6, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.34)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{open ? 'Hide how it is worked out' : 'Show how it is worked out'}</Text></Pressable>
       ) : null}

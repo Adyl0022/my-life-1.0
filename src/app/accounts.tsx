@@ -348,7 +348,7 @@ export default function Accounts() {
             </View>); })() : null}
           </Glass>
 
-          <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} />
+          <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />
 
           <View style={{ marginTop: 12 }}>
             <Tap onPress={() => setForm({})} label="Add account" style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>

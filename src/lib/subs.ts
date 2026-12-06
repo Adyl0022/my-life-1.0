@@ -168,8 +168,8 @@ export function readAi(reply: string): Billed | null {
 }
 
 /** Each charge a subscription will still make between today and the end of this month, one line per charge. */
-export function subsDueList(now: Date): { name: string; date: string; amount: number }[] {
-  const today = ymd(now); const ym = today.slice(0, 7); const out: { name: string; date: string; amount: number }[] = [];
-  SUBS_G.subs.forEach((s) => { const p = num(s.price); if (!live(s) || !(p > 0) || !validDate(s.next)) return; let d = nextCharge(s, today), i = 0; while (d && d.slice(0, 7) === ym && i++ < 6) { if (d !== s.rec) out.push({ name: s.name, date: d, amount: p }); d = addCycle(d, s.cycle); } });
+export function subsDueList(now: Date): { name: string; date: string; amount: number; acc?: number }[] {
+  const today = ymd(now); const ym = today.slice(0, 7); const out: { name: string; date: string; amount: number; acc?: number }[] = [];
+  SUBS_G.subs.forEach((s) => { const p = num(s.price); if (!live(s) || !(p > 0) || !validDate(s.next)) return; let d = nextCharge(s, today), i = 0; while (d && d.slice(0, 7) === ym && i++ < 6) { if (d !== s.rec) out.push({ name: s.name, date: d, amount: p, acc: s.acc }); d = addCycle(d, s.cycle); } });
   return out;
 }
