@@ -11,6 +11,7 @@ import { useStored } from '../lib/store';
 import { cs } from '../lib/region';
 import { reliefGroups, summarise, docYear, isMy, normGroup } from '../lib/taxRelief';
 import { taxPdf, taxCsv } from '../lib/taxExport';
+import { LiveWork } from './LiveWork';
 import type { Doc } from '../lib/documents';
 
 const dim = 'rgba(255,255,255,.66)';
@@ -99,6 +100,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
             <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: photos ? '#5ee7b5' : 'rgba(255,255,255,.4)', backgroundColor: photos ? 'rgba(94,231,181,.25)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{photos ? <Text style={{ color: '#5ee7b5', fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
             <Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>Include receipt photos in the PDF</Text>
           </Pressable>
+          {busy === 'PDF' ? <LiveWork label="Making the PDF…" /> : null}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
             {(['PDF', 'CSV'] as const).map((t) => (
               <Pressable key={t} onPress={async () => { if (busy) return; setBusy(t); setExMsg(''); try { const ok = t === 'PDF' ? await taxPdf(receipts, year, lim, photos) : await taxCsv(receipts, year); if (!ok) setExMsg('Could not share the file. Try again.'); } catch (e) { setExMsg('Could not make the file. Try again.'); } setBusy(''); }} accessibilityLabel={'Export ' + t} style={{ flex: 1 }}>

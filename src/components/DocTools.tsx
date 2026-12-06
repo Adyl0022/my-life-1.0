@@ -113,6 +113,7 @@ const Chip = ({ on, label, onPress, c = '#8ea8ff' }: { on: boolean; label: strin
 );
 const nWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 const nLines = (t: string) => t.split(/\n/).filter((x) => x.trim()).length;
+const plural = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
 
 const Row = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}><Text style={{ width: 104, color: dim, fontSize: 12.5 }}>{k}</Text><Text style={{ flex: 1, color: warn ? '#ffd593' : W, fontSize: 13.5, fontWeight: '700' }}>{v}</Text></View>
@@ -244,7 +245,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const one = docs.find((d) => d.id === sel[0]); const two = docs.find((d) => d.id === sel[1]);
   const diff = cmp && one && two && words(one) && words(two) ? diffText(words(one), words(two)) : null;
   // A paper just scanned has no category and the list may not hold the catch-all one, so this always gives something to draw.
-  const catOf = (d: Doc): Cat => findCat(cats, catKeyOf(d)) || cats[0] || ({ key: 'x', name: 'Paper', c: '#8ea8ff', icon: 'permit' } as unknown as Cat);
+  const catOf = (d: Doc): Cat => (d.id < 0 ? ({ key: 'x', name: 'Paper', c: '#8ea8ff', icon: 'permit' } as unknown as Cat) : findCat(cats, catKeyOf(d))) || cats[0] || ({ key: 'x', name: 'Paper', c: '#8ea8ff', icon: 'permit' } as unknown as Cat);
   const field = (d: Doc) => { const c = catOf(d); return { Category: c.name, Title: d.title, Number: d.number ? maskNum(d.number) : '—', 'End date': d.expiry || '—' }; };
   const wcount = docs0.filter((d) => otx0 && otx0[String(d.id)]).length;
   const [dlAi, setDlAi] = useState(false);
@@ -489,7 +490,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               {xo ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words from the paper', 'Put them in a ' + (xf === 'doc' ? 'Word file' : 'text file')]} />
+                  <Proc rows={['Read ' + plural(nWords(words(one)), 'word') + ' from the paper', 'Put them in a ' + (xf === 'doc' ? 'Word file' : 'text file')]} />
                   <Rise delay={1700}><Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} /></Rise>
                   <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{xo.label} · {PT.sizeText(xo.bytes)}</Text>
                   <Go label="Share the file" onPress={async () => { light(); if (!(await PT.sharePdf(xo))) setXmsg('Could not open sharing on this phone.'); }} />
@@ -524,10 +525,10 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words in ' + nLines(words(one)) + ' lines', 'Scored each line by how important it looks', 'Picked the best lines']} />
+                  <Proc rows={['Read ' + plural(nWords(words(one)), 'word') + ' in ' + plural(nLines(words(one)), 'line'), 'Scored each line by how important it looks', 'Picked the best lines']} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
                   <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 6 }}>AFTER · SUMMARY</Text>
-                  <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', lineHeight: 21 }}>{overviewLine(catOf(one).name, words(one))}</Text>
+                  <Text style={{ color: W, fontSize: 14.5, fontWeight: '800', lineHeight: 21 }}>{overviewLine(one.id < 0 ? one.title : catOf(one).name, words(one))}</Text>
                   {summarize(words(one), 4).map((l, i) => <Text key={i} style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 19 }}>• {l}</Text>)}
                 </Step>
               ) : null}
@@ -586,7 +587,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               {tr ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words', lname(from) + ' to ' + lname(to), 'Translated on this phone']} />
+                  <Proc rows={['Read ' + plural(nWords(words(one)), 'word'), lname(from) + ' to ' + lname(to), 'Translated on this phone']} />
                   <Detected text={words(one)} label={'BEFORE · WORDS FOUND ON YOUR PAPER (' + lname(from).toUpperCase() + ')'} soft={softLayout} onSave={editWords(one)} />
                   <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>{'AFTER · ' + lname(to).toUpperCase()}</Text>
                   <Text style={{ color: W, fontSize: 14, marginTop: 8, lineHeight: 21 }}>{tr}</Text>
@@ -628,7 +629,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               {done ? (() => { const kd = keyDetails(words(one)); return (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read ' + nWords(words(one)) + ' words', 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
+                  <Proc rows={['Read ' + plural(nWords(words(one)), 'word'), 'Looked for dates, amounts, emails and phone numbers', 'Found ' + kd.length + (kd.length === 1 ? ' detail' : ' details')]} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
                   <Rise delay={2100}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 4 }}>THE DETAILS</Text>
                   <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 4 }}>{one.title}</Text></Rise>
@@ -658,7 +659,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               {ans ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read your question: “' + asked + '”', 'Looked through ' + nLines(words(one)) + ' lines', ans.length ? 'Found ' + ans.length + (ans.length === 1 ? ' matching line' : ' matching lines') : 'No line matched']} />
+                  <Proc rows={['Read your question: “' + asked + '”', 'Looked through ' + plural(nLines(words(one)), 'line'), ans.length ? 'Found ' + ans.length + (ans.length === 1 ? ' matching line' : ' matching lines') : 'No line matched']} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
                   {ans.length ? ans.map((p, i) => (<View key={i} style={{ marginTop: 8, padding: 12, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, lineHeight: 20 }}>“{p.text}”</Text><Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>Matches {p.hits} of your words</Text></View>))
                     : <Text style={{ color: '#ffd593', fontSize: 13, lineHeight: 19 }}>I could not find that in this paper. Try other words, or check that the words were read correctly.</Text>}
@@ -677,7 +678,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               <Step n={2} title="Compare them"><Go label="Compare" onPress={() => { light(); setCmp(true); setDone(true); }} /></Step>
               {cmp ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
-                  <Proc rows={['Read both papers', 'Compared the details side by side', diff ? 'Compared ' + nLines(words(one)) + ' lines with ' + nLines(words(two)) + ' lines' : 'Words are not saved for both, so only the details were compared']} />
+                  <Proc rows={['Read both papers', 'Compared the details side by side', diff ? 'Compared ' + plural(nLines(words(one)), 'line') + ' with ' + plural(nLines(words(two)), 'line') : 'Words are not saved for both, so only the details were compared']} />
                   <Detected text={words(one)} label={'BEFORE · WORDS FOUND ON ' + one.title.toUpperCase()} soft={softLayout} onSave={editWords(one)} />
                   <Detected text={words(two)} label={'BEFORE · WORDS FOUND ON ' + two.title.toUpperCase()} soft={softLayout} onSave={editWords(two)} />
                   <View style={{ marginTop: 4 }}>

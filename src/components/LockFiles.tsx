@@ -79,19 +79,28 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   // One tap: the email app opens with both addresses, the subject, the text and the locked file already attached (Android). Elsewhere it opens a plain email and the person attaches the file.
   const emailDev = async () => {
     light();
-    if (file && Platform.OS === 'android') {
+    if (file && Platform.OS !== 'web') {
       try {
-        const FS: any = await import('expo-file-system/legacy'); const IL: any = await import('expo-intent-launcher');
-        const uri = await FS.getContentUriAsync(file.uri);
-        await IL.startActivityAsync('android.intent.action.SEND', { type: 'message/rfc822', flags: 1, extra: { 'android.intent.extra.EMAIL': [SUPPORT_EMAIL2], 'android.intent.extra.CC': [SUPPORT_EMAIL], 'android.intent.extra.SUBJECT': 'Help to recover my locked file', 'android.intent.extra.TEXT': 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', 'android.intent.extra.STREAM': uri } });
-        return;
+        const MC: any = await import('expo-mail-composer');
+        if (await MC.isAvailableAsync()) {
+          await MC.composeAsync({ recipients: [SUPPORT_EMAIL2], ccRecipients: [SUPPORT_EMAIL], subject: 'Help to recover my locked file', body: 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', attachments: [file.uri] });
+          return;
+        }
       } catch (e) { /* fall back to a plain email below */ }
     }
     mailDev();
   };
   const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : forgot ? ['Reading the locked file', 'Checking your recovery code', 'Setting the new password', 'Saving the file'] : ['Reading the locked file', 'Checking your password', 'Unlocking it', 'Saving the open file'];
   const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
-  const choose = (f: Chosen | null) => { if (!f) return; if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { setErr(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + '.'); return; } if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
+  const [pickErr, setPickErr] = useState('');
+  const bad = (m: string) => { setPickErr(m); setErr(''); Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {}); };
+  const choose = async (f: Chosen | null) => {
+    if (!f) return; setPickErr('');
+    if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { bad(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + ' (' + cf.pick + '). "' + f.name + '" is not one.'); return; }
+    if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { bad('Not valid file. Choose a ' + cf.word + '.'); return; }
+    if (!lk && cf.kinds.length === 1 && cf.kinds[0] === '.mlk') { try { const h = await heads(f.uri); const ok = h[0] === 0x4d && h[1] === 0x4c && h[2] === 0x4b && (h[3] === 0x31 || h[3] === 0x32); if (!ok) { bad('Not valid file. "' + f.name + '" is not a file locked with My Life 1.0.'); return; } } catch (e) { /* the check on Unlock still runs */ } }
+    setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife');
+  };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
@@ -177,6 +186,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
               <Pressable key={r.id} onPress={() => fromFiles(r)} accessibilityLabel={r.name}><View style={{ padding: 12, borderRadius: 14, marginTop: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{kindMeta(r.kind).n + ' · ' + P.sizeText(r.size)}</Text></View></Pressable>
             )) : null}
           </View>
+          {pickErr ? <View style={{ marginTop: 10 }}><Note warn t={pickErr} /></View> : null}
         </Step>
         {file && lk && methods.length > 1 ? (
           <Step n={2} title="How to lock it">
@@ -238,8 +248,9 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
         {out ? (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(255,255,255,.06)' }}>
             <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
-            <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{lk ? 'Your file is locked' : 'Your file is open'}</Text>
+            <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{lk ? 'Your file is locked' : /new password/.test(out.label || '') ? 'Your file has a new password' : 'Your file is open'}</Text>
             <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{(out.label ? out.label + ' · ' : '') + P.sizeText(out.bytes)}</Text>
+            {!lk && /new password/.test(out.label || '') ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 8, lineHeight: 17 }}>This is still a locked My Life 1.0 file, now with your new password. To get your original file, open Unlock My Life 1.0 again, pick this file and type the new password.</Text> : null}
             {lk && meth === 'mylife' ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 8, lineHeight: 17 }}>Only My Life 1.0 can open this file. Keep the password and the recovery code safe. To open it, use Unlock My Life 1.0 in AI Studio.</Text> : null}
             {lk && meth === 'mylife' && rc ? (
               <View style={{ marginTop: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.08)' }}>

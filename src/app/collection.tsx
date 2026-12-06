@@ -17,6 +17,7 @@ import { CATS, ACC, EMPTY_COL, type ColStore } from '../lib/collection';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
 import { itemsPdf } from '../lib/colPdf';
+import { LiveWork } from '../components/LiveWork';
 import { showAlert } from '../lib/dialog';
 import { useName } from '../lib/store';
 
@@ -62,6 +63,7 @@ function CollectionInner() {
         </View>
         <CollectionCarousel />
       </View>
+      {busy ? <LiveWork label="Making the PDF…" /> : null}
       {items.length ? (
         <Pressable onPress={pdf} accessibilityLabel="Export my things as PDF" style={({ pressed }) => ({ marginTop: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
           <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.26)' }}>
