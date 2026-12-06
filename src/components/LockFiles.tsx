@@ -207,7 +207,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
                       <Pressable onPress={shareLocked} accessibilityLabel="Send the locked file" style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>1. Send the file</Text></Pressable>
                       <Pressable onPress={mailDev} accessibilityLabel="Write to the developer" style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>2. Write the email</Text></Pressable>
                     </View>
-                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 8 }}>Email address: {SUPPORT_EMAIL}. Tap 1 and choose your email app to send the file, or tap 2 to write the email and attach the file yourself.</Text>
+                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 8 }}>Tap 2 to write the email. It goes to {SUPPORT_EMAIL} with a copy to {SUPPORT_EMAIL2}. Then attach the locked file, or tap 1 to send the file from your email app and add those two addresses.</Text>
                   </View>
                 ) : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>The developer cannot help with this file, because the help option was not turned on when it was locked. Without the password or the recovery code, nobody can open it, and that is what keeps it safe.</Text>}
               </View>
