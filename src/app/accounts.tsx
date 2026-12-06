@@ -346,9 +346,8 @@ export default function Accounts() {
                 {kl.map((a, i) => (<View key={a.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.12)' }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 13, fontWeight: '600', paddingRight: 10 }}>{a.name}</Text><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{cs() + money(keepOf(a))}</Text></View>))}
               </View>) : null}
             </View>); })() : null}
+            <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />
           </Glass>
-
-          <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />
 
           <View style={{ marginTop: 12 }}>
             <Tap onPress={() => setForm({})} label="Add account" style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
@@ -477,7 +476,7 @@ export default function Accounts() {
                   : big ? 'Put any extra money on ' + big.name + ' first. It is your biggest debt.' : 'Pay down what you owe a little each month.';
                 const rows: { l: string; v: string; c?: string; sub?: string; calc?: [string, number, number][] }[] = [
                   { l: 'Since last month', v: diff === null ? 'Starts this month' : (diff >= 0 ? '+ ' : '- ') + cs() + money(Math.abs(diff)), c: diff === null ? 'rgba(255,255,255,.6)' : diff >= 0 ? '#5ee7b5' : PINK, sub: diff === null ? 'Check back next month' : undefined },
-                  ...(cover !== null ? [{ l: 'Money covers', v: cover >= 24 ? '2 years +' : cover < 0.25 ? 'Under ½ month' : (() => { const h2 = Math.round(cover * 2) / 2; const w = Math.floor(h2); const txt = (w > 0 ? String(w) : '') + (h2 % 1 ? '½' : ''); return 'About ' + txt + (h2 === 1 ? ' month' : ' months'); })(), calc: ([['Step 1 · Money you can count', 0, 3], [resv > 0 ? 'Money in accounts' : 'Money in your accounts', t.assets, 0]] as [string, number, number][]).concat(resv > 0 ? [['Kept by banks', -resv, 0]] : []).concat([['Money you can count', counted0, 4], ['Step 2 · Payments each month', 0, 3], ['Debt payments', mPay, 0]]).concat(useFixed ? [['Fixed bills', fixedPay, 0]] : []).concat([['Payments each month', payTot, 4], ['Step 3 · Divide', 0, 3], [cs() + money(counted0) + ' ÷ ' + cs() + money(payTot), 0, 6]]), c: cover < 1 ? PINK : cover < 3 ? '#ffd24a' : '#5ee7b5' }] : []),
+                  ...(cover !== null ? [{ l: 'Money covers', v: cover >= 24 ? '2 years +' : cover < 0.25 ? 'Under ½ month' : cover < 1 ? 'Less than 1 month' : (() => { const h2 = Math.floor(cover * 2) / 2; const w = Math.floor(h2); const txt = (w > 0 ? String(w) : '') + (h2 % 1 ? '½' : ''); return 'About ' + txt + (h2 === 1 ? ' month' : ' months'); })(), calc: ([['Step 1 · Money you can count', 0, 3], [resv > 0 ? 'Money in accounts' : 'Money in your accounts', t.assets, 0]] as [string, number, number][]).concat(resv > 0 ? [['Kept by banks', -resv, 0]] : []).concat([['Money you can count', counted0, 4], ['Step 2 · Payments each month', 0, 3], ['Debt payments', mPay, 0]]).concat(useFixed ? [['Fixed bills', fixedPay, 0]] : []).concat([['Payments each month', payTot, 4], ['Step 3 · Divide', 0, 3], [cs() + money(counted0) + ' ÷ ' + cs() + money(payTot), 0, 6]]), c: cover < 1 ? PINK : cover < 3 ? '#ffd24a' : '#5ee7b5' }] : []),
                   ...(payTot > 0 ? [{ l: 'Monthly payments', v: cs() + money(payTot), sub: worstM > 0 ? 'Debt free about ' + payoffLabel(worstM, false) : undefined }] : []),
                   ...(big && cms.length > 1 ? [{ l: 'Biggest debt', v: bigPct + '%', sub: big.name }] : []),
                 ];
@@ -628,7 +627,7 @@ export default function Accounts() {
                             <EqPills tabs={['Debts only', 'With fixed bills']} index={incFixed ? 1 : 0} onChange={(i) => setIncFixed(i === 1 ? 1 : 0)} colors={['#7c9cff', '#5ee7b5']} />
                           </View>
                         ) : null}
-                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates. For this month's exact amount, see Free after payments above.</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates. For this month's exact amount, see Free after payments this month above.</Text>
                       </View>
                     ) : null}
                     </View>

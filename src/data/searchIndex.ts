@@ -353,7 +353,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
  },
 {
-  "t": "Free after payments",
+  "t": "Free after payments this month",
   "s": "Money you can spend minus the commitments, fixed bills and subscriptions still to pay this month, with a warning when an account is short",
   "m": "Finance",
   "c": "#5ee7b5",
