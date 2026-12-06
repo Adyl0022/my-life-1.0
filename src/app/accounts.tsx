@@ -22,6 +22,7 @@ import { EMPTY_COL, thingsValue, rm as rmC, type ColStore } from '../lib/collect
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { cs, useRegion } from '../lib/region';
+import { FreeAfterBills } from '../components/FreeAfterBills';
 import { TransferDone, type TransferInfo } from '../components/TransferDone';
 import { takePhoto } from '../lib/photo';
 import { DEBT_EMPTY, DebtData, type Debt, remaining, monthsLeft, yearsMonths, payoffLabel, ymOf, dueDay, isActive, amountDue } from '../lib/debts';
@@ -347,6 +348,8 @@ export default function Accounts() {
             </View>); })() : null}
           </Glass>
 
+          <FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />
+
           <View style={{ marginTop: 12 }}>
             <Tap onPress={() => setForm({})} label="Add account" style={{ borderRadius: 18, shadowColor: '#ff8fab', shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
               <LinearGradient colors={['#ffc46b', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 }}>
@@ -625,7 +628,7 @@ export default function Accounts() {
                             <EqPills tabs={['Debts only', 'With fixed bills']} index={incFixed ? 1 : 0} onChange={(i) => setIncFixed(i === 1 ? 1 : 0)} colors={['#7c9cff', '#5ee7b5']} />
                           </View>
                         ) : null}
-                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates.</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates. For this month's exact amount, see Free after payments above.</Text>
                       </View>
                     ) : null}
                     </View>
