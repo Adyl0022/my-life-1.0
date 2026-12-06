@@ -70,7 +70,7 @@ export function LiveHost() {
 }
 
 /** A modern live work card: a pulsing orb, a pipeline that fills step by step, lines that appear one at a time, and a moving light. */
-function LiveCard({ label, steps, online, fail }: { label: string; steps?: string[]; online?: boolean; fail?: { at: number; msg: string } }) {
+export function LiveCard({ label, steps, online, fail }: { label: string; steps?: string[]; online?: boolean; fail?: { at: number; msg: string } }) {
   const list = (steps && steps.length ? steps : stepsFor(label, online)).slice(0, 6); const sig = list.join('|');
   const [idx, setIdx] = useState(0); const [sec, setSec] = useState(0); const [typed, setTyped] = useState(0);
   const m = /(\d+)\s+of\s+(\d+)/.exec(label); const prog = m && +m[2] > 0 ? Math.min(1, Math.max(0.04, (+m[1] - 1) / +m[2])) : null;
@@ -117,7 +117,7 @@ function LiveCard({ label, steps, online, fail }: { label: string; steps?: strin
             </View>
           </View>
           <View style={{ alignItems: 'center', marginTop: 6 }}><OrbMini size={46} /></View>
-          <Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, marginTop: -6 }}>{head}</Text>
+          <Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, marginTop: 4 }}>{head}</Text>
           <Text numberOfLines={2} style={{ color: fail ? '#ff9aa8' : '#8fe9e2', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 5, minHeight: 18 }}>{fail ? fail.msg : shown + (typed < cur.length ? '▍' : '')}</Text>
 
           <View style={{ marginTop: 18 }}>
