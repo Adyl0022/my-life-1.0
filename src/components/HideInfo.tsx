@@ -47,7 +47,7 @@ const Step = ({ n, title, children }: { n: number; title: string; children: Reac
 export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => void }) {
   const { width } = useWindowDimensions(); const cw = Math.min(width - 40 - 28, 460);
   const [uri, setUri] = useState(''); const [size, setSize] = useState<{ w: number; h: number } | null>(null); const [boxes, setBoxes] = useState<Box[]>([]); const [sel, setSel] = useState<number[]>([]);
-  const [capt, setCapt] = useState(false); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState(''); const ref = useRef<any>(null);
+  const [capt, setCapt] = useState(false); const [busy, setBusy] = useState(''); const [reading, setReading] = useState(false); const [msg, setMsg] = useState(''); const [out, setOut] = useState(''); const ref = useRef<any>(null);
   const web = Platform.OS === 'web';
   const [pdfShots, setPdfShots] = useState<string[]>([]); const [kept, setKept] = useState<string[]>([]);
   const [tx, setTx] = useState<{ b64: string; name: string; words: string[] } | null>(null); const [txSel, setTxSel] = useState<string[]>([]); const [txAll, setTxAll] = useState(false); const [txOut, setTxOut] = useState<P.PdfOut | null>(null); const [txN, setTxN] = useState(0);
@@ -58,13 +58,13 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const shots = pdfShots.length ? pdfShots.map((u, i) => ({ u, t: 'Page ' + (i + 1) })) : shots0.filter((x) => !gone.includes(x.u));
 
   const choose = async (u: string) => {
-    light(); setUri(u); setOut(''); setMsg(''); setBoxes([]); setSel([]); setSize(null); setBusy('Reading the words…');
+    light(); setUri(u); setOut(''); setMsg(''); setBoxes([]); setSel([]); setSize(null); setReading(true);
     try {
       const sz: { w: number; h: number } = await new Promise((res, rej) => Image.getSize(u, (w, h) => res({ w, h }), rej)); setSize(sz);
       const b = await scanBoxes(u, 'Latin');
       if (!b) setMsg('The words could not be read on this device.'); else if (!b.length) setMsg('No words were found in this picture.'); else { setBoxes(b); setSel(sensitiveBoxes(b)); }
     } catch (e) { setMsg('Could not open this picture.'); }
-    await holdAnim(); setBusy('');
+    setReading(false);
   };
   const toggle = (i: number) => { light(); setOut(''); setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]); };
   const k = size ? Math.min(1, MAXPX / Math.max(size.w, size.h)) : 1; const sc = size ? cw / size.w : 1;
@@ -132,6 +132,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
           </Pressable>
         </Step>
         {busy ? <LiveWork label={busy} /> : null}
+        {reading ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingHorizontal: 4 }}><ActivityIndicator color="#8fe9e2" /><Text style={{ color: dim, fontSize: 13 }}>Reading the words on this picture…</Text></View> : null}
         {msg && !out ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
         {size && boxes.length ? (
           <>
