@@ -19,6 +19,7 @@ import { FileCheck, PdfSafety } from './FileCheck';
 import { confirmDelete } from '../lib/dialog';
 import { pickPages, scanPages } from '../lib/photo';
 import { ocrOnPhone, MAX_OCR_PAGES } from '../lib/pdfOcr';
+import { usePageBg } from '../lib/usePageBg';
 import { picturesOnPhone, picturesOnPhoneOk, MAX_PICTURE_PAGES } from '../lib/pdfPictures';
 import * as P from '../lib/pdfTools';
 import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
@@ -169,6 +170,9 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [safeFor, setSafeFor] = useState(''); const [fpBusy, setFpBusy] = useState(false);
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
+  const padTool = tool === 'sign' || tool === 'form' || tool === 'mark' || tool === 'numbers';
+  const padPage = tool === 'sign' ? +spage : tool === 'form' ? +tPage : 1;
+  const padBg = usePageBg(file ? file.uri : undefined, padPage, padTool && !!file && !locked);
   const [imode, setImode] = useState(0);
   const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const [ftx, setFtx] = useStored<Record<string, string>>('ml_filetext', {});
@@ -366,7 +370,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {ready ? (
           <Step n={2} title="Where and from which number">
             <Field label="DRAG THE NUMBER WHERE YOU WANT IT">
-              <DragPad aspect={pgAsp} at={pnAt} fw={0.14} fh={0.045} onAt={setPnAt} label="Page 1"><Text style={{ color: '#26307a', fontSize: 12, fontWeight: '800' }}>{nstart || '1'}</Text></DragPad>
+              <DragPad bg={padBg} aspect={pgAsp} at={pnAt} fw={0.14} fh={0.045} onAt={setPnAt} label="Page 1"><Text style={{ color: '#26307a', fontSize: 12, fontWeight: '800' }}>{nstart || '1'}</Text></DragPad>
               <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold the number and move it on the page. It is put in the same place on every page.</Text>
             </Field>
             <Field label="OR JUMP TO"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={npos} onChange={(k: NumPos) => { setNpos(k); setPnAt({ x: k === 'left' ? 0.04 : k === 'right' ? 0.82 : 0.43, y: pnAt.y }); }} /></Field>
@@ -385,7 +389,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
           <Step n={2} title="The watermark">
             <Field label="TEXT"><Inp value={wm} onChangeText={(v: string) => { setWm(v.slice(0, 24)); setErr(''); }} placeholder="e.g. COPY" autoCapitalize="characters" />{err ? <Note warn t={err} /> : null}</Field>
             <Field label="DRAG IT WHERE YOU WANT IT">
-              <DragPad aspect={pgAsp} at={wmAt} fw={0.5} fh={0.09} onAt={setWmAt} label="Page 1"><Text numberOfLines={1} style={{ color: 'rgba(60,70,130,.7)', fontSize: 14, fontWeight: '800' }}>{wm || 'Your words'}</Text></DragPad>
+              <DragPad bg={padBg} aspect={pgAsp} at={wmAt} fw={0.5} fh={0.09} onAt={setWmAt} label="Page 1"><Text numberOfLines={1} style={{ color: 'rgba(60,70,130,.7)', fontSize: 14, fontWeight: '800' }}>{wm || 'Your words'}</Text></DragPad>
               <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold the words and move them on the page. On the PDF they are turned slanted, in the same place on every page.</Text>
             </Field>
             <Field label="HOW STRONG"><Chips items={[{ k: 0.15, name: 'Light' }, { k: 0.25, name: 'Medium' }, { k: 0.45, name: 'Strong' }]} value={wop} onChange={setWop} /></Field>
@@ -437,8 +441,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
               <Field label="PAGE"><Inp value={spage} onChangeText={(v: string) => { setSpage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
               {sig ? (
                 <Field label="DRAG IT WHERE YOU WANT IT">
-                  <DragPlace aspect={pgAsp} pic={sig} picAspect={picAsp} widthPct={ssize} at={sat} onAt={setSat} label={'Page ' + (+spage >= 1 ? +spage : 1)} />
-                  <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Hold the picture and move it. The white box is the page, with lines that divide it in three, so you can find the bottom or the middle. The page words are not drawn here.</Text>
+                  <DragPlace bg={padBg} aspect={pgAsp} pic={sig} picAspect={picAsp} widthPct={ssize} at={sat} onAt={setSat} label={'Page ' + (+spage >= 1 ? +spage : 1)} />
+                  <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{'Hold the picture and move it. ' + (padBg ? 'This is the real page, with lines that divide it in three, so you can find the bottom or the middle.' : 'The white box is the page, with lines that divide it in three, so you can find the bottom or the middle. The page words are not drawn here.')}</Text>
                 </Field>
               ) : null}
               <Field label="OR JUMP TO A CORNER"><Chips items={[{ k: 'tl' as const, name: 'Top left' }, { k: 'tr' as const, name: 'Top right' }, { k: 'bl' as const, name: 'Bottom left' }, { k: 'br' as const, name: 'Bottom right' }]} value={scorner} onChange={(c: Corner) => { setScorner(c); setSat(corner(c, ssize, picAsp, pgAsp)); }} /></Field>
@@ -559,7 +563,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
               <Field label="SIZE"><Chips items={[{ k: 11, name: 'Small' }, { k: 14, name: 'Medium' }, { k: 20, name: 'Large' }]} value={tSize} onChange={setTSize} /></Field>
               {tText.trim() ? (
                 <Field label="DRAG IT WHERE YOU WANT IT">
-                  <DragPad aspect={pgAsp} at={tAt} fw={Math.min(0.9, Math.max(0.08, tText.length * tSize * 0.0017))} fh={tSize * 0.0034} onAt={setTAt} label={'Page ' + (+tPage >= 1 ? +tPage : 1)}><Text numberOfLines={1} style={{ color: '#111845', fontSize: 11, fontWeight: '700' }}>{tText}</Text></DragPad>
+                  <DragPad bg={padBg} aspect={pgAsp} at={tAt} fw={Math.min(0.9, Math.max(0.08, tText.length * tSize * 0.0017))} fh={tSize * 0.0034} onAt={setTAt} label={'Page ' + (+tPage >= 1 ? +tPage : 1)}><Text numberOfLines={1} style={{ color: '#111845', fontSize: 11, fontWeight: '700' }}>{tText}</Text></DragPad>
                   <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold your words and move them on the page. The box shows about where they land.</Text>
                 </Field>
               ) : null}
