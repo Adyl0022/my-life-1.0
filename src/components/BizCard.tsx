@@ -12,6 +12,7 @@ import { scanPhoto } from '../lib/documents';
 import { readCard, toVcard, emailOk, phoneOk, EMPTY_CARD, type Card } from '../lib/bizCard';
 import { copyText } from './DocShare';
 import { Detected } from './Detected';
+import { holdAnim } from '../lib/liveGate';
 import { fileStamp } from '../lib/exporter';
 import * as Haptics from '../lib/haptics';
 
@@ -39,11 +40,12 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
   const [raw, setRaw] = useState(''); const [c, setC] = useState<Card>(EMPTY_CARD); const [got, setGot] = useState(false); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [tried, setTried] = useState(false); const [done, setDone] = useState('');
   const web = Platform.OS === 'web';
   const pick = async (cam: boolean) => {
-    setBusy(true); setMsg(''); setDone('');
+    setMsg(''); setDone('');
     try {
       const uri = cam ? await scanDocument() : await docFromGallery();
       if (uri) {
-        const text = await scanPhoto(uri);
+        setBusy(true);
+        const text = await scanPhoto(uri); await holdAnim(6200);
         if (text === null) setMsg('This phone cannot read words from a photo. You can type the details in.');
         else if (!text.trim()) setMsg('No words were found. Try a brighter photo with the card flat, or type the details in.');
         else { setRaw(text); setC(readCard(text)); setTried(false); }

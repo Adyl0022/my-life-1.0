@@ -56,7 +56,7 @@ export function LiveHost() {
     } else {
       if (tIn.current) { clearTimeout(tIn.current); tIn.current = null; return; }
       const left = Math.max(0, 1800 - (Date.now() - since.current));
-      tOut.current = setTimeout(() => { tOut.current = null; Animated.timing(op, { toValue: 0, duration: 600, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => { if (!currentWork()) { setShow(false); setW(null); } }); }, left);
+      tOut.current = setTimeout(() => { tOut.current = null; Animated.timing(op, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => { if (!currentWork()) { setShow(false); setW(null); } }); }, left);
     }
   }), [show]);
   if (!show || !w) return null;
@@ -100,7 +100,7 @@ export function LiveCard({ label, steps, online, fail }: { label: string; steps?
   const total = list.length; const at = Math.min(idx, total - 1);
   const drift = glow.interpolate({ inputRange: [0, 1], outputRange: [-14, 14] });
   return (
-    <View style={{ marginTop: 12, borderRadius: 30, padding: 1.5, overflow: 'hidden', shadowColor: '#7c9cff', shadowOpacity: 0.45, shadowRadius: 26, shadowOffset: { width: 0, height: 10 }, elevation: 12 }} accessibilityLabel={head + '. ' + cur}>
+    <View style={{ marginTop: 12, borderRadius: 30, padding: 1.5, overflow: 'hidden', shadowColor: '#7c9cff', shadowOpacity: 0.45, shadowRadius: 26, shadowOffset: { width: 0, height: 10 } }} accessibilityLabel={head + '. ' + cur}>
       <LinearGradient colors={['rgba(143,233,226,.85)', 'rgba(183,148,255,.6)', 'rgba(124,156,255,.85)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
       <View style={{ borderRadius: 28.5, backgroundColor: 'rgba(16,14,48,.97)', overflow: 'hidden' }}>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -70, top: -80, width: 230, height: 230, borderRadius: 115, backgroundColor: 'rgba(94,231,223,.16)', transform: [{ translateX: drift }, { translateY: drift }] }} />

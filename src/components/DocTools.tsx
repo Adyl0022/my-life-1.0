@@ -4,7 +4,7 @@ import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore,
 import Svg, { Path } from 'react-native-svg';
 import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Modal, ActivityIndicator } from 'react-native';
+import { View, Modal, ActivityIndicator, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -20,6 +20,7 @@ import { askText, keyDetails, diffText, snippetFor, summarize, overviewLine, uns
 import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
+import { holdAnim } from '../lib/liveGate';
 import { copyText } from './DocShare';
 import { PdfToolsSheet, StartAgain, ToolTags, TagLegend, TOOL_TAGS } from './PdfTools';
 import { Tile } from './ColUi';
@@ -131,7 +132,7 @@ const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
 type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'locktxt' | 'lockhub' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' ;
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
-const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
+const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean; mark?: string }[] = [
   { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6', g: 'UNDERSTAND' },
   { k: 'ask', name: 'Ask a paper', sub: 'Quotes matching lines', icon: 'spark', c: '#a78bfa', g: 'UNDERSTAND' },
   { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24', g: 'UNDERSTAND' },
@@ -144,18 +145,18 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'pdf', name: 'PDF Tools', sub: '23 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
   { k: 'lockhub', name: 'Lock and Unlock', sub: 'Protect a file or open one', icon: 'lock', c: '#3f7cf0', g: 'LOCK & UNLOCK', custom: true },
-  { k: 'lock', name: 'Lock a PDF', sub: 'Password on a PDF', icon: 'lock', c: '#3f7cf0', g: 'LOCK', custom: true },
-  { k: 'lockpic', name: 'Lock a picture', sub: 'Password on a photo', icon: 'lock', c: '#7c6cf0', g: 'LOCK', custom: true },
-  { k: 'lockword', name: 'Lock a Word file', sub: 'Keeps the layout', icon: 'lock', c: '#4a86e8', g: 'LOCK', custom: true },
-  { k: 'lockxls', name: 'Lock an Excel file', sub: 'Keeps the sheets', icon: 'lock', c: '#34b37a', g: 'LOCK', custom: true },
-  { k: 'lockppt', name: 'Lock a PowerPoint', sub: 'Keeps the slides', icon: 'lock', c: '#e8734a', g: 'LOCK', custom: true },
-  { k: 'locktxt', name: 'Lock a text file', sub: 'Notes and plain text', icon: 'lock', c: '#5aa9c9', g: 'LOCK', custom: true },
-  { k: 'lockzip', name: 'Lock into a ZIP', sub: 'Opens in any ZIP app', icon: 'lock', c: '#d9a62e', g: 'LOCK', custom: true },
-  { k: 'lockml', name: 'My Life 1.0 lock', sub: 'Any file, strongest', icon: 'lock', c: '#b07cf0', g: 'LOCK', custom: true },
-  { k: 'unlock', name: 'Unlock any file', sub: 'PDF, ZIP, Word, Excel, picture', icon: 'unlock', c: '#2f9fe8', g: 'UNLOCK', custom: true },
-  { k: 'unlockpdf', name: 'Unlock a PDF', sub: 'Open a locked PDF', icon: 'unlock', c: '#3f7cf0', g: 'UNLOCK', custom: true },
-  { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', g: 'UNLOCK', custom: true },
-  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', g: 'UNLOCK', custom: true },
+  { k: 'lock', name: 'Lock a PDF', sub: 'Password on a PDF', icon: 'lock', c: '#3f7cf0', mark: 'lk-pdf', g: 'LOCK', custom: true },
+  { k: 'lockpic', name: 'Lock a picture', sub: 'Password on a photo', icon: 'lock', c: '#7c6cf0', mark: 'lk-pic', g: 'LOCK', custom: true },
+  { k: 'lockword', name: 'Lock a Word file', sub: 'Keeps the layout', icon: 'lock', c: '#4a86e8', mark: 'lk-word', g: 'LOCK', custom: true },
+  { k: 'lockxls', name: 'Lock an Excel file', sub: 'Keeps the sheets', icon: 'lock', c: '#34b37a', mark: 'lk-xls', g: 'LOCK', custom: true },
+  { k: 'lockppt', name: 'Lock a PowerPoint', sub: 'Keeps the slides', icon: 'lock', c: '#e8734a', mark: 'lk-ppt', g: 'LOCK', custom: true },
+  { k: 'locktxt', name: 'Lock a text file', sub: 'Notes and plain text', icon: 'lock', c: '#5aa9c9', mark: 'lk-txt', g: 'LOCK', custom: true },
+  { k: 'lockzip', name: 'Lock into a ZIP', sub: 'Opens in any ZIP app', icon: 'lock', c: '#d9a62e', mark: 'lk-zip', g: 'LOCK', custom: true },
+  { k: 'lockml', name: 'My Life 1.0 lock', sub: 'Any file, strongest', icon: 'lock', c: '#b07cf0', mark: 'lk-ml', g: 'LOCK', custom: true },
+  { k: 'unlock', name: 'Unlock any file', sub: 'PDF, ZIP, Word, Excel, picture', icon: 'unlock', c: '#2f9fe8', mark: 'ul-any', g: 'UNLOCK', custom: true },
+  { k: 'unlockpdf', name: 'Unlock a PDF', sub: 'Open a locked PDF', icon: 'unlock', c: '#3f7cf0', mark: 'ul-pdf', g: 'UNLOCK', custom: true },
+  { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', mark: 'ul-zip', g: 'UNLOCK', custom: true },
+  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', mark: 'ul-ml', g: 'UNLOCK', custom: true },
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
@@ -187,6 +188,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
   const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
   const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
+  const [pasteOpen, setPasteOpen] = useState(false); const [pasteV, setPasteV] = useState(''); const [pasteErr, setPasteErr] = useState(false);
   const [fresh, setFresh] = useState<{ id: number; text: string; title: string; uri?: string }[]>([]); const [rdBusy, setRdBusy] = useState(0); const [rdMsg, setRdMsg] = useState(''); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
   const docs = useMemo(() => [...fresh.map((x) => ({ id: x.id, title: x.title, type: 'other', cat: '', number: '', expiry: '' }) as unknown as Doc), ...docs0.filter((d) => otx0 && otx0[String(d.id)])], [fresh, docs0, otx0]);
@@ -205,11 +207,12 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
     setFBusy(0);
   };
   const src: Src = { busy: sb, msg: smsg, add: async (cam, max, sel, setSel) => {
-    setSmsg(''); setSb(true);
+    setSmsg('');
     try {
       const uri = cam ? await scanDocument() : await docFromGallery();
       if (uri) {
-        const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
+        setSb(true);
+        const text = Platform.OS === 'web' ? null : await scanPhoto(uri, undefined, true); await holdAnim(6200);
         if (text === null) setSmsg('This phone cannot read words from a photo.');
         else if (!text.trim()) setSmsg('No words were found in that photo. Try a clearer, brighter photo.');
         else { const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = (cam ? 'Snap' : 'Photo') + ' · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); setFresh((p) => [{ id, text, title, uri }, ...p]); setSel(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); }
@@ -343,6 +346,20 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 ) : null}
               </>
             ) : null}
+            <Pressable onPress={() => { light(); softLayout(); setPasteOpen(!pasteOpen); setPasteErr(false); }} accessibilityLabel="Type or paste text" style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+              <View style={{ height: 52, borderRadius: 16, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(142,168,255,.6)', backgroundColor: 'rgba(142,168,255,.1)', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 10 }}>
+                <LineIcon name={'warranty' as any} c="#fff" size={20} /><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{pasteOpen ? 'Close the text box' : 'Type or paste text'}</Text>
+              </View>
+            </Pressable>
+            {pasteOpen ? (
+              <View style={{ marginTop: 10 }}>
+                <TextInput value={pasteV} onChangeText={(v) => { setPasteV(v); if (pasteErr) setPasteErr(false); }} multiline autoCorrect={false} autoCapitalize="none" spellCheck={false} placeholder="Type or paste your text here. Spaces, indents, commas, full stops and new lines stay exactly as you write them." placeholderTextColor="rgba(255,255,255,.4)" style={{ color: '#fff', fontSize: 13, lineHeight: 19, minHeight: 130, maxHeight: 300, textAlignVertical: 'top', padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: pasteErr ? '#ff8fab' : 'rgba(142,168,255,.7)', backgroundColor: 'rgba(255,255,255,.07)' }} />
+                {pasteErr ? <Text style={{ color: '#ff8fab', fontSize: 12.5, marginTop: 6 }}>Not valid. Type or paste some words first.</Text> : <Text style={{ color: dim, fontSize: 11.5, lineHeight: 17, marginTop: 6 }}>The text stays on this phone and is not saved.</Text>}
+                <Pressable onPress={() => { if (!pasteV.trim()) { setPasteErr(true); return; } light(); softLayout(); const id = -(Date.now() % 1000000000) - 1; const t = new Date(); const h = t.getHours() % 12 || 12; const title = 'Text · ' + h + ':' + String(t.getMinutes()).padStart(2, '0') + (t.getHours() < 12 ? ' AM' : ' PM'); const text = pasteV.replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/^\s*\n/, '').replace(/\s+$/, ''); setFresh((p) => [{ id, text, title }, ...p]); set(max === 1 ? [id] : sel.length >= max ? [...sel.slice(1), id] : [...sel, id]); setPasteV(''); setPasteOpen(false); }} accessibilityLabel="Use this text" style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>Use this text</Text></LinearGradient>
+                </Pressable>
+              </View>
+            ) : null}
             {src.busy ? <LiveWork label="Reading the words on this phone…" /> : null}
             {src.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{src.msg}</Text> : null}
             {saved.length ? (
@@ -400,7 +417,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   <ToolAbout what={['Put a password on a file, or open a file that has one.', 'Everything is done on this phone. Choose Lock or Unlock to see the tools.']} />
                   {cards.map((c) => (
                     <Pressable key={c.k} onPress={() => { light(); setHub(c.k); }} accessibilityLabel={c.title} style={({ pressed }) => ({ marginTop: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.c + '88', shadowColor: c.c, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+                      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.c + '88', shadowColor: c.c, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } }}>
                         <LinearGradient colors={['rgba(255,255,255,.14)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                         <LinearGradient colors={[c.c + '66', c.c + '10', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                         <View pointerEvents="none" style={{ position: 'absolute', right: -22, bottom: -26, opacity: 0.1 }}><PdfIcon k={c.ic} size={190} /></View>
@@ -431,7 +448,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                         <View style={{ height: 132, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
                           <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                           <LinearGradient colors={[t.c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                          <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
+                          <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.mark || t.icon} size={96} /></View>
                           <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
                             <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
                             <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{t.sub}</Text></View>

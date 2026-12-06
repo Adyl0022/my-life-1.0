@@ -94,10 +94,10 @@ export const TagLegend = () => <Text style={{ color: 'rgba(255,255,255,.62)', fo
 export function StartAgain({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignItems: 'center', width: 52 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 20, fontWeight: '700', marginTop: -1 }}>↺</Text>
+      <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(94,231,223,.2)', borderWidth: 1.2, borderColor: 'rgba(143,233,226,.75)', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', marginTop: -1 }}>↺</Text>
       </View>
-      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '700', marginTop: 3 }}>Clear</Text>
+      <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700', marginTop: 3 }}>Clear</Text>
     </Pressable>
   );
 }

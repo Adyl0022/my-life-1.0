@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     if (t === 'global') return out({ ok: false, why: 'global_limit' });
 
     const dbg: string[] = [];
-    const prompt = 'Read this photo and copy out every word exactly as written, including handwriting. Keep the same lines and order. Do not explain, translate, summarise or add anything. If a word is unclear, write your best guess. Reply with the text only.';
+    const prompt = 'Read this photo and copy out every word exactly as written, including handwriting. Keep the exact layout: the same line breaks, blank lines between paragraphs, indents and spaces at the start of lines, and the same punctuation, bullets and numbering. Do not explain, translate, summarise or add anything. If a word is unclear, write your best guess. Reply with the text only.';
     const viaOpenRouter = async (): Promise<string> => {
       const models = (Deno.env.get('OPENROUTER_VISION_MODELS') || 'openrouter/free').split(',').map((s) => s.trim()).filter(Boolean);
       for (const model of models) {

@@ -28,12 +28,20 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs }: { canSpend: n
   const Row = ({ l, v, c, b }: { l: string; v: string; c?: string; b?: boolean }) => (<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: b ? '800' : '600', paddingRight: 10 }}>{l}</Text><Text style={{ color: c || W, fontSize: 13.5, fontWeight: '800' }}>{v}</Text></View>);
   const Head = ({ n, t, sum, c }: { n: number; t: string; sum: string; c: string }) => (<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.16)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{n}</Text></View><Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '800' }}>{t}</Text><Text style={{ color: c, fontSize: 13.5, fontWeight: '800' }}>{sum}</Text></View>);
   return (
-    <Glass radius={24} style={{ marginTop: 12, padding: 16 }}>
-      <LinearGradient colors={good ? ['rgba(94,231,181,.3)', 'rgba(124,156,255,.16)'] : r.status === 'tight' ? ['rgba(255,196,107,.32)', 'rgba(255,143,171,.14)'] : ['rgba(255,143,171,.34)', 'rgba(183,148,255,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>FREE AFTER PAYMENTS</Text><View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: col, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: col, fontSize: 11, fontWeight: '800' }}>{r.status === 'short' ? 'Short' : r.status === 'tight' ? 'Getting tight' : 'In good shape'}</Text></View></View>
-      <Text style={{ color: col, fontSize: 30, fontWeight: '800', marginTop: 4 }}>{(r.result < 0 ? '-' : '') + cs() + money(Math.abs(r.result))}</Text>
-      <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>{r.bills.length ? 'What is left after ' + r.bills.length + (r.bills.length === 1 ? ' payment' : ' payments') + ' still to pay before the end of ' + MONTH[now.getMonth()] + '.' : 'No payments left to pay this month. All of your Can spend money is free.'}</Text>
-      <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Shows if you can pay every commitment, fixed bill and subscription on time this month, and how much is truly yours to spend after them.</Text>
+    <View style={{ marginTop: 16 }}>
+    <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.22)', marginBottom: 16 }} />
+    <View style={{ borderRadius: 20, borderWidth: 1, padding: 14, overflow: 'hidden', borderColor: r.status === 'short' ? 'rgba(255,143,171,.55)' : r.status === 'tight' ? 'rgba(255,196,107,.6)' : 'rgba(94,231,181,.5)', backgroundColor: r.status === 'short' ? 'rgba(255,143,171,.12)' : r.status === 'tight' ? 'rgba(255,196,107,.12)' : 'rgba(94,231,181,.1)' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+        <Text style={{ flex: 1, color: 'rgba(255,255,255,.82)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, lineHeight: 17 }}>{'FREE AFTER PAYMENTS\nTHIS MONTH'}</Text>
+        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: col, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: col, fontSize: 11, fontWeight: '800' }}>{r.status === 'short' ? 'Short' : r.status === 'tight' ? 'Getting tight' : 'In good shape'}</Text></View>
+      </View>
+      <Text style={{ color: col, fontSize: 30, fontWeight: '800', marginTop: 6 }}>{(r.result < 0 ? '-' : '') + cs() + money(Math.abs(r.result))}</Text>
+      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{'Until the end of ' + MONTH[now.getMonth()]}</Text>
+      <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)' }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 9 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600' }}>Money you can spend</Text><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{(canSpend < 0 ? '-' : '') + cs() + money(Math.abs(canSpend))}</Text></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 7 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600' }}>{r.bills.length ? 'Payments still to pay (' + r.bills.length + ')' : 'Payments still to pay'}</Text><Text style={{ color: '#ff8fab', fontSize: 13, fontWeight: '800' }}>{'- ' + cs() + money(r.total)}</Text></View>
+      </View>
+      <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Counts every commitment, fixed bill and subscription that is not paid yet. It shows if you can pay them all on time.</Text>
       {r.status === 'good' && r.bills.length ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(94,231,181,.6)', backgroundColor: 'rgba(94,231,181,.12)', padding: 10 }}><Text style={{ color: '#c8ffe8', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your money is in good shape. It covers every payment this month, with ' + cs() + money(r.result) + ' to spare.'}</Text></View> : null}
       {r.status === 'tight' ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,196,107,.75)', backgroundColor: 'rgba(255,196,107,.14)', padding: 10 }}><Text style={{ color: '#ffe2ad', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{r.tight ? 'Getting tight. Only ' + cs() + money(r.result) + ' is left after all the payments. Spend carefully this month.' : 'Getting tight in ' + r.accTight.map((a) => a.name + ' (' + cs() + money(a.left) + ' left)').join(', ') + '. Keep an eye on it before the due dates.'}</Text></View> : null}
       {r.short ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)', padding: 10 }}><Text style={{ color: '#ffd0da', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your accounts are short by ' + cs() + money(Math.abs(r.result)) + ' for the bills before the end of the month. Move some money in before the due dates.'}</Text></View> : null}
@@ -71,6 +79,7 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs }: { canSpend: n
           <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 12, lineHeight: 17, marginTop: 4, marginLeft: 34 }}>Step 1 minus Step 2. Bills you marked as paid are not counted again.</Text>
         </View>
       ) : null}
-    </Glass>
+    </View>
+    </View>
   );
 }

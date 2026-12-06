@@ -1,4 +1,5 @@
 /** AI Studio, File info for every kind of file: what is inside, whether it is safe to open, and whether it is safe to share. All on the phone. */
+import { holdAnim } from '../lib/liveGate';
 import React, { useEffect, useRef, useState } from 'react';
 import { LiveWork } from './LiveWork';
 import { View, ActivityIndicator } from 'react-native';
@@ -140,7 +141,7 @@ export function FileCheck() {
       setTimeout(async () => {
         try { const bytes = await readPicked(f.uri, f.size); KEEP = { name: f.name, bytes }; setScan(scanBytes(f.name, bytes)); }
         catch (e) { setErr('This file could not be read. Please try another.'); }
-        setBusy(false);
+        await holdAnim(6200); setBusy(false);
       }, 60);
     } catch (e) { setErr('Could not open the file picker.'); }
   };

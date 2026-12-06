@@ -1,4 +1,4 @@
-import { SUB_EMPTY, detect as detectSubs, monthlyTotal, rm as rmSub, type SubStore } from '../lib/subs';
+import { SUB_EMPTY, useSubsG, detect as detectSubs, monthlyTotal, rm as rmSub, type SubStore } from '../lib/subs';
 import { AmountField } from '../components/AmountField';
 import { LineIcon } from '../components/LineIcon';
 import { SubChargeCard } from '../components/SubChargeCard';
@@ -6,6 +6,7 @@ import { SAV_EMPTY, SavData, goalSaved, kindOf } from '../lib/savings';
 import { DEBT_EMPTY, DebtData } from '../lib/debts';
 import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab, keepOf, reservedTotal, totals } from '../lib/accounts';
 import React, { useState, useEffect } from 'react';
+import { freeAfterBills } from '../lib/freeAfter';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
@@ -77,7 +78,7 @@ export default function Finance() {
   const [accD] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [fAcc, setFAcc] = useState(0);
   const NOTE_QUICK = ['Cash', 'Card', 'E-wallet', 'With family', 'Debt'];
   const quickNote = (t: string) => { const parts = fNote.split(',').map((x) => x.trim()).filter(Boolean); setFNote((parts.includes(t) ? parts.filter((x) => x !== t) : [...parts, t]).join(', ')); };
-  const [sbs, setSbs] = useStored<SubStore>('ml_subs', SUB_EMPTY);
+  const [sbs, setSbs] = useStored<SubStore>('ml_subs', SUB_EMPTY); useSubsG();
   const [sav, setSav] = useStored<SavData>('ml_savings', SAV_EMPTY); const [dbt] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const accTot = totals(accD, d.spends as any, commitTotal(dbt.debts), { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) });
 
   const selY = parseInt(ym.slice(0, 4), 10), selM = parseInt(ym.slice(5, 7), 10) - 1;
@@ -208,6 +209,20 @@ export default function Finance() {
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                   <Stat l="Liabilities" v={cs() + money(accTot.liab)} vc="#ff8fab" /><Stat l="After debts" v={(accTot.total < 0 ? '-' : '') + cs() + money(Math.abs(accTot.total))} vc={accTot.total < 0 ? '#ff8fab' : '#9fb6ff'} />
                 </View>
+                {(() => {
+                  const fa = freeAfterBills(accTot.assets - reservedTotal(accD), dbt, now, []);
+                  if (!fa.bills.length) return null;
+                  const col = fa.status === 'short' ? '#ff8fab' : fa.status === 'tight' ? '#ffc46b' : '#5ee7b5';
+                  return (
+                    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.22)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11, fontWeight: '800', letterSpacing: 1, lineHeight: 15 }}>{'FREE AFTER PAYMENTS\nTHIS MONTH'}</Text>
+                        <Text style={{ color: col, fontSize: 17, fontWeight: '800', marginTop: 2 }}>{(fa.result < 0 ? '-' : '') + cs() + money(Math.abs(fa.result))}</Text>
+                      </View>
+                      <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: col, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: col, fontSize: 11, fontWeight: '800' }}>{fa.status === 'short' ? 'Short' : fa.status === 'tight' ? 'Getting tight' : 'In good shape'}</Text></View>
+                    </View>
+                  );
+                })()}
                 {reservedTotal(accD) > 0 ? <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{'Available to spend ' + cs() + money(Math.max(0, accTot.assets - reservedTotal(accD)))}</Text> : null}
               </>) : (
                 <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, lineHeight: 19, marginTop: 6 }}>Add your cash, bank, wallet and cards to see your total money. Balances go up and down when you log spending.</Text>

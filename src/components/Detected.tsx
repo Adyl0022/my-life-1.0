@@ -6,7 +6,7 @@ import { Text } from './Txt';
 // The words the camera or AI found on the paper: three lines at first, all of it after See all.
 export function Detected({ text, label, soft, onSave }: { text: string; label: string; soft?: () => void; onSave?: (t: string) => void }) {
   const [all, setAll] = useState(false); const [ed, setEd] = useState(false); const [v, setV] = useState('');
-  const t = text.replace(/[ \t]+/g, ' ').trim();
+  const t = text.replace(/\t/g, '    ').replace(/[ ]+$/gm, '').replace(/^\s*\n/, '').replace(/\s+$/, '');
   if (!t) return null;
   const long = t.length > 150 || t.split('\n').length > 3;
   return (
@@ -16,7 +16,7 @@ export function Detected({ text, label, soft, onSave }: { text: string; label: s
         <View>
           <TextInput value={v} onChangeText={setV} multiline autoFocus placeholderTextColor="rgba(255,255,255,.4)" style={{ color: '#fff', fontSize: 13, lineHeight: 19, minHeight: 90, maxHeight: 260, textAlignVertical: 'top', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(142,168,255,.7)', backgroundColor: 'rgba(255,255,255,.06)' }} />
           <View style={{ flexDirection: 'row', gap: 18, paddingTop: 10 }}>
-            <Pressable onPress={() => { if (soft) soft(); if (!v.trim()) return; if (onSave) onSave(v.trim()); setEd(false); }} accessibilityLabel="Save the words"><Text style={{ color: '#5ee7b5', fontSize: 12.5, fontWeight: '800' }}>Save</Text></Pressable>
+            <Pressable onPress={() => { if (soft) soft(); if (!v.trim()) return; if (onSave) onSave(v.replace(/\s+$/, '').replace(/^\s*\n/, '')); setEd(false); }} accessibilityLabel="Save the words"><Text style={{ color: '#5ee7b5', fontSize: 12.5, fontWeight: '800' }}>Save</Text></Pressable>
             <Pressable onPress={() => { if (soft) soft(); setEd(false); }} accessibilityLabel="Cancel"><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12.5, fontWeight: '800' }}>Cancel</Text></Pressable>
           </View>
         </View>

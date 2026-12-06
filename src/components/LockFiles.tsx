@@ -75,7 +75,20 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   const [dev, setDev] = useState<null | boolean>(null);
   useEffect(() => { let on = true; setDev(null); if (lk || !forgot || !file) return; (async () => { try { const u = P.b64ToU8(await P.readB64(file.uri)); const inf = K.mylifeInfo(u); if (on) setDev(!!(inf && inf.owner)); } catch (e) { if (on) setDev(false); } })(); return () => { on = false; }; }, [forgot, file && file.uri]);
   const shareLocked = async () => { light(); try { const SH: any = await import('expo-sharing'); if (file && (await SH.isAvailableAsync())) await SH.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Send the locked file to the developer' }); } catch (e) { setErr('Could not open the share sheet.'); } };
-  const mailDev = () => { light(); Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent('Help to recover my locked file') + '&body=' + encodeURIComponent('Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. I am attaching the locked file (.mlk). Please send me the helper key.\n\n')).catch(() => setErr('Could not open your email app.')); };
+  const mailDev = () => { light(); Linking.openURL('mailto:' + SUPPORT_EMAIL2 + '?cc=' + SUPPORT_EMAIL + '&subject=' + encodeURIComponent('Help to recover my locked file') + '&body=' + encodeURIComponent('Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. I am attaching the locked file (.mlk). Please send me the helper key.\n\n')).catch(() => setErr('Could not open your email app.')); };
+  // One tap: the email app opens with both addresses, the subject, the text and the locked file already attached (Android). Elsewhere it opens a plain email and the person attaches the file.
+  const emailDev = async () => {
+    light();
+    if (file && Platform.OS === 'android') {
+      try {
+        const FS: any = await import('expo-file-system/legacy'); const IL: any = await import('expo-intent-launcher');
+        const uri = await FS.getContentUriAsync(file.uri);
+        await IL.startActivityAsync('android.intent.action.SEND', { type: 'message/rfc822', flags: 1, extra: { 'android.intent.extra.EMAIL': [SUPPORT_EMAIL2], 'android.intent.extra.CC': [SUPPORT_EMAIL], 'android.intent.extra.SUBJECT': 'Help to recover my locked file', 'android.intent.extra.TEXT': 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', 'android.intent.extra.STREAM': uri } });
+        return;
+      } catch (e) { /* fall back to a plain email below */ }
+    }
+    mailDev();
+  };
   const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : forgot ? ['Reading the locked file', 'Checking your recovery code', 'Setting the new password', 'Saving the file'] : ['Reading the locked file', 'Checking your password', 'Unlocking it', 'Saving the open file'];
   const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
   const choose = (f: Chosen | null) => { if (!f) return; if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { setErr(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + '.'); return; } if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
@@ -194,7 +207,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
             ) : null}
             {lk ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
             <Pressable onPress={() => { light(); setShow(!show); }} accessibilityLabel={show ? 'Hide password' : 'Show password'} style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{show ? 'Hide the password' : 'Show the password'}</Text></Pressable>
-            {!lk && forgot ? <Field label="RECOVERY CODE"><Inp value={sec} onChangeText={(v: string) => { setSec(v); setErr(''); }} placeholder="Code shown when the file was locked" autoCapitalize="characters" autoCorrect={false} /></Field> : null}
+            {!lk && forgot ? <Field label="RECOVERY CODE OR HELPER KEY"><Inp value={sec} onChangeText={(v: string) => { setSec(v); setErr(''); }} placeholder="Recovery code, or the helper key" autoCapitalize="characters" autoCorrect={false} /></Field> : null}
             {!lk && forgot ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same new password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
             {!lk && unlockKind === 'My Life 1.0 lock' ? <Pressable onPress={() => { light(); setForgot(!forgot); setErr(''); }} accessibilityLabel="Forgot password" style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{forgot ? 'I remember the password' : 'Forgot password?'}</Text></Pressable> : null}
             {!lk && forgot ? (
@@ -202,12 +215,12 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
                 <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>I lost the password and the recovery code</Text>
                 {dev === null ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>Checking this file…</Text> : dev ? (
                   <View>
-                    <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>When this file was locked, you allowed the developer to help. Send the locked file to the developer by email. You get back a helper key of 64 letters and numbers. Paste it in Recovery code above and set a new password. The developer never sees what is inside your file.</Text>
-                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                      <Pressable onPress={shareLocked} accessibilityLabel="Send the locked file" style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>1. Send the file</Text></Pressable>
-                      <Pressable onPress={mailDev} accessibilityLabel="Write to the developer" style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>2. Write the email</Text></Pressable>
-                    </View>
-                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 8 }}>Tap 2 to write the email. It goes to {SUPPORT_EMAIL} with a copy to {SUPPORT_EMAIL2}. Then attach the locked file, or tap 1 to send the file from your email app and add those two addresses.</Text>
+                    <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>When this file was locked, you allowed the developer to help. Send the locked file to the developer by email. You get back a helper key of 64 letters and numbers. Paste it in the box above, Recovery code or helper key, and set a new password. The helper key opens this one file only. The developer only makes the helper key. Your file stays yours.</Text>
+                    <Pressable onPress={emailDev} accessibilityLabel="Email the locked file to the developer" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                      <View style={{ paddingVertical: 14, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: 'rgba(142,168,255,.75)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Email the locked file to the developer</Text></View>
+                    </Pressable>
+                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 8 }}>{(Platform.OS === 'android' ? 'One tap opens your email app with the locked file already attached. It goes to ' : 'This opens your email app. Attach the locked file before you send. It goes to ') + SUPPORT_EMAIL2 + ' with a copy to ' + SUPPORT_EMAIL + '.'}</Text>
+                    <Pressable onPress={shareLocked} accessibilityLabel="Send the file another way" style={{ paddingTop: 10 }}><Text style={{ color: '#b9a0ff', fontSize: 12.5, fontWeight: '800' }}>Email app did not open? Send the file another way</Text></Pressable>
                   </View>
                 ) : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>The developer cannot help with this file, because the help option was not turned on when it was locked. Without the password or the recovery code, nobody can open it, and that is what keeps it safe.</Text>}
               </View>

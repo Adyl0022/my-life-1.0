@@ -309,7 +309,7 @@ export async function wordsOfFile(r: FileRec): Promise<string> {
   try {
     if (r.kind === 'image' || r.kind === 'scan') {
       const { scanPhoto } = await import('./documents'); let t = '';
-      for (const u of (r.pages && r.pages.length ? r.pages : [r.uri]).slice(0, 10)) { const x = await scanPhoto(u); if (x) t += x + '\n'; }
+      for (const u of (r.pages && r.pages.length ? r.pages : [r.uri]).slice(0, 10)) { const x = await scanPhoto(u, undefined, true); if (x) t += x + '\n'; }
       return t.slice(0, 20000);
     }
     if (r.kind === 'pdf') {
