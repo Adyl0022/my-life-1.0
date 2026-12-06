@@ -10,7 +10,7 @@ import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
 import { Btn, Note, Step, Field, Pick, StartAgain } from './PdfTools';
 import { ToolAbout } from './ToolAbout';
-import { LiveWork } from './LiveWork';
+import { LiveWork, failWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
 import * as K from '../lib/fileLock';
 import { OWNER_PUB } from '../lib/ownerKey';
@@ -122,7 +122,8 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
         } else { setErr('This file has no password that My Life 1.0 can open. It works with locked PDF, ZIP and My Life 1.0 lock files.'); }
       }
     } catch (e: any) {
-      const m = String((e && e.message) || ''); setErr(m === 'password' ? (forgot ? 'The recovery code is not correct.' : 'The password is not correct.') : m === 'norecovery' ? 'This file was locked before recovery codes existed, so it has no recovery code.' : m === 'latin' ? 'This text has letters that a PDF cannot write here. Use Password ZIP instead.' : m === 'unsupported' ? 'This kind of lock is not supported.' : m === 'notzip' ? 'This ZIP could not be read. It may be damaged.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is already locked.' : 'Could not finish. Please try again.');
+      const m = String((e && e.message) || ''); if (m === 'password' && !lk) await failWork(1, forgot ? 'The recovery code is not correct.' : 'The password is not correct.');
+      setErr(m === 'password' ? (forgot ? 'The recovery code is not correct.' : 'The password is not correct.') : m === 'norecovery' ? 'This file was locked before recovery codes existed, so it has no recovery code.' : m === 'latin' ? 'This text has letters that a PDF cannot write here. Use Password ZIP instead.' : m === 'unsupported' ? 'This kind of lock is not supported.' : m === 'notzip' ? 'This ZIP could not be read. It may be damaged.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is already locked.' : 'Could not finish. Please try again.');
     }
     setBusy('');
   };
@@ -179,10 +180,17 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
           <Step n={lk ? (methods.length > 1 ? 3 : 2) : 2} title={lk ? 'Choose a password' : forgot ? 'Set a new password' : 'Type the password'}>
             <Field label={!lk && forgot ? 'NEW PASSWORD' : 'PASSWORD'}><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); setOut(null); }} placeholder={lk || forgot ? 'At least 4 characters' : 'Password of this file'} secureTextEntry={!show} autoCapitalize="none" /></Field>
             {lk && meth === 'mylife' && OWNER_PUB ? (
-              <Pressable onPress={() => { light(); setHelp(!help); }} accessibilityLabel="Allow the developer to help me recover this file" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.16)', backgroundColor: help ? 'rgba(142,168,255,.14)' : 'rgba(255,255,255,.05)' }}>
-                <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: help ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{help ? <Text style={{ color: '#10162c', fontSize: 13, fontWeight: '900' }}>✓</Text> : null}</View>
-                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Allow the developer to help me recover this file</Text><Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 2 }}>Off by default. If you turn it on and forget both the password and the recovery code, the developer can give you a helper key. The developer cannot read your file without you sending it.</Text></View>
-              </Pressable>
+              <View style={{ marginTop: 14, borderRadius: 18, borderWidth: 1.5, borderColor: help ? 'rgba(94,231,181,.8)' : 'rgba(255,200,120,.7)', backgroundColor: help ? 'rgba(94,231,181,.1)' : 'rgba(255,200,120,.09)', overflow: 'hidden' }}>
+                <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 }}>
+                  <Text style={{ color: help ? '#7ff0c4' : '#ffd593', fontSize: 11.5, fontWeight: '900', letterSpacing: 0.8 }}>IF YOU FORGET EVERYTHING</Text>
+                  <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 4 }}>{help ? 'The developer can help you open this file' : 'Nobody can open this file if you forget'}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>{help ? 'If you forget both the password and the recovery code, send the locked file to the developer and you get a helper key. The developer cannot read what is inside your file.' : 'If you forget both the password and the recovery code, the file is lost forever. Turn this on if the file is important and you want a second chance.'}</Text>
+                </View>
+                <Pressable onPress={() => { light(); setHelp(!help); }} accessibilityLabel="Allow the developer to help me recover this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.12)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+                  <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: help ? '#5ee7b5' : 'rgba(255,255,255,.5)', backgroundColor: help ? '#5ee7b5' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{help ? <Text style={{ color: '#0b3a2a', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
+                  <Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '800' }}>Allow the developer to help me recover this file</Text>
+                </Pressable>
+              </View>
             ) : null}
             {lk ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
             <Pressable onPress={() => { light(); setShow(!show); }} accessibilityLabel={show ? 'Hide password' : 'Show password'} style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{show ? 'Hide the password' : 'Show the password'}</Text></Pressable>

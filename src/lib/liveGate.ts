@@ -1,4 +1,4 @@
-export type WorkProps = { label: string; steps?: string[]; online?: boolean };
+export type WorkProps = { label: string; steps?: string[]; online?: boolean; fail?: { at: number; msg: string } };
 let startedAt = 0;
 let cur: (WorkProps & { id: number }) | null = null;
 let seq = 0;
@@ -12,3 +12,5 @@ export const updateWork = (id: number, p: WorkProps) => { if (cur && cur.id === 
 export const hideWork = (id: number) => { if (cur && cur.id === id) { cur = null; emit(); } };
 /** Waits until the working card has been on screen long enough to be seen. Call it after the work, before showing the result or the share sheet. */
 export const holdAnim = async (min = 7200) => { const d = Date.now() - startedAt; if (startedAt && cur && d < min) await new Promise((r) => setTimeout(r, min - d)); };
+/** The work could not go on (for example a wrong password). The card stops at that step, turns red and says why, stays long enough to read, and the caller then hides it. */
+export const failWork = async (at: number, msg: string, hold = 2600) => { if (!cur) return; cur = { ...cur, fail: { at, msg } }; emit(); await new Promise((r) => setTimeout(r, hold)); };

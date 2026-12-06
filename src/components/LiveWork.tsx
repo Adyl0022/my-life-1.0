@@ -4,6 +4,7 @@ import { View, Animated, Easing, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { showWork, hideWork, updateWork, watchWork, currentWork } from '../lib/liveGate';
+export { failWork } from '../lib/liveGate';
 
 const W = '#fff'; const dim = 'rgba(255,255,255,.66)';
 
@@ -62,21 +63,21 @@ export function LiveHost() {
   return (
     <Modal transparent animationType="none" statusBarTranslucent onRequestClose={() => {}}>
       <Animated.View style={{ flex: 1, backgroundColor: 'rgba(8,6,30,.8)', alignItems: 'center', justifyContent: 'center', padding: 22, opacity: op }}>
-        <Animated.View style={{ width: '100%', maxWidth: 440, transform: [{ scale: sc }] }}><LiveCard label={w.label} steps={w.steps} online={w.online} /></Animated.View>
+        <Animated.View style={{ width: '100%', maxWidth: 440, transform: [{ scale: sc }] }}><LiveCard label={w.label} steps={w.steps} online={w.online} fail={w.fail} /></Animated.View>
       </Animated.View>
     </Modal>
   );
 }
 
 /** A modern live work card: a pulsing orb, a pipeline that fills step by step, lines that appear one at a time, and a moving light. */
-function LiveCard({ label, steps, online }: { label: string; steps?: string[]; online?: boolean }) {
+function LiveCard({ label, steps, online, fail }: { label: string; steps?: string[]; online?: boolean; fail?: { at: number; msg: string } }) {
   const list = (steps && steps.length ? steps : stepsFor(label, online)).slice(0, 6); const sig = list.join('|');
   const [idx, setIdx] = useState(0); const [sec, setSec] = useState(0); const [typed, setTyped] = useState(0);
   const m = /(\d+)\s+of\s+(\d+)/.exec(label); const prog = m && +m[2] > 0 ? Math.min(1, Math.max(0.04, (+m[1] - 1) / +m[2])) : null;
   const head = label.replace(/[….]+$/, '');
 
-    useEffect(() => { setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1700); } }; t = setTimeout(next, 1600); return () => clearTimeout(t); }, [sig]);
-  useEffect(() => { const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, []);
+    useEffect(() => { if (fail) { setIdx(Math.min(fail.at, list.length - 1)); return; } setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1700); } }; t = setTimeout(next, 1600); return () => clearTimeout(t); }, [sig, !!fail]);
+  useEffect(() => { if (fail) return; const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, [!!fail]);
   useEffect(() => { setTyped(0); const t = setInterval(() => setTyped((c) => c + 1), 28); return () => clearInterval(t); }, [idx, sig]);
 
   const rings = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
@@ -108,7 +109,7 @@ function LiveCard({ label, steps, online }: { label: string; steps?: string[]; o
         <View style={{ padding: 20 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
-              <Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 }}>STEP {at + 1} OF {total}</Text>
+              <Text style={{ color: fail ? '#ff9aa8' : '#8fe9e2', fontSize: 11.5, fontWeight: '800', letterSpacing: 0.6 }}>{fail ? 'STOPPED AT STEP ' + (at + 1) : 'STEP ' + (at + 1) + ' OF ' + total}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
               <Animated.View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff8fa3', opacity: beat.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }} />
@@ -117,14 +118,16 @@ function LiveCard({ label, steps, online }: { label: string; steps?: string[]; o
           </View>
           <View style={{ alignItems: 'center', marginTop: 6 }}><OrbMini size={46} /></View>
           <Text numberOfLines={2} style={{ color: W, fontSize: 21, fontWeight: '800', textAlign: 'center', letterSpacing: -0.3, marginTop: -6 }}>{head}</Text>
-          <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 5, minHeight: 18 }}>{shown}{typed < cur.length ? '▍' : ''}</Text>
+          <Text numberOfLines={2} style={{ color: fail ? '#ff9aa8' : '#8fe9e2', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 5, minHeight: 18 }}>{fail ? fail.msg : shown + (typed < cur.length ? '▍' : '')}</Text>
 
           <View style={{ marginTop: 18 }}>
-            {list.map((t, i) => <Step2 key={t} text={t} state={i < idx ? 'done' : i === idx ? 'now' : 'next'} last={i === total - 1} beat={beat} bar={bar} />)}
+            {list.map((t, i) => <Step2 key={t} text={t} state={i < idx ? 'done' : i === idx ? (fail ? 'fail' : 'now') : 'next'} last={i === total - 1} beat={beat} bar={bar} />)}
           </View>
 
           <View onLayout={(e) => setBw(e.nativeEvent.layout.width)} style={{ marginTop: 16, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.1)', overflow: 'hidden' }}>
-            {prog != null ? (
+            {fail ? (
+              <View style={{ height: 7, width: Math.round((bw || 200) * Math.min(0.95, (at + 0.5) / total)), borderRadius: 4, backgroundColor: '#ff6b81' }} />
+            ) : prog != null ? (
               <LinearGradient colors={['#7c9cff', '#b794ff', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 7, width: Math.round((bw || 200) * prog), borderRadius: 4 }} />
             ) : (
               <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '38%', transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-(bw || 200) * 0.4, (bw || 200) * 1.05] }) }] }}>
@@ -132,7 +135,7 @@ function LiveCard({ label, steps, online }: { label: string; steps?: string[]; o
               </Animated.View>
             )}
           </View>
-          <Text style={{ color: 'rgba(255,255,255,.58)', fontSize: 11.5, marginTop: 12, lineHeight: 16, textAlign: 'center' }}>{sec >= 12 ? 'This is taking a little longer than usual. Please keep this screen open.' : online ? 'The file is sent online only for this step.' : 'Done on this phone. Nothing is sent online.'}</Text>
+          <Text style={{ color: 'rgba(255,255,255,.58)', fontSize: 11.5, marginTop: 12, lineHeight: 16, textAlign: 'center' }}>{fail ? 'Nothing was changed. Your file is safe.' : sec >= 12 ? 'This is taking a little longer than usual. Please keep this screen open.' : online ? 'The file is sent online only for this step.' : 'Done on this phone. Nothing is sent online.'}</Text>
         </View>
       </View>
     </View>
@@ -140,21 +143,22 @@ function LiveCard({ label, steps, online }: { label: string; steps?: string[]; o
 }
 
 /** One step of the timeline: a node, a line down to the next one, and the words. The current step sits in a glowing glass pill with a light moving across it. */
-function Step2({ text, state, last, beat, bar }: { text: string; state: 'done' | 'now' | 'next'; last: boolean; beat: Animated.Value; bar: Animated.Value }) {
+function Step2({ text, state, last, beat, bar }: { text: string; state: 'done' | 'now' | 'next' | 'fail'; last: boolean; beat: Animated.Value; bar: Animated.Value }) {
   const pop = useRef(new Animated.Value(state === 'done' ? 1 : 0)).current; const [w, setW] = useState(0);
   useEffect(() => { Animated.timing(pop, { toValue: state === 'done' ? 1 : 0, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [state]);
-  const now = state === 'now', done = state === 'done';
+  const now = state === 'now' || state === 'fail', done = state === 'done', bad = state === 'fail';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
       <View style={{ width: 30, alignItems: 'center' }}>
         {done ? <Animated.View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#5ee7b5', alignItems: 'center', justifyContent: 'center', marginTop: 8, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}><Text style={{ color: '#0b3a2a', fontSize: 13, fontWeight: '900' }}>✓</Text></Animated.View>
+          : bad ? <View style={{ width: 24, height: 24, borderRadius: 12, marginTop: 8, backgroundColor: '#ff6b81', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#4a0f1a', fontSize: 13, fontWeight: '900' }}>✕</Text></View>
           : now ? <Animated.View style={{ width: 24, height: 24, borderRadius: 12, marginTop: 8, borderWidth: 2.5, borderColor: '#b794ff', backgroundColor: 'rgba(183,148,255,.3)', transform: [{ scale: beat.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.12] }) }] }} />
           : <View style={{ width: 24, height: 24, borderRadius: 12, marginTop: 8, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.25)' }} />}
         {!last ? <View style={{ flex: 1, width: 2, marginTop: 3, marginBottom: -5, borderRadius: 1, backgroundColor: done ? 'rgba(94,231,181,.7)' : 'rgba(255,255,255,.12)' }} /> : null}
       </View>
-      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flex: 1, marginLeft: 8, marginBottom: 4, paddingVertical: 10, paddingHorizontal: 13, borderRadius: 16, overflow: 'hidden', backgroundColor: now ? 'rgba(255,255,255,.09)' : 'transparent', borderWidth: 1, borderColor: now ? 'rgba(183,148,255,.55)' : 'transparent' }}>
-        {now ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 70, transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-80, (w || 200) + 10] }) }] }}><LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.16)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /></Animated.View> : null}
-        <Text style={{ color: now ? W : done ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.38)', fontSize: 14.5, fontWeight: now ? '800' : '600' }}>{text}</Text>
+      <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ flex: 1, marginLeft: 8, marginBottom: 4, paddingVertical: 10, paddingHorizontal: 13, borderRadius: 16, overflow: 'hidden', backgroundColor: bad ? 'rgba(255,107,129,.14)' : now ? 'rgba(255,255,255,.09)' : 'transparent', borderWidth: 1, borderColor: bad ? 'rgba(255,107,129,.8)' : now ? 'rgba(183,148,255,.55)' : 'transparent' }}>
+        {now && !bad ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 70, transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-80, (w || 200) + 10] }) }] }}><LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.16)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} /></Animated.View> : null}
+        <Text style={{ color: bad ? '#ffb3bf' : now ? W : done ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.38)', fontSize: 14.5, fontWeight: now ? '800' : '600' }}>{text}</Text>
       </View>
     </View>
   );
