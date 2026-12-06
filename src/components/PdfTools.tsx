@@ -300,7 +300,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   } else if (tool === 'compress') {
     body = (
       <>
-        <View><EqPills tabs={['From pictures', 'From a PDF']} index={cmode} onChange={(i: number) => { setCmode(i); reset(); }} colors={['#7df0c6', '#8ea8ff']} fontSize={12.5} /></View>
+        <View style={{ marginTop: 14, marginBottom: 4 }}><EqPills tabs={['From pictures', 'From a PDF']} index={cmode} onChange={(i: number) => { setCmode(i); reset(); }} colors={['#7df0c6', '#8ea8ff']} fontSize={12.5} /></View>
         {cmode === 0 ? (
           <>
             <Step n={1} title="Choose the pictures"><Pick icon="photo" title={pics.length ? pics.length + (pics.length === 1 ? ' picture chosen' : ' pictures chosen') : 'Choose pictures'} sub="Scans or photos of your pages" disabled={web || !!busy} onPress={pickPics} /></Step>
