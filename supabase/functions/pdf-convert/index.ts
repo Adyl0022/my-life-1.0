@@ -1,3 +1,4 @@
+// (Also Word to PDF: to = 'topdf', with the .docx file in the pdf field.)
 // My Life 1.0 "PDF to Word / Excel / PowerPoint / pictures, and make a scan searchable (OCR)": a middleman between the app and Adobe PDF Services, so the Adobe keys stay on the server
 // and each person has a daily limit. The file is sent to Adobe only to be converted; nothing is stored here.
 // Secrets to set in Supabase (Edge Functions > Secrets):
@@ -12,13 +13,14 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 const out = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: CORS });
 const API = 'https://pdf-services.adobe.io';
 const MAX_BYTES = 8 * 1024 * 1024;
-type Kind = { op: string; mime: string; body: (o: Record<string, string>) => Record<string, string> };
+type Kind = { op: string; mime: string; inMime?: string; body: (o: Record<string, string>) => Record<string, string> };
 const TYPES: Record<string, Kind> = {
   docx: { op: 'exportpdf', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', body: () => ({ targetFormat: 'docx' }) },
   xlsx: { op: 'exportpdf', mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', body: () => ({ targetFormat: 'xlsx' }) },
   pptx: { op: 'exportpdf', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', body: () => ({ targetFormat: 'pptx' }) },
   jpeg: { op: 'pdftoimages', mime: 'application/zip', body: () => ({ targetFormat: 'jpeg', outputType: 'zipOfPageImages' }) },
   png: { op: 'pdftoimages', mime: 'application/zip', body: () => ({ targetFormat: 'png', outputType: 'zipOfPageImages' }) },
+  topdf: { op: 'createpdf', mime: 'application/pdf', inMime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', body: () => ({}) },
   ocr: { op: 'ocr', mime: 'application/pdf', body: (o) => ({ ocrLang: o.lang }) },
 };
 const LANGS = ['en-US', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'pt-BR', 'nl-NL'];
@@ -31,10 +33,10 @@ async function convert(id: string, secret: string, pdf: Uint8Array, kind: Kind, 
   if (!tr.ok) throw new Error('token');
   const token = (await tr.json()).access_token as string;
   const H = { Authorization: 'Bearer ' + token, 'x-api-key': id, 'Content-Type': 'application/json' };
-  const ar = await fetch(API + '/assets', { method: 'POST', headers: H, body: JSON.stringify({ mediaType: 'application/pdf' }) });
+  const ar = await fetch(API + '/assets', { method: 'POST', headers: H, body: JSON.stringify({ mediaType: kind.inMime || 'application/pdf' }) });
   if (!ar.ok) throw new Error('asset');
   const asset = await ar.json();
-  const up = await fetch(asset.uploadUri, { method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, body: pdf });
+  const up = await fetch(asset.uploadUri, { method: 'PUT', headers: { 'Content-Type': kind.inMime || 'application/pdf' }, body: pdf });
   if (!up.ok) throw new Error('upload');
   const jr = await fetch(API + '/operation/' + kind.op, { method: 'POST', headers: H, body: JSON.stringify({ assetID: asset.assetID, ...kind.body(opts) }) });
   const loc = jr.headers.get('location');
@@ -84,7 +86,8 @@ Deno.serve(async (req) => {
     if (!kind || !b64) return out({ ok: false, why: 'empty' }, 400);
     const pdf = b64ToBytes(b64);
     if (pdf.length > MAX_BYTES) return out({ ok: false, why: 'big' });
-    if (pdf.length < 5 || String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]) !== '%PDF') return out({ ok: false, why: 'notpdf' });
+    const head = String.fromCharCode(pdf[0], pdf[1], pdf[2], pdf[3]);
+    if (pdf.length < 5 || (kind.inMime ? head.slice(0, 2) !== 'PK' : head !== '%PDF')) return out({ ok: false, why: 'notpdf' });
 
     const { data: t, error: te } = await admin.rpc('pdfc_take', { p_user: uid, p_user_limit: ul, p_month_limit: ml });
     if (te) return out({ ok: false, why: 'busy' });

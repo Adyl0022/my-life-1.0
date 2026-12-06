@@ -356,9 +356,10 @@ export async function wordsToPdf(title: string, text: string): Promise<PdfOut> {
 
 // ---- PDF to Word / Excel: the only tools that send the file out. It goes through our own server to Adobe PDF Services and is not kept. ----
 export const MAX_CONVERT_MB = 8;
-export type ConvertTo = 'docx' | 'xlsx' | 'pptx' | 'jpeg' | 'png' | 'ocr';
+export const MAX_PHONE_PDF_MB = 12;
+export type ConvertTo = 'docx' | 'xlsx' | 'pptx' | 'jpeg' | 'png' | 'ocr' | 'topdf';
 export const OCR_LANGS: { k: string; name: string }[] = [{ k: 'en-US', name: 'English' }, { k: 'de-DE', name: 'German' }, { k: 'fr-FR', name: 'French' }, { k: 'es-ES', name: 'Spanish' }, { k: 'it-IT', name: 'Italian' }, { k: 'pt-BR', name: 'Portuguese' }, { k: 'nl-NL', name: 'Dutch' }];
-const OUT: Record<ConvertTo, { ext: string; label: string }> = { docx: { ext: '.docx', label: 'Word file' }, xlsx: { ext: '.xlsx', label: 'Excel file' }, pptx: { ext: '.pptx', label: 'PowerPoint file' }, jpeg: { ext: '.zip', label: 'JPG pictures in a ZIP' }, png: { ext: '.zip', label: 'PNG pictures in a ZIP' }, ocr: { ext: '.pdf', label: 'Searchable PDF' } };
+const OUT: Record<ConvertTo, { ext: string; label: string }> = { topdf: { ext: '.pdf', label: 'PDF made from your Word file' }, docx: { ext: '.docx', label: 'Word file' }, xlsx: { ext: '.xlsx', label: 'Excel file' }, pptx: { ext: '.pptx', label: 'PowerPoint file' }, jpeg: { ext: '.zip', label: 'JPG pictures in a ZIP' }, png: { ext: '.zip', label: 'PNG pictures in a ZIP' }, ocr: { ext: '.pdf', label: 'Searchable PDF' } };
 export async function convertOnline(b64: string, to: ConvertTo, lang = 'en-US'): Promise<PdfOut> {
   if (Platform.OS === 'web') throw new Error('web');
   const { supabase } = await import('./supabase'); const { getSession } = await import('./auth');
