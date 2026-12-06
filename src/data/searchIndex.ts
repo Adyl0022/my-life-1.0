@@ -353,12 +353,12 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
  },
 {
-  "t": "Lock a file and Unlock a file",
-  "s": "Put a password on any file in AI Studio, or open a locked file",
+  "t": "Lock a PDF, picture, Word, Excel, PowerPoint or ZIP, and Unlock a file",
+  "s": "Each file type has its own Lock tool in AI Studio, with a short guide",
   "m": "Documents",
   "c": "#8ea8ff",
   "h": "Record.dc.html",
-  "k": "lock unlock recovery code forgot password lupa kata laluan kunci buka password kata laluan zip pdf encrypt sulit protect file fail"
+  "k": "lock pdf lock picture lock word lock excel lock powerpoint lock zip my life lock unlock recovery code forgot password lupa kata laluan kunci buka password kata laluan zip pdf encrypt sulit protect file fail"
  },
  {
   "t": "Read with AI",
