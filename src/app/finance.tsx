@@ -58,8 +58,16 @@ const Chip = ({ t, on, c, onPress, onDel }: { t: string; on: boolean; c?: string
   </Pressable>
 );
 const SEC = { marginTop: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
-const SIN = { marginTop: 16 } as const;
 const SECL = { color: 'rgba(255,255,255,.65)', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 8 } as const;
+// The look of a section in the Add spending popup: a bordered box, a coloured bar, the title and (when it can be skipped) an Optional tag.
+const BOXS = { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', padding: 14 } as const;
+const BoxHead = ({ t, opt }: { t: string; opt?: boolean }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+    <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: '#ffc46b' }} />
+    <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800', letterSpacing: 0.3 }}>{t}</Text>
+    {opt ? <View style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: 'rgba(255,196,107,.14)', borderWidth: 1, borderColor: 'rgba(255,196,107,.4)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '800' }}>Optional</Text></View> : null}
+  </View>
+);
 const Stat = ({ l, v, bg, vc }: { l: string; v: string; bg?: string; vc?: string }) => (
   <View style={{ flex: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: bg || 'rgba(255,255,255,.08)' }}>
     <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 10.5 }}>{l}</Text><Text style={{ color: vc || W, fontSize: 14.5, fontWeight: '800', marginTop: 2 }}>{v}</Text>
@@ -394,13 +402,14 @@ export default function Finance() {
               {addOpen ? (
                 <SheetFrame noNote finance title="Add spending" sub="What you bought and how much" onClose={() => setAddOpen(false)}>
                   <View>
-              <View style={SIN}>
-                <Text style={SECL}>WHAT AND HOW MUCH</Text>
+                    <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 14 }}>Write what you bought, pick a category and tap Add. It goes into your history for the date you choose.</Text>
+              <View style={BOXS}>
+                <BoxHead t="What and how much" />
                 <Inp value={fName} onChangeText={setFName} placeholder="What did you buy?" />
                 <View style={{ marginTop: 8 }}><AmountField form="spend" value={fAmt} onChangeText={setFAmt} label="Amount" /></View>
               </View>
-              <View style={SIN}>
-                <Text style={SECL}>CATEGORY</Text>
+              <View style={BOXS}>
+                <BoxHead t="Category" />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {cats.map(([n, c]) => <Chip key={n} t={n} on={fCat === n} c={c} onPress={() => setFCat(n)} onDel={n !== 'Other' ? () => removeCat(n) : undefined} />)}
                   <Chip t={newCatOn ? 'Cancel' : '+ New category'} on={false} onPress={() => { setNewCatOn(!newCatOn); setNewCat(''); setCatMsg(''); }} />
@@ -424,8 +433,8 @@ export default function Finance() {
                   </View>
                 ) : null}
               </View>
-              <View style={SIN}>
-                <Text style={SECL}>DATE AND REMARK (OPTIONAL)</Text>
+              <View style={BOXS}>
+                <BoxHead t="Date and remark" opt />
                 <DateField value={fDate} onChange={setFDate} />
                 <Inp style={{ marginTop: 8 }} value={fNote} onChangeText={setFNote} placeholder="Remark (optional)" />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -435,8 +444,8 @@ export default function Finance() {
                 </View>
               </View>
               {accD.accs.length ? (
-                <View style={SIN}>
-                  <Text style={SECL}>PAID FROM (OPTIONAL)</Text>
+                <View style={BOXS}>
+                  <BoxHead t="Paid from" opt />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     <Chip t="Not linked" on={!fAcc} onPress={() => setFAcc(0)} />
                     {accD.accs.filter((a) => a.g !== 'loan').map((a) => <Chip key={a.id} t={a.name} on={fAcc === a.id} c={groupOf(a.g).c} onPress={() => setFAcc(fAcc === a.id ? 0 : a.id)} />)}
@@ -444,7 +453,7 @@ export default function Finance() {
                   {(() => { const fa = accD.accs.find((a) => a.id === fAcc); const am = parseFloat(String(fAmt).replace(',', '.')); if (!fa || !(am > 0) || keepOf(fa) <= 0) return null; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? <Text style={{ color: '#ffc46b', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still add it.'}</Text> : null; })()}
                 </View>
               ) : null}
-              <Pressable onPress={addSpend} style={{ marginTop: 16 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable>
+              <Pressable onPress={addSpend} style={{ marginTop: 16 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 16, fontWeight: '800' }}>+  Add spending</Text></LinearGradient></Pressable>
                   </View>
                 </SheetFrame>
               ) : null}
