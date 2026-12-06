@@ -337,6 +337,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
  },
 {
+  "t": "Word to PDF",
+  "s": "Make a PDF from a Word file in AI Studio, on your phone or online",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
+ },
+{
   "t": "Lock a file and Unlock a file",
   "s": "Put a password on any file in AI Studio, or open a locked file",
   "m": "Documents",
