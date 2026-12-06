@@ -123,7 +123,7 @@ export async function docxToPdfB64(file: Uint8Array): Promise<{ b64: string; pag
           const rpn = kid(c, 'w:rPr'); const cs = val(rpn, 'w:rStyle');
           const rp = { ...inheritRp, ...styleRp(cs), ...readRp(rpn) };
           for (const x of c.c) {
-            if (x.t === 'w:t' || x.t === 'w:instrText') { if (x.t === 'w:t') out.push({ text: clean(x.c.map((q) => q.x || '').join(''), lost), rp }); }
+            if (x.t === 'w:t' || x.t === 'w:instrText') { if (x.t === 'w:t') { let tx = x.c.map((q) => q.x || '').join(''); if (/<\/?w:[A-Za-z]/.test(tx)) tx = tx.replace(/<[^>]*>?/g, '').replace(/^\s+/, ''); out.push({ text: clean(tx, lost), rp }); } }
             else if (x.t === 'w:tab') out.push({ text: '', rp, tab: true });
             else if (x.t === 'w:br') out.push({ text: '', rp, br: x.a['w:type'] === 'page' ? 'page' : 'line' });
             else if (x.t === 'w:cr') out.push({ text: '', rp, br: 'line' });
