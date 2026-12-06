@@ -386,7 +386,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
               {moved ? <Text style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 12 }}>{'✓  ' + moved}</Text> : null}
               <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TOMORROW</Text>
-                <Text style={{ color: W, fontSize: 13.5, fontWeight: '700', marginTop: 3 }}>{tomorrow}</Text>
+                {tomorrow.split(' First: ').map((part, i) => (<Text key={i} style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 20, marginTop: i ? 2 : 3 }}>{i ? 'First: ' + part : part}</Text>))}
                 {tips.length ? (
                   <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(143,233,226,.22)', gap: 7 }}>
                     <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TIPS FOR TOMORROW</Text>

@@ -167,6 +167,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp | 'drag'>('drag'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
+  const [safeFor, setSafeFor] = useState('');
   const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
   const [imode, setImode] = useState(0);
   const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
@@ -677,7 +678,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         {imode === 1 ? <FileCheck /> : (
       <>
         {fileStep()}
-        {ready ? (
+        {ready && (locked || !file || safeFor === file.uri) ? (
           <Step n={2} title="About this file">
             <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginBottom: 6 }}>Read on this phone. Nothing is sent anywhere and nothing is changed.</Text>
             {(() => {
@@ -747,7 +748,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                   {box('FINGERPRINT', (
                     <View style={{ paddingBottom: 8 }}>
                       <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 6 }}>A code worked out from the whole file. If two files have the same code, they are exactly the same file. Good for checking a file was not changed.</Text>
-                      {fp ? <Text selectable style={{ color: W, fontSize: 12, fontWeight: '700', marginTop: 8, letterSpacing: 0.3 }}>{fp}</Text> : <Btn label={busy === 'Working out the fingerprint…' ? 'Working…' : 'Work out the fingerprint'} primary={false} disabled={!!busy || !file} onPress={async () => { if (!file) return; setBusy('Working out the fingerprint…'); try { setFp(await P.fingerprintB64(await P.readB64(file.uri))); } catch (e4) { setMsg('Could not work out the fingerprint.'); } setBusy(''); }} />}
+                      {fp ? <Text selectable style={{ color: W, fontSize: 12, fontWeight: '700', marginTop: 8, letterSpacing: 0.3 }}>{fp}</Text> : <Btn label={busy === 'Working out the fingerprint…' ? 'Working…' : 'Work out the fingerprint'} primary={false} disabled={!!busy || !file} onPress={async () => { if (!file) return; setBusy('Working out the fingerprint…'); try { const fv = await P.fingerprintB64(await P.readB64(file.uri)); await holdAnim(); setFp(fv); } catch (e4) { setMsg('Could not work out the fingerprint.'); } setBusy(''); }} />}
                     </View>
                   ))}
                   {tips.length ? (
@@ -770,7 +771,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
             {!editMeta ? <Btn label="Change these details" primary={false} onPress={() => setEditMeta(true)} /> : null}
           </Step>
         ) : null}
-        {ready && file && !locked ? <PdfSafety uri={file.uri} name={file.name} size={file.size} n={3} /> : null}
+        {ready && file && !locked ? <PdfSafety uri={file.uri} name={file.name} size={file.size} n={3} onDone={setSafeFor} /> : null}
         {ready && editMeta ? (
           <Step n={5} title="Change the details">
             {([['TITLE', 'title', 'Example: Bank statement, November', 'The name other apps show for this file.'], ['AUTHOR', 'author', 'Who made the file', 'Empty it to take your name off before you share the file.'], ['SUBJECT', 'subject', 'What the file is about', 'One short line about what is inside.'], ['KEYWORDS (SEPARATE WITH COMMAS)', 'keywords', 'Example: bank, statement, 2026', 'Words that help a search find this file.']] as const).map(([l, k2, ph, why]) => (<Field key={k2} label={l}><Inp value={meta[k2]} onChangeText={(v: string) => { setMeta({ ...meta, [k2]: v }); reset(); }} placeholder={ph} /><Text style={{ color: dim, fontSize: 11.5, marginTop: 5, lineHeight: 16 }}>{why}</Text></Field>))}

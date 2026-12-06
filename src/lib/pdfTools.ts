@@ -1,3 +1,4 @@
+import { calmWhile } from './liveGate';
 import { Platform } from 'react-native';
 // pdf-lib is loaded only when a PDF tool is used, so a problem with it can never stop the rest of Documents from opening.
 const pl = async () => import('pdf-lib');
@@ -350,7 +351,7 @@ export async function pickAnyFiles(): Promise<PdfPick[]> {
 /** The saved words of a paper as a plain PDF. */
 export async function wordsToPdf(title: string, text: string): Promise<PdfOut> {
   const PR = await import('expo-print'); const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const r = await PR.printToFileAsync({ html: '<html><body style="font-family:sans-serif;padding:28px"><h2>' + esc(title) + '</h2><pre style="white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.5">' + esc(text) + '</pre></body></html>' });
+  const r = await calmWhile(() => PR.printToFileAsync({ html: '<html><body style="font-family:sans-serif;padding:28px"><h2>' + esc(title) + '</h2><pre style="white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.5">' + esc(text) + '</pre></body></html>' }));
   const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '.pdf';
   await FS.deleteAsync(to, { idempotent: true }).catch(() => {}); await FS.copyAsync({ from: r.uri, to });
   const info: any = await FS.getInfoAsync(to); return { uri: to, pages: 1, bytes: Number(info && info.size) || 0 };
