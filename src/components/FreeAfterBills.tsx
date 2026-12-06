@@ -16,7 +16,7 @@ const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 
 const dnice = (d: string) => Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5, 7)) - 1];
 const KC: Record<Bill['kind'], string> = { Commitment: '#b794ff', 'Fixed bill': '#ffc46b', Subscription: '#7c9cff' };
 
-/** Free after bills: the money you can spend now, minus everything still to be paid before the end of this month. */
+/** Free after payments: the money you can spend now, minus everything still to be paid before the end of this month. */
 export function FreeAfterBills({ canSpend, debts, minKept }: { canSpend: number; debts: DebtData | null | undefined; minKept: boolean }) {
   useSubsG(); const [open, setOpen] = useState(false);
   const now = new Date(); const r = freeAfterBills(canSpend, debts, now);
@@ -27,7 +27,7 @@ export function FreeAfterBills({ canSpend, debts, minKept }: { canSpend: number;
   return (
     <Glass radius={24} style={{ marginTop: 12, padding: 16 }}>
       <LinearGradient colors={good ? ['rgba(94,231,181,.3)', 'rgba(124,156,255,.16)'] : ['rgba(255,143,171,.34)', 'rgba(183,148,255,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>FREE AFTER BILLS</Text>
+      <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>FREE AFTER PAYMENTS</Text>
       <Text style={{ color: col, fontSize: 30, fontWeight: '800', marginTop: 4 }}>{(r.result < 0 ? '-' : '') + cs() + money(Math.abs(r.result))}</Text>
       <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>{r.bills.length ? 'What is left after ' + r.bills.length + (r.bills.length === 1 ? ' payment' : ' payments') + ' still to pay before the end of ' + MONTH[now.getMonth()] + '.' : 'No payments left to pay this month. All of your Can spend money is free.'}</Text>
       {r.short ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)', padding: 10 }}><Text style={{ color: '#ffd0da', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your accounts are short by ' + cs() + money(Math.abs(r.result)) + ' for the bills before the end of the month. Move some money in before the due dates.'}</Text></View> : null}

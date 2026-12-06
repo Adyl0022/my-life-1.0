@@ -628,7 +628,7 @@ export default function Accounts() {
                             <EqPills tabs={['Debts only', 'With fixed bills']} index={incFixed ? 1 : 0} onChange={(i) => setIncFixed(i === 1 ? 1 : 0)} colors={['#7c9cff', '#5ee7b5']} />
                           </View>
                         ) : null}
-                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates.</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates. For this month's exact amount, see Free after payments above.</Text>
                       </View>
                     ) : null}
                     </View>

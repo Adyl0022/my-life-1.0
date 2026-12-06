@@ -353,12 +353,12 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
  },
 {
-  "t": "Free after bills",
+  "t": "Free after payments",
   "s": "Money you can spend minus the commitments, fixed bills and subscriptions still to pay this month",
   "m": "Finance",
   "c": "#5ee7b5",
   "h": "Finance.dc.html",
-  "k": "free after bills available balance after debts commitments fixed subscriptions due end of month my accounts baki lepas bayar hutang"
+  "k": "free after payments free after bills available balance after debts commitments fixed subscriptions due end of month my accounts baki lepas bayar hutang"
  },
 {
   "t": "Lock a PDF, picture, Word, Excel, PowerPoint or ZIP, and Unlock a file",
