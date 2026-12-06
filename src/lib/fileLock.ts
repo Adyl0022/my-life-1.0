@@ -125,7 +125,7 @@ export function zipOpen(z: Uint8Array, pw: string): ZItem[] {
 
 // ---------- My Life 1.0 lock ----------
 // The file is scrambled with one random key. That key is kept in small "boxes", and any one of them opens it:
-//   1. the password of the person   2. a recovery code the person writes down   3. (only if the person agrees) the app maker's public key.
+//   1. the password of the person   2. a recovery code the person writes down   3. (only if the person agrees) the developer's public key.
 const MAGIC1 = [0x4d, 0x4c, 0x4b, 0x31]; // "MLK1" older files, password only
 const MAGIC2 = [0x4d, 0x4c, 0x4b, 0x32]; // "MLK2"
 const ITER = 50000; const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -153,7 +153,7 @@ function readFile(u: Uint8Array): { wraps: Wrap[]; bodyIv: Uint8Array; ct: Uint8
 }
 function newCode(): string { const r = rnd(20); let s = ''; for (let i = 0; i < 20; i++) s += CODE_CHARS[r[i] % 32]; return s.match(/.{4}/g)!.join('-'); }
 
-/** What a locked My Life 1.0 file offers: a recovery code, and the app maker's help. */
+/** What a locked My Life 1.0 file offers: a recovery code, and the developer's help. */
 export function mylifeInfo(u: Uint8Array): { v: 1 | 2; recovery: boolean; owner: boolean } | null {
   if (!isMylifeLocked(u)) return null;
   if (MAGIC1.every((m, i) => u[i] === m)) return { v: 1, recovery: false, owner: false };
@@ -187,7 +187,7 @@ export async function mylifeOpen(u: Uint8Array, pw: string): Promise<ZItem> {
   }
   return openWith(u, await fkFromPassword(u, pw));
 }
-/** Forgot the password: the recovery code (or a helper key from the app maker, 64 letters and numbers) opens the file, and a new password is set. Gives back the new locked file. */
+/** Forgot the password: the recovery code (or a helper key from the developer, 64 letters and numbers) opens the file, and a new password is set. Gives back the new locked file. */
 export async function mylifeReset(u: Uint8Array, secret: string, newPw: string): Promise<Uint8Array> {
   const info = mylifeInfo(u); if (!info || info.v !== 2) throw new Error('norecovery');
   const f = readFile(u); const s = secret.trim(); let fk: Uint8Array | null = null;
