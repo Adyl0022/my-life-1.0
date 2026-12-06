@@ -37,5 +37,10 @@ export function freeAfterBills(canSpend: number, debts: DebtData | null | undefi
   });
   const accShort: AccShort[] = [];
   accs.forEach((a) => { const mine = bills.filter((b) => b.acc === a.id); const need = r2(mine.reduce((s, b) => s + b.amount, 0)); if (need > a.avail + 0.005) accShort.push({ id: a.id, name: a.name, need, have: Math.max(0, a.avail), short: r2(need - Math.max(0, a.avail)), bills: mine }); });
-  return { bills, total, result, short: result < 0, accShort, risky: bills.filter((b) => b.risk) };
+  // Almost short: enough money, but less than a quarter of what has to be paid is left over.
+  const tight = result >= 0 && total > 0 && result < total * 0.25;
+  const accTight: { id: number; name: string; left: number }[] = [];
+  accs.forEach((a) => { const need = bills.filter((b) => b.acc === a.id).reduce((x, b) => x + b.amount, 0); const left = r2(a.avail - need); if (need > 0 && left >= 0 && left < need * 0.25) accTight.push({ id: a.id, name: a.name, left }); });
+  const status: 'short' | 'tight' | 'good' = result < 0 || accShort.length ? 'short' : tight || accTight.length ? 'tight' : 'good';
+  return { bills, total, result, short: result < 0, accShort, risky: bills.filter((b) => b.risk), tight, accTight, status };
 }
