@@ -79,12 +79,13 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   // One tap: the email app opens with both addresses, the subject, the text and the locked file already attached (Android). Elsewhere it opens a plain email and the person attaches the file.
   const emailDev = async () => {
     light();
-    if (file && Platform.OS === 'android') {
+    if (file && Platform.OS !== 'web') {
       try {
-        const FS: any = await import('expo-file-system/legacy'); const IL: any = await import('expo-intent-launcher');
-        const uri = await FS.getContentUriAsync(file.uri);
-        await IL.startActivityAsync('android.intent.action.SEND', { type: 'message/rfc822', flags: 1, extra: { 'android.intent.extra.EMAIL': [SUPPORT_EMAIL2], 'android.intent.extra.CC': [SUPPORT_EMAIL], 'android.intent.extra.SUBJECT': 'Help to recover my locked file', 'android.intent.extra.TEXT': 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', 'android.intent.extra.STREAM': uri } });
-        return;
+        const MC: any = await import('expo-mail-composer');
+        if (await MC.isAvailableAsync()) {
+          await MC.composeAsync({ recipients: [SUPPORT_EMAIL2], ccRecipients: [SUPPORT_EMAIL], subject: 'Help to recover my locked file', body: 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', attachments: [file.uri] });
+          return;
+        }
       } catch (e) { /* fall back to a plain email below */ }
     }
     mailDev();
