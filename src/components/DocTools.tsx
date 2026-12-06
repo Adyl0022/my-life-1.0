@@ -128,7 +128,7 @@ const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   </View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'locktxt' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' | 'word2pdf';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'locktxt' | 'lockhub' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' | 'word2pdf';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
@@ -144,6 +144,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'pdf', name: 'PDF Tools', sub: '22 tools for PDF files', icon: 'tool', c: '#f2594a', g: 'EXPORT' },
   { k: 'word2pdf', name: 'Word to PDF', sub: 'On this phone or online', icon: 'words', c: '#e5405e', g: 'EXPORT', custom: true },
   { k: 'export', name: 'Export words', sub: 'Words of a scan', icon: 'export', c: '#4ade80', g: 'EXPORT', custom: true },
+  { k: 'lockhub', name: 'Lock and Unlock', sub: 'Protect a file or open one', icon: 'lock', c: '#3f7cf0', g: 'LOCK & UNLOCK', custom: true },
   { k: 'lock', name: 'Lock a PDF', sub: 'Password on a PDF', icon: 'lock', c: '#3f7cf0', g: 'LOCK', custom: true },
   { k: 'lockpic', name: 'Lock a picture', sub: 'Password on a photo', icon: 'lock', c: '#7c6cf0', g: 'LOCK', custom: true },
   { k: 'lockword', name: 'Lock a Word file', sub: 'Keeps the layout', icon: 'lock', c: '#4a86e8', g: 'LOCK', custom: true },
@@ -157,7 +158,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', g: 'UNLOCK', custom: true },
   { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', g: 'UNLOCK', custom: true },
 ];
-const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK', 'UNLOCK'];
+const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
 
 /** Shows that the AI is working: a light band sweeps across the button and three dots pulse, so the screen never looks frozen. */
@@ -181,7 +182,7 @@ function Working({ on, label }: { on: boolean; label: string }) {
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
-  const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof askText>>(null);
+  const [hub, setHub] = useState<'' | 'home' | 'lock' | 'unlock'>(''); const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof askText>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
@@ -371,11 +372,56 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {TGROUPS.map((g) => (
         <View key={g}>
           <Lab t={g} />
-          {g === 'LOCK' || g === 'UNLOCK' ? (
-            <View>
-              <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 10, marginTop: -2 }}>{g === 'LOCK' ? 'Pick the kind of file you want to protect. Each tool explains what it does.' : 'Pick the kind of lock your file has. If you are not sure, choose Unlock any file.'}</Text>
+          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
+            {TOOLS.filter((t) => t.g === g).map((t, ix) => (
+              <Pressable key={t.k} onPress={() => (t.k === 'lockhub' ? (light(), setHub('home')) : open(t.k))} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
+                  <View style={{ width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}</View>
+                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
+                  <ToolTags tags={TOOL_TAGS[t.k]} />
+                  <Chevron dir="right" />
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
+      <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
+
+      <SmartChatSheet visible={dlAi} onClose={() => setDlAi(false)} />
+      {hub ? (() => {
+        const hubG = hub === 'unlock' ? 'UNLOCK' : 'LOCK';
+        const home = hub === 'home';
+        const cards = [{ k: 'lock' as const, g: 'LOCK', title: 'Lock a file', sub: 'Put a password on a PDF, picture, text, Word, Excel, PowerPoint or ZIP file.', c: '#3f7cf0', ic: 'lock' }, { k: 'unlock' as const, g: 'UNLOCK', title: 'Unlock a file', sub: 'Open a file that has a password, such as a locked PDF, ZIP or My Life 1.0 file.', c: '#2f9fe8', ic: 'unlock' }];
+        return (
+          <Modal animationType="slide" onRequestClose={() => (home ? setHub('') : setHub('home'))} statusBarTranslucent>
+            <RecordPage title={home ? 'Lock and Unlock' : hub === 'lock' ? 'Lock a file' : 'Unlock a file'} sub={home ? 'Protect a file or open one' : 'Choose the kind of file'} onBack={() => (home ? setHub('') : setHub('home'))} still>
+              {home ? (
+                <View>
+                  <ToolAbout what={['Put a password on a file, or open a file that has one.', 'Everything is done on this phone. Choose Lock or Unlock to see the tools.']} />
+                  {cards.map((c) => (
+                    <Pressable key={c.k} onPress={() => { light(); setHub(c.k); }} accessibilityLabel={c.title} style={({ pressed }) => ({ marginTop: 14, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                      <View style={{ borderRadius: 24, borderWidth: 1, borderColor: c.c + '77', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden', padding: 18, minHeight: 150 }}>
+                        <LinearGradient colors={[c.c + '55', c.c + '14', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                        <View style={{ position: 'absolute', right: -34, top: -34, width: 120, height: 120, borderRadius: 60, backgroundColor: c.c + '26' }} />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                          <View style={{ width: 56, height: 56, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center', shadowColor: c.c, shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 }}>
+                            <LinearGradient colors={[c.c, c.c + '99']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                            <PdfIcon k={c.ic} size={30} />
+                          </View>
+                          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 20, fontWeight: '800' }}>{c.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800', marginTop: 2 }}>{TOOLS.filter((t) => t.g === c.g).length} tools</Text></View>
+                          <Chevron dir="right" />
+                        </View>
+                        <Text style={{ color: dim, fontSize: 13, lineHeight: 19, marginTop: 14 }}>{c.sub}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : (
+                <View>
+                  <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 12 }}>{hub === 'lock' ? 'Pick the kind of file you want to protect. Each tool explains what it does.' : 'Pick the kind of lock your file has. If you are not sure, choose Unlock any file.'}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                {TOOLS.filter((t) => t.g === g).map((t, ix, arr) => (
+                {TOOLS.filter((t) => t.g === hubG).map((t, ix, arr) => (
                   <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={{ width: '48.4%', marginBottom: 11 }}>
                     <View style={{ borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden', minHeight: 132, padding: 14 }}>
                       <LinearGradient colors={[t.c + '40', t.c + '10', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
@@ -390,24 +436,12 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   </Pressable>
                 ))}
               </View>
-            </View>
-          ) : <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
-            {TOOLS.filter((t) => t.g === g).map((t, ix) => (
-              <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
-                  <View style={{ width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}</View>
-                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
-                  <ToolTags tags={TOOL_TAGS[t.k]} />
-                  <Chevron dir="right" />
                 </View>
-              </Pressable>
-            ))}
-          </View>}
-        </View>
-      ))}
-      <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
-
-      <SmartChatSheet visible={dlAi} onClose={() => setDlAi(false)} />
+              )}
+            </RecordPage>
+          </Modal>
+        );
+      })() : null}
       {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool === 'word2pdf' ? <WordToPdfSheet onClose={close} /> : null}
