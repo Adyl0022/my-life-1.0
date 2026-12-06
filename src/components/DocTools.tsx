@@ -24,7 +24,7 @@ import { holdAnim } from '../lib/liveGate';
 import { copyText } from './DocShare';
 import { PdfToolsSheet, StartAgain, ToolTags, TagLegend, TOOL_TAGS } from './PdfTools';
 import { Tile } from './ColUi';
-import { LiveWork } from './LiveWork';
+import { PlainWork } from './LiveWork';
 import { LockSheet } from './LockFiles';
 import { HideInfoSheet } from './HideInfo';
 import { PdfIcon, Notice } from './PdfIcons';
@@ -299,7 +299,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <Pressable disabled={rdBusy === d.id} onPress={run} accessibilityLabel="Read with AI" style={({ pressed }) => ({ marginTop: 14, opacity: rdBusy === d.id ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                   <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 15, overflow: 'hidden' }}><Working on={rdBusy === d.id} label={rdBusy === d.id ? 'Reading your paper' : '✦  Read with AI'} /></LinearGradient>
                 </Pressable>
-                {rdBusy === d.id ? <LiveWork online label="Reading your paper with AI…" steps={['Sending the photo safely', 'The AI is looking at your photo', 'Reading every line, even the handwriting', 'Writing the words down', 'Checking them']} /> : null}
+                {rdBusy === d.id ? <PlainWork label="Reading your paper with AI…" /> : null}
                 {msgHere === 'off' ? (
                   <View style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.12)' }}>
                     <Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>Online AI is off. Turn it on to use Read with AI. You can switch it off again in Settings, Language and AI.</Text>
@@ -361,7 +361,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 </Pressable>
               </View>
             ) : null}
-            {src.busy ? <LiveWork label="Reading the words on this phone…" /> : null}
+            {src.busy ? <PlainWork label="Reading the words on this phone…" /> : null}
             {src.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>{src.msg}</Text> : null}
             {saved.length ? (
               <>
@@ -521,7 +521,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               </Step>
               <Step n={3} title="Make the summary">
                 {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
-                {aiBusy ? <LiveWork label="The AI model is writing the summary…" /> : null}
+                {aiBusy ? <PlainWork label="The AI model is writing the summary…" /> : null}
               </Step>
               {sumMode === 'rules' && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
@@ -580,7 +580,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                       </Pressable>
                     )))}
                     <Go label={trBusy ? 'Translating…' : need.length ? 'Download the pack first' : 'Translate'} disabled={trBusy || need.length > 0} onPress={() => { light(); runTr(one); }} />
-                    {trBusy ? <LiveWork label="Translating your paper…" /> : null}
+                    {trBusy ? <PlainWork label="Translating your paper…" /> : null}
                   </View>
                 )}
                 {trMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10 }}>{trMsg}</Text> : null}
@@ -604,7 +604,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
         <Shell title="Search inside papers" sub="Names, numbers and saved words" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           <View style={{ marginTop: 16 }}><SearchField value={q} onChangeText={setQ} placeholder="Search words in your papers…" /></View>
           {q.trim() && !found.length && !fileHits.length && !fIdx ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
-          {fIdx ? <LiveWork label="Reading the words in your Files…" /> : null}
+          {fIdx ? <PlainWork label="Reading the words in your Files…" /> : null}
           {found.map(({ d, inWords, inTitle }) => (
             <Pressable key={d.id} onPress={() => { if (d.id < 0) return; close(); onOpen(d); }} accessibilityLabel={'Open ' + d.title}>
               <View style={box}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 2 }}>{catOf(d).name}{inTitle ? ' · in the title' : ''}</Text>{inWords ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>“{inWords}”</Text> : null}</View>

@@ -25,7 +25,7 @@ import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
-import { LiveWork, Rise, failWork } from './LiveWork';
+import { PlainWork, Rise, failWork } from './LiveWork';
 import { SignPad } from './SignPad';
 import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
@@ -792,7 +792,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still right={cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : undefined}>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
           {body}
-          {busy ? <LiveWork label={busy} online={(['toword', 'toexcel', 'toppt'].includes(tool) && omode === 1) || (tool === 'ocr' && omode === 1)} steps={tool === 'topics' ? ['Opening your PDF', 'Drawing every page', 'Making one picture for each page', 'Saving the pictures'] : tool === 'unlock' ? ['Reading the locked PDF', 'Checking your password', 'Unlocking the pages', 'Saving the open PDF'] : ['toword', 'toexcel', 'toppt'].includes(tool) && omode === 0 ? ['Opening your PDF', 'Reading the words and where they sit', 'Finding headings, lists and tables', tool === 'toword' ? 'Writing the Word file' : tool === 'toexcel' ? 'Putting the tables into cells' : 'Making one slide for each page'] : undefined} /> : null}
+          {busy ? <PlainWork label={busy} /> : null}
           {out ? (
             <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
