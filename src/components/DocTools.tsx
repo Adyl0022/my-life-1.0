@@ -22,6 +22,7 @@ import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
 import { copyText } from './DocShare';
 import { PdfToolsSheet, StartAgain, ToolTags, TagLegend, TOOL_TAGS } from './PdfTools';
+import { Tile } from './ColUi';
 import { LiveWork } from './LiveWork';
 import { LockSheet } from './LockFiles';
 import { WordToPdfSheet } from './WordToPdf';
@@ -392,7 +393,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {hub ? (() => {
         const hubG = hub === 'unlock' ? 'UNLOCK' : 'LOCK';
         const home = hub === 'home';
-        const cards = [{ k: 'lock' as const, g: 'LOCK', title: 'Lock a file', sub: 'Put a password on a PDF, picture, text, Word, Excel, PowerPoint or ZIP file.', c: '#3f7cf0', ic: 'lock' }, { k: 'unlock' as const, g: 'UNLOCK', title: 'Unlock a file', sub: 'Open a file that has a password, such as a locked PDF, ZIP or My Life 1.0 file.', c: '#2f9fe8', ic: 'unlock' }];
+        const cards = [{ k: 'lock' as const, g: 'LOCK', title: 'Lock a file', sub: 'Put a password on a file so only you can open it. Good for private papers and anything you share.', c: '#3f7cf0', ic: 'lock', kinds: ['PDF', 'Picture', 'Text', 'Word', 'Excel', 'PowerPoint', 'ZIP', 'My Life 1.0 lock'] }, { k: 'unlock' as const, g: 'UNLOCK', title: 'Unlock a file', sub: 'Open a file that has a password, and get a new copy with no password.', c: '#2f9fe8', ic: 'unlock', kinds: ['PDF', 'ZIP', 'My Life 1.0 lock', 'Any file'] }];
         return (
           <Modal animationType="slide" onRequestClose={() => (home ? setHub('') : setHub('home'))} statusBarTranslucent>
             <RecordPage title={home ? 'Lock and Unlock' : hub === 'lock' ? 'Lock a file' : 'Unlock a file'} sub={home ? 'Protect a file or open one' : 'Choose the kind of file'} onBack={() => (home ? setHub('') : setHub('home'))} still>
@@ -400,19 +401,25 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <View>
                   <ToolAbout what={['Put a password on a file, or open a file that has one.', 'Everything is done on this phone. Choose Lock or Unlock to see the tools.']} />
                   {cards.map((c) => (
-                    <Pressable key={c.k} onPress={() => { light(); setHub(c.k); }} accessibilityLabel={c.title} style={({ pressed }) => ({ marginTop: 14, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                      <View style={{ borderRadius: 24, borderWidth: 1, borderColor: c.c + '77', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden', padding: 18, minHeight: 150 }}>
-                        <LinearGradient colors={[c.c + '55', c.c + '14', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-                        <View style={{ position: 'absolute', right: -34, top: -34, width: 120, height: 120, borderRadius: 60, backgroundColor: c.c + '26' }} />
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-                          <View style={{ width: 56, height: 56, borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center', shadowColor: c.c, shadowOpacity: 0.6, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 5 }}>
-                            <LinearGradient colors={[c.c, c.c + '99']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-                            <PdfIcon k={c.ic} size={30} />
+                    <Pressable key={c.k} onPress={() => { light(); setHub(c.k); }} accessibilityLabel={c.title} style={({ pressed }) => ({ marginTop: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.c + '88', shadowColor: c.c, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+                        <LinearGradient colors={['rgba(255,255,255,.14)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                        <LinearGradient colors={[c.c + '66', c.c + '10', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                        <View pointerEvents="none" style={{ position: 'absolute', right: -22, bottom: -26, opacity: 0.1 }}><PdfIcon k={c.ic} size={190} /></View>
+                        <View style={{ padding: 18 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                            <Tile icon={'gadget' as any} c={c.c} size={60} breathe node={<PdfIcon k={c.ic} size={34} />} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ color: W, fontSize: 21, fontWeight: '800' }}>{c.title}</Text>
+                              <View style={{ alignSelf: 'flex-start', marginTop: 5, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: c.c + '33', borderWidth: 1, borderColor: c.c + '88' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{TOOLS.filter((t) => t.g === c.g).length} tools</Text></View>
+                            </View>
+                            <Chevron dir="right" />
                           </View>
-                          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 20, fontWeight: '800' }}>{c.title}</Text><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800', marginTop: 2 }}>{TOOLS.filter((t) => t.g === c.g).length} tools</Text></View>
-                          <Chevron dir="right" />
+                          <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 13.5, lineHeight: 20, marginTop: 14 }}>{c.sub}</Text>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 14 }}>
+                            {c.kinds.map((k) => (<View key={k} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{k}</Text></View>))}
+                          </View>
                         </View>
-                        <Text style={{ color: dim, fontSize: 13, lineHeight: 19, marginTop: 14 }}>{c.sub}</Text>
                       </View>
                     </Pressable>
                   ))}
@@ -420,22 +427,21 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
               ) : (
                 <View>
                   <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 12 }}>{hub === 'lock' ? 'Pick the kind of file you want to protect. Each tool explains what it does.' : 'Pick the kind of lock your file has. If you are not sure, choose Unlock any file.'}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-                {TOOLS.filter((t) => t.g === hubG).map((t, ix, arr) => (
-                  <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={{ width: '48.4%', marginBottom: 11 }}>
-                    <View style={{ borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden', minHeight: 132, padding: 14 }}>
-                      <LinearGradient colors={[t.c + '40', t.c + '10', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-                      <View style={{ position: 'absolute', right: -26, top: -26, width: 86, height: 86, borderRadius: 43, backgroundColor: t.c + '26' }} />
-                      <View style={{ width: 46, height: 46, borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center', shadowColor: t.c, shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
-                        <LinearGradient colors={[t.c, t.c + '99']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-                        {t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}
-                      </View>
-                      <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 12 }}>{t.name}</Text>
-                      <Text style={{ color: dim, fontSize: 12, lineHeight: 16, marginTop: 3 }}>{t.sub}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 }}>
+                    {TOOLS.filter((t) => t.g === hubG).map((t, i, arr) => (
+                      <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ width: arr.length % 2 === 1 && i === arr.length - 1 ? '100%' : '48.5%', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                        <View style={{ height: 132, borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 7, shadowOffset: { width: 0, height: 5 } }}>
+                          <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                          <LinearGradient colors={[t.c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                          <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
+                          <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
+                            <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
+                            <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{t.sub}</Text></View>
+                          </View>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
               )}
             </RecordPage>
