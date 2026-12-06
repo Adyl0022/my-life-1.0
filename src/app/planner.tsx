@@ -384,18 +384,16 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
                 </View>
               ) : null))}
               {moved ? <Text style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 12 }}>{'✓  ' + moved}</Text> : null}
-              <View style={{ marginTop: 14, padding: 14, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TOMORROW</Text>
-                <Text style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 20, marginTop: 5 }}>{tomorrow}</Text>
-              </View>
-              {tips.length ? (
-                <View style={{ marginTop: 10, padding: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
-                  <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TIPS FOR TOMORROW</Text>
-                  <View style={{ gap: 9, marginTop: 8 }}>
-                    {tips.map((t) => (<View key={t} style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 13, lineHeight: 18 }}>•</Text><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18 }}>{t}</Text></View>))}
+                {tomorrow.split(' First: ').map((part, i) => (<Text key={i} style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 20, marginTop: i ? 2 : 3 }}>{i ? 'First: ' + part : part}</Text>))}
+                {tips.length ? (
+                  <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(143,233,226,.22)', gap: 7 }}>
+                    <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TIPS FOR TOMORROW</Text>
+                    {tips.map((t) => (<View key={t} style={{ flexDirection: 'row', gap: 8 }}><Text style={{ color: '#8fe9e2', fontSize: 13 }}>•</Text><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18 }}>{t}</Text></View>))}
                   </View>
-                </View>
-              ) : null}
+                ) : null}
+              </View>
               </ScrollView>
               <Pressable buzz onPress={onClose} accessibilityLabel="Close" style={{ marginTop: 18 }}>
                 <View style={{ paddingVertical: 13, borderRadius: 999, alignItems: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Close</Text></View>
@@ -1020,6 +1018,7 @@ export default function Planner() {
   if (carryN >= 4) storyTips.push(carryN + ' tasks are carried over. Choose the two that matter most and move the others later in the week.');
   if (tmTk > usual) storyTips.push('Tomorrow has ' + tmTk + ' tasks and you usually finish ' + usual + '. Move ' + (tmTk - usual) + ' to another day.');
   if (tmList.length && !tmList.some((x) => isP(x.prio)) && !carriedPr) storyTips.push('Mark the one task that matters most as a priority, so Right Now shows it first.');
+  if (tmFirst) storyTips.push('Your first item is ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '. Get ready for it tonight.');
   if (tmTk + tmEv > 0 && !storyTips.length) storyTips.push('Tomorrow looks light and clear. Keep one gap free for anything unexpected.');
   storyTips.splice(3);
   // A card shows only the title and when. Tap it to see everything that was set, with the buttons to edit.
