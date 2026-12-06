@@ -748,7 +748,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                   {box('FINGERPRINT', (
                     <View style={{ paddingBottom: 8 }}>
                       <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 6 }}>A code worked out from the whole file. If two files have the same code, they are exactly the same file. Good for checking a file was not changed.</Text>
-                      {fp ? <Text selectable style={{ color: W, fontSize: 12, fontWeight: '700', marginTop: 8, letterSpacing: 0.3 }}>{fp}</Text> : <Btn label={busy === 'Working out the fingerprint…' ? 'Working…' : 'Work out the fingerprint'} primary={false} disabled={!!busy || !file} onPress={async () => { if (!file) return; setBusy('Working out the fingerprint…'); try { setFp(await P.fingerprintB64(await P.readB64(file.uri))); } catch (e4) { setMsg('Could not work out the fingerprint.'); } setBusy(''); }} />}
+                      {fp ? <Text selectable style={{ color: W, fontSize: 12, fontWeight: '700', marginTop: 8, letterSpacing: 0.3 }}>{fp}</Text> : <Btn label={busy === 'Working out the fingerprint…' ? 'Working…' : 'Work out the fingerprint'} primary={false} disabled={!!busy || !file} onPress={async () => { if (!file) return; setBusy('Working out the fingerprint…'); try { const fv = await P.fingerprintB64(await P.readB64(file.uri)); await holdAnim(); setFp(fv); } catch (e4) { setMsg('Could not work out the fingerprint.'); } setBusy(''); }} />}
                     </View>
                   ))}
                   {tips.length ? (
