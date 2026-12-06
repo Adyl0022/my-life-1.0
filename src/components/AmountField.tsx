@@ -2,15 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, TextInput, Animated, Easing, Platform } from 'react-native';
 import { Text } from './Txt';
 import { W } from './Ui';
-import { cs } from '../lib/region';
+import { cs, curCode } from '../lib/region';
 import { onTryForm } from '../lib/num';
 
 // Money box that works like a bank app: you type only digits and the cents fill in from the right,
 // so 3, 0, 5, 2, 0 shows 305.20 and a backspace takes off the last digit. Commas for thousands appear by themselves.
 // It hands back the number as plain text such as "305.20" (or "" when empty), so every screen that reads the amount keeps working.
 const MAXD = 11; // up to 999,999,999.99
-const toCents = (v: string) => { const f = parseFloat(String(v || '').replace(',', '.')); return isFinite(f) && f >= 0 ? Math.round(f * 100) : 0; };
-const fmt = (c: number) => (c / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// Some currencies have no small coins (yen, won, dong) and some use three decimals (dinar), so the digits fill in the way that currency is written.
+const ZERO = ['JPY', 'KRW', 'VND', 'IDR', 'CLP', 'ISK', 'PYG', 'UGX', 'XAF', 'XOF', 'XPF', 'RWF', 'KMF', 'GNF', 'DJF'];
+const THREE = ['KWD', 'BHD', 'OMR', 'JOD', 'TND', 'LYD', 'IQD'];
+const decs = () => { const c = curCode(); return ZERO.includes(c) ? 0 : THREE.includes(c) ? 3 : 2; };
+const toCents = (v: string) => { const f = parseFloat(String(v || '').replace(',', '.')); return isFinite(f) && f >= 0 ? Math.round(f * Math.pow(10, decs())) : 0; };
+const fmt = (c: number) => (c / Math.pow(10, decs())).toLocaleString('en-US', { minimumFractionDigits: decs(), maximumFractionDigits: decs() });
 
 export function AmountField({ value, onChangeText, form, zeroOk, autoFocus, label }: { value: string; onChangeText: (v: string) => void; form?: string; zeroOk?: boolean; autoFocus?: boolean; label?: string }) {
   const [focus, setFocus] = useState(false); const [tried, setTried] = useState(false);
@@ -27,9 +31,9 @@ export function AmountField({ value, onChangeText, form, zeroOk, autoFocus, labe
   const onType = (t: string) => {
     const d = t.replace(/\D/g, '').slice(0, MAXD);
     if (d === '') { onChangeText(''); return; }
-    onChangeText((parseInt(d, 10) / 100).toFixed(2));
+    onChangeText((parseInt(d, 10) / Math.pow(10, decs())).toFixed(decs()));
   };
-  const shown = has ? fmt(cents) : '0.00';
+  const shown = has ? fmt(cents) : fmt(0);
   const size = shown.length > 12 ? 26 : shown.length > 9 ? 31 : 36;
   return (
     <View>
