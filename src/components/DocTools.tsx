@@ -1,6 +1,6 @@
 import { readWithAi, aiReadNote } from '../lib/aiRead';
 import { usePro } from '../lib/pro';
-import { openPaywall } from '../components/Paywall';
+import { openPaywall, ProTag } from '../components/Paywall';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore, type FileRec } from '../lib/files';
 import Svg, { Path } from 'react-native-svg';
@@ -295,7 +295,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M12 2 C12.8 7.5 16.5 11.2 22 12 C16.5 12.8 12.8 16.5 12 22 C11.2 16.5 7.5 12.8 2 12 C7.5 11.2 11.2 7.5 12 2 Z" fill="#fff" /></Svg></LinearGradient>
                   <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View></View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>Read with AI</Text><View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, borderWidth: 1, borderColor: '#8fe9e2', backgroundColor: 'rgba(94,231,223,.16)' }}><Text style={{ color: '#8fe9e2', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>AI</Text></View>{!pro ? <ProTag /> : null}</View>
                     <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>For handwriting and unclear words</Text>
                   </View>
                 </View>

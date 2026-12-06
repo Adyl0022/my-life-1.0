@@ -42,9 +42,7 @@ const PERKS: { e: string; t: string }[] = [
   { e: 'holo', t: 'Body hologram' },
   { e: '🔎', t: 'Pattern Finder' },
   { e: '🚗', t: 'Vehicle PDF & categories' },
-  { e: '💡', t: 'Every Insights tip' },
-  { e: '📄', t: 'Online Adobe tools' },
-  { e: '🖼️', t: 'Read papers with AI' },
+  { e: '➕', t: 'And more' },
 ];
 
 // Small gold PRO tag that marks a feature of the yearly subscription.
