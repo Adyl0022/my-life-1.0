@@ -13,10 +13,10 @@ export function PageIn({ i, children }: { i: number; children: React.ReactNode }
     last = i;
     op.setValue(0); dx.setValue(dir * 38); dy.setValue(dir === 0 ? 18 : 10); sc.setValue(0.965);
     const a = Animated.parallel([
-      Animated.timing(op, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.spring(dx, { toValue: 0, friction: 9, tension: 90, useNativeDriver: true }),
-      Animated.spring(dy, { toValue: 0, friction: 9, tension: 90, useNativeDriver: true }),
-      Animated.spring(sc, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }),
+      Animated.timing(op, { toValue: 1, duration: 480, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.spring(dx, { toValue: 0, friction: 12, tension: 70, useNativeDriver: true }),
+      Animated.spring(dy, { toValue: 0, friction: 12, tension: 70, useNativeDriver: true }),
+      Animated.spring(sc, { toValue: 1, friction: 12, tension: 70, useNativeDriver: true }),
     ]);
     a.start();
     return () => a.stop();

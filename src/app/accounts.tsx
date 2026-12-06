@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { photoSyncOn } from '../lib/sync';
 import { View, Platform, Image, Animated } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Pressable } from '../components/Press';
 import * as Haptics from '../lib/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -22,15 +22,21 @@ import { EMPTY_COL, thingsValue, rm as rmC, type ColStore } from '../lib/collect
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { cs, useRegion } from '../lib/region';
+import { FreeAfterBills } from '../components/FreeAfterBills';
 import { TransferDone, type TransferInfo } from '../components/TransferDone';
 import { takePhoto } from '../lib/photo';
-import { DEBT_EMPTY, DebtData, type Debt, remaining, monthsLeft, yearsMonths, payoffLabel, ymOf, dueDay } from '../lib/debts';
+import { DEBT_EMPTY, DebtData, type Debt, remaining, monthsLeft, yearsMonths, payoffLabel, ymOf, dueDay, isActive, amountDue } from '../lib/debts';
 import { ACC_EMPTY, type AccDebt, type Feeds, incomeFeed, commitTotal, GROUPS, groupOf, isLiab, refOf, balanceOf, keepOf, reservedTotal, linesOf, totals, type Acc, type AccData, type AccGroup, type AccSpend, type Move } from '../lib/accounts';
 
 const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const nice = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : ''; };
 const buzz = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
+// Plus, minus and equals signs drawn as lines, so they sit exactly in the middle of their circle.
+const SignIc = ({ k, c }: { k: string; c: string }) => (<Svg width={12} height={12} viewBox="0 0 12 12" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round">{k === '+' ? <Path d="M6 1.5v9M1.5 6h9" /> : k === '=' ? <Path d="M2 4h8M2 8h8" /> : <Path d="M2 6h8" />}</Svg>);
+type NwSnap = { n: number; m: number; t: number; o: number };
+const nwOf = (v: NwSnap | number) => (typeof v === 'number' ? v : v.n);
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const BLUE = '#7c9cff', PINK = '#ff8fab';
 
 /** A button that shrinks a little and vibrates when pressed. */
@@ -292,7 +298,17 @@ export default function Accounts() {
   const [form, setForm] = useState<null | { edit?: Acc }>(null); const [mv, setMv] = useState<null | MoveMode>(null); const [open, setOpen] = useState(0);
   const [col] = useStored<ColStore>('ml_collection', EMPTY_COL); const [withThings, setWithThings] = useStored<number>('ml_acc_things', 1); const tv = thingsValue((col && col.items) || []);
   const cms = ((dbt && dbt.debts) || []).filter((x) => !x.fixed && remaining(x) > 0);
-  const t = totals(data, spends, commitTotal((dbt && dbt.debts) || []), feeds); const [availView, setAvailView] = useStored<number>('ml_acc_avail', 0); const [nwOpen, setNwOpen] = useStored<number>('ml_acc_nw', 0); const [keepOpen, setKeepOpen] = useState(false); const resv = reservedTotal(data); const shownTotal = availView === 1 && resv > 0 ? t.assets - resv : t.assets; const [fold, setFold] = useStored<string[]>('ml_acc_fold', []); const [cmInfo, setCmInfo] = useState<Debt | null>(null);
+  const t = totals(data, spends, commitTotal((dbt && dbt.debts) || []), feeds); const [nwMode, setNwMode] = useStored<number>('ml_nw_mode', 0); const [incFixed, setIncFixed] = useStored<number>('ml_acc_cover_fixed', 0); const [availView, setAvailView] = useStored<number>('ml_acc_avail', 0); const [nwOpen, setNwOpen] = useStored<number>('ml_acc_nw', 0); const [keepOpen, setKeepOpen] = useState(false); const resv = reservedTotal(data); const shownTotal = availView === 1 && resv > 0 ? t.assets - resv : t.assets; const [fold, setFold] = useStored<string[]>('ml_acc_fold', []); const [cmInfo, setCmInfo] = useState<Debt | null>(null);
+  // Net worth is saved once a month, so the card can say how it changed since last month.
+  const [nwH, setNwH, nwOk] = useStored<Record<string, NwSnap | number>>('ml_nw_hist', {}); const [nwTab, setNwTab] = React.useState(0); const [hw, setHw] = React.useState(0); const [nwYr, setNwYr] = React.useState(''); const nwNet = Math.round((t.assets + (withThings ? tv.total : 0) - t.liab) * 100) / 100; const nwYm = ymOf(new Date());
+  React.useEffect(() => {
+    if (!nwOk || !(data.accs.length > 0 || cms.length > 0)) return;
+    const snap: NwSnap = { n: nwNet, m: Math.round(t.assets * 100) / 100, t: Math.round((withThings ? tv.total : 0) * 100) / 100, o: Math.round(t.liab * 100) / 100 };
+    const cur = nwH && nwH[nwYm];
+    if (cur && typeof cur !== 'number' && cur.n === snap.n && cur.m === snap.m && cur.t === snap.t && cur.o === snap.o) return;
+    const id = setTimeout(() => { const all = { ...(nwH || {}), [nwYm]: snap }; const ks = Object.keys(all).sort(); while (ks.length > 60) delete all[ks.shift() as string]; setNwH(all); }, 1800);
+    return () => clearTimeout(id);
+  }, [nwOk, nwNet, nwYm, nwH]);
   // Sort by: your own order (move groups up or down), most money first, least money first, or A to Z. It is kept on this phone.
   const SORTS = ['My order', 'Highest', 'Lowest', 'A to Z']; const [sortI, setSortI] = useStored<number>('ml_acc_sort', 0); const [sortL, setSortL] = useStored<number>('ml_acc_sort_owe', 0); const [gOrd, setGOrd] = useStored<string[]>('ml_acc_order', []);
   const Stat = ({ l, v, vc }: { l: string; v: string; vc?: string }) => (
@@ -352,18 +368,25 @@ export default function Accounts() {
             </Glass>
           ) : null}
 
-          {[{ title: 'MONEY YOU HAVE', liab: false, tint: ['rgba(124,156,255,.22)', 'rgba(94,231,181,.1)'] as [string, string], sum: availView === 1 ? t.assets - resv : t.assets }, { title: 'WHAT YOU OWE', liab: true, tint: ['rgba(255,143,171,.22)', 'rgba(183,148,255,.12)'] as [string, string], sum: t.liab }].map((sec) => {
+          {(() => {
+            const SECS = [{ title: 'MONEY YOU HAVE', liab: false, tint: ['rgba(124,156,255,.22)', 'rgba(94,231,181,.1)'] as [string, string], sum: availView === 1 ? t.assets - resv : t.assets }, { title: 'WHAT YOU OWE', liab: true, tint: ['rgba(255,143,171,.22)', 'rgba(183,148,255,.12)'] as [string, string], sum: t.liab }];
+            const wrapEl = (sec: typeof SECS[number], inner: boolean, kids: React.ReactNode, bare?: boolean) => inner ? <View key={sec.title} style={bare ? { marginTop: 14 } : { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.18)' }}>{kids}</View> : (
+              <Glass key={sec.title} radius={24} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+                <LinearGradient colors={sec.tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+                {kids}
+              </Glass>
+            );
+            const block = (sec: typeof SECS[number], inner: boolean, bare?: boolean) => {
             const sumG = (k: AccGroup) => data.accs.filter((a) => a.g === k).reduce((x, a) => x + balanceOf(a, data, spends, feeds), 0);
             const sI = sec.liab ? sortL : sortI;
             const gs0 = GROUPS.filter((g) => g.liab === sec.liab && data.accs.some((a) => a.g === g.k));
             const posOf = (k: string) => { const i = gOrd.indexOf(k); return i < 0 ? 100 + GROUPS.findIndex((g) => g.k === k) : i; };
             const gs = [...gs0].sort((x, y) => sI === 1 ? sumG(y.k) - sumG(x.k) : sI === 2 ? sumG(x.k) - sumG(y.k) : sI === 3 ? x.plural.localeCompare(y.plural) : posOf(x.k) - posOf(y.k));
             const moveG = (k: string, d: number) => { const keys: string[] = gs.map((g) => g.k); const i = keys.indexOf(k); const j = i + d; if (i < 0 || j < 0 || j >= keys.length) return; const t2 = keys[i]; keys[i] = keys[j]; keys[j] = t2; setGOrd([...keys, ...gOrd.filter((x) => !keys.includes(x))]); }; const showCm = sec.liab && cms.length > 0; if (!gs.length && !showCm) return null;
-            return (
-              <Glass key={sec.title} radius={24} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-                <LinearGradient colors={sec.tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+            return wrapEl(sec, inner, (<>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.3 }}>{sec.title}</Text>
+                  <Text style={{ color: sec.liab ? PINK : W, fontSize: 15, fontWeight: '800' }}>{(sec.liab ? '- ' : '') + cs() + money(sec.sum)}</Text>
                 </View>
                 {data.accs.filter((a) => groupOf(a.g).liab === sec.liab).length + (sec.liab ? cms.length : 0) > 1 ? (
                   <View style={{ marginTop: 10 }}>
@@ -420,10 +443,9 @@ export default function Accounts() {
                     </>)}
                   </View>
                 ) : null}
-              </Glass>
-            );
-          })}
-          {tv.n > 0 ? (() => {
+            </>), bare);
+            };
+            const nwEl = (data.accs.length > 0 || cms.length > 0) ? (() => {
             const counted = withThings ? tv.total : 0, have = t.assets + counted, owe = t.liab, net = have - owe, tot = Math.max(1, have + owe);
             const Row = ({ l, sub, v, col, onPress }: { l: string; sub?: string; v: string; col?: string; onPress?: () => void }) => {
               const inner = (
@@ -439,20 +461,189 @@ export default function Accounts() {
               return onPress ? <Tap onPress={onPress} label={'Open ' + l}>{inner}</Tap> : inner;
             };
             const cats: [string, number, string][] = ([['Gadgets', tv.gadget, 'gets less valuable each year'], ['Lifestyle', tv.lifestyle, 'gets less valuable each year'], ['Vehicles', tv.vehicle, 'gets less valuable with age'], ['Property', tv.property, 'your own worth, or the price you paid']] as [string, number, string][]).filter((r) => r[1] > 0);
+                const mPay = cms.reduce((a, x) => a + (x.monthly > 0 ? Math.min(x.monthly, remaining(x)) : 0), 0);
+                const worstM = cms.reduce((a, x) => Math.max(a, monthsLeft(x)), 0);
+                const fixedPay = ((dbt && dbt.debts) || []).filter((x) => x.fixed && isActive(x, nwYm)).reduce((a, x) => a + amountDue(x, nwYm), 0);
+                const useFixed = incFixed && fixedPay > 0; const payTot = mPay + (useFixed ? fixedPay : 0); const counted0 = Math.max(0, t.assets - resv);
+                const cover = payTot > 0 ? counted0 / payTot : null;
+                const big = [...cms].sort((x, y) => remaining(y) - remaining(x))[0];
+                const bigPct = big && owe > 0 ? Math.round((remaining(big) / owe) * 100) : 0;
+                const hist = nwH || {}; const prevK = Object.keys(hist).filter((k) => k < nwYm).sort().pop(); const diff = prevK !== undefined ? net - nwOf(hist[prevK]) : null;
+                const tip = owe <= 0 ? 'You owe nothing right now. A good time to build your savings.'
+                  : net >= 0 ? (cover !== null && cover < 3 ? 'You are ahead overall. Keep about 3 months of payments in your accounts before you pay extra on debts.' : 'You are ahead overall. Paying a little extra on your biggest debt saves you interest.')
+                  : cover !== null && cover < 1 ? 'Your accounts do not cover one month of payments yet. Keep a small buffer first, then pay down debts.'
+                  : big ? 'Put any extra money on ' + big.name + ' first. It is your biggest debt.' : 'Pay down what you owe a little each month.';
+                const rows: { l: string; v: string; c?: string; sub?: string; calc?: [string, number, number][] }[] = [
+                  { l: 'Since last month', v: diff === null ? 'Starts this month' : (diff >= 0 ? '+ ' : '- ') + cs() + money(Math.abs(diff)), c: diff === null ? 'rgba(255,255,255,.6)' : diff >= 0 ? '#5ee7b5' : PINK, sub: diff === null ? 'Check back next month' : undefined },
+                  ...(cover !== null ? [{ l: 'Money covers', v: cover >= 24 ? '2 years +' : cover < 0.25 ? 'Under ½ month' : cover < 1 ? 'Less than 1 month' : (() => { const h2 = Math.floor(cover * 2) / 2; const w = Math.floor(h2); const txt = (w > 0 ? String(w) : '') + (h2 % 1 ? '½' : ''); return 'About ' + txt + (h2 === 1 ? ' month' : ' months'); })(), calc: ([['Step 1 · Money you can count', 0, 3], [resv > 0 ? 'Money in accounts' : 'Money in your accounts', t.assets, 0]] as [string, number, number][]).concat(resv > 0 ? [['Kept by banks', -resv, 0]] : []).concat([['Money you can count', counted0, 4], ['Step 2 · Payments each month', 0, 3], ['Debt payments', mPay, 0]]).concat(useFixed ? [['Fixed bills', fixedPay, 0]] : []).concat([['Payments each month', payTot, 4], ['Step 3 · Divide', 0, 3], [cs() + money(counted0) + ' ÷ ' + cs() + money(payTot), 0, 6]]), c: cover < 1 ? PINK : cover < 3 ? '#ffd24a' : '#5ee7b5' }] : []),
+                  ...(payTot > 0 ? [{ l: 'Monthly payments', v: cs() + money(payTot), sub: worstM > 0 ? 'Debt free about ' + payoffLabel(worstM, false) : undefined }] : []),
+                  ...(big && cms.length > 1 ? [{ l: 'Biggest debt', v: bigPct + '%', sub: big.name }] : []),
+                ];
+            const ins = { tip, rows, fixedPay };
+            const hs = nwH || {}; const hk = Object.keys(hs).sort();
+            const hv0 = hk.map((k) => ({ k, v: hs[k] as NwSnap | number })); const canMode = hv0.some((x) => typeof x.v !== 'number'); const mm = canMode && nwMode === 1;
+            const hv = mm ? hv0.filter((x) => typeof x.v !== 'number') : hv0; const val = (v: NwSnap | number): number => (mm && typeof v !== 'number' ? v.m : nwOf(v));
+            const yrs = hk.map((k) => k.slice(0, 4)).filter((y, i, a) => a.indexOf(y) === i).slice(-5); const yr = yrs.includes(nwYr) ? nwYr : yrs[yrs.length - 1];
+            const hvY = hv.filter((x) => x.k.slice(0, 4) === yr);
+            const lab = (k: string) => MON3[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+            const sgn = (x: number) => (x >= 0 ? '+ ' : '- ') + cs() + money(Math.abs(x));
+            const histBody = (() => {
+              if (hv.length < 2) return (
+                <View style={{ marginTop: 14, borderRadius: 16, padding: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                  <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>History starts this month</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>{(mm ? 'The money in your accounts is saved once a month. Check back next month to see how it changes.' : 'Your Net Worth is saved once a month. Check back next month to see how it changes.') + (hv.length === 1 ? ' So far: ' + lab(hv[0].k) + ', ' + (val(hv[0].v) < 0 ? '- ' : '') + cs() + money(Math.abs(val(hv[0].v))) + '.' : '')}</Text>
+                </View>
+              );
+              const vals = hvY.map((x) => val(x.v)); const lo = Math.min(...vals), hi = Math.max(...vals); const rg = hi - lo || 1;
+              const W2 = Math.max(200, hw), H2 = 120, px = 14, py = 14;
+              const pts = vals.map((v, i) => ({ x: px + (i * (W2 - px * 2)) / Math.max(1, vals.length - 1), y: py + (1 - (v - lo) / rg) * (H2 - py * 2) }));
+              const line = pts.map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
+              const area = line + ' L' + pts[pts.length - 1].x.toFixed(1) + ' ' + H2 + ' L' + pts[0].x.toFixed(1) + ' ' + H2 + ' Z';
+              const best = hvY.reduce((a, x) => (val(x.v) > val(a.v) ? x : a), hvY[0]); const first = hvY[0]; const total = vals[vals.length - 1] - vals[0];
+              const up = total >= 0; const lc = up ? '#5ee7b5' : PINK;
+              return (<>
+                {yrs.length > 1 ? (
+                  <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 8, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+                    <Tap onPress={() => { const i = yrs.indexOf(yr); if (i > 0) setNwYr(yrs[i - 1]); }} label="Earlier year" style={{ width: 38, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', opacity: yrs.indexOf(yr) > 0 ? 1 : 0.3 }}><Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 5l-7 7 7 7" /></Svg></Tap>
+                    <View style={{ alignItems: 'center' }}><Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>{yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '700' }}>{hvY.length + (hvY.length === 1 ? ' month' : ' months') + ' saved'}</Text></View>
+                    <Tap onPress={() => { const i = yrs.indexOf(yr); if (i < yrs.length - 1) setNwYr(yrs[i + 1]); }} label="Later year" style={{ width: 38, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', opacity: yrs.indexOf(yr) < yrs.length - 1 ? 1 : 0.3 }}><Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 5l7 7-7 7" /></Svg></Tap>
+                  </View>
+                ) : null}
+                {hvY.length >= 2 ? (<>
+                <View onLayout={(e) => setHw(Math.round(e.nativeEvent.layout.width))} style={{ marginTop: 14, borderRadius: 16, paddingTop: 8, paddingBottom: 8, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}>
+                  {hw > 0 ? (<>
+                    <Svg width={W2} height={H2}>
+                      <Defs><SvgGrad id="nwg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={lc} stopOpacity="0.35" /><Stop offset="1" stopColor={lc} stopOpacity="0" /></SvgGrad></Defs>
+                      <Path d={area} fill="url(#nwg)" />
+                      <Path d={line} fill="none" stroke={lc} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                      {pts.map((q, i) => <Circle key={i} cx={q.x} cy={q.y} r={i === pts.length - 1 ? 5 : 3.2} fill={i === pts.length - 1 ? '#fff' : lc} />)}
+                    </Svg>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 }}>
+                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700' }}>{MON3[+first.k.slice(5, 7) - 1]}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700' }}>{MON3[+hvY[hvY.length - 1].k.slice(5, 7) - 1]}</Text>
+                    </View>
+                  </>) : <View style={{ height: H2 }} />}
+                </View>
+                <View style={{ marginTop: 10, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+                    <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{'Change in ' + yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{lab(first.k) + ' to ' + lab(hvY[hvY.length - 1].k)}</Text></View>
+                    <Text style={{ color: lc, fontSize: 14, fontWeight: '800' }}>{sgn(total)}</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                    <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{'Best month in ' + yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{lab(best.k)}</Text></View>
+                    <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{(val(best.v) < 0 ? '- ' : '') + cs() + money(Math.abs(val(best.v)))}</Text>
+                  </View>
+                </View>
+                </>) : null}
+                <View style={{ marginTop: 10 }}>
+                  {[...hvY].reverse().map((x, i) => {
+                    const gi = hv.findIndex((z) => z.k === x.k); const v = val(x.v); const pv = gi > 0 ? val(hv[gi - 1].v) : null; const d = pv === null ? null : v - pv; const sn = typeof x.v === 'number' ? null : x.v;
+                    return (
+                      <View key={x.k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{lab(x.k) + (x.k === nwYm ? '  ·  now' : '')}</Text>
+                          {sn ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{'Money ' + cs() + money(sn.m) + (sn.t > 0 ? '  ·  Things ' + cs() + money(sn.t) : '') + '  ·  Owe ' + cs() + money(sn.o)}</Text> : null}
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          <Text style={{ color: v < 0 ? PINK : W, fontSize: 14, fontWeight: '800' }}>{(v < 0 ? '- ' : '') + cs() + money(Math.abs(v))}</Text>
+                          {d !== null ? <Text style={{ color: d >= 0 ? '#5ee7b5' : PINK, fontSize: 11, fontWeight: '700', marginTop: 1 }}>{(d >= 0 ? '▲ ' : '▼ ') + cs() + money(Math.abs(d))}</Text> : null}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </>);
+            })();
+            const histEl = (<>{canMode ? <View style={{ marginTop: 14 }}><EqPills tabs={['Net Worth', 'Money in accounts']} index={mm ? 1 : 0} onChange={(i) => setNwMode(i)} colors={['#b794ff', '#5ee7b5']} /></View> : null}{histBody}</>);
             return (
               <Glass radius={24} style={{ marginTop: 14, padding: 16 }}>
                 <LinearGradient colors={['rgba(142,168,255,.3)', 'rgba(183,148,255,.18)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-                <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>NET WORTH</Text>
-                <Text style={{ color: net < 0 ? PINK : W, fontSize: 28, fontWeight: '800', marginTop: 4 }}>{'Est. ' + (net < 0 ? '- ' : '') + cs() + money(Math.abs(net))}</Text>
-                <View style={{ flexDirection: 'row', height: 7, borderRadius: 4, overflow: 'hidden', marginTop: 10, backgroundColor: 'rgba(255,255,255,.1)' }}>
-                  <View style={{ flex: Math.max(0.0001, have / tot), backgroundColor: BLUE }} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.3 }}>NET WORTH</Text>
+                  <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,.26)' }}><Text style={{ color: W, fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>ESTIMATE</Text></View>
+                </View>
+                <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: net < 0 ? PINK : W, fontSize: 34, lineHeight: 42, fontWeight: '800', marginTop: 16 }}>{(net < 0 ? '- ' : '') + cs() + money(Math.abs(net))}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{net < 0 ? 'What you owe is more than your money' + (withThings ? ' and things.' : '.') : 'Your money' + (withThings ? ' and things are' : ' is') + ' more than what you owe.'}</Text>
+                <View style={{ flexDirection: 'row', height: 9, borderRadius: 5, overflow: 'hidden', marginTop: 14, backgroundColor: 'rgba(255,255,255,.1)', gap: 2 }}>
+                  <View style={{ flex: Math.max(0.0001, t.assets / tot), backgroundColor: BLUE }} />
+                  {counted > 0 ? <View style={{ flex: Math.max(0.0001, counted / tot), backgroundColor: '#8fe9e2' }} /> : null}
                   <View style={{ flex: Math.max(0.0001, owe / tot), backgroundColor: PINK }} />
                 </View>
-                <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>{net < 0 ? 'What you owe is more than your money' + (withThings ? ' and things.' : '.') : 'Your money' + (withThings ? ' and things are' : ' is') + ' more than what you owe.'}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>HOW IT ADDS UP</Text>
+                <View style={{ marginTop: 8, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 14, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+                  {[{ l: 'Money in accounts', v: t.assets, c: BLUE, on: true, sg: '+', sub: resv > 0 ? 'Includes ' + cs() + money(resv) + ' your banks need you to keep' : '' }, { l: 'Things (estimate)', v: counted, c: '#8fe9e2', on: counted > 0, sg: '+', sub: '' }, { l: 'What you owe', v: owe, c: PINK, on: true, sg: '−', sub: '' }].filter((x) => x.on).map((x, k) => (
+                    <View key={x.l} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.12)' }}>
+                      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: x.c + '33', borderWidth: 1, borderColor: x.c + '99', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}><SignIc k={x.sg} c={x.c} /></View>
+                      <View style={{ flex: 1, paddingRight: 8 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13.5, fontWeight: '700' }}>{x.l}</Text>{x.sub ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{x.sub}</Text> : null}</View>
+                      <Text style={{ color: x.sg === '−' && x.v > 0 ? PINK : W, fontSize: 14.5, fontWeight: '800' }}>{cs() + money(x.v)}</Text>
+                    </View>
+                  ))}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, borderTopWidth: 1.5, borderTopColor: 'rgba(255,255,255,.35)' }}>
+                    <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center', marginRight: 10 }}><SignIc k="=" c="#ffffff" /></View>
+                    <Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '800' }}>Net worth</Text>
+                    <Text style={{ color: net < 0 ? PINK : W, fontSize: 15, fontWeight: '800' }}>{(net < 0 ? '- ' : '') + cs() + money(Math.abs(net))}</Text>
+                  </View>
+                </View>
+                <View style={{ marginTop: 14, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14, backgroundColor: 'rgba(124,156,255,.16)', borderWidth: 1, borderColor: 'rgba(160,180,255,.3)' }}>
+                  <Text style={{ color: '#b9c8ff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.3 }}>TIP</Text>
+                  <Text style={{ color: W, fontSize: 13, lineHeight: 19, marginTop: 4 }}>{ins.tip}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 2 }}>
+                  <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>Since last month</Text>
+                  <Text style={{ color: ins.rows[0].c || W, fontSize: 14, fontWeight: '800' }}>{ins.rows[0].v}</Text>
+                </View>
                 <Tap onPress={() => setNwOpen(nwOpen ? 0 : 1)} label={nwOpen ? 'Hide details' : 'Show details'} style={{ alignSelf: 'flex-start', marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.34)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{nwOpen ? 'Hide details' : 'Show details'}</Text><Text style={{ color: W, fontSize: 10 }}>{nwOpen ? '▲' : '▼'}</Text></Tap>
                 {nwOpen ? (<>
+                <View style={{ marginTop: 10, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                  {ins.rows.slice(1).map((r, k) => (
+                    <View key={r.l} style={{ borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+                      <View style={{ flex: 1, paddingRight: 8 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{r.l}</Text>{r.sub ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{r.sub}</Text> : null}</View>
+                      <Text style={{ color: r.c || W, fontSize: 14, fontWeight: '800' }}>{r.v}</Text>
+                    </View>
+                    {r.calc ? (
+                      <View style={{ marginBottom: 10, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 12, backgroundColor: 'rgba(255,255,255,.07)' }}>
+                        <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1, marginTop: 6 }}>HOW IT IS WORKED OUT</Text>
+                        {(r.calc as [string, number, number][]).map((q, n) => q[2] === 3 ? (
+                          <Text key={q[0]} style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginTop: n ? 12 : 4, marginBottom: 2 }}>{q[0].toUpperCase()}</Text>
+                        ) : q[2] === 6 ? (
+                          <View key={q[0]} style={{ paddingVertical: 7 }}>
+                            <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, fontWeight: '700' }}>{q[0]}</Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: (r.c || '#5ee7b5') + '26' }}>
+                              <Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>Result</Text>
+                              <Text style={{ color: r.c || '#5ee7b5', fontSize: 15, fontWeight: '800' }}>{r.v}</Text>
+                            </View>
+                          </View>
+                        ) : (
+                          <View key={q[0]} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderTopWidth: q[2] === 4 ? 1 : 0, borderTopColor: 'rgba(255,255,255,.18)' }}>
+                            <Text style={{ flex: 1, color: q[2] === 4 ? W : 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: q[2] === 4 ? '800' : '600' }}>{q[0]}</Text>
+                            <Text style={{ color: q[2] === 4 ? W : 'rgba(255,255,255,.85)', fontSize: q[2] === 4 ? 13.5 : 12.5, fontWeight: '800' }}>{(q[2] === 4 ? '= ' : q[1] < 0 ? '− ' : '') + cs() + money(Math.abs(q[1]))}</Text>
+                          </View>
+                        ))}
+                        {r.l === 'Money covers' && ins.fixedPay > 0 ? (
+                          <View style={{ paddingTop: 8 }}>
+                            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, lineHeight: 16, marginBottom: 6 }}>Fixed bills have no end date, such as rent or a car loan. Count them too to see how long your money really lasts.</Text>
+                            <EqPills tabs={['Debts only', 'With fixed bills']} index={incFixed ? 1 : 0} onChange={(i) => setIncFixed(i === 1 ? 1 : 0)} colors={['#7c9cff', '#5ee7b5']} />
+                          </View>
+                        ) : null}
+                        <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 10.5, lineHeight: 14, paddingVertical: 6 }}>A rough guide. It does not follow your due dates. For this month's exact amount, see Free after payments this month above.</Text>
+                      </View>
+                    ) : null}
+                    </View>
+                  ))}
+                  {ins.rows.some((r) => r.l === 'Money covers') ? (
+                    <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', paddingVertical: 10 }}>
+                      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, fontWeight: '700', marginBottom: 6 }}>What the colours of Money covers mean</Text>
+                      {([[PINK, 'Under 1 month', 'Not enough'], ['#ffd24a', '1 to 3 months', 'A small buffer'], ['#5ee7b5', '3 months or more', 'A safe buffer']] as [string, string, string][]).map((x) => (
+                        <View key={x[1]} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 2 }}>
+                          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x[0] }} />
+                          <Text style={{ color: x[0], fontSize: 12, lineHeight: 16, fontWeight: '800', flex: 1 }}>{x[1] + ': ' + x[2]}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
                 <View style={{ marginTop: 12, borderRadius: 16, padding: 14, backgroundColor: 'rgba(255,255,255,.1)' }}>
-                  <Row l="Money in accounts" sub={resv > 0 ? 'Cash, banks and wallets. Includes ' + cs() + money(resv) + ' your banks need you to keep' : 'Cash, banks and wallets'} v={cs() + money(t.assets)} />
                   <Row l="Physical assets" sub={withThings ? 'A guess, from Personal Collection' : 'Left out of the total'} v={'Est. ' + cs() + money(tv.total)} col={withThings ? undefined : 'rgba(255,255,255,.55)'} />
                   {cats.map((r) => (
                     <View key={r[0]} style={{ marginLeft: 12, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: 'rgba(255,255,255,.18)', flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
@@ -460,15 +651,20 @@ export default function Accounts() {
                       <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, fontWeight: '700' }}>{cs() + money(r[1])}</Text>
                     </View>
                   ))}
-                  <Row l="What you owe" sub="Cards, loans and commitments" v={'- ' + cs() + money(owe)} col={PINK} onPress={() => router.push('/finance')} />
                 </View>
                 <View style={{ marginTop: 10 }}><EqPills tabs={['Count in total', 'Leave out']} index={withThings ? 0 : 1} onChange={(i) => setWithThings(i === 0 ? 1 : 0)} colors={['#7c9cff', '#b794ff']} /></View>
                 <Tap onPress={() => router.push('/collection')} label="Open Personal Collection" style={{ marginTop: 10 }}><Text style={{ color: '#b9c8ff', fontSize: 13, fontWeight: '700' }}>Open Personal Collection ›</Text></Tap>
                 <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Things are a guess from your prices and dates. Rent is not counted.</Text>
                 </>) : null}
+                <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.18)' }}>
+                  <EqPills tabs={['What you owe', 'History']} index={nwTab} onChange={setNwTab} colors={['#ff8fab', '#b794ff']} />
+                </View>
+                {nwTab === 0 ? (block(SECS[1], true, true) || <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, marginTop: 14 }}>You owe nothing right now.</Text>) : histEl}
               </Glass>
             );
-          })() : null}
+          })() : null;
+            return (<>{block(SECS[0], false)}<FreeAfterBills canSpend={t.assets - resv} kept={resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />{nwEl || block(SECS[1], false)}</>);
+          })()}
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 17, marginTop: 16 }}>Balances are worked out on your phone and synced like your other finance entries. My Life 1.0 never connects to your bank.</Text>
         </ScrollView>
       </SafeAreaView>

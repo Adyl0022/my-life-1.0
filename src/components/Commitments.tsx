@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { LayoutAnimation } from 'react-native';
+import { AmountField } from './AmountField';
 import { View, Platform } from 'react-native';
 import { Pressable } from './Press';
 import * as Haptics from '../lib/haptics';
@@ -31,7 +33,7 @@ export function Commitments({ income }: { income: number }) {
   const router = useRouter(); const [asked, setAsked] = useStored<number[]>('ml_commit_asset', []);
   const [d, setD] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
   const [sav] = useStored<SavData>('ml_savings', SAV_EMPTY); const [gl, setGl] = useState(0); const [accD] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [pf, setPf] = useState(0);
-  const [adding, setAdding] = useState(false); const [edit, setEdit] = useState(0);
+  const [adding, setAdding] = useState(false); const [edit, setEdit] = useState(0); const [allOpen, setAllOpen] = useState(false);
   const [n, setN] = useState(''); const [bal, setBal] = useState(''); const [mo, setMo] = useState(''); const [day, setDay] = useState('');
   // The order is kept in its own small record. The bills themselves are never changed by sorting.
   const [co, setOrd] = useStored<{ mode: string; ids: number[] }>('ml_commit_order', { mode: 'my', ids: [] });
@@ -141,11 +143,9 @@ export function Commitments({ income }: { income: number }) {
             </View>
           ) : null}
           <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
-          {!fixed ? <Inp form="commit" need="the balance left to pay" keyboardType="decimal-pad" value={bal} onChangeText={setBal} placeholder={'Balance left to pay (' + cu() + ')'} /> : null}
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Inp form="commit" need="the monthly amount" style={{ flex: 1 }} keyboardType="decimal-pad" value={mo} onChangeText={setMo} placeholder={'Monthly (' + cu() + ')'} />
-            <Inp form="commit" need="a due day" min={1} max={31} style={{ flex: 1 }} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={submit} />
-          </View>
+          {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
+          <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
+          <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={submit} />
           {accD.accs.length ? (
             <View>
               <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>PAY FROM (OPTIONAL)</Text>
@@ -179,7 +179,7 @@ export function Commitments({ income }: { income: number }) {
       ) : null}
       {act.length > 0 ? (
         <View style={{ marginTop: 10 }}>
-          {shown.map((x, i) => {
+          {(arrange || allOpen ? shown : shown.slice(0, 5)).map((x, i) => {
             const pd = (x.paid || {})[ym] > 0; const dday = dueDay(x, now.getFullYear(), now.getMonth()); const late = !pd && today > dday; const diff = dday - today;
             const status = pd ? 'Paid this month' : late ? 'Overdue by ' + (today - dday) + (today - dday === 1 ? ' day' : ' days') : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : 'Due on the ' + ord(dday);
             return (
@@ -217,6 +217,11 @@ export function Commitments({ income }: { income: number }) {
               </View>
             );
           })}
+          {!arrange && shown.length > 5 ? (
+            <Pressable accessibilityLabel={allOpen ? 'Show fewer' : 'See all'} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); LayoutAnimation.configureNext({ duration: 420, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' } }); setAllOpen(!allOpen); }} style={({ pressed }) => ({ marginTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', paddingTop: 12, alignItems: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+              <View style={{ paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{allOpen ? 'Show fewer' : 'See all ' + shown.length}</Text></View>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 

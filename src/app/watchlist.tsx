@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
+import { Chevron } from '../components/Chevron';
 import { Inp, W } from '../components/Ui';
 import { EqPills } from '../components/TabSlide';
 import * as Haptics from '../lib/haptics';
@@ -18,7 +19,7 @@ import { W_EMPTY, W_STATUS, PLATFORMS, statusOf, blankItem, wholeNum, yearError,
 import { HistoryView, StatsView, WIcon, WPlay } from '../components/WatchViews';
 import { WatchPicker } from '../components/WatchPicker';
 import { SearchField } from '../components/Shine';
-import { searchTmdb, seasonsOf, posterOf, type TmdbHit } from '../lib/tmdb';
+import { searchTmdb, seasonsOf, infoOf, posterOf, type TmdbHit } from '../lib/tmdb';
 
 // The Watchlist has its own look, like a film app: near-black, big posters, one warm accent. No background patterns.
 const BG = '#07070b', CARD = '#14141c', RED = '#ff3d57', GOLD = '#ffc83d';
@@ -86,6 +87,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose }: { f: Form; setF: (x: Form
   }, [tq]);
   const choose = (h: TmdbHit) => {
     setF({ ...f, kind: h.kind, title: h.title, year: h.year, tmdb: { id: h.id, path: h.path }, sEps: [], eps: '' }); setTq(''); setHits(null); setTmsg('');
+    infoOf(h.id, h.kind).then((inf) => { if (inf) setF({ ...fr.current, info: inf }); });
     if (h.kind === 'tv') seasonsOf(h.id).then((a) => { if (!a.length) return; const c = fr.current; const sn = wholeNum(c.season) || 1; setF({ ...c, sEps: a, eps: a[sn - 1] ? String(a[sn - 1]) : c.eps }); });
   };
   const tv = f.kind === 'tv';
@@ -188,8 +190,8 @@ function GridItem({ x, w, onPress, onDone }: { x: WItem; w: number; onPress: () 
 }
 
 // The quick panel when you tap a poster: the things you do most (start, one more episode, mark watched) without opening the long form.
-function QuickSheet({ x, onClose, onStatus, onPlus, onNext, onFinish, onDone, onEdit }: { x: WItem; onClose: () => void; onStatus: (k: WStatus) => void; onPlus: () => void; onNext: () => void; onFinish: () => void; onDone: () => void; onEdit: () => void }) {
-  const ins = useSafeAreaInsets(); const s = statusOf(x.status); const sd = seasonDone(x);
+function QuickSheet({ x, loading, onClose, onStatus, onPlus, onNext, onFinish, onDone, onEdit }: { x: WItem; loading?: boolean; onClose: () => void; onStatus: (k: WStatus) => void; onPlus: () => void; onNext: () => void; onFinish: () => void; onDone: () => void; onEdit: () => void }) {
+  const ins = useSafeAreaInsets(); const s = statusOf(x.status); const sd = seasonDone(x); const { height: wh } = useWindowDimensions(); const [more, setMore] = useState(false); const inf = x.info;
   // Opens and closes slowly: the dark backdrop fades in while the panel rises, and both reverse on the way out.
   const [ph, setPh] = useState(520); const ay = useRef(new Animated.Value(0)).current; const bd = useRef(new Animated.Value(0)).current; const gone = useRef(false);
   useEffect(() => { Animated.parallel([Animated.timing(bd, { toValue: 1, duration: 520, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(ay, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }, []);
@@ -219,6 +221,7 @@ function QuickSheet({ x, onClose, onStatus, onPlus, onNext, onFinish, onDone, on
         <Pressable onPress={() => leave(onClose)} accessibilityLabel="Close" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}><Animated.View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.62)', opacity: bd }} /></Pressable>
         <Animated.View onLayout={(e) => setPh(e.nativeEvent.layout.height)} style={{ transform: [{ translateY: ay.interpolate({ inputRange: [0, 1], outputRange: [ph + 40, 0] }) }], backgroundColor: '#14141c', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,.12)', paddingHorizontal: 20, paddingTop: 10, paddingBottom: ins.bottom + 18 }}>
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.22)', marginBottom: 14 }} />
+          <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: wh * 0.74 }}>
           <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
             <Poster x={x} w={62} />
             <View style={{ flex: 1 }}>
@@ -227,12 +230,27 @@ function QuickSheet({ x, onClose, onStatus, onPlus, onNext, onFinish, onDone, on
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.c }} /><Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', flexShrink: 1 }}>{s.n + (x.kind === 'tv' && x.episode > 0 ? ' · Season ' + x.season + ' · Episode ' + x.episode + (x.eps ? ' of ' + x.eps : '') : '')}</Text></View>
             </View>
           </View>
+          {inf && (inf.g.length || inf.o || inf.rt || inf.v) ? (
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {inf.g.slice(0, 3).map((g) => <View key={g} style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>{g}</Text></View>)}
+                {inf.rt ? <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: INK2, fontSize: 11.5, fontWeight: '700' }}>{inf.rt}</Text></View> : null}
+                {inf.v ? <View style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: GOLD + '26' }}><Text style={{ color: GOLD, fontSize: 11.5, fontWeight: '800' }}>{'★ ' + inf.v.toFixed(1)}</Text></View> : null}
+              </View>
+              {inf.o ? <Text numberOfLines={more ? undefined : 3} style={{ color: 'rgba(255,255,255,.78)', fontSize: 13.5, lineHeight: 20, marginTop: 10 }}>{inf.o}</Text> : null}
+              {more && inf.tg ? <Text style={{ color: INK2, fontSize: 12.5, fontStyle: 'italic', marginTop: 8 }}>{'“' + inf.tg + '”'}</Text> : null}
+              {more && inf.d.length ? <View style={{ marginTop: 10 }}><Text style={{ color: RED, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{x.kind === 'tv' ? 'CREATED BY' : 'DIRECTOR'}</Text><Text style={{ color: '#fff', fontSize: 13.5, marginTop: 3 }}>{inf.d.join(', ')}</Text></View> : null}
+              {more && inf.c.length ? <View style={{ marginTop: 10 }}><Text style={{ color: RED, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>CAST</Text><Text style={{ color: '#fff', fontSize: 13.5, lineHeight: 19, marginTop: 3 }}>{inf.c.join(', ')}</Text></View> : null}
+              {inf.o.length > 130 || inf.c.length || inf.d.length ? <Pressable buzz onPress={() => setMore(!more)} accessibilityLabel={more ? 'Show less' : 'Show more'} style={{ alignSelf: 'flex-start', marginTop: 8 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ color: RED, fontSize: 12.5, fontWeight: '800' }}>{more ? 'Show less' : 'Story, cast and more'}</Text><Chevron open={more} size={18} color={RED} /></View></Pressable> : null}
+            </View>
+          ) : loading ? <Text style={{ color: INK2, fontSize: 12, marginTop: 14 }}>Loading the story and cast…</Text> : null}
           {acts}
           <Text style={{ color: RED, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 18, marginBottom: 8 }}>MOVE TO</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {W_STATUS.map((o) => <Pressable buzz key={o.k} onPress={() => leave(() => onStatus(o.k))} accessibilityLabel={'Move to ' + o.n}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: o.k === x.status ? o.c + '33' : 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: o.k === x.status ? o.c : 'rgba(255,255,255,.12)' }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: o.c }} /><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{o.n}</Text></View></Pressable>)}
           </View>
           <Pressable onPress={() => leave(onEdit)} accessibilityLabel="Edit details" style={{ marginTop: 16 }}><View style={{ height: 46, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>Edit details</Text></View></Pressable>
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
@@ -276,7 +294,7 @@ export default function Screen() {
   const mine = photoSyncOn(); const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 40 - 24) / 3);
   const count = (k: WStatus) => items.filter((x) => x.status === k).length;
   const list = useMemo(() => {
-    const pick = tab === 0 ? ['watching', 'want', 'done', 'hold', 'drop'] : tab === 1 ? ['want'] : tab === 2 ? ['done'] : ['hold', 'drop'];
+    const pick = tab === 3 ? ['watching', 'want', 'done', 'hold', 'drop'] : tab === 0 ? ['want'] : tab === 1 ? ['done'] : ['hold', 'drop'];
     const qq = q.trim().toLowerCase();
     return items.filter((x) => (qq ? x.title.toLowerCase().includes(qq) : pick.includes(x.status))).sort((a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : b.id - a.id));
   }, [st, tab, q]);
@@ -298,15 +316,21 @@ export default function Screen() {
   const plus = (x: WItem) => { if (seasonDone(x)) return; buzz(); setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, episode: y.episode + 1, updated: ymd() } : y)), history: [...hist, logPlus(x, ymd())] }); };
   const setStatus = (x: WItem, k: WStatus) => { buzz(); const u = { ...x, status: k, updated: ymd() }; setSt({ ...st, items: items.map((y) => (y.id === x.id ? u : y)), history: [...hist, ...logsFor(x, u, x.id, ymd())] }); };
   const qx = qid ? items.find((y) => y.id === qid) : undefined;
+  // A title picked from the search earlier has no story yet: fetch it once when you open its panel, then keep it.
+  const stRef = useRef(st); stRef.current = st; const tried = useRef<Record<number, boolean>>({}); const [ldInfo, setLdInfo] = useState(0);
+  useEffect(() => {
+    if (!qx || !qx.tmdb || qx.info || tried.current[qx.id]) return; tried.current[qx.id] = true; setLdInfo(qx.id);
+    infoOf(qx.tmdb.id, qx.kind).then((inf) => { setLdInfo(0); if (inf) { const c = stRef.current; setSt({ ...c, items: c.items.map((y) => (y.id === qx.id ? { ...y, info: inf } : y)) }); } });
+  }, [qid]);
   if (!mine) return <View style={{ flex: 1, backgroundColor: BG, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>Not available</Text><Pressable onPress={() => router.back()} accessibilityLabel="Go back"><Text style={{ color: RED, marginTop: 12, fontSize: 14 }}>Go back</Text></Pressable></View>;
-  const empty = ['Nothing here yet.', 'Nothing waiting. Add something you want to watch.', 'Nothing finished yet.', 'Nothing on hold or dropped.'][tab];
+  const empty = ['Nothing waiting. Add something you want to watch.', 'Nothing finished yet.', 'Nothing on hold or dropped.', 'Nothing here yet.'][tab];
   const hero = cw[0]; const rest = cw.slice(1);
   const top = ins.top + 8;
   return (
     <View style={{ flex: 1, backgroundColor: BG }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 110 }}>
-        {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} onNext={() => nextSeason(hero)} onFinish={() => finish(hero)} /> : <View style={{ height: top + 62 }} />}
-        {!hero ? <View style={{ marginTop: -8 }}><Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>Watchlist</Text><Text style={{ color: INK2, fontSize: 13.5, marginTop: 3 }}>Movies and series, in one place</Text></View> : null}
+        {hero ? <Hero x={hero} top={top} onOpen={() => setF(toForm(hero))} onPlus={() => plus(hero)} onNext={() => nextSeason(hero)} onFinish={() => finish(hero)} /> : <View style={{ height: top + 70 }} />}
+        {!hero ? <View style={{ marginTop: 0 }}><Text style={{ color: '#fff', fontSize: 34, fontWeight: '900' }}>Watchlist</Text><Text style={{ color: INK2, fontSize: 13.5, marginTop: 3 }}>Movies and series, in one place</Text></View> : null}
         <View style={{ marginTop: 18 }}><EqPills track="#1a1a24" tabs={['Library', 'History', 'Stats']} index={page} onChange={setPage} colors={GP} fontSize={13.5} /></View>
         {page === 1 ? <HistoryView logs={hist} today={ymd()} onRemove={removeLog} /> : page === 2 ? <StatsView s={statsOf(items, hist, ymd())} /> : <View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
@@ -321,20 +345,20 @@ export default function Screen() {
           <Pressable onPress={() => setPickOpen(true)} accessibilityLabel="Pick something to watch"><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,61,87,.16)', borderWidth: 1, borderColor: 'rgba(255,61,87,.55)' }}><Text style={{ color: RED, fontSize: 14, fontWeight: '900' }}>?</Text><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>What to watch?</Text></View></Pressable>
         </View>
         <SearchField value={q} onChangeText={setQ} placeholder="Search your titles" />
-        <View style={{ marginTop: 12 }}><EqPills track="#1a1a24" tabs={['All', 'Want', 'Done', 'Other']} index={tab} onChange={setTab} colors={GP} fontSize={13} /></View>
+        <View style={{ marginTop: 12 }}><EqPills track="#1a1a24" tabs={['Want', 'Done', 'Other', 'All']} index={tab} onChange={setTab} colors={GP} fontSize={13} /></View>
         {q.trim() ? <Text style={{ color: INK2, fontSize: 12, marginTop: 8, marginLeft: 4 }}>{'Searching all your titles. ' + list.length + (list.length === 1 ? ' match.' : ' matches.')}</Text> : null}
         {list.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 }}>{list.map((x) => <GridItem key={x.id} x={x} w={gw} onPress={() => setQid(x.id)} onDone={() => watchedMovie(x)} />)}</View> : null}
         {!list.length ? <View style={{ marginTop: 16, padding: 24, borderRadius: 18, backgroundColor: CARD, alignItems: 'center' }}><WIcon kind="movie" size={54} /><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 8 }}>{items.length ? 'Nothing here' : 'No titles yet'}</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 4 }}>{q.trim() ? 'No title matches "' + q.trim() + '".' : items.length ? empty : 'Tap Add title to start your list.'}</Text></View> : null}
           {items.some((x) => x.tmdb) ? <Text style={{ color: 'rgba(255,255,255,.4)', fontSize: 10.5, textAlign: 'center', lineHeight: 15, marginTop: 24 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</Text> : null}
         </View>}
       </ScrollView>
-      <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 24, marginTop: -2 }}>‹</Text></View></Pressable>
+      <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8, zIndex: 10, elevation: 10 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(40,40,52,.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700', marginTop: -3 }}>‹</Text></View></Pressable>
       {hero ? <View pointerEvents="none" style={{ position: 'absolute', top: ins.top + 16, left: 0, right: 0, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text></View> : null}
       <View pointerEvents="box-none" style={{ position: 'absolute', right: 18, bottom: 22 }}>
-        <Pressable onPress={() => setF(toForm({ ...blankItem(), status: tab === 2 ? 'done' : 'want' }))} accessibilityLabel="Add title"><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, paddingHorizontal: 24, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '800' }}>+ Add title</Text></LinearGradient></Pressable>
+        <Pressable onPress={() => setF(toForm({ ...blankItem(), status: tab === 1 ? 'done' : 'want' }))} accessibilityLabel="Add title"><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, paddingHorizontal: 24, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '800' }}>+ Add title</Text></LinearGradient></Pressable>
       </View>
       {pickOpen ? <WatchPicker items={items} poster={(x, w) => <Poster x={x} w={w} big />} onClose={() => setPickOpen(false)} onStart={(x) => { setSt({ ...st, items: items.map((y) => (y.id === x.id ? { ...y, status: 'watching', updated: ymd() } : y)) }); setPickOpen(false); }} /> : null}
-      {qx ? <QuickSheet x={qx} onClose={() => setQid(0)} onStatus={(k) => { setStatus(qx, k); setQid(0); }} onPlus={() => plus(qx)} onNext={() => nextSeason(qx)} onFinish={() => { finish(qx); setQid(0); }} onDone={() => { watchedMovie(qx); setQid(0); }} onEdit={() => { setQid(0); setF(toForm(qx)); }} /> : null}
+      {qx ? <QuickSheet x={qx} loading={ldInfo === qx.id} onClose={() => setQid(0)} onStatus={(k) => { setStatus(qx, k); setQid(0); }} onPlus={() => plus(qx)} onNext={() => nextSeason(qx)} onFinish={() => { finish(qx); setQid(0); }} onDone={() => { watchedMovie(qx); setQid(0); }} onEdit={() => { setQid(0); setF(toForm(qx)); }} /> : null}
       {f ? <Sheet f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </View>
   );

@@ -1,10 +1,12 @@
-import { SUB_EMPTY, detect as detectSubs, monthlyTotal, rm as rmSub, type SubStore } from '../lib/subs';
+import { SUB_EMPTY, useSubsG, detect as detectSubs, monthlyTotal, rm as rmSub, type SubStore } from '../lib/subs';
+import { AmountField } from '../components/AmountField';
 import { LineIcon } from '../components/LineIcon';
 import { SubChargeCard } from '../components/SubChargeCard';
 import { SAV_EMPTY, SavData, goalSaved, kindOf } from '../lib/savings';
 import { DEBT_EMPTY, DebtData } from '../lib/debts';
 import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab, keepOf, reservedTotal, totals } from '../lib/accounts';
 import React, { useState, useEffect } from 'react';
+import { freeAfterBills } from '../lib/freeAfter';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
@@ -20,6 +22,8 @@ import { Commitments } from '../components/Commitments';
 import { FinArt } from '../components/FinArt';
 import { MoneyLeft } from '../components/MoneyLeft';
 import { TodaySpend } from '../components/TodaySpend';
+import { SheetFrame } from '../components/ColUi';
+import { Chevron } from '../components/Chevron';
 import { useMergedSpends, useVehMode, VEH_CAT, VEH_COLOR } from '../lib/vehicleSpend';
 import { TOP } from '../lib/layout';
 import { Locked } from '../components/Paywall';
@@ -55,9 +59,17 @@ const Chip = ({ t, on, c, onPress, onDel }: { t: string; on: boolean; c?: string
     {onDel ? <Pressable onPress={onDel} hitSlop={8} accessibilityLabel={'Delete category ' + t} style={{ width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? 'rgba(42,16,48,.2)' : 'rgba(255,255,255,.16)' }}><Text style={{ color: on ? '#2a1030' : W, fontSize: 10, fontWeight: '900' }}>✕</Text></Pressable> : null}
   </Pressable>
 );
-const SEC = { marginTop: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
-const SIN = { marginTop: 16 } as const;
+const SEC = { marginTop: 16 } as const;
 const SECL = { color: 'rgba(255,255,255,.65)', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 8 } as const;
+// The look of a section in the Add spending popup: a bordered box, a coloured bar, the title and (when it can be skipped) an Optional tag.
+const BOXS = { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', padding: 14 } as const;
+const BoxHead = ({ t, opt }: { t: string; opt?: boolean }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+    <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: '#ffc46b' }} />
+    <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800', letterSpacing: 0.3 }}>{t}</Text>
+    {opt ? <View style={{ height: 22, paddingHorizontal: 9, borderRadius: 11, backgroundColor: 'rgba(255,196,107,.14)', borderWidth: 1, borderColor: 'rgba(255,196,107,.4)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '800' }}>Optional</Text></View> : null}
+  </View>
+);
 const Stat = ({ l, v, bg, vc }: { l: string; v: string; bg?: string; vc?: string }) => (
   <View style={{ flex: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: bg || 'rgba(255,255,255,.08)' }}>
     <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 10.5 }}>{l}</Text><Text style={{ color: vc || W, fontSize: 14.5, fontWeight: '800', marginTop: 2 }}>{v}</Text>
@@ -78,7 +90,7 @@ export default function Finance() {
   const [accD] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [fAcc, setFAcc] = useState(0);
   const NOTE_QUICK = ['Cash', 'Card', 'E-wallet', 'With family', 'Debt'];
   const quickNote = (t: string) => { const parts = fNote.split(',').map((x) => x.trim()).filter(Boolean); setFNote((parts.includes(t) ? parts.filter((x) => x !== t) : [...parts, t]).join(', ')); };
-  const [sbs, setSbs] = useStored<SubStore>('ml_subs', SUB_EMPTY);
+  const [sbs, setSbs] = useStored<SubStore>('ml_subs', SUB_EMPTY); useSubsG();
   const [sav, setSav] = useStored<SavData>('ml_savings', SAV_EMPTY); const [dbt] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const accTot = totals(accD, d.spends as any, commitTotal(dbt.debts), { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) });
 
   const selY = parseInt(ym.slice(0, 4), 10), selM = parseInt(ym.slice(5, 7), 10) - 1;
@@ -135,7 +147,7 @@ export default function Finance() {
       { text: 'Move to Other', onPress: () => go(true) },
     ]);
   };
-  const [hm, setHm] = useState(''); const [pickM, setPickM] = useState(false);
+  const [hm, setHm] = useState(''); const [pickM, setPickM] = useState(false); const [addOpen, setAddOpen] = useState(false); const [tip, setTip] = useState(false); const [barSel, setBarSel] = useState(5); const [sortOpen, setSortOpen] = useState(false);
   const curM = hm || ym;
   const addM = (k: string, d: number) => { const n = parseInt(k.slice(0, 4), 10) * 12 + parseInt(k.slice(5), 10) - 1 + d; return Math.floor(n / 12) + '-' + String((n % 12) + 1).padStart(2, '0'); };
   const monthsWith = Array.from(new Set(all.map((x) => (x.date || '').slice(0, 7)).filter((x) => x.length === 7).concat([ym]))).sort().reverse();
@@ -170,10 +182,10 @@ export default function Finance() {
       setSav({ goals: [...sav.goals, g], nextId: sav.nextId + 1 }); fGoal2 = g.id;
     }
     setD({ ...d, spends: [{ id: d.nextId, name: fName.trim() || (fCat === 'Savings' ? (fPre ? (kindOf(fPre.slice(1)).name || 'Other') : ((sav.goals.find((g) => g.id === fGoal) || { name: fCat }).name)) : fCat), cat: fCat, amt: n, date: fDate || todayStr(), ...(fNote.trim() ? { note: fNote.trim() } : {}), ...(fAcc && accD.accs.some((a) => a.id === fAcc) ? { acc: fAcc } : {}), ...(fCat === 'Savings' && fGoal2 ? { goal: fGoal2 } : {}) }, ...d.spends], nextId: d.nextId + 1 });
-    setFName(''); setFAmt(''); setFGoal(0); setFPre(''); setFNote('');
+    setFName(''); setFAmt(''); setFGoal(0); setFPre(''); setFNote(''); setAddOpen(false);
   };
   const dateText = (s: string) => { const p = (s || '').split('-'); return p.length === 3 ? parseInt(p[2], 10) + ' ' + MON[parseInt(p[1], 10) - 1] : ''; };
-  const diffTxt = gc === 0 && gp === 0 ? '-' : gd === 0 ? 'Same' : (gd > 0 ? '+' : '-') + cs() + rnd(Math.abs(gd));
+  const diffTxt = gc === 0 && gp === 0 ? '-' : gd === 0 ? 'Same' : gp > 0 ? gPct + '% ' + (gd > 0 ? 'more' : 'less') : cs() + rnd(Math.abs(gd)) + ' more';
   const note = gc === 0 && gp === 0 ? 'Add your spending to see how this month compares with last month.' : gd === 0 ? 'Same spending as last month.' : gp > 0 ? (gd > 0 ? 'Up ' : 'Down ') + gPct + '% compared with last month.' : 'No spending recorded last month to compare with.';
   const dim = 'rgba(255,255,255,.65)';
 
@@ -209,6 +221,20 @@ export default function Finance() {
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                   <Stat l="Liabilities" v={cs() + money(accTot.liab)} vc="#ff8fab" /><Stat l="After debts" v={(accTot.total < 0 ? '-' : '') + cs() + money(Math.abs(accTot.total))} vc={accTot.total < 0 ? '#ff8fab' : '#9fb6ff'} />
                 </View>
+                {(() => {
+                  const fa = freeAfterBills(accTot.assets - reservedTotal(accD), dbt, now, []);
+                  if (!fa.bills.length) return null;
+                  const col = fa.status === 'short' ? '#ff8fab' : fa.status === 'tight' ? '#ffc46b' : '#5ee7b5';
+                  return (
+                    <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.22)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11, fontWeight: '800', letterSpacing: 1, lineHeight: 15 }}>{'FREE AFTER PAYMENTS\nTHIS MONTH'}</Text>
+                        <Text style={{ color: col, fontSize: 17, fontWeight: '800', marginTop: 2 }}>{(fa.result < 0 ? '-' : '') + cs() + money(Math.abs(fa.result))}</Text>
+                      </View>
+                      <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: col, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: col, fontSize: 11, fontWeight: '800' }}>{fa.status === 'short' ? 'Short' : fa.status === 'tight' ? 'Getting tight' : 'In good shape'}</Text></View>
+                    </View>
+                  );
+                })()}
                 {reservedTotal(accD) > 0 ? <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{'Available to spend ' + cs() + money(Math.max(0, accTot.assets - reservedTotal(accD)))}</Text> : null}
               </>) : (
                 <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, lineHeight: 19, marginTop: 6 }}>Add your cash, bank, wallet and cards to see your total money. Balances go up and down when you log spending.</Text>
@@ -320,8 +346,8 @@ export default function Finance() {
                           </View>
                         </View>
                       ) : null}
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                        <Inp style={{ flex: 1 }} autoFocus keyboardType="decimal-pad" value={editVal} onChangeText={setEditVal} placeholder={unit === 'cnt' && un ? un[2] : label + ' (' + cu() + ')'} onSubmitEditing={() => saveLine(k)} />
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                        {unit === 'cnt' ? <Inp style={{ flex: 1 }} autoFocus keyboardType="decimal-pad" value={editVal} onChangeText={setEditVal} placeholder={un ? un[2] : label} onSubmitEditing={() => saveLine(k)} /> : <View style={{ width: '100%' }}><AmountField zeroOk autoFocus value={editVal} onChangeText={setEditVal} label={label} /></View>}
                         <Pressable onPress={() => saveLine(k)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
                         <Pressable accessibilityLabel="Cancel" onPress={() => { setEditKey(''); setEditVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
                       </View>
@@ -337,42 +363,66 @@ export default function Finance() {
           <Glass radius={24} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Spending Tracker</Text>
             <View style={SEC}>
-            <Text style={SECL}>THIS MONTH AND LAST 6 MONTHS</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <Stat l="This month" v={cs() + rnd(gc)} />
-              <Stat l="Last month" v={cs() + rnd(gp)} />
-              <Stat l="Change" v={diffTxt} vc={gd > 0 ? '#ffb3a0' : gd < 0 ? '#7df0c6' : W} bg={gd > 0 ? 'rgba(255,143,107,.16)' : gd < 0 ? 'rgba(94,231,181,.16)' : undefined} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={{ ...SECL, marginBottom: 0 }}>THIS MONTH AND LAST 6 MONTHS</Text>
+              <Pressable onPress={() => setTip(!tip)} accessibilityLabel="What this means" hitSlop={8} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.5, borderColor: tip ? '#ffd593' : 'rgba(255,255,255,.5)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: tip ? '#ffd593' : 'rgba(255,255,255,.8)', fontSize: 13, fontWeight: '800' }}>?</Text></Pressable>
             </View>
-            <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 11.5, marginTop: 6 }}>{note}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 150, marginTop: 22 }}>
+            <View style={{ flexDirection: 'row', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
+              {([['This month', cs() + rnd(gc), W, undefined], ['Last month', cs() + rnd(gp), W, undefined], ['Change', diffTxt, W, undefined]] as [string, string, string, string | undefined][]).map(([l, v, vc, bg], k) => (
+                <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 9, paddingHorizontal: 4, borderLeftWidth: k ? 1 : 0, borderLeftColor: 'rgba(255,255,255,.14)', backgroundColor: bg }}>
+                  <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 10.5 }}>{l}</Text><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: vc, fontSize: 14, fontWeight: '800', marginTop: 2 }}>{v}</Text>
+                </View>
+              ))}
+            </View>
+            {tip ? (
+              <View style={{ marginTop: 8, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', gap: 6 }}>
+                <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17 }}>{note}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17 }}>{'Last 6 months, in ' + cu() + '. Tap a bar to see that month.'}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 17 }}>In the history below, tap an item to change anything in it.</Text>
+              </View>
+            ) : null}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 120, marginTop: 16 }}>
               {gm.map((x, i) => {
-                const dd = x.v - x.prev;
+                const on = i === barSel;
+                const bh = x.v > 0 ? Math.max(8, Math.round((x.v / gMax) * 74)) : 6;
+                const rad = { borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 } as const;
                 return (
-                  <View key={x.key} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, height: '100%' }}>
-                    <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 10 }}>{x.v > 0 ? rnd(x.v) : ''}</Text>
-                    {i === 5 && x.v > 0
-                      ? <LinearGradient colors={['#ffc46b', '#ff8fab']} style={{ width: '100%', height: Math.max(8, Math.round((x.v / gMax) * 74)), borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3 }} />
-                      : <View style={{ width: '100%', height: x.v > 0 ? Math.max(8, Math.round((x.v / gMax) * 74)) : 6, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: x.v > 0 ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.18)' }} />}
-                    <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11 }}>{x.label}</Text>
-                    <Text style={{ height: 13, fontSize: 10.5, fontWeight: '700', color: dd > 0 ? '#ffb3a0' : dd < 0 ? '#7df0c6' : 'rgba(255,255,255,.6)' }}>{x.prev > 0 && (x.v > 0 || i === 5) ? (dd === 0 ? 'same' : (dd > 0 ? '▲ ' : '▼ ') + rnd(Math.abs(dd))) : ''}</Text>
-                  </View>
+                  <Pressable key={x.key} onPress={() => setBarSel(i)} accessibilityLabel={FULLM[parseInt(x.key.slice(5), 10) - 1] + ' spending'} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, height: '100%' }}>
+                    <Text style={{ color: on ? W : 'rgba(255,255,255,.75)', fontSize: 10, fontWeight: on ? '700' : '400' }}>{x.v > 0 ? rnd(x.v) : ''}</Text>
+                    {on && x.v > 0
+                      ? <LinearGradient colors={['#ffc46b', '#ff8fab']} style={{ width: '100%', height: bh, ...rad }} />
+                      : <View style={{ width: '100%', height: bh, ...rad, backgroundColor: x.v > 0 ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.18)' }} />}
+                    <Text style={{ color: on ? '#ffd593' : 'rgba(255,255,255,.7)', fontSize: 11, fontWeight: on ? '800' : '400' }}>{x.label}</Text>
+                  </Pressable>
                 );
               })}
             </View>
-            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 6 }}>Last 6 months, in {cu()}. Under each month: ▲ orange means you spent that much more than the month before, ▼ green means that much less.</Text>
+            {(() => {
+              const x = gm[barSel]; const mi = parseInt(x.key.slice(5), 10) - 1; const dd = x.v - x.prev;
+              const line = x.prev <= 0 ? (x.v > 0 ? 'No spending recorded the month before' : 'No spending recorded') : dd === 0 ? 'Same as ' + FULLM[(mi + 11) % 12] : cs() + rnd(Math.abs(dd)) + (dd > 0 ? ' more than ' : ' less than ') + FULLM[(mi + 11) % 12];
+              return (
+                <View style={{ marginTop: 12, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', alignItems: 'center' }}>
+                  <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 12.5, lineHeight: 18 }}><Text style={{ color: '#ffd593', fontWeight: '800' }}>{FULLM[mi]}</Text>{' · ' + cs() + rnd(x.v)}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 18 }}>{line}</Text>
+                </View>
+              );
+            })()}
             </View>
 
 
 
-              <View style={SEC}>
-              <Text style={SECL}>ADD SPENDING</Text>
-              <View style={SIN}>
-                <Text style={SECL}>WHAT AND HOW MUCH</Text>
+              <Pressable onPress={() => setAddOpen(true)} accessibilityLabel="Add spending" style={{ marginTop: 12 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable>
+              {(
+                <SheetFrame noNote finance smooth open={addOpen} title="Add spending" sub="What you bought and how much" onClose={() => setAddOpen(false)}>
+                  <View>
+                    <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 14 }}>Write what you bought, pick a category and tap Add. It goes into your history for the date you choose.</Text>
+              <View style={BOXS}>
+                <BoxHead t="What and how much" />
                 <Inp value={fName} onChangeText={setFName} placeholder="What did you buy?" />
-                <Inp form="spend" need="an amount" style={{ marginTop: 8 }} keyboardType="decimal-pad" value={fAmt} onChangeText={setFAmt} placeholder={'Amount (' + cu() + ')'} onSubmitEditing={addSpend} />
+                <View style={{ marginTop: 8 }}><AmountField form="spend" value={fAmt} onChangeText={setFAmt} label="Amount" /></View>
               </View>
-              <View style={SIN}>
-                <Text style={SECL}>CATEGORY</Text>
+              <View style={BOXS}>
+                <BoxHead t="Category" />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {cats.map(([n, c]) => <Chip key={n} t={n} on={fCat === n} c={c} onPress={() => setFCat(n)} onDel={n !== 'Other' ? () => removeCat(n) : undefined} />)}
                   <Chip t={newCatOn ? 'Cancel' : '+ New category'} on={false} onPress={() => { setNewCatOn(!newCatOn); setNewCat(''); setCatMsg(''); }} />
@@ -396,8 +446,8 @@ export default function Finance() {
                   </View>
                 ) : null}
               </View>
-              <View style={SIN}>
-                <Text style={SECL}>DATE AND REMARK (OPTIONAL)</Text>
+              <View style={BOXS}>
+                <BoxHead t="Date and remark" opt />
                 <DateField value={fDate} onChange={setFDate} />
                 <Inp style={{ marginTop: 8 }} value={fNote} onChangeText={setFNote} placeholder="Remark (optional)" />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -407,8 +457,8 @@ export default function Finance() {
                 </View>
               </View>
               {accD.accs.length ? (
-                <View style={SIN}>
-                  <Text style={SECL}>PAID FROM (OPTIONAL)</Text>
+                <View style={BOXS}>
+                  <BoxHead t="Paid from" opt />
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     <Chip t="Not linked" on={!fAcc} onPress={() => setFAcc(0)} />
                     {accD.accs.filter((a) => a.g !== 'loan').map((a) => <Chip key={a.id} t={a.name} on={fAcc === a.id} c={groupOf(a.g).c} onPress={() => setFAcc(fAcc === a.id ? 0 : a.id)} />)}
@@ -416,24 +466,40 @@ export default function Finance() {
                   {(() => { const fa = accD.accs.find((a) => a.id === fAcc); const am = parseFloat(String(fAmt).replace(',', '.')); if (!fa || !(am > 0) || keepOf(fa) <= 0) return null; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? <Text style={{ color: '#ffc46b', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still add it.'}</Text> : null; })()}
                 </View>
               ) : null}
-              <Pressable onPress={addSpend} style={{ marginTop: 12 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable>
-              </View>
+              <Pressable onPress={addSpend} style={{ marginTop: 16 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 16, fontWeight: '800' }}>+  Add spending</Text></LinearGradient></Pressable>
+                  </View>
+                </SheetFrame>
+              )}
 
             {/* Spending history */}
             <View style={SEC}>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Text style={{ ...SECL, marginBottom: 0 }}>SPENDING HISTORY</Text>
-                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }}>{shown.length + (shown.length === 1 ? ' item' : ' items')}</Text>
+                {shown.length > 1 ? (
+                  <Pressable onPress={() => setSortOpen(!sortOpen)} accessibilityLabel="Sort the history" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingLeft: 12, paddingRight: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)' }}>
+                    <Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{sortBy === 'old' ? 'Oldest' : sortBy === 'add' ? 'Added' : 'Newest'}</Text>
+                    <Chevron open={sortOpen} size={20} />
+                  </Pressable>
+                ) : null}
               </View>
-              {all.length > 0 ? (
-                <View style={{ marginTop: 10 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Pressable accessibilityLabel="Earlier month" disabled={curM <= earliest} onPress={() => setHm(addM(curM, -1))} style={{ width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)', opacity: curM <= earliest ? 0.35 : 1 }}><Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>‹</Text></Pressable>
-                    <Pressable accessibilityLabel="Pick a month" onPress={() => setPickM(!pickM)} style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 6, borderRadius: 13, backgroundColor: 'rgba(255,196,107,.14)', borderWidth: 1, borderColor: 'rgba(255,196,107,.35)' }}>
-                      <Text style={{ color: '#ffd593', fontSize: 14, fontWeight: '800' }}>{mLabel(curM) + '  ▾'}</Text>
-                      <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{cs() + money(shownTotal) + ' spent' + (curM === ym ? ' · this month' : '')}</Text>
+              {shown.length > 1 && sortOpen ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  {([['new', 'Newest'], ['old', 'Oldest'], ['add', 'Added']] as ['new' | 'old' | 'add', string][]).map(([k, t]) => (
+                    <Pressable key={k} onPress={() => { setSortBy(k); setSortOpen(false); }} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: sortBy === k ? '#ffc46b' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: sortBy === k ? '#ffc46b' : 'rgba(255,255,255,.22)' }}>
+                      <Text style={{ color: sortBy === k ? '#0b1030' : W, fontSize: 12, fontWeight: '700' }}>{t}</Text>
                     </Pressable>
-                    <Pressable accessibilityLabel="Later month" disabled={curM >= ym} onPress={() => setHm(addM(curM, 1) >= ym ? '' : addM(curM, 1))} style={{ width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.1)', opacity: curM >= ym ? 0.35 : 1 }}><Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>›</Text></Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {all.length > 0 ? (
+                <View style={{ marginTop: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'stretch', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,196,107,.35)', backgroundColor: 'rgba(255,196,107,.1)', overflow: 'hidden' }}>
+                    <Pressable accessibilityLabel="Earlier month" disabled={curM <= earliest} onPress={() => setHm(addM(curM, -1))} style={{ width: 48, alignItems: 'center', justifyContent: 'center', opacity: curM <= earliest ? 0.35 : 1 }}><View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M15 6l-6 6 6 6" /></Svg></View></Pressable>
+                    <Pressable accessibilityLabel="Pick a month" onPress={() => setPickM(!pickM)} style={{ flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 10, borderLeftWidth: 1, borderRightWidth: 1, borderColor: 'rgba(255,196,107,.25)' }}>
+                      <Text style={{ color: '#ffd593', fontSize: 15, fontWeight: '800' }}>{mLabel(curM)}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12, marginTop: 3 }}>{cs() + money(shownTotal) + ' spent'}</Text>
+                    </Pressable>
+                    <Pressable accessibilityLabel="Later month" disabled={curM >= ym} onPress={() => setHm(addM(curM, 1) >= ym ? '' : addM(curM, 1))} style={{ width: 48, alignItems: 'center', justifyContent: 'center', opacity: curM >= ym ? 0.35 : 1 }}><View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.85)" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 6l6 6-6 6" /></Svg></View></Pressable>
                   </View>
                   {pickM ? (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -445,19 +511,9 @@ export default function Finance() {
                 </View>
               ) : null}
               {all.length === 0 ? (
-                <View style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.3)' }}><Text style={{ textAlign: 'center', color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 18 }}>No spending yet. Fill in Add Spending above and tap Add.</Text></View>
+                <View style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 8, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.3)' }}><Text style={{ textAlign: 'center', color: 'rgba(255,255,255,.7)', fontSize: 12, lineHeight: 18 }}>No spending yet. Tap Add spending above to add one.</Text></View>
               ) : null}
               {all.length > 0 && shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, textAlign: 'center', marginTop: 14 }}>{'No spending in ' + mLabel(curM) + '.'}</Text> : null}
-              {shown.length > 1 ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                  <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '700' }}>Sort by</Text>
-                  {([['new', 'Newest'], ['old', 'Oldest'], ['add', 'Added']] as ['new' | 'old' | 'add', string][]).map(([k, t]) => (
-                    <Pressable key={k} onPress={() => setSortBy(k)} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: sortBy === k ? '#ffc46b' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: sortBy === k ? '#ffc46b' : 'rgba(255,255,255,.22)' }}>
-                      <Text style={{ color: sortBy === k ? '#0b1030' : W, fontSize: 12, fontWeight: '700' }}>{t}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              ) : null}
             <View style={{ marginTop: 6 }}>
               {vis.map((p, i) => (
               <React.Fragment key={p.id}>
@@ -476,7 +532,7 @@ export default function Finance() {
                     <View style={{ marginTop: 8 }}>
                       <DateField value={remF.date} onChange={(v: string) => setRemF({ ...remF, date: v })} />
                       <Inp style={{ marginTop: 8 }} value={remF.name} onChangeText={(v: string) => setRemF({ ...remF, name: v })} placeholder="What did you buy?" />
-                      <Inp form="spendEdit" need="an amount" style={{ marginTop: 8 }} value={remF.amt} onChangeText={(v: string) => setRemF({ ...remF, amt: v })} keyboardType="decimal-pad" placeholder={'Amount (' + cu() + ')'} />
+                      <View style={{ marginTop: 8 }}><AmountField form="spendEdit" value={remF.amt} onChangeText={(v: string) => setRemF({ ...remF, amt: v })} label="Amount" /></View>
                       {p.cat !== 'Savings' ? (
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                           {cats.filter((x) => x[0] !== 'Savings').map(([n, c]) => <Chip key={n} t={n} on={remF.cat === n} c={c} onPress={() => setRemF({ ...remF, cat: n })} />)}
@@ -508,7 +564,6 @@ export default function Finance() {
                   <Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{full === curM ? 'Show less' : 'Show all ' + shown.length}</Text>
                 </Pressable>
               ) : null}
-              {all.length > 0 ? <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, marginTop: 8 }}>Tap an item to change anything in it.</Text> : null}
             </View>
             </View>
           </Glass>
@@ -536,8 +591,8 @@ export default function Finance() {
                     </View>
                     <View style={{ marginTop: 5, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><View style={{ width: w + '%', height: '100%', borderRadius: 4, backgroundColor: col }} /></View>
                     {editing ? (<>
-                      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 8 }}>
-                        <Inp style={{ flex: 1 }} autoFocus form="limit" need="a monthly limit" keyboardType="decimal-pad" value={limVal} onChangeText={setLimVal} placeholder={n + ' limit per month (' + cu() + ')'} onSubmitEditing={() => saveLimit(n)} />
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                        <View style={{ width: '100%' }}><AmountField autoFocus form="limit" value={limVal} onChangeText={setLimVal} label={n + ' limit per month'} /></View>
                         <Pressable onPress={() => saveLimit(n)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
                         <Pressable accessibilityLabel="Cancel" onPress={() => { setLimKey(''); setLimVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
                       </View>

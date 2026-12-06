@@ -7,6 +7,8 @@ import { Text } from './Txt';
 import { Chevron } from './Chevron';
 import { GlowField } from './Shine';
 import { Pill, W, GP, pickDate } from './Ui';
+import { EqPills } from './TabSlide';
+import { remParse, remText } from '../lib/taskRemind';
 
 // The pieces of the Add task / Edit task popups in the Daily Planner.
 
@@ -15,12 +17,12 @@ const fd = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStar
 const plus = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return fd(d); };
 
 // Title row: a glossy gradient tile with a bold icon, a big title, and (optionally) a button at the right end.
-export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
+export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task' | 'edit' | 'event' | 'move' | 'filter' | 'limit'; title: string; right?: React.ReactNode; onClose?: () => void }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
     <LinearGradient colors={['#a78bfa', '#6d7dff', '#38d6e8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 42, height: 42, borderRadius: 15, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,.4)', shadowColor: '#7c78ff', shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 6 }}>
       <LinearGradient colors={['rgba(255,255,255,.34)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 3, right: 3, top: 2, height: 18, borderRadius: 13 }} />
       <Svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
-        {kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
+        {kind === 'move' ? <Path d="M5 19v-5a5 5 0 015-5h10M16 4.5L20.5 9L16 13.5" /> : kind === 'event' ? <><Path d="M4 7a2.5 2.5 0 012.5-2.5h11A2.5 2.5 0 0120 7v11.5a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 18.5z" /><Path d="M4 10.5h16M8.5 2.8v3.4M15.5 2.8v3.4" /><Circle cx={12} cy={15.5} r={1.6} fill="#fff" /></> : kind === 'task' ? <><Path d="M3.5 6.2l1.6 1.6 2.9-3.2M3.5 12.2l1.6 1.6 2.9-3.2M3.5 18.2l1.6 1.6 2.9-3.2" strokeWidth={2.4} /><Path d="M11.5 6.5H21M11.5 12.5H21M11.5 18.5H21" /></> : kind === 'filter' ? <><Path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><Circle cx={15} cy={7} r={2.2} /><Circle cx={9} cy={17} r={2.2} /></> : kind === 'limit' ? <><Path d="M4 17a8 8 0 0116 0" /><Path d="M12 17l3.6-5" /><Circle cx={12} cy={17} r={1.4} fill="#fff" /></> : kind === 'add' ? <><Circle cx={12} cy={12} r={9} /><Path d="M12 7.5v9M7.5 12h9" strokeWidth={3.2} /></> : <><Path d="M3.5 20.5l1.2-5L16 4.2a2.4 2.4 0 013.4 3.4L8.2 19z" /><Path d="M14 6.4l3.4 3.4" strokeWidth={2.4} /></>}
       </Svg>
     </LinearGradient>
     <Text style={{ flex: 1, color: '#c4b8ff', fontSize: 22, fontWeight: '900' }}>{title}</Text>
@@ -38,11 +40,11 @@ export const SheetHead = ({ kind, title, right, onClose }: { kind: 'add' | 'task
 export const Lbl = ({ t }: { t: string }) => <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginBottom: 6, marginLeft: 4 }}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text>;
 
 // A text box with the same glow and shine as the search boxes.
-export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number }) => {
+export const GInp = ({ value, onChangeText, placeholder, autoFocus, onSubmitEditing, returnKeyType, blurOnSubmit, maxLength, keyboardType }: { value: string; onChangeText: (t: string) => void; placeholder: string; autoFocus?: boolean; onSubmitEditing?: () => void; returnKeyType?: any; blurOnSubmit?: boolean; maxLength?: number; keyboardType?: any }) => {
   const [f, setF] = useState(false);
   return (
     <GlowField focused={f} radius={15}>
-      <TextInput value={value} onChangeText={onChangeText} onFocus={() => setF(true)} onBlur={() => setF(false)} autoFocus={autoFocus} onSubmitEditing={onSubmitEditing} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} maxLength={maxLength} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel={placeholder} style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 13, outlineStyle: 'none' } as any} />
+      <TextInput value={value} onChangeText={onChangeText} onFocus={() => setF(true)} onBlur={() => setF(false)} autoFocus={autoFocus} onSubmitEditing={onSubmitEditing} returnKeyType={returnKeyType} blurOnSubmit={blurOnSubmit} maxLength={maxLength} keyboardType={keyboardType} placeholder={placeholder} placeholderTextColor="rgba(255,255,255,.45)" accessibilityLabel={placeholder} style={{ flex: 1, color: '#fff', fontSize: 15, fontWeight: '700', paddingVertical: 13, outlineStyle: 'none' } as any} />
     </GlowField>
   );
 };
@@ -56,6 +58,118 @@ export const Field = ({ t, onPress, teal, open, label }: { t: string; onPress: (
     </View>
   </Pressable>
 );
+
+
+// Repeat: a box that opens to Never, every day, week or month, or your own number of hours or days ("h:6", "d:3").
+export const rptText = (r?: string) => {
+  if (!r || r === 'none') return 'Never';
+  if (r === 'day') return 'Every day'; if (r === 'week') return 'Every week'; if (r === 'month') return 'Every month';
+  const m = /^([hd]):(\d+)$/.exec(r); if (!m) return 'Never';
+  const n = +m[2]; const u = m[1] === 'h' ? 'hour' : 'day';
+  return n === 1 ? 'Every ' + u : 'Every ' + n + ' ' + u + 's';
+};
+export const RepeatPicker = ({ value, onChange }: { value?: string; onChange: (v: string) => void }) => {
+  const v = value || 'none'; const [open, setOpen] = useState(false);
+  const cm = /^([hd]):(\d+)$/.exec(v); const custom = !!cm; const unit = cm ? cm[1] : 'd'; const n = cm ? +cm[2] : 2;
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: open ? 520 : 300, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: true }).start(); }, [open, a]);
+  const [txt, setTxt] = useState(String(n)); useEffect(() => { setTxt(String(n)); }, [n]);
+  const lim = unit === 'h' ? 72 : 60;
+  const set = (u: string, k: number) => onChange(u + ':' + Math.max(1, Math.min(u === 'h' ? 72 : 60, k)));
+  const chip = (id: string, label: string) => {
+    const on = id === 'custom' ? custom : v === id;
+    return (
+      <Pressable key={id} buzz onPress={() => { if (id === 'custom') { if (!custom) onChange('d:2'); } else onChange(id); }} accessibilityLabel={label}>
+        <View style={{ height: 38, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? 'rgba(45,212,191,.24)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.75)' : 'rgba(255,255,255,.16)' }}>
+          <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const stp = (t: string, d: number, label: string) => (
+    <Pressable buzz onPress={() => set(unit, n + d)} accessibilityLabel={label}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: -2 }}>{t}</Text></View>
+    </Pressable>
+  );
+  return (
+    <View>
+      <Field t={rptText(v)} teal={v !== 'none'} open={open} label="Repeat" onPress={() => setOpen(!open)} />
+      {open ? (
+        <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }], marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {chip('none', 'Never')}{chip('day', 'Every day')}{chip('week', 'Every week')}{chip('month', 'Every month')}{chip('custom', 'Custom')}
+          </View>
+          {custom ? (
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, fontWeight: '700' }}>Every</Text>
+                {stp('−', -1, 'Less')}
+                <TextInput value={txt} onChangeText={(t) => { const c = t.replace(/[^0-9]/g, '').slice(0, 2); setTxt(c); if (c) set(unit, parseInt(c, 10)); }} onBlur={() => setTxt(String(n))} keyboardType="number-pad" accessibilityLabel="Repeat every" style={{ width: 62, height: 44, borderRadius: 14, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '800', backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', outlineStyle: 'none' } as any} />
+                {stp('+', 1, 'More')}
+              </View>
+              <View style={{ marginTop: 12 }}><EqPills tabs={['Hours', 'Days']} index={unit === 'h' ? 0 : 1} onChange={(i) => set(i === 0 ? 'h' : 'd', n)} colors={GP} fontSize={13.5} /></View>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>{unit === 'h' ? 'Comes back ' + (n === 1 ? 'every hour' : 'every ' + n + ' hours') + ' after you tick it. Up to ' + lim + ' hours.' : 'Comes back ' + (n === 1 ? 'every day' : 'every ' + n + ' days') + ' after you tick it. Up to ' + lim + ' days.'}</Text>
+            </View>
+          ) : null}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+};
+
+// Reminder for a task: a box that opens to None, at the time, a few quick choices, or your own number of minutes, hours or days before.
+export const ReminderPicker = ({ value, onChange, hasTime, event }: { value?: string; onChange: (v: string) => void; hasTime: boolean; event?: boolean }) => {
+  const v = value || 'None'; const [open, setOpen] = useState(false);
+  const p = remParse(v); const preset = ['None', 'At the time', 'm:10', 'm:30', 'h:1', 'd:1', 'd:7', 'On the day'];
+  const custom = !!p && !preset.includes(v) && !['10 minutes before', '1 hour before', '1 day before', '1 week before'].includes(v);
+  const norm = v === '10 minutes before' ? 'm:10' : v === '1 hour before' ? 'h:1' : v === '1 day before' ? 'd:1' : v === '1 week before' ? 'd:7' : v;
+  const cm = /^([mhd]):(\d+)$/.exec(v); const unit = cm ? cm[1] : 'h'; const n = cm ? +cm[2] : 2;
+  const max = unit === 'm' ? 120 : unit === 'h' ? 72 : 30;
+  const a = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: open ? 1 : 0, duration: open ? 520 : 300, easing: Easing.bezier(0.33, 1, 0.68, 1), useNativeDriver: true }).start(); }, [open, a]);
+  const [txt, setTxt] = useState(String(n)); useEffect(() => { setTxt(String(n)); }, [n]);
+  const set = (u: string, k: number) => onChange(u + ':' + Math.max(1, Math.min(u === 'm' ? 120 : u === 'h' ? 72 : 30, k)));
+  const chip = (id: string, label: string) => {
+    const on = id === 'custom' ? custom : norm === id;
+    return (
+      <Pressable key={id} buzz onPress={() => { if (id === 'custom') { if (!custom) onChange('h:2'); } else onChange(id); }} accessibilityLabel={label}>
+        <View style={{ height: 38, paddingHorizontal: 15, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? 'rgba(45,212,191,.24)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.75)' : 'rgba(255,255,255,.16)' }}>
+          <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13.5, fontWeight: '800' }}>{label}</Text>
+        </View>
+      </Pressable>
+    );
+  };
+  const stp = (t: string, d: number, label: string) => (
+    <Pressable buzz onPress={() => set(unit, n + d)} accessibilityLabel={label}>
+      <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: -2 }}>{t}</Text></View>
+    </Pressable>
+  );
+  return (
+    <View>
+      <Field t={remText(v)} teal={v !== 'None'} open={open} label="Reminder" onPress={() => setOpen(!open)} />
+      {open ? (
+        <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }], marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {chip('None', 'None')}{chip('At the time', 'At the time')}{chip('m:10', '10 minutes')}{chip('m:30', '30 minutes')}{chip('h:1', '1 hour')}{chip('d:1', '1 day')}{event ? chip('d:7', '1 week') : null}{event ? chip('On the day', 'On the day') : null}{chip('custom', 'Custom')}
+          </View>
+          {custom ? (
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                {stp('−', -1, 'Less')}
+                <TextInput value={txt} onChangeText={(t) => { const c = t.replace(/[^0-9]/g, '').slice(0, 3); setTxt(c); if (c) set(unit, parseInt(c, 10)); }} onBlur={() => setTxt(String(n))} keyboardType="number-pad" accessibilityLabel="Remind me before" style={{ width: 70, height: 44, borderRadius: 14, textAlign: 'center', color: '#fff', fontSize: 20, fontWeight: '800', backgroundColor: 'rgba(0,0,0,.2)', borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', outlineStyle: 'none' } as any} />
+                {stp('+', 1, 'More')}
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, fontWeight: '700' }}>before</Text>
+              </View>
+              <View style={{ marginTop: 12 }}><EqPills tabs={['Minutes', 'Hours', 'Days']} index={unit === 'm' ? 0 : unit === 'h' ? 1 : 2} onChange={(i) => set(i === 0 ? 'm' : i === 1 ? 'h' : 'd', n)} colors={GP} fontSize={13.5} /></View>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>{'Up to ' + max + ' ' + (unit === 'm' ? 'minutes' : unit === 'h' ? 'hours' : 'days') + ' before.'}</Text>
+            </View>
+          ) : null}
+        </Animated.View>
+      ) : null}
+      {p && !hasTime ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 6, marginLeft: 4 }}>{p.day > 0 ? 'No time set, so it comes at 9:00 AM.' : 'No time set, so it comes at 9:00 AM that day.'}</Text> : null}
+    </View>
+  );
+};
 
 // Priority: on or off, with a switch that slides.
 export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }) => {
@@ -84,7 +198,9 @@ export const PrioToggle = ({ on, onPress }: { on: boolean; onPress: () => void }
 };
 
 // Four quick dates in a 2 x 2 grid.
-export const QuickDays = ({ today, value, onPick }: { today: string; value: string; onPick: (v: string) => void }) => {
+export const QuickDays = ({ today, value, onPick, skip }: { today: string; value: string; onPick: (v: string) => void; skip?: string }) => {
+  const DN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const sub = (v: string) => { const d = pd(v); return DN[d.getDay()] + ', ' + d.getDate() + ' ' + MN[d.getMonth()]; };
   const dow = pd(today).getDay();
   const weekend = plus(today, dow === 6 ? 1 : dow === 0 ? 6 : 6 - dow);
   const nextWeek = plus(today, ((8 - dow) % 7) || 7);
@@ -92,11 +208,12 @@ export const QuickDays = ({ today, value, onPick }: { today: string; value: stri
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
       {items.map((x) => {
-        const on = !!x.v && x.v === value;
+        const on = !!x.v && x.v === value; const off = !!skip && x.v === skip;
         return (
-          <Pressable key={x.t} onPress={() => (x.v ? onPick(x.v) : pickDate(value, onPick))} accessibilityLabel={x.t} style={{ flexBasis: '47%', flexGrow: 1 }}>
-            <View style={{ paddingVertical: 11, borderRadius: 14, alignItems: 'center', backgroundColor: on ? 'rgba(143,233,226,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.8)' : 'rgba(255,255,255,.12)' }}>
+          <Pressable key={x.t} onPress={() => { if (off) return; if (x.v) onPick(x.v); else pickDate(value, onPick); }} accessibilityLabel={x.t + (off ? ' (already here)' : '')} style={{ flexBasis: '47%', flexGrow: 1, opacity: off ? 0.4 : 1 }}>
+            <View style={{ paddingVertical: 9, borderRadius: 14, alignItems: 'center', backgroundColor: on ? 'rgba(143,233,226,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? 'rgba(143,233,226,.8)' : 'rgba(255,255,255,.12)' }}>
               <Text style={{ color: on ? '#8fe9e2' : W, fontSize: 13, fontWeight: '700' }}>{x.t}</Text>
+              {x.v ? <Text style={{ color: on ? 'rgba(143,233,226,.85)' : 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{off ? 'Already here' : sub(x.v)}</Text> : null}
             </View>
           </Pressable>
         );

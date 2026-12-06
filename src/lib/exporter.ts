@@ -1,3 +1,5 @@
+import { holdAnim, calmWhile } from './liveGate';
+import { CATS as DOC_CATS, catKeyOf } from './docCats';
 import { Platform } from 'react-native';
 import { getText, DEFAULT_NAME } from './store';
 import { calcLeft, commitFor, MONTHS as MN3 } from './moneyLeft';
@@ -24,7 +26,7 @@ export const MODS = [
   { k: 'islamic', name: 'Islamic Hub', sub: 'Fasting log, Tasbih counts, bookmarks and reading progress', keys: ['ml_islamic', 'ml_tasbih', 'ml_puasa'] },
   { k: 'finance', name: 'My Finance', sub: 'Income, spending, savings goals and commitments', keys: ['ml_finance', 'ml_debts', 'ml_savings', 'ml_subs', 'ml_accounts'] },
   { k: 'record', name: 'My Record', sub: 'Vehicle mileage, fuel and services', keys: ['ml_record'] },
-  { k: 'docs', name: 'Documents', sub: 'Passport, cards, warranty and other papers', keys: ['ml_documents'] },
+  { k: 'docs', name: 'Documents', sub: 'Passport, cards, warranty and other papers', keys: ['ml_documents', 'ml_doccats'] },
   { k: 'collection', name: 'Personal Collection', sub: 'Gadgets, lifestyle, property, vehicles, lent and borrowed, life lessons', keys: ['ml_collection'] },
   { k: 'habit', name: 'Habit and Health', sub: 'Mood, sleep, water and steps', keys: ['ml_habit'] },
   { k: 'usage', name: 'App usage history', sub: 'Time spent and opens from Stats', keys: ['ml_usage_v1'] },
@@ -154,8 +156,8 @@ export async function buildReport(sel: string[], per: number): Promise<Report> {
   }
   if (sel.includes('docs')) {
     const dd = g('docs', 'ml_documents'); const rows: (string | number)[][] = [];
-    ((dd && dd.docs) || []).forEach((d: any) => { const t = typeOf(d.type); const st = statusOf(d); const rem = REMINDS.find((x) => x.k === d.remind); rows.push([t.label, d.title || '', d.number || '', d.expiry || 'No expiry', st.txt, d.expiry ? (rem ? rem.n : '') : 'No reminder', d.note || '']); });
-    if (rows.length) sheets.push({ name: 'Documents', head: ['Type', 'Name', 'Number', 'Expiry or warranty ends', 'Status', 'Reminder', 'Note'], rows });
+    ((dd && dd.docs) || []).forEach((d: any) => { const t = typeOf(d.type); const st = statusOf(d); const rem = REMINDS.find((x) => x.k === d.remind); rows.push([d.kind || t.label, (docCatName(d)), d.title || '', d.number || '', d.expiry || 'No expiry', st.txt, d.expiry ? (rem ? rem.n : '') : 'No reminder', d.note || '']); });
+    if (rows.length) sheets.push({ name: 'Documents', head: ['Type', 'Category', 'Name', 'Number', 'Expiry or warranty ends', 'Status', 'Reminder', 'Note'], rows });
     totals.push(['Documents', String(rows.length)]);
   }
   if (sel.includes('collection')) {
@@ -254,20 +256,24 @@ export const PDF_CSS = '*{-webkit-print-color-adjust:exact;print-color-adjust:ex
   + '.pill{display:inline-block;background:rgba(255,255,255,.2);border-radius:999px;padding:5px 12px;font-size:11.5px;margin:0 6px 4px 0}'
   + 'h2{margin:0 0 8px;color:#3b4ea8;font-size:15px}h3{margin:0 0 6px;font-size:12px;color:#1b2140}h3 small{color:#889;font-weight:400}.sec{margin:26px 0 10px;font-size:17px;font-weight:700}.m{color:#667;font-size:11px}'
   + '.g{display:flex;flex-wrap:wrap;gap:10px}.t{border-radius:14px;padding:10px 14px;min-width:120px;flex:1 1 28%}.t b{display:block;font-size:19px}.t span{font-size:11px;color:#556}'
-  + '.cs{display:flex;flex-wrap:wrap;gap:12px}.c{box-sizing:border-box;width:calc(50% - 6px);border:1px solid #e3e6f5;border-radius:14px;padding:12px 14px;page-break-inside:avoid}'
+  + '.cs{display:block}.cr{display:flex;gap:12px;margin-bottom:12px;page-break-inside:avoid;break-inside:avoid}.cr>.c{box-sizing:border-box;flex:1 1 0;min-width:0;border:1px solid #e3e6f5;border-radius:14px;padding:12px 14px;page-break-inside:avoid;break-inside:avoid}.cr>.c:only-child{flex:0 0 calc(50% - 6px)}.sec{page-break-after:avoid;break-after:avoid}'
   + '.blk{margin-top:22px;page-break-inside:avoid}table{border-collapse:collapse;width:100%;font-size:11px}th{background:#3b4ea8;color:#fff;text-align:left;padding:6px 7px}th:first-child{border-radius:8px 0 0 0}th:last-child{border-radius:0 8px 0 0}td{padding:5px 7px;border-bottom:1px solid #e6e9f5}tr:nth-child(even) td{background:#f6f7fd}'
   + '.f{margin-top:30px;border-top:1px solid #e3e6f5;padding-top:10px;color:#889;font-size:10.5px;text-align:center;page-break-inside:avoid}.f b{display:block;color:#3b4ea8;font-size:13px;letter-spacing:.2px;margin-bottom:3px}.f span{display:block;line-height:1.6}';
 export const pdfFooter = (name?: string) => '<div class="f"><b>My Life 1.0</b><span>' + (name ? 'Prepared for ' + esc(name) + '. ' : '') + 'Made privately on this phone.</span><span>Keep this file safe, it may contain personal details.</span></div>';
+// Cards go two to a row and a row never splits across two pages, so a chart is never cut in half.
+export const cardRows = (cards: string[]) => { let o = ''; for (let i = 0; i < cards.length; i += 2) o += '<div class="cr">' + cards.slice(i, i + 2).join('') + '</div>'; return o; };
+// The Charts heading and its charts move together to the next page when they do not fit, in groups of four, so a group is never cut in half.
+export const chartBlock = (cards: string[]) => { let o = ''; for (let i = 0; i < cards.length; i += 4) o += '<div class="cs" style="page-break-inside:avoid;break-inside:avoid">' + (i === 0 ? '<div class="sec">Charts</div>' : '') + cardRows(cards.slice(i, i + 4)) + '</div>'; return o; };
 export { esc as escHtml, PAL, fmtN, chartSvg };
 export function toHtml(r: Report) {
   const tcol = ['#eef1ff', '#e9fbf4', '#fff4e3', '#ffeef3', '#f3edff', '#e8fbfa'];
   const tiles = r.totals.map(([a, b], i) => '<div class="t" style="background:' + tcol[i % tcol.length] + '"><b>' + esc(b) + '</b><span>' + esc(a) + '</span></div>').join('');
-  const cards = r.charts.map((c) => '<div class="c"><h3>' + esc(c.title) + (c.unit ? ' <small>(' + esc(c.unit) + ')</small>' : '') + '</h3>' + chartSvg(c) + '</div>').join('');
+  const cards = r.charts.map((c) => '<div class="c"><h3>' + esc(c.title) + (c.unit ? ' <small>(' + esc(c.unit) + ')</small>' : '') + '</h3>' + chartSvg(c) + '</div>');
   const tabs = r.sheets.map((s) => '<div class="blk"><h2>' + esc(s.name) + '</h2><table><tr>' + s.head.map((h) => '<th>' + esc(h) + '</th>').join('') + '</tr>' +
     s.rows.slice(0, 600).map((x) => '<tr>' + x.map((c, ci) => '<td>' + esc(typeof c === 'number' ? (s.head[ci].indexOf('(' + cu() + ')') >= 0 ? c.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : fmtN(c)) : c) + '</td>').join('') + '</tr>').join('') + '</table>' + (s.rows.length > 600 ? '<p class="m">Showing the first 600 of ' + s.rows.length + ' rows. Use Excel for everything.</p>' : '') + '</div>').join('');
 
   return '<html><head><meta charset="utf-8"><style>' + PDF_CSS + '</style></head><body><div class="ban"><h1>My Life 1.0</h1><div class="s">' + (r.name ? 'Personal report for ' + esc(r.name) : 'Personal report') + '</div><span class="pill">Period: ' + esc(r.period) + '</span><span class="pill">Created: ' + esc(r.created) + '</span></div>'
-    + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + (cards ? '<div class="sec">Charts</div><div class="cs">' + cards + '</div>' : '') + (tabs ? '<div class="sec">Details</div>' + tabs : '<p>No data saved yet for this period.</p>')
+    + '<div class="sec">Summary</div><div class="g">' + tiles + '</div>' + (cards.length ? chartBlock(cards) : '') + (tabs ? '<div class="sec">Details</div>' + tabs : '<p>No data saved yet for this period.</p>')
     + pdfFooter(r.name)+'</body></html>';
 }
 
@@ -299,15 +305,17 @@ export async function deliver(name: string, mime: string, body: string, base64 =
   const uri = (FS.cacheDirectory || '') + name;
   await FS.writeAsStringAsync(uri, body, { encoding: base64 ? FS.EncodingType.Base64 : FS.EncodingType.UTF8 });
   if (!(await Sh.isAvailableAsync())) return false;
-  await Sh.shareAsync(uri, { mimeType: mime, dialogTitle: name });
+  await holdAnim(); await Sh.shareAsync(uri, { mimeType: mime, dialogTitle: name });
   return true;
 }
 export async function deliverPdf(html: string, name = 'my-life-report.pdf'): Promise<boolean> {
   const Print = await import('expo-print');
   if (Platform.OS === 'web') { await Print.printAsync({ html }); return true; }
-  const r = await Print.printToFileAsync({ html }); const Sh = await import('expo-sharing');
+  const r = await calmWhile(() => Print.printToFileAsync({ html })); const Sh = await import('expo-sharing');
   if (!(await Sh.isAvailableAsync())) return false;
   let uri = r.uri;
   try { const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + name; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original name */ }
-  await Sh.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: name }); return true;
+  await holdAnim(); await Sh.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: name }); return true;
 }
+
+const docCatName = (d: any): string => { const k = catKeyOf(d); const c = DOC_CATS.find((x) => x.key === k); return c ? c.name : k; };

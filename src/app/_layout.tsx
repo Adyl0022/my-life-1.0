@@ -1,4 +1,6 @@
-import { Stack, usePathname } from 'expo-router';
+import { LiveHost } from '../components/LiveWork';
+import { ShortAlertRunner } from '../components/ShortAlertRunner';
+import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { useEffect, useRef } from 'react';
 import { trackModule } from '../lib/modules';
@@ -23,6 +25,8 @@ import { useLicense, refreshLicense } from '../lib/license';
 import { ActivationScreen } from '../components/ActivationScreen';
 import { PaywallHost } from '../components/Paywall';
 import { FREEMIUM } from '../lib/edition';
+import { OnboardingGate } from '../components/OnboardingGate';
+import { ModuleIntro } from '../components/ModuleIntro';
 import { startSync, syncNow } from '../lib/sync';
 import { DEBT_EMPTY, DebtData, syncDebtAlerts } from '../lib/debts';
 import { cycleInfo } from '../lib/cycle';
@@ -31,7 +35,7 @@ import { useSubsG } from '../lib/subs';
 import { expState } from '../lib/patterns';
 import { healthWatch } from '../lib/healthWatch';
 import type { Exp } from '../lib/habit';
-import { syncEventAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
+import { syncEventAlerts, syncPlannerTaskAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
 import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen } from '../lib/adhan';
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
@@ -55,11 +59,12 @@ function DebtSync() {
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
 function AlertSync() {
-  const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
+  const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { id: number; name: string; due?: string; time?: string; remind?: string; status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
   const [tg, , ok2] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
   // A module that is turned off also stops its reminders.
   const t = { ...TG_DEFAULT, ...tg }; t.ev = t.ev && hid.on('planner'); t.zk = t.zk && hid.on('islamic');
+  useEffect(() => { if (ok && ok2 && hid.ready && Platform.OS !== 'web') syncPlannerTaskAlerts(((pl && pl.tasks) || []).filter((x) => x.remind), t); }, [ok, ok2, hid.ready, JSON.stringify(((pl && pl.tasks) || []).filter((x) => x.remind).map((x) => [x.id, x.name, x.due, x.time, x.remind, x.status])), t.ev, t.qh]);
   useEffect(() => { if (ok && ok2 && hid.ready && Platform.OS !== 'web') syncEventAlerts(pl.events || [], t); }, [ok, ok2, hid.ready, JSON.stringify(pl.events || []), t.ev, t.qh]);
   useEffect(() => { if (ok2 && hid.ready && Platform.OS !== 'web') syncZikirAlerts(t); }, [ok2, hid.ready, t.zk, t.qh]);
   // Reminders written inside notes. Only the parts that matter for the alert are watched, so typing in a note does not re-plan them.
@@ -87,7 +92,8 @@ function AlertSync() {
   const [rc, , okr] = useStored<{ data?: Record<string, any> }>('ml_record', { data: {} });
   useEffect(() => { if (okr && ok2 && hid.ready && Platform.OS !== 'web') syncRenewAlerts(rc, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okr, ok2, hid.ready, JSON.stringify((rc && rc.data) || {}), tg.ev, t.qh]);
   const [dcs, , okd] = useStored<{ docs?: any[] }>('ml_documents', { docs: [] });
-  useEffect(() => { if (okd && ok2 && hid.ready && Platform.OS !== 'web') syncDocAlerts(dcs, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okd, ok2, hid.ready, JSON.stringify(((dcs && dcs.docs) || []).map((x: any) => [x.id, x.title, x.expiry, x.remind])), tg.ev, t.qh]);
+  const [drm, , okdr] = useStored<any>('ml_docrem', { on: true, days: [90, 30, 14, 7], day0: true, time: '09:00' });
+  useEffect(() => { if (okd && okdr && ok2 && hid.ready && Platform.OS !== 'web') syncDocAlerts(dcs, { ...t, ev: tg.ev !== false }, hid.on('documents'), drm); }, [okd, okdr, ok2, hid.ready, JSON.stringify(((dcs && dcs.docs) || []).map((x: any) => [x.id, x.title, x.expiry, x.remind, x.lock])), JSON.stringify(drm), tg.ev, t.qh]);
   const [sbs, , oksb] = useStored<{ subs?: any[] }>('ml_subs', { subs: [] }); useSubsG();
   useEffect(() => { if (oksb && ok2 && hid.ready && Platform.OS !== 'web') syncSubAlerts(sbs, { ...t, ev: tg.ev !== false }, hid.on('finance')); }, [oksb, ok2, hid.ready, JSON.stringify(((sbs && sbs.subs) || []).map((x: any) => [x.id, x.name, x.price, x.cycle, x.next, x.remind, x.trial])), tg.ev, t.qh, new Date().toDateString()]);
   const [col, , okcol] = useStored<{ items?: any[]; loans?: any[] }>('ml_collection', { items: [], loans: [] });
@@ -148,7 +154,15 @@ export default function Root() {
   useRegion(); // keeps the chosen currency ready for every screen and notification
   useLockWatcher();
   const [sess, authReady] = useSession(); const lic = useLicense();
+  // Signing out from Settings leaves the app standing on the Settings tab. Whoever signs in next (or registers) must start on Home, not on that old screen.
+  const rt = useRouter(); const lastUid = useRef<string | null | undefined>(undefined); const nowUid = sess ? sess.user.id : '';
+  useEffect(() => {
+    if (!authReady) return;
+    if (lastUid.current === undefined) { lastUid.current = nowUid; return; }
+    if (!lastUid.current && nowUid) setTimeout(() => { try { rt.navigate('/' as any); } catch (e) { /* stays where it is */ } }, 0);
+    lastUid.current = nowUid;
+  }, [nowUid, authReady]);
   useEffect(() => { encryptExisting(); }, []);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
-  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><LockScreen />{sess && !FREEMIUM && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && !FREEMIUM && lic.status === 'unknown' ? <Checking /> : null}<PaywallHost />{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
+  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><LiveHost /><ShortAlertRunner /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><ModuleIntro /><LockScreen />{sess && !FREEMIUM && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && !FREEMIUM && lic.status === 'unknown' ? <Checking /> : null}<PaywallHost />{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
 }

@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0a0f2c"><title>My Life 1.0 Developer Recovery</title>
+<style>
+:root{--bg:#0a0f2c;--dim:rgba(255,255,255,.68);--line:rgba(255,255,255,.16);--a:#8ea8ff;--b:#b794ff;--g:#5ee7b5;--t:#8fe9e2;--y:#ffd593}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:#fff;font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-2;background:linear-gradient(160deg,#0a0f2c,#1a1048 50%,#0c2b4d)}
+.grid{position:fixed;inset:0;z-index:-1;opacity:.5;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 75%);animation:drift 40s linear infinite}
+@keyframes drift{to{background-position:44px 44px}}
+.blob{position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);opacity:.45;animation:float 14s ease-in-out infinite}
+.b1{width:320px;height:320px;background:#5ee7b5;right:-110px;top:-60px}.b2{width:360px;height:360px;background:#7c9cff;left:-140px;bottom:-60px;animation-delay:-6s}
+@keyframes float{50%{transform:translate(24px,30px) scale(1.08)}}
+main{max-width:600px;margin:0 auto;padding:34px 18px 70px}
+.rise{opacity:0;transform:translateY(18px);animation:rise .9s cubic-bezier(.2,.7,.2,1) forwards}.d1{animation-delay:.1s}.d2{animation-delay:.25s}.d3{animation-delay:.4s}.d4{animation-delay:.55s}.d5{animation-delay:.7s}
+@keyframes rise{to{opacity:1;transform:none}}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid rgba(143,233,226,.45);background:rgba(143,233,226,.08);color:var(--t);font-size:11px;font-weight:800;letter-spacing:1.4px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--g);animation:pulse 2s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(94,231,181,0);opacity:.6}}
+.lock{width:84px;height:84px;margin:26px 0 6px;position:relative}
+.lock svg{width:100%;height:100%}.ring{transform-origin:50% 50%;animation:spin 18s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+h1{font-size:34px;line-height:1.1;letter-spacing:-1px;margin:10px 0 0;background:linear-gradient(90deg,#fff,#c9d6ff 60%,#b794ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--dim);margin:12px 0 0;font-size:16px}
+.card{position:relative;margin-top:16px;padding:18px;border-radius:22px;border:1px solid var(--line);background:rgba(255,255,255,.07);overflow:hidden;backdrop-filter:blur(8px)}
+.card:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.08) 50%,transparent 70%);transform:translateX(-100%);animation:sheen 7s ease-in-out infinite}@keyframes sheen{40%,100%{transform:translateX(100%)}}
+.k{font-size:11px;font-weight:800;letter-spacing:1.4px;color:var(--t)}
+h2{margin:6px 0 0;font-size:18px;letter-spacing:-.2px}
+p{margin:8px 0 0;color:var(--dim)}
+.steps{margin:12px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{position:relative;padding:0 0 12px 38px;color:var(--dim);counter-increment:s}
+.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:rgba(142,168,255,.3);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.steps b{color:#fff}
+.drop{display:block;margin-top:12px;padding:16px;border-radius:16px;border:1.5px dashed rgba(142,168,255,.6);background:rgba(142,168,255,.08);text-align:center;color:var(--dim);cursor:pointer;transition:.4s}
+.drop:hover,.drop.on{background:rgba(142,168,255,.18);border-color:var(--a)}.drop b{color:#fff;display:block}.drop input{display:none}
+input.t{width:100%;margin-top:12px;padding:13px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:13px ui-monospace,monospace;outline:0;transition:.4s}
+input.t:focus{border-color:var(--a);box-shadow:0 0 0 4px rgba(142,168,255,.2)}
+button{margin-top:14px;width:100%;padding:14px;border:0;border-radius:16px;background:linear-gradient(90deg,var(--a),var(--b));color:#10162c;font-weight:800;font-size:15px;cursor:pointer;transition:transform .3s}button:active{transform:scale(.97)}
+.out{margin-top:14px;padding:14px;border-radius:16px;border:1px solid var(--g);background:rgba(94,231,181,.08);display:none;animation:rise .7s forwards}
+.out.bad{border-color:var(--y);background:rgba(255,213,147,.08)}
+code{display:block;margin-top:8px;word-break:break-all;color:var(--y);font:13px ui-monospace,monospace;user-select:all}
+.row{display:flex;gap:12px;margin-top:12px}.row div{flex:1;padding:12px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.05)}.row b{display:block;font-size:13px}.row span{display:block;color:var(--dim);font-size:12.5px;line-height:1.45;margin-top:3px}
+.legal{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);color:rgba(255,255,255,.55);font-size:12px;line-height:1.6}.legal b{color:rgba(255,255,255,.8)}
+@media(max-width:480px){.row{flex-direction:column}h1{font-size:30px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important;transform:none!important}}
+</style></head><body><div class="bg"></div><div class="grid"></div><div class="blob b1"></div><div class="blob b2"></div>
+<main>
+<div class="rise"><span class="badge"><i class="dot"></i>MY LIFE 1.0 · DEVELOPER ONLY</span></div>
+<div class="lock rise d1"><svg viewBox="0 0 84 84" fill="none"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ea8ff"/><stop offset="1" stop-color="#b794ff"/></linearGradient></defs><g class="ring"><circle cx="42" cy="42" r="39" stroke="url(#g)" stroke-width="1.5" stroke-dasharray="3 7"/></g><circle cx="42" cy="42" r="30" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.2)"/><rect x="29" y="40" width="26" height="19" rx="5" fill="url(#g)"/><path d="M34 40v-5a8 8 0 0 1 16 0v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="42" cy="49.5" r="2.4" fill="#10162c"/></svg></div>
+<h1 class="rise d1">Locked file recovery</h1>
+<p class="lead rise d2">A private tool for the developer of My Life 1.0 only. It is not for users or the public. It helps the maker recover a locked file when the user asked for that help.</p>
+
+<section class="card rise d3"><div class="k">WHAT THIS PAGE IS FOR</div>
+<p><b>This page is only for the developer.</b> Without the private recovery key it does nothing, so no one else can use it. My Life 1.0 can lock a file with a password. Each locked file also has a recovery code that only the user sees. If a user chooses <b>Allow the developer to help me recover this file</b> when locking, the file can also be opened with a private key that only the developer holds.</p>
+<div class="row"><div><b>Only if you allowed it</b><span>Files locked without that choice cannot be helped by anyone.</span></div><div><b>Only on your device</b><span>This page runs in your browser. Nothing is uploaded or saved.</span></div></div></section>
+
+<section class="card rise d4"><div class="k">DEVELOPER ONLY</div><h2>Make a helper key</h2>
+<ol class="steps"><li>Choose the locked <b>.mlk</b> file the person sent.</li><li>Paste the <b>private recovery key</b>.</li><li>Tap the button, then send the helper key only to the person who sent the file.</li></ol>
+<label class="drop" id="dz"><b id="fn">Choose the locked file</b>A file ending in .mlk<input type="file" id="f"></label>
+<input class="t" id="p" type="password" placeholder="Private recovery key (64 letters and numbers)" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button id="r">Make the helper key</button><div class="out" id="o"></div></section>
+
+<section class="card rise d5"><div class="k">AFTER THE HELPER KEY</div><h2>What the user does</h2>
+<p>The user opens <b>Unlock a file</b> in My Life 1.0, chooses the file, taps <b>Forgot password?</b>, types the helper key where it asks for the recovery code, and sets a new password.</p></section>
+
+<div class="legal rise d5"><b>Privacy and legal.</b> This page does not collect, send or store any information, files or keys. Everything is worked out inside your browser and disappears when you close the page. A helper key is given only to the person who sends the locked file, and only for a file they chose to allow help for. This page is for the developer only, and only for files the user has allowed help for. It is provided as is, without a promise that every file can be recovered. See the privacy page of My Life 1.0 for how the app handles your data.</div>
+</main>
+<script>
+const hx=u=>[...u].map(b=>b.toString(16).padStart(2,'0')).join(''),un=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+const PK=un('302e020100300506032b656e04220420'),s=crypto.subtle,$=i=>document.getElementById(i);
+const say=(h,bad)=>{const o=$('o');o.className='out'+(bad?' bad':'');o.style.display='block';o.innerHTML=h;o.style.animation='none';o.offsetWidth;o.style.animation=''};
+$('f').onchange=()=>{const f=$('f').files[0];$('fn').textContent=f?f.name:'Choose the locked file';$('dz').classList.toggle('on',!!f)};
+$('r').onclick=async()=>{try{const f=$('f').files[0];if(!f)return say('Choose the locked file first.',1);
+const u=new Uint8Array(await f.arrayBuffer());if(String.fromCharCode(...u.slice(0,4))!=='MLK2')return say('This is not a file locked by My Life 1.0.',1);
+let q=5,w=null;for(let i=0;i<u[4];i++){const t=u[q],l=(u[q+1]<<8)|u[q+2];if(t===3)w=u.slice(q+3,q+3+l);q+=3+l}
+if(!w)return say('This file was not locked with the option to let the developer help, so it cannot be helped.',1);
+const kh=$('p').value.trim();if(!/^[0-9a-fA-F]{64}$/.test(kh))return say('The private key must be 64 letters and numbers.',1);
+const pr=await s.importKey('pkcs8',new Uint8Array([...PK,...un(kh.toLowerCase())]),{name:'X25519'},false,['deriveBits']),ek=await s.importKey('raw',w.slice(0,32),{name:'X25519'},false,[]);
+const sh=await s.deriveBits({name:'X25519',public:ek},pr,256),hk=await s.importKey('raw',sh,'HKDF',false,['deriveKey']),ak=await s.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(0),info:new TextEncoder().encode('MLK2-owner')},hk,{name:'AES-GCM',length:256},false,['decrypt']);
+const fk=new Uint8Array(await s.decrypt({name:'AES-GCM',iv:w.slice(32,44)},ak,w.slice(44)));
+const key=hx(fk);say('<b>Helper key ready.</b> Send it only to the person who sent the file:<code>'+key+'</code><input class="t" id="ue" type="email" placeholder="The user\'s email address" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:12px"><button id="em" style="margin-top:10px">Write the email to the user</button>');
+$('em').onclick=()=>{const to=$('ue').value.trim();if(!/^\S+@\S+\.\S+$/.test(to)){$('ue').style.borderColor='#ff8fab';$('ue').placeholder='Type a valid email address';return}
+const body='Hi,\n\nThank you for sending your locked file. Here is your helper key for that file:\n\n'+key+'\n\nHow to use it:\n1. Open My Life 1.0 and go to Unlock a file.\n2. Choose the same locked file (the .mlk file).\n3. Tap Forgot password.\n4. Paste the helper key in the box called Recovery code or helper key.\n5. Type a new password, type it again, and tap Unlock the file.\n\nThe helper key opens this one file only. Please keep it private and do not share it.\n\nIf anything does not work, reply to this email and I will help.\n\nThe developer of My Life 1.0';
+location.href='mailto:'+encodeURIComponent(to).replace(/%40/g,'@')+'?subject='+encodeURIComponent('Your helper key for My Life 1.0')+'&body='+encodeURIComponent(body)}}catch(e){say('Could not make the helper key. Check that the file and the private key are the right ones.',1)}};
+</script></body></html>

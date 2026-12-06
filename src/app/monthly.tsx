@@ -12,11 +12,12 @@ import { Rise, FillBar } from '../components/Anim';
 import { EqPills } from '../components/TabSlide';
 import { TOP } from '../lib/layout';
 import { useMonths, useMonthSeen } from '../lib/useMonth';
-import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend } from '../lib/monthSummary';
+import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend, scoreTone } from '../lib/monthSummary';
 import { monthPdf } from '../lib/monthPdf';
 import { useName } from '../lib/store';
 import { usePro } from '../lib/pro';
 import { openPaywall, ProTag } from '../components/Paywall';
+import { PlainWork } from '../components/LiveWork';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
@@ -68,7 +69,7 @@ const Delta = ({ d, good }: { d?: number | null; good?: boolean }) => (d !== und
 const AnimCircle = Animated.createAnimatedComponent(Circle);
 // The score ring draws itself, the number counts up, a bright dot rides the tip, and a soft glow breathes behind it. Tap it to play again.
 const Ring = ({ score }: { score: number }) => {
-  const R = 44, C = 2 * Math.PI * R; const sc = Math.max(0, Math.min(100, score));
+  const R = 44, C = 2 * Math.PI * R; const sc = Math.max(0, Math.min(100, score)); const tone = scoreTone(sc);
   const p = React.useRef(new Animated.Value(0)).current; const br = React.useRef(new Animated.Value(0)).current; const sp = React.useRef(new Animated.Value(0)).current;
   const [n, setN] = useState(0);
   const play = () => { p.setValue(0); sp.setValue(0); Animated.parallel([Animated.timing(p, { toValue: 1, duration: 1700, easing: Easing.out(Easing.cubic), useNativeDriver: false }), Animated.sequence([Animated.delay(1500), Animated.timing(sp, { toValue: 1, duration: 900, easing: Easing.out(Easing.quad), useNativeDriver: true })])]).start(); };
@@ -79,15 +80,15 @@ const Ring = ({ score }: { score: number }) => {
   return (
     <Pressable onPress={play} accessibilityLabel={'Score ' + sc + ' out of 100. Tap to play again'} fx={false}>
       <View style={{ width: 104, height: 104 }}>
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -6, top: -6, width: 116, height: 116, borderRadius: 58, backgroundColor: '#8fe9e2', opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.04, 0.2] }), transform: [{ scale: br.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.07] }) }] }} />
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -6, top: -6, width: 116, height: 116, borderRadius: 58, backgroundColor: tone.a, opacity: br.interpolate({ inputRange: [0, 1], outputRange: [0.04, 0.2] }), transform: [{ scale: br.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.07] }) }] }} />
         <Svg width={104} height={104} viewBox="0 0 104 104">
-          <Defs><SvgGrad id="rg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#8fe9e2" /><Stop offset="1" stopColor="#7c9cff" /></SvgGrad></Defs>
+          <Defs><SvgGrad id="rg" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={tone.a} /><Stop offset="1" stopColor={tone.b} /></SvgGrad></Defs>
           <Circle cx={52} cy={52} r={R} fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.14)" strokeWidth={9} />
           {Array.from({ length: 40 }, (_, k) => { const a = (k / 40) * Math.PI * 2; return <Path key={k} d={'M' + (52 + Math.sin(a) * 36.5).toFixed(2) + ' ' + (52 - Math.cos(a) * 36.5).toFixed(2) + 'L' + (52 + Math.sin(a) * 34).toFixed(2) + ' ' + (52 - Math.cos(a) * 34).toFixed(2)} stroke="rgba(255,255,255,.22)" strokeWidth={1} strokeLinecap="round" />; })}
           <AnimCircle cx={52} cy={52} r={R} fill="none" stroke="url(#rg)" strokeWidth={9} strokeLinecap="round" strokeDasharray={[C, C]} strokeDashoffset={off as any} transform="rotate(-90 52 52)" />
         </Svg>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 104, height: 104, transform: [{ rotate: rot }] }}>
-          <View style={{ position: 'absolute', left: 46, top: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', shadowColor: '#8fe9e2', shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 4 }} />
+          <View style={{ position: 'absolute', left: 46, top: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', shadowColor: tone.a, shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 4 }} />
         </Animated.View>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 104, height: 104, borderRadius: 52, borderWidth: 2, borderColor: '#fff', opacity: sp.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.7, 0] }), transform: [{ scale: sp.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.22] }) }] }} />
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
@@ -395,6 +396,7 @@ function Body({ s }: { s: MSum }) {
           <Head t={s.partial ? 'Goals for the rest of the month' : 'Goals for next month'} c="#8fe9e2" /><Items items={s.focus} c="#8fe9e2" ic="box" />
         </Part>
       </Rise>
+      {busy ? <PlainWork label="Making your report…" /> : null}
       <Rise i={n++}>
         <Pressable onPress={share} accessibilityLabel="Save the report as a PDF" style={({ pressed }) => ({ marginTop: 28, borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], opacity: busy ? 0.6 : 1 })}>
           <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 13, alignItems: 'center' }}>

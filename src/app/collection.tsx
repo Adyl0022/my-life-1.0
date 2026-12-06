@@ -7,15 +7,17 @@ import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { LineIcon } from '../components/LineIcon';
 import { RecordPage, Intro } from '../components/RecordHubUi';
-import { ColArt } from '../components/ColArt';
+import { Late, SkelPage } from '../components/Late';
 import { CollectionCarousel } from '../components/CollectionCarousel';
 import { Tile } from '../components/ColUi';
+import { ColArt } from '../components/ColArt';
 import { type ColIconName } from '../components/ColIcon';
 import { W } from '../components/Ui';
 import { CATS, ACC, EMPTY_COL, type ColStore } from '../lib/collection';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
 import { itemsPdf } from '../lib/colPdf';
+import { PlainWork } from '../components/LiveWork';
 import { showAlert } from '../lib/dialog';
 import { useName } from '../lib/store';
 import { usePro } from '../lib/pro';
@@ -36,7 +38,11 @@ function Card({ icon, title, sub, c, wide, onPress }: { icon: ColIconName; title
   );
 }
 
-export default function Screen() {
+export default function Collection() {
+  return <Late shell={<RecordPage title="Personal Collection" sub="Know what you own and what it is worth"><SkelPage /></RecordPage>}><CollectionInner /></Late>;
+}
+
+function CollectionInner() {
   useRegion(); // follows the chosen currency
   const router = useRouter();
   const go = (p: string) => router.push(p as any);
@@ -59,6 +65,7 @@ export default function Screen() {
         </View>
         <CollectionCarousel />
       </View>
+      {busy ? <PlainWork label="Making the PDF…" /> : null}
       {items.length ? (
         <Pressable onPress={pdf} accessibilityLabel="Export my things as PDF" style={({ pressed }) => ({ marginTop: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
           <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.26)' }}>

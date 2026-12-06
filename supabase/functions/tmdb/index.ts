@@ -33,6 +33,19 @@ Deno.serve(async (req) => {
       } catch (_e) { clearTimeout(to); return null; }
     };
 
+    // The story, genres, cast and director of one title.
+    if (body.info) {
+      const id = parseInt(body.info, 10) || 0; const tv = body.kind === 'tv';
+      const j = await get('/' + (tv ? 'tv' : 'movie') + '/' + id, { append_to_response: 'credits' });
+      if (!j) return out({ ok: false, why: 'busy' });
+      const names = (a: any, n: number) => (Array.isArray(a) ? a : []).slice(0, n).map((p: any) => String(p && p.name || '').slice(0, 60)).filter(Boolean);
+      const cast = names(j.credits && j.credits.cast, 6);
+      const dir = tv ? names(j.created_by, 2) : names((j.credits && Array.isArray(j.credits.crew) ? j.credits.crew : []).filter((c: any) => c.job === 'Director'), 2);
+      const mins = tv ? 0 : (j.runtime || 0);
+      const rt = tv ? ((j.number_of_seasons || 0) ? j.number_of_seasons + (j.number_of_seasons === 1 ? ' season' : ' seasons') : '') : (mins ? (Math.floor(mins / 60) ? Math.floor(mins / 60) + 'h ' : '') + (mins % 60) + 'm' : '');
+      return out({ ok: true, o: String(j.overview || '').slice(0, 900), g: names(j.genres, 4), c: cast, d: dir, rt, tg: String(j.tagline || '').slice(0, 140), v: Math.round((Number(j.vote_average) || 0) * 10) / 10 });
+    }
+
     // Seasons of one series: how many episodes each season has.
     if (body.tv) {
       const j = await get('/tv/' + encodeURIComponent(String(parseInt(body.tv, 10) || 0)), {});

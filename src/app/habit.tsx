@@ -1,3 +1,4 @@
+import { useTabSlide } from '../components/TabSlide';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, ScrollView, Platform, Keyboard, TextInput, Animated, Easing } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -11,6 +12,8 @@ import { Blob } from '../components/Bg';
 import { Inp, W } from '../components/Ui';
 import { Face, GlassIcon, HeadIcon } from '../components/HabitIcons';
 import { HeartLog } from '../components/HeartLog';
+import { MyHabits } from '../components/MyHabits';
+import { WorkoutLog } from '../components/WorkoutLog';
 import { PatternsTab } from '../components/PatternsTab';
 import { energyEstimate, restSignal } from '../lib/patterns';
 import { EnergyBig, PCT, type EnergyPoint } from '../components/EnergyUi';
@@ -25,6 +28,7 @@ import { useCycleSave } from '../lib/cycleHook';
 import { TOP } from '../lib/layout';
 import { WeightGoal, DailyNeeds, HealthSpend } from '../components/BodyCards';
 import { PUASA_EMPTY, PuasaData, ramadanState, qadhaOwed, keyD } from '../lib/fasting';
+import { TimeField } from '../components/TimeField';
 import { weekOffs, HData, HEMPTY, MOODS, WD, MON, GLASS, dateOf, getDay, keyOfDate, goalPctOf, HDay, BLANK as BLANKD, cupsGoal, latestKg, hoursBetween, fmtTime, bestStreakAll, avgOf } from '../lib/habit';
 import { withNavBar } from '../lib/permNav';
 import { sensorToday } from '../lib/stepSensor';
@@ -79,14 +83,17 @@ export default function Habit() {
   const [h, setH] = useStored<HData>('ml_habit', HEMPTY);
   const [tab, setTab] = useState<'patterns' | 'today' | 'progress' | 'body'>('patterns');
   const tabOrder = ['patterns', 'today', 'progress', 'body'] as const; const [pw, setPw] = useState(0);
-  const pos = useRef(new Animated.Value(0)).current; const fx = useRef(new Animated.Value(1)).current; const dir = useRef(1);
+  const pos = useRef(new Animated.Value(0)).current; 
   useEffect(() => { Animated.spring(pos, { toValue: tabOrder.indexOf(tab), useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [tab]);
   const goTab = (k: typeof tabOrder[number]) => {
-    if (k === tab) return; dir.current = tabOrder.indexOf(k) > tabOrder.indexOf(tab) ? 1 : -1;
-    fx.setValue(0); setTab(k); Animated.timing(fx, { toValue: 1, duration: 280, useNativeDriver: true }).start();
+    if (k === tab) return; setTab(k);
   };
   const tw = pw ? (pw - 6) / 4 : 0;
-  const slide = { opacity: fx, transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 38, 0] }) }] };
+  // The slide starts only after the new tab is on screen, so the old tab does not vanish and the new one does not pop in late.
+  // The tab bar moves at once. The heavy content is put on screen a moment later, so the bar never waits for it and the move stays smooth.
+  const [view, setView] = useState(tab);
+  useEffect(() => { const id = setTimeout(() => setView(tab), 110); return () => clearTimeout(id); }, [tab]);
+  const slide = useTabSlide(tabOrder.indexOf(view));
   const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
   useEffect(() => {
     const sh = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -251,11 +258,11 @@ export default function Habit() {
               </Pressable>
             ))}
           </View>
-          {tab === 'patterns' || tab === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{tab === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
+          {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
 
           <Animated.View style={slide}>
-          {tab === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
-          {tab === 'today' && (<>
+          {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
+          {view === 'today' && (<>
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
             <Ttl k="goal" t="Goal Tracker" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
@@ -265,6 +272,9 @@ export default function Habit() {
                 <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 6 }}>Water, sleep and steps combined</Text>
               </View>
             </View>
+          </Glass>
+          <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+            <MyHabits h={h} setH={setH} />
           </Glass>
           <Glass radius={26} style={{ marginTop: 12, padding: 16 }}>
             <Ttl nm k="energy" t="Energy" />
@@ -276,17 +286,22 @@ export default function Habit() {
               <Lbl t="Last night" />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Step t="−" label="Less sleep" onPress={() => put({ sleep: Math.max(0, t.sleep - 0.5) })} />
-                <Text style={{ color: W, fontSize: 22, fontWeight: '800', minWidth: 58, textAlign: 'center' }}>{t.sleep.toFixed(1)}h</Text>
+                <Text style={{ color: W, fontSize: 20, fontWeight: '800', minWidth: 84, textAlign: 'center' }}>{(() => {
+                  // Shows hours and minutes. When the bed and wake times match the saved hours, the exact minutes come from those times (4.75 h is 4h 45m, not 4h 48m).
+                  let m = Math.round(t.sleep * 60);
+                  if (t.bed && t.wake) { const ex = Math.round(hoursBetween(t.bed, t.wake) * 60); const p = (s: string) => { const a = s.split(':'); return (+a[0]) * 60 + (+a[1]); }; let d = p(t.wake) - p(t.bed); if (d <= 0) d += 1440; if (Math.abs(d / 60 - t.sleep) <= 0.06 && !isNaN(d)) m = d; else if (Math.abs(ex / 60 - t.sleep) <= 0.06) m = ex; }
+                  return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+                })()}</Text>
                 <Step t="+" label="More sleep" onPress={() => put({ sleep: Math.min(14, t.sleep + 0.5) })} />
               </View>
             </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'center' }}>
-              <View style={{ flex: 1 }}><Lbl t="Went to bed" /><Inp value={bed ?? t.bed ?? ''} onChangeText={(x: string) => { setBed(fmtTime(x)); setTErr(''); }} keyboardType="number-pad" maxLength={5} placeholder="e.g. 08:30" bad={tErr ? tN : 0} style={{ marginTop: 4 }} /></View>
-              <View style={{ flex: 1 }}><Lbl t="Woke up" /><Inp value={wake ?? t.wake ?? ''} onChangeText={(x: string) => { setWake(fmtTime(x)); setTErr(''); }} keyboardType="number-pad" maxLength={5} placeholder="e.g. 15:30" bad={tErr ? tN : 0} style={{ marginTop: 4 }} /></View>
-              <Pressable onPress={() => { const b = bed ?? t.bed ?? '', w = wake ?? t.wake ?? ''; if (!b && !w) { put({ bed: '', wake: '' }); setBed(null); setWake(null); return; } const hr = hoursBetween(b, w); if (hr > 0 && hr <= 24) { put({ bed: b, wake: w, sleep: hr }); setBed(null); setWake(null); setTErr(''); } else { setTErr('Not a valid time. Use 24-hour time from 00:00 to 23:59, for example 08:30. Sleep cannot be more than 24 hours.'); setTN((n) => n + 1); } }} style={{ marginTop: 18, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: '#b794ff' }}><Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 13 }}>Set</Text></Pressable>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}><Lbl t="Went to bed" /><TimeField value={bed ?? t.bed ?? ''} onChange={(x: string) => { setBed(x); setTErr(''); }} placeholder="e.g. 8:30" bad={tErr ? tN : 0} /></View>
+              <View style={{ flex: 1 }}><Lbl t="Woke up" /><TimeField value={wake ?? t.wake ?? ''} onChange={(x: string) => { setWake(x); setTErr(''); }} placeholder="e.g. 3:30" bad={tErr ? tN : 0} /></View>
             </View>
+            <Pressable onPress={() => { const b = bed ?? t.bed ?? '', w = wake ?? t.wake ?? ''; if (!b && !w) { put({ bed: '', wake: '' }); setBed(null); setWake(null); return; } const hr = hoursBetween(b, w); if (hr > 0 && hr <= 24) { put({ bed: b, wake: w, sleep: hr }); setBed(null); setWake(null); setTErr(''); } else { setTErr('Not a valid time. Type the time, for example 8:30, then pick AM or PM. Sleep cannot be more than 24 hours.'); setTN((n) => n + 1); } }} accessibilityLabel="Set sleep" style={{ marginTop: 12 }}><LinearGradient colors={['#b794ff', '#8f9bff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 15 }}>{'Set sleep'}{(() => { const pm2 = (s: string) => { const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(s); return m ? +m[1] * 60 + +m[2] : -1; }; const b2 = pm2(bed ?? t.bed ?? ''), w2 = pm2(wake ?? t.wake ?? ''); if (b2 < 0 || w2 < 0) return null; let tm = w2 - b2; if (tm <= 0) tm += 1440; const H = Math.floor(tm / 60), M = tm % 60; const s = [H > 0 ? H + (H === 1 ? ' hour' : ' hours') : '', M > 0 ? M + (M === 1 ? ' minute' : ' minutes') : ''].filter(Boolean).join(' '); return <Text style={{ fontWeight: '600', opacity: 0.75 }}>{'   ' + s}</Text>; })()}</Text></LinearGradient></Pressable>
             {tErr ? <Text style={{ color: '#ff8fa3', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{tErr}</Text> : null}
-            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Night shift? Sleep in the day counts too. Use 24-hour time: type 0830 for 08:30 and the hours fill in for you.</Text>
+            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Night shift? Sleep in the day counts too. Type the time like 830, then pick AM or PM. The 24-hour time shows next to it.</Text>
             <SoftShow show={!!(t.sleep > 0 || t.bed || t.wake)}>
               <Pressable onPress={() => confirmDelete('last night\'s sleep', () => { put({ sleep: 0, bed: '', wake: '' }); setBed(null); setWake(null); }, { title: 'Clear last night\'s sleep?', yes: 'Clear' })} accessibilityLabel="Clear last night's sleep" style={{ alignSelf: 'flex-start', marginTop: 10,  paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)' }}>
                 <Text style={{ color: '#ffb3c4', fontSize: 12.5, fontWeight: '800' }}>Clear last night's sleep</Text>
@@ -307,6 +322,9 @@ export default function Habit() {
               {Array.from({ length: Math.max(cg, t.cups) }).map((_, i) => <Pressable key={i} accessibilityLabel={'Glass ' + (i + 1)} onPress={() => put({ cups: t.cups === i + 1 ? i : i + 1 })} style={{ width: '17.5%', flexGrow: 1, alignItems: 'center', paddingVertical: 2 }}><GlassIcon full={i < t.cups} size={50} /></Pressable>)}
             </View>
             <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 10 }}>{(t.cups * GLASS / 1000).toFixed(2)} of {(cg * GLASS / 1000).toFixed(1)} L{kg > 0 ? ' · based on ' + kg + ' kg' : ''}</Text>
+          </Glass>
+          <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+            <WorkoutLog h={h} setH={setH} days={weekOffs()} />
           </Glass>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -413,7 +431,7 @@ export default function Habit() {
           </Glass>
           {finOn ? <View style={{ marginTop: 12 }}><HealthSpend /></View> : null}
           </>)}
-          {tab === 'progress' && (<>
+          {view === 'progress' && (<>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View><Ttl k="streak" t="Habit Streak" /><Lbl t="Days reaching 70% of your goal" /></View>
@@ -474,7 +492,7 @@ export default function Habit() {
             </View>
           </Glass>
           </>)}
-          {tab === 'body' && (<>
+          {view === 'body' && (<>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Ttl k="weight" t="Weight & BMI" /><Lbl t={kg > 0 ? 'Your water goal follows your weight' : 'Add your weight to personalise your water goal'} />
             {kg > 0 && (

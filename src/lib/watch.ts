@@ -1,9 +1,11 @@
 // Watchlist: movies and series you want to watch, are watching or have finished. Only for the owner's account.
 export type WKind = 'movie' | 'tv';
+/** The story, genres and people of a title, taken from TMDB when you pick it from the search. */
+export type WInfo = { o: string; g: string[]; c: string[]; d: string[]; rt: string; tg: string; v: number };
 export type WStatus = 'want' | 'watching' | 'done' | 'hold' | 'drop';
 export type WItem = {
   id: number; kind: WKind; title: string; year: string; status: WStatus; platform: string;
-  season: number; episode: number; eps?: number; sEps?: number[]; tmdb?: { id: number; path: string }; rating: number; note: string; photo?: string; fav?: boolean; added: string; updated: string;
+  season: number; episode: number; eps?: number; sEps?: number[]; tmdb?: { id: number; path: string }; info?: WInfo; rating: number; note: string; photo?: string; fav?: boolean; added: string; updated: string;
 };
 // One line in the watch history: an episode (or a few) of a series, or a finished movie, on a day.
 export type WLog = { id: number; itemId: number; title: string; kind: WKind; at: string; label: string; n: number };

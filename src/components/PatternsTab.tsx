@@ -12,7 +12,7 @@ import { HData, HDay, Exp, BLANK, getDay, dateOf, keyOfDate, MOODS, WD, MON, cup
 import { CardArt, IntelIcon } from './CardArt';
 import { TimeMachine } from './TimeMachine';
 import { cyclePatterns } from '../lib/cycle';
-import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg, dayLevel, hasAny, MIN_DAYS, TPLS, CATS, expState, adviceOf } from '../lib/patterns';
+import { ENERGY, energyEstimate, restSignal, findPatterns, weekFacts, windowAvg, dayLevel, hasAny, MIN_DAYS, tplList, CATS, expState, adviceOf } from '../lib/patterns';
 
 import { useRouter } from 'expo-router';
 import { healthWatch } from '../lib/healthWatch';
@@ -224,7 +224,8 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
           {CATS.map((cat) => (
             <View key={cat}>
               <Text style={{ color: '#9fb0d0', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4, marginTop: 14 }}>{cat.toUpperCase()}</Text>
-              {TPLS.filter((t) => t.cat === cat).map((t) => { const o = t.own; const val = o ? (tg[t.id] != null ? tg[t.id] : o.def) : undefined; const used = active.some((x) => x.e.tpl === t.id && x.e.goal === (o ? val : undefined)); return (
+              {cat === 'My habits' && !(h.habits || []).length ? <Text style={{ color: DIM, fontSize: 11.5, marginTop: 8 }}>Add a habit in the Today tab first, then you can test it here.</Text> : null}
+              {tplList(h).filter((t) => t.cat === cat).map((t) => { const o = t.own; const val = o ? (tg[t.id] != null ? tg[t.id] : o.def) : undefined; const used = active.some((x) => x.e.tpl === t.id && x.e.goal === (o ? val : undefined)); return (
                 <Pressable key={t.id} disabled={used || !!o} onPress={() => startExp(t.id)} style={{ marginTop: 8, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.09)', opacity: used ? 0.45 : 1 }}>
                   <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{o ? o.mk(val as number) : t.title}</Text>
                   <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2 }}>{t.days + ' days · ' + (used ? 'already running' : t.note)}</Text>
@@ -239,7 +240,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
                 </Pressable>); })}
             </View>
           ))}
-          <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 10 }}>Only things the app already records can be counted: sleep, steps, water, mood and relax. You can run 3 at a time.</Text>
+          <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 10 }}>Only things the app already records can be counted: sleep, steps, water, mood, relax and your own habits. You can run 3 at a time.</Text>
         </View>
       ) : null}
       <Pressable onPress={() => setNewOpen(!newOpen)} style={{ marginTop: 12, alignSelf: 'flex-start', paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, backgroundColor: active.length >= 3 && !newOpen ? 'rgba(255,255,255,.12)' : 'rgba(124,156,255,.45)' }}>

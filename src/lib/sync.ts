@@ -5,18 +5,18 @@ import { getSession } from './auth';
 import { getText, applyRemote, clearMine, readPlain } from './store';
 
 // Data that follows the account. Lock/PIN, keys, caches and per-phone switches stay on the phone.
-export const SYNC_KEYS = ['ml_planner', 'ml_notes', 'ml_islamic', 'ml_tasbih', 'ml_puasa', 'ml_finance', 'ml_debts', 'ml_savings', 'ml_accounts', 'ml_record', 'ml_habit', 'ml_name', 'ml_budget', 'ml_mean', 'ml_region', 'ml_toggles', 'ml_prayer_alerts', 'ml_prayer_lead', 'ml_backup_rem', 'ml_commit_order', 'ml_size', 'ml_tips_off', 'ml_read', 'ml_read_z', 'ml_hidden', 'ml_morder', 'ml_dcard', 'ml_memories', 'ml_dashpages', 'ml_documents', 'ml_collection', 'ml_subs', 'ml_watch'];
+export const SYNC_KEYS = ['ml_planner', 'ml_notes', 'ml_islamic', 'ml_tasbih', 'ml_puasa', 'ml_finance', 'ml_debts', 'ml_savings', 'ml_accounts', 'ml_record', 'ml_habit', 'ml_name', 'ml_budget', 'ml_mean', 'ml_region', 'ml_toggles', 'ml_prayer_alerts', 'ml_prayer_lead', 'ml_backup_rem', 'ml_commit_order', 'ml_size', 'ml_tips_off', 'ml_read', 'ml_read_z', 'ml_hidden', 'ml_morder', 'ml_dcard2', 'ml_memories', 'ml_dashpages', 'ml_documents', 'ml_doccats', 'ml_collection', 'ml_subs', 'ml_watch', 'ml_my_holidays', 'ml_hol_fix', 'ml_nw_hist', 'ml_relief_limits', 'ml_docrem', 'ml_files_recent', 'ml_files_set', 'ml_files_grid'];
 // Written details sync. Photos go online only for the accounts in PHOTO_OWNERS; for everyone else they never leave the phone (they would fill the cloud storage). Photos are cut out before saving to the cloud and a phone keeps its own photos when the cloud copy arrives.
 const NO_PHOTO_KEYS = ['ml_documents', 'ml_collection', 'ml_subs', 'ml_accounts', 'ml_watch'];
-const noPhotos = (v: any): any => Array.isArray(v) ? v.map(noPhotos) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'photo' ? '' : k === 'photos' ? [] : noPhotos(x)])) : v;
+const noPhotos = (v: any): any => Array.isArray(v) ? v.map(noPhotos) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'photo' || k === 'logo' || k === 'nlogo' ? '' : k === 'photos' ? [] : noPhotos(x)])) : v;
 async function keepMyPhotos(k: string, remote: any): Promise<any> {
   if (!NO_PHOTO_KEYS.includes(k) || !remote || typeof remote !== 'object') return remote;
   try {
     const t = await getText(k); if (!t) return remote; const mine = JSON.parse(t); const out: any = { ...remote };
     Object.keys(out).forEach((f) => {
       if (!Array.isArray(out[f]) || !Array.isArray(mine && mine[f])) return;
-      const ph = new Map<any, string>(); const pgs = new Map<any, string[]>(); mine[f].forEach((x: any) => { if (x && x.photo) ph.set(x.id, x.photo); if (x && Array.isArray(x.photos) && x.photos.length) pgs.set(x.id, x.photos); });
-      out[f] = out[f].map((x: any) => { if (!x) return x; let y = x; if (!y.photo && ph.has(y.id)) y = { ...y, photo: ph.get(y.id) }; if ((!y.photos || !y.photos.length) && pgs.has(y.id)) y = { ...y, photos: pgs.get(y.id) }; return y; });
+      const lg = new Map<any, any>(); mine[f].forEach((x: any) => { if (x && (x.logo || x.nlogo)) lg.set(x.id, { logo: x.logo, nlogo: x.nlogo }); }); const ph = new Map<any, string>(); const pgs = new Map<any, string[]>(); mine[f].forEach((x: any) => { if (x && x.photo) ph.set(x.id, x.photo); if (x && Array.isArray(x.photos) && x.photos.length) pgs.set(x.id, x.photos); });
+      out[f] = out[f].map((x: any) => { if (!x) return x; let y = x; if (lg.has(y.id) && !y.logo && !y.nlogo) y = { ...y, ...lg.get(y.id) }; if (!y.photo && ph.has(y.id)) y = { ...y, photo: ph.get(y.id) }; if ((!y.photos || !y.photos.length) && pgs.has(y.id)) y = { ...y, photos: pgs.get(y.id) }; return y; });
     });
     return out;
   } catch (e) { return remote; }
@@ -120,6 +120,7 @@ async function saveMeta() { try { await AsyncStorage.setItem(META, JSON.stringif
 
 // Called by setItem after every local save.
 export async function markDirty(k: string) {
+  if (k === 'ml_files') { if (getSession() && photoSyncOn()) { clearTimeout(timer); timer = setTimeout(() => { syncNow(); }, 4000); } return; }
   if (!SYNC_KEYS.includes(k) || !getSession()) return;
   stamp[k] = Date.now(); dirty.add(k);
   try { const m = await loadMeta(); m[k] = Math.max(m[k] || 0, stamp[k]); delete stamp[k]; await saveMeta(); } catch (e) {}
@@ -185,6 +186,8 @@ export async function syncNow(): Promise<boolean> {
     await saveMeta();
     if (toPush.length) { await pushKeys(uid, toPush); toPush.forEach((k) => dirty.delete(k)); }
     if (ph && !m.__ph) { m.__ph = 1; await saveMeta(); }
+    // Files (File Manager): the owner account only. Fenced, so a problem here never stops the rest of the sync.
+    if (ph) { try { const F = await import('./filesSync'); await F.syncFiles(uid); } catch (e) { /* the next sync tries again */ } }
     syncState.last = Date.now(); syncState.err = '';
     return true;
   } catch (e: any) { syncState.err = e?.message || 'sync failed'; return false; }
@@ -201,6 +204,7 @@ export async function forgetSyncState() { meta = {}; fresh = true; dirty = new S
 export async function wipeCloud(): Promise<boolean> {
   const s = getSession(); if (!s) return true;
   const { error } = await supabase.from('user_data').delete().eq('user_id', s.user.id);
+  if (photoSyncOn()) { try { const F = await import('./filesSync'); await F.wipeFilesCloud(s.user.id); } catch (e) { /* ignore */ } }
   if (photoSyncOn()) { try { const { data } = await supabase.storage.from(BUCKET).list(s.user.id, { limit: 1000 }); if (data && data.length) await supabase.storage.from(BUCKET).remove(data.map((f: any) => s.user.id + '/' + f.name)); upped = new Set(); await AsyncStorage.removeItem(UPKEY); } catch (e) {} }
   return !error;
 }

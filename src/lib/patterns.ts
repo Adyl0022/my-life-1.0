@@ -1,4 +1,4 @@
-import { HData, HDay, Exp, getDay, dateOf, keyOfDate, MOODS, MON, goalPctOf, cupsGoal } from './habit';
+import { HData, HDay, Exp, Hab, habPlanned, habDone, getDay, dateOf, keyOfDate, MOODS, MON, goalPctOf, cupsGoal } from './habit';
 
 // My Life Intelligence: simple rules that run on the phone, on the person's own records. No AI service.
 export const ENERGY: [string, string][] = [['Very energetic', '#7df0c6'], ['Normal', '#8fe9e2'], ['Tired', '#ffc46b'], ['Exhausted', '#ff8fab']];
@@ -90,6 +90,21 @@ export function findPatterns(h: HData): { list: Pat[]; best: number; flat: Pat[]
       range: fmtD(first) + ' to ' + fmtD(last) + ' · ' + rows.length + ' days', n: rows.length,
     });
   }
+  // Your own habits against mood and energy: days you did it against days you did not (only days it was planned for, and not today).
+  for (const hb of h.habits || []) for (const y of YS) {
+    const rows: { done: boolean; yv: number; o: number }[] = [];
+    for (let o = -29; o <= -1; o++) { const dt = dateOf(o); if (!habPlanned(hb, dt)) continue; const yv = y.get(getDay(h, o)); if (yv != null) rows.push({ done: habDone(hb, dt), yv, o }); }
+    best = Math.max(best, rows.length);
+    if (rows.length < MIN_DAYS) continue;
+    const hi = rows.filter((r) => r.done), lo = rows.filter((r) => !r.done);
+    if (hi.length < 3 || lo.length < 3) continue;
+    const av = (a: typeof rows) => a.reduce((t, r) => t + r.yv, 0) / a.length;
+    const ah = av(hi), al = av(lo), diff = ah - al;
+    const first = dateOf(Math.min(...rows.map((r) => r.o))), last = dateOf(Math.max(...rows.map((r) => r.o)));
+    const detail = hi.length + ' days you did it: ' + y.name(ah) + '. ' + lo.length + ' days you did not: ' + y.name(al) + '.';
+    if (Math.abs(diff) < 0.5) { flat.push({ id: 'h' + hb.id + '-' + y.id, title: hb.n, detail, range: '', n: rows.length }); continue; }
+    list.push({ id: 'h' + hb.id + '-' + y.id, title: 'Your ' + y.label + ' was ' + (diff > 0 ? 'higher' : 'lower') + ' on days you did "' + hb.n + '"', detail, range: fmtD(first) + ' to ' + fmtD(last) + ' · ' + rows.length + ' days', n: rows.length });
+  }
   return { list: list.sort((a, b) => b.n - a.n), best, flat };
 }
 
@@ -123,7 +138,7 @@ const hm = (s?: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); retu
 // Bedtime counts as on time when it is between 6 pm and the limit. A time after midnight is late.
 const bedBy = (limit: number) => (x: HDay) => { const v = hm(x.bed); if (v == null) return null; if (v < 6 * 60) return false; return v >= 18 * 60 && v <= limit; };
 const wakeBy = (limit: number) => (x: HDay) => { const v = hm(x.wake); if (v == null) return null; return v <= limit; };
-export const CATS = ['Sleep', 'Move', 'Water', 'Mind', 'Habits', 'Your own number'];
+export const CATS = ['Sleep', 'Move', 'Water', 'Mind', 'Habits', 'My habits', 'Your own number'];
 export const TPLS: Tpl[] = [
   { id: 'bed', cat: 'Sleep', title: 'Sleep before 11 pm', days: 7, note: 'Counted from the bedtime you log in Today', ok: bedBy(23 * 60) },
   { id: 'bed12', cat: 'Sleep', title: 'Sleep before midnight', days: 7, note: 'Counted from your bedtime', ok: bedBy(24 * 60) },
@@ -152,9 +167,12 @@ export const TPLS: Tpl[] = [
   { id: 'owater', cat: 'Your own number', title: 'Drink your own glasses', days: 7, note: 'You choose the glasses, counted from your water', ok: (x, c) => (x.cups > 0 ? x.cups >= c.t : null), own: { min: 1, max: 20, step: 1, def: 6, unit: 'glasses', mk: (n) => 'Drink ' + n + ' glasses a day' } },
   { id: 'orelax', cat: 'Your own number', title: 'Relax your own minutes', days: 7, note: 'You choose the minutes, counted from Relax', ok: (x, c) => { const m = (x.rl || []).reduce((a, r) => a + r.s, 0) / 60; return m >= c.t ? true : (x.rl || []).length || x.mood >= 0 || x.cups > 0 || x.steps > 0 || x.sleep > 0 ? false : null; }, own: { min: 1, max: 60, step: 1, def: 5, unit: 'minutes', mk: (n) => 'Relax ' + n + ' minutes a day' } },
 ];
+// One experiment per habit the person made: do it on every planned day. Today stays open until it is ticked, and days it was not planned are left out.
+export const habTpl = (hb: Hab): Tpl => ({ id: 'h:' + hb.id, cat: 'My habits', title: 'Do "' + hb.n + '" on every planned day', days: 7, note: 'Counted from your ticks in My Habits', ok: (_x, c) => { if (!habPlanned(hb, c.date)) return null; if (habDone(hb, c.date)) return true; return c.date.toDateString() === new Date().toDateString() ? null : false; } });
+export const tplList = (h: HData): Tpl[] => [...TPLS, ...(h.habits || []).map(habTpl)];
 export type ExpState = { tpl: Tpl; cells: ('hit' | 'miss' | 'none' | 'future')[]; hit: number; logged: number; dayNo: number; done: boolean; rows: { l: string; a: string; b: string }[] };
 export function expState(e: Exp, h: HData): ExpState | null {
-  const base = TPLS.find((t) => t.id === e.tpl); if (!base) return null;
+  const base = e.tpl.startsWith('h:') ? (h.habits || []).filter((x) => 'h:' + x.id === e.tpl).map(habTpl)[0] : TPLS.find((t) => t.id === e.tpl); if (!base) return null;
   const tv = base.own ? (e.goal != null ? e.goal : base.own.def) : 0; const tpl: Tpl = base.own ? { ...base, title: base.own.mk(tv) } : base;
   const startOff = Math.round((new Date(e.start + 'T12:00:00').getTime() - dateOf(0).getTime()) / 86400000);
   const cells: ExpState['cells'] = []; let hit = 0, logged = 0;
@@ -207,9 +225,9 @@ export function adviceOf(st: ExpState): Advice {
   const tone: Advice['tone'] = rate >= 0.85 ? 'great' : rate >= 0.5 ? 'good' : 'low';
   const head = tone === 'great' ? 'Great job' : tone === 'good' ? 'Good progress' : st.logged === 0 ? 'Not enough records' : 'A tough one, and that is okay';
   let line = st.logged === 0 ? 'No days were recorded, so there is nothing to measure yet.' : 'You met the target on ' + st.hit + ' of ' + st.logged + ' recorded days (' + pct + '%).';
-  if (st.logged > 0 && st.logged < st.tpl.days) line += ' ' + (st.tpl.days - st.logged) + (st.tpl.days - st.logged === 1 ? ' day has' : ' days have') + ' no record. Log every day for a fairer result.';
+  if (st.logged > 0 && st.logged < st.tpl.days && !st.tpl.id.startsWith('h:')) line += ' ' + (st.tpl.days - st.logged) + (st.tpl.days - st.logged === 1 ? ' day has' : ' days have') + ' no record. Log every day for a fairer result.';
   const t = TIPS[st.tpl.cat] || TIPS.Habits; const tips = (tone === 'low' ? t.lo : t.hi).slice();
-  if (st.logged < st.tpl.days && st.logged > 0) tips.push('Log it every day, even on a day you missed. The result only counts what is recorded.');
+  if (st.logged < st.tpl.days && st.logged > 0 && !st.tpl.id.startsWith('h:')) tips.push('Log it every day, even on a day you missed. The result only counts what is recorded.');
   const map = tone === 'great' ? HARDER : tone === 'low' ? EASIER : null;
   const next = map && map[st.tpl.id] ? TPLS.find((x) => x.id === map[st.tpl.id]) : undefined;
   const nextWhy = next ? (tone === 'great' ? 'Ready for a bigger step? ' : 'A smaller step can be a better start. ') : undefined;

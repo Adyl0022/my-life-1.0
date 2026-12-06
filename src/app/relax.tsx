@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing, AccessibilityInfo, Vibration, Platform } from 'react-native';
+import { View, ScrollView, Animated, Easing, AccessibilityInfo, Vibration, Platform, Keyboard, TextInput } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, useTabPill } from '../components/TabSlide';
@@ -16,6 +16,7 @@ import { CardArt } from '../components/CardArt';
 import { PageArt } from '../components/PageArt';
 import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
+import { TimeField } from '../components/TimeField';
 import { weekOffs, HData, HEMPTY, fmtTime, dateOf, getDay } from '../lib/habit';
 import { BREATH, STYLES, LOOK, mins, fmtMin, weekMins, relaxStreak, recentSess, addSess, delSess, nowHM } from '../lib/relax';
 import { dayKind } from '../lib/cycle';
@@ -31,9 +32,33 @@ const Go = ({ onPress, t }: { onPress: () => void; t: string }) => (
 );
 const buzz = (kind: 'l' | 'ok') => { if (Platform.OS === 'web') return; try { kind === 'ok' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch (e) {} };
 
+// Soft tones for each breathing phase: a rising tone to breathe in, a falling tone to breathe out, .
+const SND: Record<string, any> = {
+  in3: require('../../assets/sounds/breath-in-3.wav'), in4: require('../../assets/sounds/breath-in-4.wav'), in5: require('../../assets/sounds/breath-in-5.wav'), in5_5: require('../../assets/sounds/breath-in-5_5.wav'),
+  out4: require('../../assets/sounds/breath-out-4.wav'), out5: require('../../assets/sounds/breath-out-5.wav'), out5_5: require('../../assets/sounds/breath-out-5_5.wav'), out6: require('../../assets/sounds/breath-out-6.wav'), out8: require('../../assets/sounds/breath-out-8.wav') };
+// Each tone is as long as its breath, so the sound follows the pace of the pattern.
+const sndKey = (name: string, sec: number) => name === 'Breathe in' ? 'in' + String(sec).replace('.', '_') : name === 'Breathe out' ? 'out' + String(sec).replace('.', '_') : '';
+async function loadBreath(): Promise<null | { play: (k: string) => void; stop: () => void }> {
+  try {
+    if (Platform.OS === 'web') {
+      const m: any = {}; Object.keys(SND).forEach((k) => { const v = SND[k]; const a = new (window as any).Audio(typeof v === 'string' ? v : (v && v.default) || v); a.volume = 0.5; a.preload = 'auto'; m[k] = a; });
+      return { play: (k) => { try { const a = m[k]; a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }, stop: () => { Object.keys(m).forEach((k) => { try { m[k].pause(); } catch (e) {} }); } };
+    }
+    const A: any = await import('expo-audio');
+    const m: any = {}; Object.keys(SND).forEach((k) => { const p = A.createAudioPlayer(SND[k]); p.volume = 0.5; m[k] = p; });
+    return { play: (k) => { try { const p = m[k]; p.seekTo(0); p.play(); } catch (e) {} }, stop: () => { Object.keys(m).forEach((k) => { try { m[k].remove(); } catch (e) {} }); } };
+  } catch (e) { return null; }
+}
+const Check = ({ on, t, onPress }: { on: boolean; t: string; onPress: () => void }) => (
+  <Pressable onPress={onPress} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: on ? T : 'rgba(255,255,255,.4)', backgroundColor: on ? T : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}</View>
+    <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{t}</Text>
+  </Pressable>
+);
+
 type Run = { kind: 'b' | 'm'; k: string; total: number };
 
-function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boolean; reduce: boolean; onSave: (sec: number) => void; onClose: () => void }) {
+function Session({ run, bell, snd, hap, reduce, onSave, onClose }: { run: Run; bell: boolean; snd: boolean; hap: boolean; reduce: boolean; onSave: (sec: number) => void; onClose: () => void }) {
   const { kind, k, total } = run;
   const pat = BREATH.find((b) => b.k === k); const sty = STYLES.find((b) => b.k === k);
   const steps = pat ? pat.steps.filter((s) => s[1] > 0) : [];
@@ -50,9 +75,15 @@ function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boole
     const e = full ? total : elapsed();
     cancelRelaxEnd();
     if (e >= 30) saveRef.current(Math.min(total, e));
-    if (full) { buzz('ok'); if (Platform.OS !== 'web') Vibration.vibrate([0, 250, 150, 250]); setDone(true); Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: true }).start(); }
+    if (full) { if (kind !== 'b' || hap) buzz('ok'); if (Platform.OS !== 'web' && (kind !== 'b' || hap)) Vibration.vibrate([0, 250, 150, 250]); setDone(true); Animated.spring(pop, { toValue: 1, friction: 5, useNativeDriver: true }).start(); }
     else onClose();
   };
+  const sfx = useRef<null | { play: (k: string) => void; stop: () => void }>(null);
+  useEffect(() => {
+    let dead = false;
+    if (kind === 'b' && snd) loadBreath().then((x) => { if (dead) { if (x) x.stop(); } else { sfx.current = x; if (x && !pRef.current && elapsed() < 1.2 && steps[0]) { const k0 = sndKey(steps[0][0], steps[0][1]); if (k0) x.play(k0); }; } });
+    return () => { dead = true; if (sfx.current) sfx.current.stop(); sfx.current = null; };
+  }, []);
   useEffect(() => {
     if (kind === 'm' && bell) scheduleRelaxEnd(total);
     const id = setInterval(() => { if (dRef.current) return; const e = elapsed(); if (e >= total) { setEl(total); finish(true); } else setEl(e); }, 200);
@@ -75,7 +106,10 @@ function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boole
     if (done) return;
     fade.setValue(0); Animated.timing(fade, { toValue: 1, duration: 450, useNativeDriver: true }).start();
     if (kind !== 'b') return;
-    if (!pRef.current) buzz('l');
+    if (!pRef.current) {
+      if (hap) buzz('l');
+      const sk = sndKey(phase, steps[idx][1]); if (snd && sfx.current && sk) sfx.current.play(sk);
+    }
   }, [key]);
   useEffect(() => {
     if (kind !== 'b' || reduce || done) return;
@@ -133,6 +167,19 @@ function Session({ run, bell, reduce, onSave, onClose }: { run: Run; bell: boole
 }
 
 export default function Relax() {
+  // When the keyboard opens, the page grows at the bottom and scrolls so the box you are typing in stays visible.
+  const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const sh = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKb(e.endCoordinates.height);
+      setTimeout(() => {
+        const f: any = (TextInput as any).State && (TextInput as any).State.currentlyFocusedInput ? (TextInput as any).State.currentlyFocusedInput() : null;
+        if (f && f.measure) f.measure((_x: number, _y: number, _w: number, hh: number, _px: number, py: number) => { const delta = py + hh - e.endCoordinates.screenY + 28; if (delta > 0 && svRef.current) svRef.current.scrollTo({ y: scrollY.current + delta, animated: true }); });
+      }, 160);
+    });
+    const hd = Keyboard.addListener('keyboardDidHide', () => setKb(0));
+    return () => { sh.remove(); hd.remove(); };
+  }, []);
   const router = useRouter();
   const [h, setH] = useStored<HData>('ml_habit', HEMPTY);
   const [tab, setTab] = useState<'b' | 'm' | 'r'>('b');
@@ -142,7 +189,7 @@ export default function Relax() {
   const [run, setRun] = useState<Run | null>(null); const [reduce, setReduce] = useState(false);
   const [rem, setRem] = useState(''); const [remErr, setRemErr] = useState(''); const [rN, setRN] = useState(0); const [delKey, setDelKey] = useState<string | null>(null);
   useEffect(() => { try { AccessibilityInfo.isReduceMotionEnabled().then(setReduce); } catch (e) {} }, []);
-  const goal = h.rlGoal || 10; const bell = h.rlBell !== false;
+  const goal = h.rlGoal || 10; const bell = h.rlBell !== false; const snd = h.rlSnd !== false; const hap = h.rlHap !== false;
   const today = mins(getDay(h, 0));
   const start = (r: Run) => setRun(r);
   const startM = () => { const m = cust ? Math.round(+cm) : ml; if (!(m >= 1 && m <= 90)) return; start({ kind: 'm', k: mk, total: m * 60 }); };
@@ -157,7 +204,7 @@ export default function Relax() {
   );
   const setRemind = () => {
     const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(rem);
-    if (!m) { setRemErr('Type the time as 24-hour, for example 07:00.'); setRN((n) => n + 1); return; }
+    if (!m) { setRemErr('Not a valid time. Type the time, for example 7:00, then pick AM or PM.'); setRN((n) => n + 1); return; }
     setRemErr(''); setH({ ...h, rlRem: String(+m[1]).padStart(2, '0') + ':' + m[2] }); setRem('');
   };
   return (
@@ -167,8 +214,8 @@ export default function Relax() {
       <Blob size={340} color="rgba(94,231,223,.3)" style={{ left: -120, bottom: 0 }} />
       <PageArt kind="relax" />
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!run} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
-          {run ? <Session run={run} bell={bell} reduce={reduce} onSave={save} onClose={() => setRun(null)} /> : (
+        <ScrollView ref={svRef} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} keyboardShouldPersistTaps="handled" scrollEnabled={!run} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 + kb }}>
+          {run ? <Session run={run} bell={bell} snd={snd} hap={hap} reduce={reduce} onSave={save} onClose={() => setRun(null)} /> : (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
@@ -185,6 +232,8 @@ export default function Relax() {
                   {BREATH.map((b) => <Row key={b.k} ic={b.ic} n={b.name} d={b.desc} sel={bk === b.k} onPress={() => setBk(b.k)} />)}
                   <Cap t="LENGTH" top={8} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>{[60, 180, 300].map((s) => <Chip key={s} on={bl === s} t={s / 60 + ' min'} onPress={() => setBl(s)} />)}</View>
+                  <Check on={snd} t="Soft sound for each breath" onPress={() => setH({ ...h, rlSnd: !snd })} />
+                  <Check on={hap} t="Gentle vibration for each breath" onPress={() => setH({ ...h, rlHap: !hap })} />
                   <Go onPress={() => start({ kind: 'b', k: bk, total: bl })} t="Start" />
                   <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 14 }}>For relaxing only, not medical treatment. Stop if you feel dizzy or uncomfortable.</Text>
                 </>
@@ -239,10 +288,10 @@ export default function Relax() {
                     <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Daily goal</Text>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>{[5, 10, 15, 20].map((m) => <Chip key={m} on={goal === m} t={m + ' min'} onPress={() => setH({ ...h, rlGoal: m })} />)}</View>
                     <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, marginTop: 14 }}>{h.rlRem ? 'Reminder every day at ' + h.rlRem : 'Reminder: off'}</Text>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
-                      <View style={{ flex: 1 }}><Inp value={rem} onChangeText={(v: string) => { setRem(fmtTime(v)); setRemErr(''); }} placeholder="24-hour, e.g. 07:00" keyboardType="number-pad" maxLength={5} bad={remErr ? rN : 0} /></View>
-                      <Chip on t="Set" onPress={setRemind} />
-                      {h.rlRem ? <Chip on={false} t="Clear" onPress={() => { const n = { ...h }; delete n.rlRem; setH(n); }} /> : null}
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'flex-start' }}>
+                      <View style={{ flex: 1 }}><TimeField accent={T} ink="#06222a" value={rem} onChange={(v: string) => { setRem(v); setRemErr(''); }} placeholder="e.g. 7:00" bad={remErr ? rN : 0} /></View>
+                      <View style={{ marginTop: 9 }}><Chip on t="Set" onPress={setRemind} /></View>
+                      {h.rlRem ? <View style={{ marginTop: 9 }}><Chip on={false} t="Clear" onPress={() => { const n = { ...h }; delete n.rlRem; setH(n); }} /></View> : null}
                     </View>
                     {remErr ? <Text style={{ color: '#ffb3bf', fontSize: 12, marginTop: 8 }}>{remErr}</Text> : null}
                   </Glass>

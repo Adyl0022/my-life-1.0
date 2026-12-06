@@ -1,6 +1,6 @@
 import { SlidePills } from '../components/TabSlide';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Share, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, ScrollView, Share, ActivityIndicator, RefreshControl, Alert, AppState } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,8 @@ import { Inp, W } from '../components/Ui';
 import { CodeBoxes } from '../components/CodeBoxes';
 import { TOP } from '../lib/layout';
 import { adminCall, useIsAdmin } from '../lib/admin';
+import { bioReady, bioAuth } from '../lib/lock';
+import { secGet, secSet, secDel } from '../lib/secure';
 
 import { SearchField } from '../components/Shine';
 const dim = 'rgba(255,255,255,.62)';
@@ -19,7 +21,8 @@ const GOLD = '#f5c76b'; const EM = '#5ee7b5'; const CARD = '#14231f'; const LINE
 const GR = ['#f5c76b', '#5ee7b5'] as [string, string];   // gold to emerald: the admin colours
 const day = (s?: string | null) => s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 type Ov = { users: number; active: number; codes_unused: number; codes_used: number; new_7d: number; income: number; income_month: number; sold_month: number; free_total: number };
-type U = { id: string; email: string; name?: string; created_at: string; last_sign_in_at?: string; active: boolean; confirmed: boolean };
+type U = { id: string; email: string; name?: string; created_at: string; last_sign_in_at?: string; active: boolean; confirmed: boolean; expires_at?: string | null; kind?: 'lifetime' | 'play' | 'timed' | 'none' };
+const KIND: Record<string, { n: string; c: string }> = { lifetime: { n: 'LIFETIME', c: '#b794ff' }, play: { n: 'GOOGLE PLAY YEARLY', c: '#5ee7b5' }, timed: { n: 'TIMED CODE', c: '#ffd24a' }, none: { n: 'NO ACCESS', c: '#ffc46b' } };
 type Dv = { user_id: string; n: number; last_at: string };
 type Gr = { days: { d: string; n: number }[]; active7: number };
 type Fb = { id: number; email?: string; msg: string; created_at: string };
@@ -62,14 +65,36 @@ export default function Admin() {
   const [fresh, setFresh] = useState<string[]>([]); const [tab, setTab] = useState<'users' | 'codes' | 'inbox' | 'log'>('users');
   const [gr, setGr] = useState<Gr | null>(null); const [fb, setFb] = useState<Fb[]>([]); const [att, setAtt] = useState<At[]>([]); const [adm, setAdm] = useState<Record<string, boolean>>({}); const [dv, setDv] = useState<Record<string, Dv>>({}); const [ann, setAnn] = useState(''); const [tmp, setTmp] = useState<{ id: string; pw: string } | null>(null); const [annText, setAnnText] = useState('');
   const [free, setFree] = useState(false); const [price, setPrice] = useState(''); const [method, setMethod] = useState('DuitNow');
-  const [q, setQ] = useState(''); const [open, setOpen] = useState(''); const [ask, setAsk] = useState('');
+  const [kf, setKf] = useState(0); const [q, setQ] = useState(''); const [open, setOpen] = useState(''); const [ask, setAsk] = useState('');
   const [gate, setGate] = useState<'loading' | 'set' | 'enter' | 'open'>('loading'); const [pin, setPin] = useState(''); const [pin1, setPin1] = useState(''); const [gmsg, setGmsg] = useState('');
   const [calm, setCalm] = useState(false);
+  // Fingerprint or face: the admin code is kept in the phone's keystore and only handed over after the phone says it is you. The code itself is still checked by the server.
+  const BIO_KEY = 'ml_admin_bio';
+  const [bioOn, setBioOn] = useState(false); const [bioCan, setBioCan] = useState(false); const autoTried = React.useRef(false);
+  useEffect(() => { (async () => { setBioCan(await bioReady()); setBioOn(!!(await secGet(BIO_KEY))); })(); }, []);
+  const offerBio = (code: string) => {
+    if (!bioCan || bioOn) return;
+    Alert.alert('Use fingerprint or face?', 'Next time you can open Admin with your fingerprint or face. Your admin code stays safe on this phone and is still needed if the phone cannot recognise you.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Use it', onPress: async () => { if (await bioAuth('Turn on fingerprint for Admin')) { await secSet(BIO_KEY, code); setBioOn(true); } } },
+    ]);
+  };
+  const unlockBio = async () => {
+    const code = await secGet(BIO_KEY); if (!code) { setBioOn(false); return; }
+    if (!(await bioAuth('Open Admin'))) return;
+    setBusy(true); setGmsg('');
+    const r = await adminCall<any>('admin_unlock', { p_pin: code }); setBusy(false);
+    if (r.ok && r.data?.ok) { setGate('open'); return; }
+    if (r.ok && r.data?.error !== 'locked') { await secDel(BIO_KEY); setBioOn(false); setGmsg('Your admin code was changed. Enter it once more.'); return; }
+    setGmsg(r.ok ? 'Too many wrong codes. Try again later.' : r.err);
+  };
+  const bioOff = () => Alert.alert('Turn off fingerprint?', 'Admin will ask for your 6-digit code every time.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Turn off', style: 'destructive', onPress: async () => { await secDel(BIO_KEY); setBioOn(false); } }]);
   useEffect(() => { const h = setTimeout(() => setCalm(true), 380); return () => clearTimeout(h); }, []);
   useEffect(() => {
     if (!isAdmin || !calm) return;
     adminCall<{ has_pin: boolean; unlocked: boolean }>('admin_pin_status').then((r) => { if (!r.ok) { setErr(r.err); return; } setGate(r.data.unlocked ? 'open' : r.data.has_pin ? 'enter' : 'set'); });
   }, [isAdmin, calm]);
+  useEffect(() => { if (gate === 'enter' && bioOn && !autoTried.current) { autoTried.current = true; unlockBio(); } }, [gate, bioOn]);
   useEffect(() => {
     if (pin.length < 6 || gate === 'open' || gate === 'loading') return;
     (async () => {
@@ -77,18 +102,26 @@ export default function Admin() {
       if (gate === 'enter') {
         const r = await adminCall<any>('admin_unlock', { p_pin: pin }); setBusy(false);
         if (!r.ok) { setGmsg(r.err); setPin(''); return; }
-        if (r.data?.ok) { setPin(''); setGate('open'); return; }
+        if (r.data?.ok) { const used = pin; setPin(''); setGate('open'); offerBio(used); return; }
         setGmsg(r.data?.error === 'locked' ? 'Too many wrong codes. Try again in ' + Math.max(1, Math.ceil((r.data.seconds || 900) / 60)) + ' minutes.' : 'Wrong code. ' + (r.data?.tries_left ?? 0) + ' tries left.'); setPin('');
       } else if (!pin1) { setBusy(false); setPin1(pin); setPin(''); }
       else if (pin !== pin1) { setBusy(false); setGmsg('The two codes are not the same. Start again.'); setPin(''); setPin1(''); }
       else {
         const r = await adminCall<any>('admin_set_pin', { p_pin: pin }); setBusy(false);
         if (!r.ok) { setGmsg(r.err); setPin(''); setPin1(''); return; }
-        setPin(''); setPin1(''); setGate('open');
+        const used = pin; setPin(''); setPin1(''); setGate('open'); offerBio(used);
       }
     })();
   }, [pin]);
   const lockNow = async () => { await adminCall('admin_lock'); setGate('enter'); setOv(null); setUsers([]); setCodes([]); };
+  // Admin locks again as soon as the app goes to the background or is closed, so opening it later needs your fingerprint, face or code again.
+  const gateRef = React.useRef(gate); gateRef.current = gate;
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'background' && gateRef.current === 'open') { autoTried.current = false; adminCall('admin_lock'); setGate('enter'); setOv(null); setUsers([]); setCodes([]); }
+    });
+    return () => sub.remove();
+  }, []);
   const load = useCallback(async () => {
     setErr(''); setBusy(true);
     const [a, b, c] = await Promise.all([adminCall<Ov>('admin_overview'), adminCall<U[]>('admin_users'), adminCall<C[]>('admin_codes')]);
@@ -117,7 +150,7 @@ export default function Admin() {
     setErr(''); load();
   };
   const csv = (rows: (string | number | null | undefined)[][], name: string) => Share.share({ title: name, message: rows.map((r) => r.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n') });
-  const exportUsers = () => csv([['Email', 'Name', 'Joined', 'Last sign in', 'Active', 'Email confirmed'], ...users.map((u) => [u.email, u.name, day(u.created_at), day(u.last_sign_in_at), u.active ? 'yes' : 'no', u.confirmed ? 'yes' : 'no'])], 'my-life-users.csv');
+  const exportUsers = () => csv([['Email', 'Name', 'Joined', 'Last sign in', 'Active', 'Access', 'Ends on', 'Email confirmed'], ...users.map((u) => [u.email, u.name, day(u.created_at), day(u.last_sign_in_at), u.active ? 'yes' : 'no', u.kind ? KIND[u.kind].n.toLowerCase() : '', u.expires_at ? day(u.expires_at) : '', u.confirmed ? 'yes' : 'no'])], 'my-life-users.csv');
   const exportCodes = () => csv([['Code', 'Note', 'Price (RM)', 'Method', 'Free', 'Made', 'Used on', 'Used by'], ...codes.map((c) => [c.code, c.note, c.price, c.method, c.free ? 'yes' : '', day(c.created_at), c.redeemed_at ? day(c.redeemed_at) : '', c.used_by || (c.redeemed_at ? 'deleted account' : '')])], 'my-life-codes.csv');
   const publish = async (text: string) => { setBusy(true); const r = await adminCall<boolean>('admin_announce', { p_msg: text }); setBusy(false); if (!r.ok) { if (r.err === 'admin_locked') { setGate('enter'); return; } setErr(r.err); return; } setErr(''); setAnnText(''); setAnn(text.trim().slice(0, 300)); };
   const resetPw = async (id: string) => {
@@ -153,6 +186,12 @@ export default function Admin() {
               <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, marginBottom: 16, lineHeight: 18 }}>{gate === 'set' ? (pin1 ? 'Type the same 6 digits once more to confirm.' : 'Choose 6 digits that only you know. You will need them every time you open Admin.') : 'This extra code keeps the admin page safe even if someone learns your password.'}</Text>
               {gate === 'loading' ? <ActivityIndicator color={GOLD} /> : <CodeBoxes key={gate + (pin1 ? '2' : '1')} value={pin} onChange={setPin} length={6} mask shake={gmsg} />}
               {gmsg ? <Text style={{ color: '#ffb3bf', fontSize: 12.5, lineHeight: 18 }}>{gmsg}</Text> : null}
+              {gate === 'enter' && bioOn ? (
+                <View style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <Pressable onPress={unlockBio} accessibilityLabel="Open Admin with fingerprint or face"><View style={{ paddingVertical: 11, paddingHorizontal: 18, borderRadius: 14, borderWidth: 1, borderColor: GOLD, backgroundColor: 'rgba(245,199,107,.12)' }}><Text style={{ color: GOLD, fontSize: 13.5, fontWeight: '800' }}>Use fingerprint or face</Text></View></Pressable>
+                  <Pressable onPress={bioOff} hitSlop={8}><Text style={{ color: dim, fontSize: 12, fontWeight: '700' }}>Turn off</Text></Pressable>
+                </View>
+              ) : null}
               {err ? <Text style={{ color: '#ffb3bf', fontSize: 12.5, marginTop: 6 }}>{err}</Text> : null}
             </View>
           ) : <>
@@ -231,8 +270,10 @@ export default function Admin() {
 
             <View style={{ marginTop: 26 }}><SlidePills tabs={[('Users (' + users.length + ')'), ('Codes (' + codes.length + ')'), ('Inbox (' + fb.length + ')'), ('Log (' + att.length + ')')]} index={['users', 'codes', 'inbox', 'log'].indexOf(tab)} onChange={(i) => setTab((['users', 'codes', 'inbox', 'log'] as const)[i])} colors={[GOLD, GOLD]} textOn="#0b1512" fontSize={13} padX={14} /></View>
             {tab === 'users' ? <View style={{ marginTop: 12, flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or email" autoCapitalize="none" /></View><Pill t="Export" on={false} onPress={exportUsers} /></View> : null}
+            {tab === 'users' && users.some((u) => u.kind) ? <View style={{ marginTop: 10 }}><SlidePills tabs={['All ' + users.length, 'Lifetime ' + users.filter((u) => u.kind === 'lifetime').length, 'Play ' + users.filter((u) => u.kind === 'play').length, 'No access ' + users.filter((u) => u.kind === 'none').length]} index={kf} onChange={setKf} colors={['#5ee7b5', '#5ee7b5']} textOn="#0b1512" fontSize={12} padX={10} /></View> : null}
             {tab === 'codes' ? <View style={{ marginTop: 12, flexDirection: 'row' }}><Pill t="Export all codes" on={false} onPress={exportCodes} /></View> : null}
-            {tab === 'users' ? [...users].sort((a, b) => (adm[b.id] ? 1 : 0) - (adm[a.id] ? 1 : 0)).filter((u) => !q.trim() || (u.email + ' ' + (u.name || '')).toLowerCase().includes(q.trim().toLowerCase())).map((u) => (
+            {tab === 'users' && !users.filter((u) => kf === 0 || u.kind === (['', 'lifetime', 'play', 'none'] as const)[kf]).filter((u) => !q.trim() || (u.email + ' ' + (u.name || '')).toLowerCase().includes(q.trim().toLowerCase())).length ? <View style={{ marginTop: 14 }}><Text style={{ color: dim, fontSize: 13, textAlign: 'center' }}>{q.trim() ? 'No one matches this search.' : kf === 2 ? 'No Play users yet.' : kf === 3 ? 'Nobody is without access.' : 'No users here.'}</Text><View style={{ height: 520 }} /></View> : null}
+            {tab === 'users' ? [...users].sort((a, b) => (adm[b.id] ? 1 : 0) - (adm[a.id] ? 1 : 0)).filter((u) => kf === 0 || u.kind === (['', 'lifetime', 'play', 'none'] as const)[kf]).filter((u) => !q.trim() || (u.email + ' ' + (u.name || '')).toLowerCase().includes(q.trim().toLowerCase())).map((u) => (
               <Pressable key={u.id} onPress={() => { setOpen(open === u.id ? '' : u.id); setAsk(''); }} style={{ marginTop: 10, padding: 12, borderRadius: 18, backgroundColor: CARD, borderWidth: 1, borderColor: open === u.id ? 'rgba(245,199,107,.55)' : 'rgba(255,255,255,.09)', overflow: 'hidden', ...RAISED }}>
                 <Shine h={36} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -245,6 +286,7 @@ export default function Admin() {
                     </View>
                     <Text style={{ color: dim, fontSize: 12, marginTop: 2 }} numberOfLines={1}>{u.email}</Text>
                     <Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{'Joined ' + day(u.created_at) + '  ·  Last sign in ' + day(u.last_sign_in_at)}</Text>
+                    {u.kind ? <Text style={{ color: KIND[u.kind].c, fontSize: 11.5, fontWeight: '800', marginTop: 2 }}>{KIND[u.kind].n + (u.kind === 'play' || u.kind === 'timed' ? (u.expires_at ? '  ·  until ' + day(u.expires_at) : '') : '')}</Text> : null}
                     {dv[u.id] ? <Text style={{ color: dv[u.id].n > 3 ? '#ffb86b' : dim, fontSize: 11.5, marginTop: 1 }}>{dv[u.id].n + (dv[u.id].n === 1 ? ' device' : ' devices') + ' signed in  ·  last active ' + day(dv[u.id].last_at)}</Text> : null}
                     {!u.confirmed ? <Text style={{ color: '#ffc46b', fontSize: 11.5, fontWeight: '700', marginTop: 2 }}>Email not confirmed</Text> : null}
                   </View>

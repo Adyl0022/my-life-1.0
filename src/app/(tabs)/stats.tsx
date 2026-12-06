@@ -533,7 +533,11 @@ export default function Stats() {
                 <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Money left each month</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 6 months</Text></View>
                 {any ? (<>
-                  <Text style={{ color: cur.left < 0 ? '#ff9aa9' : '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cur.left < 0 ? '-' : ''}{fm(cur.left)}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  ' + (cur.left < 0 ? 'over budget' : 'left') + ' this month'}</Text></Text>
+                  {cur.income <= 0 ? (<>
+                    <Text style={{ color: '#ffd593', fontSize: 15, fontWeight: '800', marginTop: 8 }}>No income added for this month yet</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, lineHeight: 17, marginTop: 3 }}>{(cur.left < 0 ? fm(cur.left) + ' is already planned this month (subscriptions and spending). ' : '') + 'Add this month\'s income in My Finance to see how much is left.'}</Text>
+                  </>) : (
+                  <Text style={{ color: cur.left < 0 ? '#ff9aa9' : '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cur.left < 0 ? '-' : ''}{fm(cur.left)}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  ' + (cur.left < 0 ? 'over budget' : 'left') + ' this month'}</Text></Text>)}
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
                     {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: r.income > 0 ? Math.max(4, Math.round((Math.abs(r.left) / mxL) * 56)) : 4, borderRadius: 5, backgroundColor: r.income <= 0 ? 'rgba(255,255,255,.18)' : r.left < 0 ? '#ff7a8a' : i === rows.length - 1 ? '#5ee7b5' : 'rgba(255,255,255,.35)' }} /></View>)}
                   </View>
@@ -650,7 +654,8 @@ export default function Stats() {
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 90, marginTop: 14 }}>
                 {dm6.map((x, i) => (
                   <View key={x.k} style={{ flex: 1, height: 90, justifyContent: 'flex-end' }}>
-                    <GrowBar h={x.has ? Math.max(6, Math.round((x.v / dmax) * 86)) : 4} delay={i * 60} dep={dm6.map((y) => y.v).join()} style={{ width: '100%' }}>
+                    <Text style={{ textAlign: 'center', color: x.has ? '#fff' : 'rgba(255,255,255,.4)', fontSize: 10, fontWeight: '700', marginBottom: 3 }} numberOfLines={1}>{x.has ? (x.v >= 10000 ? (Math.round(x.v / 100) / 10) + 'k' : Math.round(x.v).toLocaleString('en-MY')) : '–'}</Text>
+                    <GrowBar h={x.has ? Math.max(6, Math.round((x.v / dmax) * 68)) : 4} delay={i * 60} dep={dm6.map((y) => y.v).join()} style={{ width: '100%' }}>
                       <LinearGradient colors={i === 5 ? ['#ffc46b', '#ff8fab'] : ['rgba(255,255,255,.4)', 'rgba(255,255,255,.14)']} style={{ flex: 1, borderTopLeftRadius: 7, borderTopRightRadius: 7, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, opacity: x.has ? 1 : 0.3 }} />
                     </GrowBar>
                   </View>
@@ -658,6 +663,7 @@ export default function Stats() {
               </View>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 5 }}>{dm6.map((x) => <Text key={x.k} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>{x.l}</Text>)}</View>
               <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, marginTop: 10 }}>{'Debt-free by ' + payoffLabel(ds.worst, ds.debts.every((x) => (x.paid || {})[ds.ym] > 0)) + ', about ' + yearsMonths(ds.worst) + ' to go.'}</Text>
+              {dm6.some((x) => !x.has) ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>A dash means no debt was recorded in that month yet. Amounts are RM left to pay at the end of each month.</Text> : <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Amounts are RM left to pay at the end of each month.</Text>}
             </Glass>
             </Rise>
           ) : null}

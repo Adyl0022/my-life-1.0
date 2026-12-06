@@ -1,4 +1,6 @@
+import { holdAnim, calmWhile } from '../lib/liveGate';
 import { Toggle } from './Toggle';
+import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
 import { fileStamp } from '../lib/exporter';
 import React, { useEffect, useRef, useState } from 'react';
@@ -63,8 +65,8 @@ export function ShareSheet({ pages, title, onClose }: { pages: string[]; title: 
   };
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-        <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
+        <StillBg />
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
@@ -116,8 +118,9 @@ export async function exportPdf(pages: string[], title: string, prefix = 'Docume
     const imgs: string[] = [];
     for (const p of pages) { const b64 = await FS.readAsStringAsync(p, { encoding: 'base64' as any }); imgs.push('<div style="page-break-after:always;text-align:center"><img style="max-width:100%;max-height:96vh" src="data:image/jpeg;base64,' + b64 + '"/></div>'); }
     const html = '<html><body style="margin:0;padding:12px">' + imgs.join('') + '</body></html>';
-    const r = await PR.printToFileAsync({ html });
+    const r = await calmWhile(() => PR.printToFileAsync({ html }));
     let uri = r.uri; try { const to = (FS.cacheDirectory || '') + (exact ? prefix : prefix + '-' + fileStamp()) + '.pdf'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original file */ }
+    await holdAnim();
     try { onReady && onReady(); } catch (e) { /* ignore */ }
     if (await SH.isAvailableAsync()) await SH.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
     return 'ok';

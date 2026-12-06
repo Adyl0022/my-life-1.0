@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing, PanResponder, TextInput, Keyboard, findNodeHandle, Modal, Dimensions } from 'react-native';
+import { View, ScrollView, Animated, LayoutAnimation, Platform, UIManager, Easing, PanResponder, TextInput, Keyboard, findNodeHandle, Modal, Dimensions } from 'react-native';
 import { PopCard } from '../components/PopCard';
 import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';
@@ -21,9 +21,10 @@ import { GlowField } from '../components/Shine';
 import { Inp, DateField, TimeField, time12, pickDate, Pill, SBtn, Sheet, Toast, todayStr, W, GP } from '../components/Ui';
 import { parseQuick } from '../lib/quickParse';
 import { useStored } from '../lib/store';
+import { holsIn, type MyHol } from '../lib/myHolidays';
 import { TOP } from '../lib/layout';
 import { useRegion, regionCountry, weekStart } from '../lib/region';
-import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
+import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache, useHolFix, holFixKey } from '../lib/myEvents';
 import { usePrayer } from '../lib/prayer';
 import { useHidden } from '../lib/hidden';
 import { HData, HEMPTY, getDay, cupsGoal, keyOfDate, dateOf } from '../lib/habit';
@@ -31,18 +32,22 @@ import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
-import { SheetHead, Lbl, GInp, Field, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
-type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string };
-type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string };
+import { remText } from '../lib/taskRemind';
+import { SheetHead, Lbl, GInp, Field, RepeatPicker, ReminderPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
+type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
+type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
 const EMPTY: Data = { events: [], tasks: [], cats: ['Tasks'], nextId: 1 };
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 const Mn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REM = ['None', 'On the day', '1 day before', '1 week before'];
+const TREM = ['None', 'At the time', '10 minutes before', '1 hour before', '1 day before'];
 // Two choices only: a task is a Priority or it is not. Older tasks marked High stay Priority, the rest are normal.
 const isP = (p: string) => p === 'High';
 const rk = (x: { prio: string }) => (isP(x.prio) ? 0 : 1);
 const PC = '#ffa06b'; const PB = 'rgba(255,160,107,.2)';
+// Small Priority pill shown beside the day and time chip on a priority task or event.
+const PrioFlag = ({ mt = 8 }: { mt?: number }) => (<View style={{ marginTop: mt, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB, borderWidth: 1, borderColor: PC + '88', alignSelf: 'center' }}><Text style={{ color: PC, fontSize: 11, fontWeight: '800' }}>Priority</Text></View>);
 // A task named like these can tick itself from the matching module.
 const autoOf = (n: string) => { const t = (n || '').toLowerCase(); if (/\b(drink|water)\b/.test(t)) return 'water'; if (/\b(walk|steps?)\b/.test(t)) return 'steps'; if (/\b(log|record|add|enter)\b.*\b(spend|spending|expenses?)\b/.test(t)) return 'spend'; if (/\bsleep\b/.test(t)) return 'sleep'; return ''; };
 const AUTO_HINT: any = { water: 'Ticks itself when you reach your water goal in Habit & Health.', steps: 'Ticks itself when you reach your step goal in Habit & Health.', spend: 'Ticks itself when you log a spending today.', sleep: 'Ticks itself when you log your sleep in Habit & Health.' };
@@ -55,19 +60,25 @@ const fmtD = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padSt
 const addDays = (s: string, n: number) => { const d = parseD(s); d.setDate(d.getDate() + n); return fmtD(d); };
 const AC = Animated.createAnimatedComponent(View);
 const RPT: any = { none: 'Never', day: 'Every day', week: 'Every week', month: 'Every month' };
-const RPT_KEYS = ['none', 'day', 'week', 'month'];
-const nextRpt = (r?: string) => RPT_KEYS[(RPT_KEYS.indexOf(r || 'none') + 1) % RPT_KEYS.length];
-// The next due date of a repeating task: one step on, and always after today.
-const stepDue = (due: string, r: string, today: string) => {
-  const one = (x: string) => { const t = parseD(x); if (r === 'day') t.setDate(t.getDate() + 1); else if (r === 'week') t.setDate(t.getDate() + 7); else t.setMonth(t.getMonth() + 1); return fmtD(t); };
-  let n = one(due || today); let g = 0; while (n <= today && g++ < 400) n = one(n); return n;
+const hhmm = (d: Date) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+// The next due date (and time, for hourly repeats) of a repeating task: one step on, and always after now.
+const stepNext = (x: { due: string; time?: string; repeat?: string }, today: string): { due: string; time?: string } => {
+  const r = x.repeat || 'none'; const m = /^([hd]):(\d+)$/.exec(r);
+  if (m && m[1] === 'h') {
+    const step = +m[2] * 3600000; const now = Date.now();
+    let t = x.due && x.time ? new Date(parseD(x.due).getTime() + (+x.time.split(':')[0]) * 3600000 + (+x.time.split(':')[1]) * 60000).getTime() : now;
+    let g = 0; do { t += step; } while (t <= now && g++ < 5000);
+    const d = new Date(t); return { due: fmtD(d), time: hhmm(d) };
+  }
+  const one = (y: string) => { const t = parseD(y); if (m) t.setDate(t.getDate() + +m[2]); else if (r === 'day') t.setDate(t.getDate() + 1); else if (r === 'week') t.setDate(t.getDate() + 7); else t.setMonth(t.getMonth() + 1); return fmtD(t); };
+  let n = one(x.due || today); let g = 0; while (n <= today && g++ < 400) n = one(n); return { due: n, time: x.time };
 };
 // Finish tasks. A repeating task leaves a fresh copy for its next date, with its steps unticked.
 const finish = (base: Data, ids: number[]): Data => {
   let nid = base.nextId; const add: Tk[] = []; const t0 = todayStr();
   const tasks = base.tasks.map((x) => {
     if (!ids.includes(x.id) || x.status === 'done') return x;
-    if (x.repeat && x.repeat !== 'none') add.push({ ...x, id: nid++, due: stepDue(x.due, x.repeat, t0), status: 'todo', doneAt: undefined, steps: (x.steps || []).map((z) => ({ ...z, done: false })) });
+    if (x.repeat && x.repeat !== 'none') add.push({ ...x, id: nid++, ...stepNext(x, t0), status: 'todo', doneAt: undefined, steps: (x.steps || []).map((z) => ({ ...z, done: false })) });
     return { ...x, status: 'done' as const, doneAt: t0 };
   });
   return { ...base, tasks: [...tasks, ...add], nextId: nid };
@@ -249,6 +260,42 @@ const WatchCard = ({ it, chips, onPress }: { it: WItem | undefined; chips: { l: 
 // Today Story in a proper card: the day score, then a tile for each part of the day, then a look at tomorrow.
 type SItem = { id: number | string; name: string; done: boolean; sub: string; task: Tk };
 type STile = { t: string; v: string; sub: string; r: number | null; c: string; items?: SItem[] };
+// A finished task: the tick pops, a few sparks and dust drift away, the row fades and folds up, then it moves to Done. Slow on purpose so it feels smooth.
+try { if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true); } catch (e) {}
+const SNAP_MS = 1500, SNAP_FOLD = 0;
+const SPARK = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ a: (i / 8) * Math.PI * 2, d: 26 + (i % 3) * 8, c: i % 2 ? '#ffd24a' : '#5ee7df' }));
+// Fine dust: many tiny specks of different size that leave one after another, drift up with a little sway and fade, like real dust.
+const rnd = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+const DUST = Array.from({ length: 22 }, (_, i) => ({ x: 8 + rnd(i, 1) * 80, y: 20 + rnd(i, 2) * 60, d: 16 + rnd(i, 3) * 34, s: 2 + rnd(i, 4) * 3.4, st: rnd(i, 5) * 0.32, sw: (rnd(i, 6) - 0.5) * 22, o: 0.45 + rnd(i, 7) * 0.4 }));
+function Snap({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const p = useRef(new Animated.Value(0)).current; const h = useRef(new Animated.Value(1)).current; const [ht, setHt] = useState(0);
+  useEffect(() => {
+    if (!on) { p.setValue(0); h.setValue(1); return; }
+    const a = Animated.timing(p, { toValue: 1, duration: SNAP_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }); a.start(); return () => a.stop();
+  }, [on]);
+  return (
+    <Animated.View>
+      <Animated.View onLayout={(e) => { if (!on) setHt(Math.round(e.nativeEvent.layout.height)); }} style={{ opacity: p.interpolate({ inputRange: [0, 0.4, 0.95], outputRange: [1, 0.85, 0] }) }}>
+        {children}
+        {on ? <>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: 18, backgroundColor: 'rgba(94,231,223,.2)', opacity: p.interpolate({ inputRange: [0, 0.2, 0.6, 1], outputRange: [0, 1, 0.4, 0] }) }} />
+        {SPARK.map((q, i) => (
+          <Animated.View key={'s' + i} pointerEvents="none" style={{ position: 'absolute', left: 38, top: '50%', width: 6, height: 6, borderRadius: 3, backgroundColor: q.c, opacity: p.interpolate({ inputRange: [0, 0.1, 0.6, 1], outputRange: [0, 1, 0.8, 0] }), transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.cos(q.a) * q.d] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, Math.sin(q.a) * q.d] }) }, { scale: p.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0.4, 1.2, 0.3] }) }] }} />
+        ))}
+        {DUST.map((q, i) => (
+          <Animated.View key={'d' + i} pointerEvents="none" style={{ position: 'absolute', left: q.x + '%', top: q.y + '%', width: q.s, height: q.s, borderRadius: q.s / 2, backgroundColor: 'rgba(255,255,255,.9)', opacity: p.interpolate({ inputRange: [0, q.st, q.st + 0.12, 0.85, 1], outputRange: [0, 0, q.o, q.o * 0.25, 0] }), transform: [{ translateY: p.interpolate({ inputRange: [0, q.st, 1], outputRange: [0, 0, -q.d] }) }, { translateX: p.interpolate({ inputRange: [0, q.st, 0.6, 1], outputRange: [0, 0, q.sw, q.sw * 1.7] }) }, { scale: p.interpolate({ inputRange: [0, q.st, 1], outputRange: [0.6, 1, 0.3] }) }] }} />
+        ))}
+        </> : null}
+      </Animated.View>
+    </Animated.View>
+  );
+}
+// A task that has just moved to Done grows in softly instead of appearing all at once.
+function Enter({ on, children }: { on: boolean; children: React.ReactNode }) {
+  const p = useRef(new Animated.Value(on ? 0 : 1)).current;
+  useEffect(() => { if (!on) return; p.setValue(0); const a = Animated.timing(p, { toValue: 1, duration: 1100, delay: 350, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(); return () => a.stop(); }, [on]);
+  return <Animated.View style={{ opacity: p, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] }) }, { scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) }] }}>{children}</Animated.View>;
+}
 const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask, onMove }: { open: boolean; onClose: () => void; score: number | null; plan: STile[]; body: STile[]; tomorrow: string; tips: string[]; onOpenTask: (x: Tk) => void; onMove: (ids: number[]) => void }) => {
   const [pick, setPick] = useState<string | null>(null); const [last, setLast] = useState<STile | null>(null); const [moved, setMoved] = useState('');
   useEffect(() => { if (!moved) return; const t = setTimeout(() => setMoved(''), 3200); return () => clearTimeout(t); }, [moved]);
@@ -341,7 +388,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
               {moved ? <Text style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800', textAlign: 'center', marginTop: 12 }}>{'✓  ' + moved}</Text> : null}
               <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
                 <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TOMORROW</Text>
-                <Text style={{ color: W, fontSize: 13.5, fontWeight: '700', marginTop: 3 }}>{tomorrow}</Text>
+                {tomorrow.split('\n').map((part, i) => (<Text key={i} style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 20, marginTop: i ? 2 : 3 }}>{part}</Text>))}
                 {tips.length ? (
                   <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(143,233,226,.22)', gap: 7 }}>
                     <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 }}>TIPS FOR TOMORROW</Text>
@@ -390,7 +437,7 @@ const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) =>
   );
 };
 // Two rings: body (water, steps, sleep) outside, tasks inside. The number in the middle is the day score.
-const DayRing = ({ body, work, score, onPress }: { body: number | null; work: number | null; score: number | null; onPress: () => void }) => {
+const DayRing = ({ body, work, score, onPress, more }: { body: number | null; work: number | null; score: number | null; onPress: () => void; more: boolean }) => {
   const C1 = 2 * Math.PI * 52, C2 = 2 * Math.PI * 36;
   // The rings fill up and the number counts up when the screen opens, and again (from where they were) when the score changes.
   const tgt = { b: body || 0, w: work || 0, s: score == null ? 0 : score };
@@ -404,7 +451,7 @@ const DayRing = ({ body, work, score, onPress }: { body: number | null; work: nu
   }, [tgt.b, tgt.w, tgt.s]);
   const bv = t >= 1 ? tgt.b : shown.b, wv = t >= 1 ? tgt.w : shown.w, sv = t >= 1 ? tgt.s : shown.s;
   return (
-    <Pressable fx={false} onPress={onPress} accessibilityLabel="Score breakdown" style={{ alignItems: 'center' }}>
+    <Pressable fx={false} onPress={onPress} accessibilityLabel={more ? 'Show less' : 'Show more'} style={{ alignItems: 'center' }}>
       <View style={{ width: 84, height: 84 }}>
         <Svg width={84} height={84} viewBox="0 0 120 120">
           <Circle cx={60} cy={60} r={52} stroke="rgba(255,255,255,.13)" strokeWidth={11} fill="none" />
@@ -414,7 +461,10 @@ const DayRing = ({ body, work, score, onPress }: { body: number | null; work: nu
         </Svg>
         <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, fontWeight: '800' }}>{score == null ? '–' : Math.round(sv)}</Text></View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 12 }}><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5 }}>Score breakdown</Text><Chevron dir="right" size={16} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 12 }}>
+        <Text style={{ color: 'rgba(255,255,255,.88)', fontSize: 11, fontWeight: '800' }}>{more ? 'Show less' : 'Show more'}</Text>
+        <Chevron open={more} size={16} />
+      </View>
     </Pressable>
   );
 };
@@ -467,7 +517,7 @@ const MyRow = ({ leaving, fresh, children }: { leaving: boolean; fresh: boolean;
   const p = useRef(new Animated.Value(fresh ? 0 : 1)).current;
   useEffect(() => { Animated.timing(p, { toValue: leaving ? 0 : 1, duration: 500, useNativeDriver: false }).start(); }, [leaving]);
   return (
-    <Animated.View style={{ height: p.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }), marginBottom: p.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }), opacity: p, overflow: 'hidden', transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [leaving ? 40 : -40, 0] }) }] }}>{children}</Animated.View>
+    <Animated.View style={{ maxHeight: p.interpolate({ inputRange: [0, 1], outputRange: [0, 140] }), marginBottom: p.interpolate({ inputRange: [0, 1], outputRange: [0, 8] }), opacity: p, overflow: 'hidden', transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [leaving ? 40 : -40, 0] }) }] }}>{children}</Animated.View>
   );
 };
 const Sec = ({ t, hint, right, c = '#8ea8ff', n }: { t: string; hint: string; right?: React.ReactNode; c?: string; n?: number }) => (
@@ -477,7 +527,7 @@ const Sec = ({ t, hint, right, c = '#8ea8ff', n }: { t: string; hint: string; ri
       <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800', flexShrink: 1 }}>{t}</Text>
       {n != null ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b1030', fontSize: 11, fontWeight: '800' }}>{n}</Text></View> : null}
     </View>
-    <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginLeft: 10, flex: 1 }}>{hint}</Text>{right}
+    <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginLeft: 10, flex: 1 }}>{hint.charAt(0).toUpperCase() + hint.slice(1)}</Text>{right}
   </View>
 );
 const Empty = ({ t, c = '#8ea8ff' }: { t: string; c?: string }) => (
@@ -510,16 +560,18 @@ export default function Planner() {
   const pro = usePro();
   const [wst] = useStored<WStore>('ml_watch', W_EMPTY);
   const [d, setD, ok] = useStored<Data>('ml_planner', EMPTY);
+  const [gs, setGs] = useStored<Record<string, boolean>>('ml_planner_groups', {});
   const [tab, setTab] = useState<'today' | 'tasks' | 'cal'>('today');
   const [cat, setCat] = useState(-1);
-  const [moveFor, setMoveFor] = useState<Tk | null>(null);
-  const [stepIn, setStepIn] = useState('');
+  const [moveFor, setMoveFor] = useState<Tk | null>(null); const [moveTime, setMoveTime] = useState('');
+  useEffect(() => { setMoveTime(moveFor ? moveFor.time || '' : ''); }, [moveFor ? moveFor.id : 0]);
+  const [stepIn, setStepIn] = useState(''); const [cardIn, setCardIn] = useState<Record<number, string>>({});
   const slide = useTabSlide(tab === 'today' ? 0 : tab === 'tasks' ? 2 + cat : 100);
   const [sel, setSel] = useState(todayStr());
   const [qa, setQa] = useState(''); const [qf, setQf] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   // The glow follows real focus: it goes out when you tap somewhere else, hide the keyboard or leave this screen.
-  const qref = useRef<any>(null);
+  const qref = useRef<any>(null); const pageRef = useRef<any>(null); const holRef = useRef<any>(null);
   const qoff = () => { try { qref.current?.blur?.(); } catch (e) {} setQf(false); };
   useEffect(() => { const h = Keyboard.addListener('keyboardDidHide', qoff); return () => h.remove(); }, []);
   useFocusEffect(React.useCallback(() => qoff, []));
@@ -535,26 +587,33 @@ export default function Planner() {
   useEffect(() => { const i = setInterval(() => { const t = todayStr(); setToday((p) => (p === t ? p : t)); }, 15000); return () => clearInterval(i); }, []);
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
-  const openAdd = () => { setEdit(null); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', repeat: 'none', time: '' }); };
+  const openAdd = () => { setEdit(null); setStepIn(''); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'None', steps: [], repeat: 'none', time: '' }); };
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
     if (!r.name) return;
+    if (hasTask(r.name, r.due || '', r.time || '')) { setQa(''); say('This task is already in your list'); return; }
     setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
     setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : ''));
   };
+  const same = (a: string, b: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+  const hasTask = (name: string, due: string, time: string) => d.tasks.some((t) => t.status !== 'done' && same(t.name, name) && (t.due || '') === due && (t.time || '') === time);
+  const hasEvent = (name: string, date: string, time: string) => d.events.some((e) => same(e.name, name) && e.date === date && (e.time || '') === time);
   const saveAdd = () => {
     const name = (add.name || '').trim(); if (!name) return;
-    if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}) }] });
-    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
-    setAdd(null); say(add.kind === 'event' ? 'Event added' : 'Task added');
+    // The same thing on the same day and time must not be added twice.
+    if (add.kind === 'event' ? hasEvent(name, add.date, add.time || '') : hasTask(name, add.due || '', add.time || '')) { setAdd(null); say(add.kind === 'event' ? 'This event is already on that day' : 'This task is already in your list'); return; }
+    if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}), ...(isP(add.prio) ? { prio: 'High' } : {}) }] });
+    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.trem && add.trem !== 'None' ? { remind: add.trem } : {}), ...((add.steps || []).length ? { steps: add.steps } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
+    if (add.kind === 'event' && add.date) { setCalM(add.date.slice(0, 7)); setCalSel(add.date); }
+    setAdd(null); say(add.kind === 'event' ? 'Event added' + (add.date ? ' on ' + dueText(add.date) : '') : 'Task added' + (add.due ? ' for ' + dueText(add.due) : ''));
   };
   const setStatus = (id: number, status: Tk['status']) => { if (status === 'done') setD(finish(d, [id])); else setD({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, status, doneAt: undefined } : x)) }); setEdit(null); };
-  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
+  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', trem: x.remind || 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
   const saveEdit = () => {
     const name = edit.name.trim() || 'Untitled';
-    if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind, time: edit.time || undefined } : x)) });
-    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
+    if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind, time: edit.time || undefined, prio: isP(edit.prio) ? 'High' : undefined } : x)) });
+    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, remind: edit.trem && edit.trem !== 'None' ? edit.trem : undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
     setEdit(null);
   };
 
@@ -564,6 +623,8 @@ export default function Planner() {
     if (edit && edit.cat === from) setEdit({ ...edit, cat: to });
   };
   const newCat = (n: string, set: (c: string) => void) => { setD({ ...d, cats: [...d.cats, n] }); set(n); };
+  const addCardStep = (id: number) => { const t = (cardIn[id] || '').trim(); if (!t) return; setD({ ...d, tasks: d.tasks.map((y) => (y.id === id ? { ...y, steps: [...(y.steps || []), { t, done: false }] } : y)) }); setCardIn({ ...cardIn, [id]: '' }); };
+  const addStepNew = () => { const t = stepIn.trim(); if (!t) return; setAdd({ ...add, steps: [...(add.steps || []), { t, done: false }] }); setStepIn(''); };
   const addStep = () => { const t = stepIn.trim(); if (!t) return; setEdit({ ...edit, steps: [...(edit.steps || []), { t, done: false }] }); setStepIn(''); };
 
   const editBox = (kind: 'event' | 'task') => (
@@ -584,8 +645,10 @@ export default function Planner() {
       <Lbl t="at (optional)" />
       <TimeField value={edit.time || ''} onChange={(v) => setEdit({ ...edit, time: v })} />
       {kind === 'task' ? (<>
+        <Lbl t="reminder" />
+        <ReminderPicker value={edit.trem} onChange={(v) => setEdit({ ...edit, trem: v })} hasTime={!!edit.time} />
         <Lbl t="repeat" />
-        <Field t={RPT[edit.repeat || 'none']} teal={!!edit.repeat && edit.repeat !== 'none'} label="Repeat" onPress={() => setEdit({ ...edit, repeat: nextRpt(edit.repeat) })} />
+        <RepeatPicker value={edit.repeat} onChange={(v) => setEdit({ ...edit, repeat: v })} />
         <Lbl t="in" />
         <CategoryPicker cats={d.cats} value={edit.cat || 'Tasks'} onChange={(c) => setEdit({ ...edit, cat: c })} onAdd={(n) => newCat(n, (c) => setEdit({ ...edit, cat: c }))} onRename={renameCat} />
         <Lbl t="priority" />
@@ -593,26 +656,28 @@ export default function Planner() {
         <Lbl t="note (optional)" />
         <GInp value={edit.note} onChangeText={(v: string) => setEdit({ ...edit, note: v })} placeholder="Anything to remember" />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 18, marginHorizontal: 2 }}>
-          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.4 }}>STEPS</Text>
+          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.4 }}>CHECKLIST</Text>
           {(edit.steps || []).length ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{(edit.steps || []).filter((z: any) => z.done).length + ' of ' + (edit.steps || []).length}</Text> : null}
         </View>
         {(edit.steps || []).length ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 8 }}><LinearGradient colors={['#8fe9e2', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3, width: Math.round(((edit.steps || []).filter((z: any) => z.done).length / (edit.steps || []).length) * 100) + '%' }} /></View> : null}
         <View style={{ gap: 10, marginTop: 10 }}>
           {(edit.steps || []).map((z: any, i: number) => (
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Pressable onPress={() => setEdit({ ...edit, steps: edit.steps.map((q: any, j: number) => (j === i ? { ...q, done: !q.done } : q)) })} hitSlop={8} accessibilityLabel="Tick step"><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View></Pressable>
+              <Pressable onPress={() => setEdit({ ...edit, steps: edit.steps.map((q: any, j: number) => (j === i ? { ...q, done: !q.done } : q)) })} hitSlop={8} accessibilityLabel="Tick item"><View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '800' }}>✓</Text> : null}</View></Pressable>
               <Text style={{ flex: 1, color: W, fontSize: 14.5, opacity: z.done ? 0.55 : 1, textDecorationLine: z.done ? 'line-through' : 'none' }}>{z.t}</Text>
-              <Ic t="✕" label="Delete step" onPress={() => confirmDelete('this step', () => setEdit({ ...edit, steps: edit.steps.filter((_: any, j: number) => j !== i) }))} />
+              <Ic t="✕" label="Delete item" onPress={() => confirmDelete('this checklist item', () => setEdit({ ...edit, steps: edit.steps.filter((_: any, j: number) => j !== i) }))} />
             </View>
           ))}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-            <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a step" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStep} /></View>
-            <Ic t="+" label="Add step" onPress={addStep} />
+            <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStep} /></View>
+            <Ic t="+" label="Add checklist item" onPress={addStep} />
           </View>
         </View>
       </>) : (<>
         <Lbl t="reminder" />
-        <Field t={edit.remind} label="Reminder" onPress={() => setEdit({ ...edit, remind: cyc(REM, edit.remind) })} />
+        <ReminderPicker event value={edit.remind} onChange={(v) => setEdit({ ...edit, remind: v })} hasTime={!!edit.time} />
+        <Lbl t="priority" />
+        <PrioToggle on={isP(edit.prio)} onPress={() => setEdit({ ...edit, prio: isP(edit.prio) ? 'Normal' : 'High' })} />
       </>)}
       </FormScroll>
       <BigBtn t="Save" onPress={saveEdit} />
@@ -622,26 +687,35 @@ export default function Planner() {
   const EventRow = ({ x }: { x: Ev }) => {
     const p = x.date.split('-'); const okd = p.length === 3;
     const dl = okd ? Math.round((new Date(+p[0], +p[1] - 1, +p[2]).getTime() - new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)).getTime()) / 86400000) : null;
-    const late = !x.done && dl != null && dl < 0;
-    const dc = dl == null ? null : dl < 0 ? '#ff6b81' : dl <= 7 ? '#ffd24a' : '#5ee7b5';
-    const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : dl + ' days left';
+    const late = !x.done && dl != null && (dl < 0 || passedT(x.date, x.time));
+    const dc = dl == null ? null : late ? '#ff6b81' : soonY(x.date, x.time) ? '#ffd24a' : '#5ee7b5';
+    const isOpen = openId === 'e' + x.id;
+    const dt = dl == null ? '' : dl < 0 ? (-dl === 1 ? 'Overdue 1 day' : 'Overdue ' + -dl + ' days') : dl === 0 ? (late ? 'Overdue' : 'Today') : dl === 1 ? 'Tomorrow' : dl + ' days left';
+    const cc = !x.done && dc ? dc : '#d4c8ff'; const whenTxt = [!x.done && dc ? dt : '', x.time ? time12(x.time) : ''].filter(Boolean).join(' · ');
     return (
-      <Pressable onPress={() => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' })} accessibilityLabel={'Open ' + x.name}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.5)', borderWidth: 1, borderColor: late ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.2)', opacity: x.done ? 0.65 : 1 }}>
-          <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-          <Pressable buzz onPress={() => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) })} hitSlop={8} accessibilityLabel={x.done ? 'Bring back event' : 'Mark event done'}>
-            <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : '#8fe9e2', backgroundColor: x.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: W, fontSize: 15.5, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5, flexWrap: 'wrap' }}>
-              {!x.done && dc ? <View style={{ paddingVertical: 2, paddingHorizontal: 9, borderRadius: 999, backgroundColor: dc + '33', borderWidth: 1, borderColor: dc + '88' }}><Text style={{ color: dc, fontSize: 11, fontWeight: '800' }}>{dt}</Text></View> : null}
-              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5 }}>{x.done ? 'Done' : x.remind === 'None' ? 'No reminder' : 'Reminder ' + x.remind.toLowerCase()}</Text>
-            </View>
+      <View>
+        <View style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 12, borderRadius: 26, overflow: 'hidden', backgroundColor: 'rgba(28,38,92,.55)', borderWidth: 1, borderColor: x.done ? 'rgba(255,255,255,.16)' : late ? 'rgba(255,107,129,.55)' : cc + '55', opacity: x.done ? 0.65 : 1 }}>
+          <LinearGradient colors={['rgba(255,255,255,.18)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <LinearGradient colors={[(x.done ? '#5ee7df' : cc) + '3d', (x.done ? '#5ee7df' : cc) + '00']} start={{ x: 0, y: 0.5 }} end={{ x: 0.85, y: 0.5 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable buzz onPress={() => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) })} hitSlop={8} accessibilityLabel={x.done ? 'Bring back event' : 'Mark event done'}>
+              <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: x.done ? '#2dd4bf' : cc, backgroundColor: x.done ? '#2dd4bf' : cc + '1f', alignItems: 'center', justifyContent: 'center' }}>{x.done ? <Text style={{ color: '#06241d', fontSize: 14, fontWeight: '900' }}>✓</Text> : null}</View>
+            </Pressable>
+            <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
+              <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 16, fontWeight: '800', textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.name}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 11 }}>{whenTxt ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 0, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: cc + '33', borderWidth: 1, borderColor: cc + '88' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={cc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: cc, fontSize: 11, fontWeight: '800' }}>{whenTxt}</Text></View> : null}{isP(x.prio || '') && !x.done ? <PrioFlag mt={0} /> : null}</View>
+            </Pressable>
+            <Pressable onPress={() => setOpenId(isOpen ? '' : 'e' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
           </View>
-          <Chevron dir="right" size={26} />
+          <Expand open={isOpen}>{panel([
+            infoRow('d', 'Date', okd ? +p[2] + ' ' + MONN[+p[1] - 1] + ' ' + p[0] : x.date),
+            ...(x.time ? [infoRow('t', 'Time', time12(x.time))] : []),
+            ...(isP(x.prio || '') ? [infoRow('p', 'Priority', 'Yes', PC)] : []),
+            infoRow('r', 'Reminder', remText(x.remind)),
+            ...(!x.done && dt ? [infoRow('s', 'Status', dt, dc || undefined)] : []),
+          ], [actBtn('Edit', () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }), true), actBtn('Delete', () => confirmDelete('this event', () => setD({ ...d, events: d.events.filter((y) => y.id !== x.id) }), { title: 'Delete this event?', message: 'This event is removed from your planner.', yes: 'Delete' }), false, true)])}</Expand>
         </View>
-      </Pressable>
+      </View>
     );
   };
   const TaskRow = ({ x }: { x: Tk }) => {
@@ -667,6 +741,9 @@ export default function Planner() {
   const sorted = d.events.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const upcoming = sorted.filter((x) => !x.done), completed = sorted.filter((x) => x.done);
   const [mc, setMc, mcOk] = useStored<MyCache>('ml_myevents', EMPTY_CACHE);
+  const [mh, setMh] = useStored<{ list: MyHol[]; next: number }>('ml_my_holidays', { list: [], next: 1 });
+  const [hfix, setHfix] = useHolFix(); const [fixFor, setFixFor] = useState<{ e: any; date: string } | null>(null);
+  const [hAdd, setHAdd] = useState<{ name: string; date: string; yearly: boolean } | null>(null);
   const [rg] = useRegion();
   useEffect(() => { if (!mcOk) return; fetchMy(mc, today, false, rg.cc).then((n) => { if (n) setMc(n); }); }, [mcOk, today, rg.cc]);
   const my = upcomingMy(today, 5, mc, rg.cc);
@@ -674,7 +751,7 @@ export default function Planner() {
   // Calendar tab: the month in view, the day picked, the dots on each day, and what is coming in the next 30 days.
   const cy = +calM.slice(0, 4), cmn = +calM.slice(5, 7);
   const dim = new Date(cy, cmn, 0).getDate(); const lead = (new Date(cy, cmn - 1, 1).getDay() - weekStart() + 7) % 7;
-  const monthHol = upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM);
+  const monthHol: any[] = [...upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM), ...holsIn(mh.list, calM + '-01', calM + '-31')];
   const holOn = (dt: string) => monthHol.filter((e) => e.date === dt);
   const evOn = (dt: string) => d.events.filter((x) => x.date === dt);
   const goMonth = (n: number) => { const m = fmtD(new Date(cy, cmn - 1 + n, 1)).slice(0, 7); setCalM(m); setCalSel(m === today.slice(0, 7) ? today : m + '-01'); };
@@ -682,7 +759,7 @@ export default function Planner() {
   const dayDiff = (dt: string) => Math.round((parseD(dt).getTime() - parseD(today).getTime()) / 86400000);
   const diffTxt = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? n + ' days' : n === -1 ? 'Yesterday' : -n + ' days ago');
   const horizon = addDays(today, 30);
-  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, mc, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
+  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, mc, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' })), ...holsIn(mh.list, today, horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
   const myMore = upcomingMy(today, 25, mc, rg.cc).slice(5);
   const addHol = (e: any) => { setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name: e.name, date: e.date, remind: '1 day before', done: false }] }); say('Added to your events'); };
   const [shown, setShown] = useState<{ e: any; leaving: boolean; fresh: boolean }[]>(() => my.map((e) => ({ e, leaving: false, fresh: false })));
@@ -699,14 +776,18 @@ export default function Planner() {
   }, [myKey]);
   // Tasks tab: what is in view (All or one category), grouped by when it is due.
   const inCat = cat < 0 ? d.tasks : d.tasks.filter((x) => (x.cat || 'Tasks') === curCat);
+  // Something planned for a time today is overdue once that time has passed and it is not done.
+  // Gold when it is close: within 8 hours of its time, or on its day when it has no time.
+  const soonY = (date: string, time?: string) => { if (!date) return false; if (!time) return date === today; const n = new Date(); const t = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), +time.slice(0, 2), +time.slice(3)); const h = (t.getTime() - n.getTime()) / 3600000; return h >= 0 && h <= 8; };
+  const passedT = (date: string, time?: string) => { const n = new Date(); return date === today && !!time && +time.slice(0, 2) * 60 + +time.slice(3) < n.getHours() * 60 + n.getMinutes(); };
   const pendAll = inCat.filter((x) => x.status !== 'done');
   const doneAll = inCat.filter((x) => x.status === 'done');
   const total = inCat.length, pct = total ? Math.round((doneAll.length / total) * 100) : 0;
   const tmr = addDays(today, 1), wk7 = addDays(today, 7);
   const byDue = (a2: Tk, b2: Tk) => (a2.due || '9999').localeCompare(b2.due || '9999') || rk(a2) - rk(b2);
   const groups = [
-    { k: 'late', t: 'LATE', c: '#ff9fb0', l: pendAll.filter((x) => x.due && x.due < today).sort(byDue) },
-    { k: 'today', t: 'TODAY', c: '#8fe9e2', l: pendAll.filter((x) => x.due === today).sort(byDue) },
+    { k: 'late', t: 'LATE', c: '#ff9fb0', l: pendAll.filter((x) => x.due && (x.due < today || passedT(x.due, x.time))).sort(byDue) },
+    { k: 'today', t: 'TODAY', c: '#8fe9e2', l: pendAll.filter((x) => x.due === today && !passedT(x.due, x.time)).sort(byDue) },
     { k: 'tmr', t: 'TOMORROW', c: '#b8c6ff', l: pendAll.filter((x) => x.due === tmr).sort(byDue) },
     { k: 'week', t: 'THIS WEEK', c: '#b8c6ff', l: pendAll.filter((x) => x.due > tmr && x.due <= wk7).sort(byDue) },
     { k: 'later', t: 'LATER', c: '#b8c6ff', l: pendAll.filter((x) => x.due > wk7).sort(byDue) },
@@ -735,11 +816,15 @@ export default function Planner() {
   const pullLate = () => { const ids = new Set(late.map((x) => x.id)); setD({ ...d, tasks: d.tasks.map((x) => (ids.has(x.id) ? { ...x, due: today } : x)) }); say('Moved to today'); };
   const wk = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n - ((parseD(today).getDay() - weekStart() + 7) % 7)));
   const sd = parseD(sel);
+  const [snap, setSnap] = useState<string | null>(null); const [justDone, setJustDone] = useState<string | null>(null);
+  const snapFn = (key: string, fn: () => void) => { if (snap) return; setSnap(key); setTimeout(() => { try { LayoutAnimation.configureNext({ duration: 650, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) {} setJustDone(key); fn(); setSnap(null); setTimeout(() => setJustDone(null), 1800); }, SNAP_MS + 30); };
   const toggleTk = (x: Tk) => setStatus(x.id, x.status === 'done' ? 'todo' : 'done');
+  const doneTk = (x: Tk) => (x.status === 'done' ? toggleTk(x) : snapFn('t' + x.id, () => toggleTk(x)));
+  const doneEv = (x: Ev) => (x.done ? toggleEv(x) : snapFn('e' + x.id, () => toggleEv(x)));
   const toggleEv = (x: Ev) => setD({ ...d, events: d.events.map((y) => (y.id === x.id ? { ...y, done: !y.done, doneAt: !y.done ? todayStr() : undefined } : y)) });
-  const Check = ({ on, onPress, warn }: { on: boolean; onPress: () => void; warn?: boolean }) => (
+  const Check = ({ on, onPress, warn, gold }: { on: boolean; onPress: () => void; warn?: boolean; gold?: boolean }) => (
     <Pressable onPress={onPress} hitSlop={8} accessibilityLabel={on ? 'Mark not done' : 'Mark done'}>
-      <LinearGradient colors={on ? ['#34d399', '#5ee7df'] : ['transparent', 'transparent']} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? 'transparent' : warn ? '#ff9fb0' : '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>✓</Text> : null}</LinearGradient>
+      <LinearGradient colors={on ? ['#34d399', '#5ee7df'] : ['transparent', 'transparent']} style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: on ? 'transparent' : warn ? '#ff9fb0' : gold ? '#ffd24a' : '#8fe9e2', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: '#06241d', fontSize: 13, fontWeight: '800' }}>✓</Text> : null}</LinearGradient>
     </Pressable>
   );
 
@@ -754,6 +839,7 @@ export default function Planner() {
   useEffect(() => { const i = setInterval(() => setClock((c) => c + 1), 30000); return () => clearInterval(i); }, []);
   const [skip, setSkip] = useState<string[]>([]);
   const [why, setWhy] = useState(false);
+  const [openId, setOpenId] = useState('');
   const hx = getDay(hd, 0); const cg = cupsGoal(hd); const sg = hd.goal || 8000;
   const spentToday = (fin.spends || []).filter((x) => x.date === today && x.cat !== 'Savings');
   const spentAmt = spentToday.reduce((t, x) => t + (x.amt || 0), 0);
@@ -804,7 +890,7 @@ export default function Planner() {
   const cands: Sug[] = [];
   if (isToday) {
     // 1. Something with a time that is about to start, or just started.
-    [...dayEv.filter((x) => !x.done), ...pend].forEach((x: any) => { const m = tmin(x); if (m == null) return; const df = m - nowM; if (df < -30 || df > 90) return; const ev = x.date !== undefined; cands.push({ key: (ev ? 'e' : 't') + x.id, title: x.name, body: (df > 0 ? 'Starts in ' + durTxt(df) + ' (' + time12(x.time) + ').' : df === 0 ? 'Starts now.' : 'Started ' + durTxt(-df) + ' ago.') + (nextP && toNext <= 120 ? ' ' + nextP.name + ' is in ' + durTxt(toNext) + '.' : ''), ...(ev ? { ev: x } : { task: x }), score: 100 - Math.abs(df) / 3, kind: 'soon' }); });
+    [...dayEv.filter((x) => !x.done), ...pend].forEach((x: any) => { const m = tmin(x); if (m == null) return; const df = m - nowM; if (df < -720 || df > 90) return; const ev = x.date !== undefined; cands.push({ key: (ev ? 'e' : 't') + x.id, title: x.name, body: (df > 0 ? 'Starts in ' + durTxt(df) + ' (' + time12(x.time) + ').' : df === 0 ? 'Starts now.' : 'Overdue by ' + durTxt(-df) + ' (' + time12(x.time) + ').') + (nextP && toNext <= 120 ? ' ' + nextP.name + ' is in ' + durTxt(toNext) + '.' : ''), ...(ev ? { ev: x } : { task: x }), score: df < 0 ? Math.max(85, 100 + df / 3) : 100 - df / 3, kind: 'soon' }); });
     // 2. Payments and documents due today.
     dueToday.forEach((a) => cands.push({ key: a.key, title: a.tag === 'Payment' ? 'Pay ' + a.name : a.name + ' expires today', body: a.sub + ' is due today.', go: a.go, score: 90 }));
     // 3. Winding down before bed.
@@ -829,14 +915,19 @@ export default function Planner() {
   }
   const sug = isToday ? cands.find((c) => skip.indexOf(c.key) < 0) : undefined;
   const soon = isToday && nextP && toNext <= 15;
-  const mood = soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
+  const overNow = !!sug && ((!!sug.task && (sug.task.due < today || passedT(sug.task.due, sug.task.time))) || (!!sug.ev && passedT(sug.ev.date, sug.ev.time)));
+  const mood = overNow ? MOODS.urgent : soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
   type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
-  const head: TI[] = [], mid: TI[] = [], tail: TI[] = [];
+  const head: TI[] = [], mid: TI[] = [], tail: TI[] = [], miss: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
-  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: x.remind === 'None' ? undefined : 'Reminder ' + x.remind.toLowerCase(), ic: '📌', done: x.done, check: () => toggleEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
-  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => toggleTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  // When your day runs past midnight (shift work), the prayers after midnight, such as Subuh, still belong to this day, so they sit in the line too.
+  if (isToday && bed > 1440 && nowA < 1440 && hid.on('islamic')) pr.tomorrow.filter((t) => t.key !== 'syuruk' && 1440 + t.h * 60 + t.m <= bed).forEach((t) => { const mn = 1440 + t.h * 60 + t.m; tail.push({ key: 'pn' + t.key, cap: 'TOMORROW ' + t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: mn, passed: mn <= nowA }); });
+  // Events that passed without being ticked in the last 14 days stay on Today as Missed, until you tick or move them.
+  if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => miss.push({ key: 'm' + x.id, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => doneTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
   // Daily tips, worked out from when you woke up. They never sit within an hour of something you planned for a time.
   const [tipSt, setTipSt] = useStored<{ off: boolean; hide: string[] }>('ml_plan_tips', { off: false, hide: [] });
@@ -869,22 +960,23 @@ export default function Planner() {
     const per: Record<number, number> = {}; const keepT = new Set<string>();
     [...fut].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepT.size >= 9) return; if (sleepy || (per[sl] || 0) < 2) { keepT.add(t.id); if (!sleepy) per[sl] = (per[sl] || 0) + 1; } });
     fut.filter((t) => keepT.has(t.id)).forEach((t) => {
-      tail.push({ key: 'tip' + t.id, cap: time12((String(Math.floor((t.at % 1440) / 60)).padStart(2, '0')) + ':' + String(t.at % 60).padStart(2, '0')) + ' · TIP', name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.at, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
+      const ro = t.at - (nowA >= 1440 ? 1440 : 0); tail.push({ key: 'tip' + t.id, cap: (ro >= 1440 ? 'TOMORROW ' : '') + time12((String(Math.floor((ro % 1440) / 60)).padStart(2, '0')) + ':' + String(ro % 60).padStart(2, '0')), name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: ro, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
   }
   tail.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
   mid.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
-  const line: TI[] = [...head, ...mid, ...tail];
+  const line: TI[] = [...miss, ...head, ...mid, ...tail];
   const real = line.filter((x) => !x.sug);
   // What is shown: finished and passed things fold into one row, and a long list shows the next few things plus the nearest tip.
   const [doneOpen, setDoneOpen] = useState(false); const [moreOpen, setMoreOpen] = useState(false);
   const headShow: TI[] = head.length >= 2 && !doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: head.length + (head.length === 1 ? ' item' : ' items') + ' finished or passed', sub: 'Tap to show them', ic: '✓', done: true, tap: () => setDoneOpen(true) }] : head.length >= 2 && doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: 'Hide earlier items', sub: 'Tap to fold them away', ic: '↑', done: true, tap: () => setDoneOpen(false) }, ...head] : head;
-  const body: TI[] = [...mid, ...tail];
+  // Everything after now sits in one time order, so a tip that falls after midnight never jumps in before the evening prayers.
+  const body: TI[] = [...mid, ...tail].map((x, i) => ({ x, i })).sort((a, b) => (a.x.min == null ? -1 : a.x.min) - (b.x.min == null ? -1 : b.x.min) || a.i - b.i).map((z) => z.x);
   let bodyShow = body;
-  if (body.length > 5 && !moreOpen) { const pend = body.filter((x) => !x.sug).slice(0, 4); const tp = body.filter((x) => x.sug).slice(0, 5 - pend.length); const keep = new Set([...pend, ...tp].map((x) => x.key)); bodyShow = body.filter((x) => keep.has(x.key)); }
+  if (body.length > 5 && !moreOpen) bodyShow = body.slice(0, 5);
   const hiddenN = body.length - bodyShow.length;
-  const view: TI[] = [...headShow, ...bodyShow];
-  const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= headShow.length && !z.sug); return k < 0 ? -1 : k; })() : -1;
+  const view: TI[] = [...miss, ...headShow, ...bodyShow];
+  const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= miss.length + headShow.length); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
   // Story day: after midnight on a late waking day it summarises the day that is still going on (yesterday's date), otherwise today.
   const sOff = nowA >= 1440 ? -1 : 0; const sDate = sOff ? addDays(today, -1) : today; const sTmr = sOff ? today : tmr;
@@ -918,7 +1010,8 @@ export default function Planner() {
   const tmFirst = [...d.tasks.filter((x) => x.due === sTmr && x.status !== 'done' && x.time).map((x) => ({ n: x.name, t: x.time as string })), ...d.events.filter((e) => e.date === sTmr && !e.done && e.time).map((e) => ({ n: e.name, t: e.time as string }))].sort((a, b) => (a.t < b.t ? -1 : 1))[0];
   const subuhT = solat.find((t) => t.key === 'subuh');
   const tmCount = [tmTk ? tmTk + (tmTk === 1 ? ' task' : ' tasks') : '', tmEv ? tmEv + (tmEv === 1 ? ' event' : ' events') : ''].filter(Boolean).join(' and ');
-  const storyTomorrow = (subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : '') + (tmFirst ? ' First: ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '.' : '') + (!subuhT && !tmCount ? 'Nothing planned yet. Add a few things so you can switch off.' : subuhT && !tmCount ? ' Nothing planned yet. Add a few things so you can switch off.' : '');
+  const tmAll = [...d.tasks.filter((x) => x.due === sTmr && x.status !== 'done').map((x) => ({ n: x.name, t: (x.time as string) || '' })), ...d.events.filter((e) => e.date === sTmr && !e.done).map((e) => ({ n: e.name, t: (e.time as string) || '' }))].sort((a, b) => (a.t && b.t ? (a.t < b.t ? -1 : 1) : a.t ? -1 : b.t ? 1 : 0));
+  const storyTomorrow = [(subuhT ? 'Starts with Subuh around ' + subuhT.time12 + (tmCount ? ', then ' + tmCount + '.' : '.') : tmCount ? tmCount + ' planned.' : ''), ...tmAll.map((x, k) => (k + 1) + '. ' + x.n + (x.t ? ' at ' + time12(x.t) : ' (no time set)')), (!tmCount ? (subuhT ? 'Nothing planned yet. Add a few things so you can switch off.' : 'Nothing planned yet. Add a few things so you can switch off.') : '')].filter(Boolean).join('\n');
   // Tips for tomorrow come only from the planner: what is carried over, what is late, how heavy tomorrow looks and whether it has a plan.
   const tmList = d.tasks.filter((x) => x.due === sTmr && x.status !== 'done');
   const carriedPr = sLeft.filter((x) => isP(x.prio))[0];
@@ -932,26 +1025,80 @@ export default function Planner() {
   if (tmFirst) storyTips.push('Your first item is ' + tmFirst.n + ' at ' + time12(tmFirst.t) + '. Get ready for it tonight.');
   if (tmTk + tmEv > 0 && !storyTips.length) storyTips.push('Tomorrow looks light and clear. Keep one gap free for anything unexpected.');
   storyTips.splice(3);
+  // A card shows only the title and when. Tap it to see everything that was set, with the buttons to edit.
+  const infoRow = (k: string, label: string, val: string, col?: string) => (
+    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 14, paddingVertical: 6 }}>
+      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>{label}</Text>
+      <Text style={{ flex: 1, textAlign: 'right', color: col || W, fontSize: 13, fontWeight: '700', lineHeight: 18 }}>{val}</Text>
+    </View>
+  );
+  const actBtn = (label: string, onPress: () => void, primary?: boolean, danger?: boolean) => (
+    <Pressable key={label} buzz onPress={onPress} accessibilityLabel={label} style={{ flex: 1 }}>
+      {primary ? (
+        <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></LinearGradient>
+      ) : (
+        <View style={{ height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: danger ? 'rgba(255,107,129,.16)' : 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: danger ? 'rgba(255,107,129,.6)' : 'rgba(255,255,255,.22)' }}><Text style={{ color: danger ? '#ff9aa9' : W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>
+      )}
+    </Pressable>
+  );
+  const panel = (rows: any[], btns: any[]) => (
+    <View style={{ marginTop: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)' }}>
+      {rows}
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10, marginBottom: 2 }}>{btns}</View>
+    </View>
+  );
   const tkRow = (x: Tk, k: number, swipe: boolean) => {
-    const dn = x.status === 'done'; const od = !dn && !!x.due && x.due < today;
+    const dn = x.status === 'done'; const od = !dn && !!x.due && (x.due < today || passedT(x.due, x.time));
     const st = x.steps || []; const sdn = st.filter((z) => z.done).length;
-    const rp = x.repeat && x.repeat !== 'none' ? 'Repeats ' + RPT[x.repeat].toLowerCase().replace('every ', 'every ') : '';
-    const sub = [od ? 'Due ' + dueText(x.due) : '', rp, x.auto && !dn ? autoProg(x.auto).t + ' · auto' : '', x.note].filter(Boolean).join(' · ');
+    const rp = x.repeat && x.repeat !== 'none' ? rptText(x.repeat) : '';
+    const dl = x.due ? (x.due === today ? 'Today' : x.due === addDays(today, 1) ? 'Tomorrow' : dueText(x.due)) : '';
+    const when = [od ? (x.due < today ? 'Due ' + dueText(x.due) : 'Overdue') : dl, x.time ? time12(x.time) : ''].filter(Boolean).join(' at ');
+    const isOpen = openId === 't' + x.id;
+    const near = !od && !dn && !!x.due && soonY(x.due, x.time); const wc = od ? '#ffb3c0' : near ? '#ffd24a' : '#d4c8ff';
+    const chipW = when ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : near ? 'rgba(255,210,74,.2)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={wc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: wc, fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
+    const rows: any[] = [];
+    if (when) rows.push(infoRow('w', 'When', when, od ? '#ffb3c0' : near ? '#ffd24a' : undefined));
+    if (x.remind && remText(x.remind) !== 'None') rows.push(infoRow('rm', 'Reminder', remText(x.remind), '#8fe9e2'));
+    if (rp) rows.push(infoRow('r', 'Repeat', rp, '#8fe9e2'));
+    if (isP(x.prio)) rows.push(infoRow('p', 'Priority', 'Yes', PC));
+    if (d.cats.length > 1) rows.push(infoRow('c', 'In', x.cat || 'Tasks'));
+    if (x.auto && !dn) rows.push(infoRow('a', 'Auto tick', autoProg(x.auto).t));
+    if (x.note) rows.push(infoRow('n', 'Note', x.note));
+    rows.push(
+      <View key="s" style={{ paddingVertical: 6 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12.5, fontWeight: '700', lineHeight: 18 }}>Checklist</Text>{st.length ? <Text style={{ color: W, fontSize: 13, fontWeight: '700', lineHeight: 18 }}>{sdn + ' of ' + st.length}</Text> : null}</View>
+        {st.length ? <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 6 }}><View style={{ width: Math.round((sdn / st.length) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#b794ff' }} /></View> : null}
+        <View style={{ gap: 4, marginTop: 6 }}>
+          {st.map((z, i) => (
+            <Pressable key={i} onPress={() => setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, steps: (y.steps || []).map((q, j) => (j === i ? { ...q, done: !q.done } : q)) } : y)) })} accessibilityLabel={(z.done ? 'Untick ' : 'Tick ') + z.t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: '#8fe9e2', backgroundColor: z.done ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{z.done ? <Text style={{ color: '#06241d', fontSize: 12, fontWeight: '900' }}>✓</Text> : null}</View>
+              <Text style={{ flex: 1, color: W, fontSize: 14, opacity: z.done ? 0.55 : 1, textDecorationLine: z.done ? 'line-through' : 'none' }}>{z.t}</Text>
+            </Pressable>
+          ))}
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 2 }}>
+            <View style={{ flex: 1 }}><GInp value={cardIn[x.id] || ''} onChangeText={(v: string) => setCardIn({ ...cardIn, [x.id]: v })} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={() => addCardStep(x.id)} /></View>
+            <Ic t="+" label="Add checklist item" onPress={() => addCardStep(x.id)} />
+          </View>
+        </View>
+      </View>);
+    if (!rows.length) rows.push(<Text key="e" style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingVertical: 6 }}>Nothing else set for this task.</Text>);
     const body = (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 20, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.5)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.2)' }}>
+      <View style={{ paddingVertical: 12, paddingHorizontal: 13, borderRadius: 22, overflow: 'hidden', backgroundColor: 'rgba(40,52,112,.55)', borderWidth: 1, borderColor: od ? 'rgba(255,107,129,.5)' : near ? 'rgba(255,210,74,.55)' : 'rgba(255,255,255,.22)' }}>
         <LinearGradient colors={['rgba(255,255,255,.16)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-        <Check on={dn} warn={od} onPress={() => toggleTk(x)} />
-        <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setEdit(editOf(x))} accessibilityLabel={'Open ' + x.name}>
-          <Text style={{ color: W, fontSize: 14.5, fontWeight: '700', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
-          {sub ? <Text style={{ color: od ? '#ffb3c0' : 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 2 }}>{sub}</Text> : null}
-          {st.length ? <View style={{ marginTop: 6 }}><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5 }}>{'Steps ' + sdn + ' of ' + st.length}</Text><View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 3, width: 130 }}><View style={{ width: Math.round((sdn / st.length) * 100) + '%', height: 4, borderRadius: 2, backgroundColor: '#b794ff' }} /></View></View> : null}
-        </Pressable>
-        {isP(x.prio) ? <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: PB }}><Text style={{ color: PC, fontSize: 10.5, fontWeight: '800' }}>Priority</Text></View> : cat < 0 && d.cats.length > 1 ? <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(142,168,255,.2)' }}><Text numberOfLines={1} style={{ color: '#b8c6ff', fontSize: 10.5, fontWeight: '800' }}>{x.cat || 'Tasks'}</Text></View> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Check on={dn || snap === 't' + x.id} warn={od} gold={near} onPress={() => doneTk(x)} />
+          <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} accessibilityLabel={(isOpen ? 'Hide details of ' : 'Show details of ') + x.name}>
+            <Text numberOfLines={isOpen ? 4 : 2} style={{ color: W, fontSize: 15, fontWeight: '800', opacity: dn ? 0.55 : 1, textDecorationLine: dn ? 'line-through' : 'none' }}>{x.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 9 }}>{chipW}{isP(x.prio) && !dn ? <PrioFlag mt={0} /> : null}</View>
+          </Pressable>
+          <Pressable onPress={() => setOpenId(isOpen ? '' : 't' + x.id)} hitSlop={14} accessibilityLabel={(isOpen ? 'Hide' : 'Show') + ' details of ' + x.name}><Chevron open={isOpen} size={22} /></Pressable>
+        </View>
+        <Expand open={isOpen}>{panel(rows, [actBtn('Edit', () => setEdit(editOf(x)), true), actBtn('Move', () => setMoveFor(x))])}</Expand>
       </View>
     );
-    return swipe ? <SwipeRow key={x.id} onDone={() => toggleTk(x)} onMove={() => setMoveFor(x)}>{body}</SwipeRow> : <View key={x.id}>{body}</View>;
+    return swipe ? <SwipeRow key={x.id} onDone={() => doneTk(x)} onMove={() => setMoveFor(x)}><Snap on={snap === 't' + x.id}>{body}</Snap></SwipeRow> : <View key={x.id}><Snap on={snap === 't' + x.id}>{body}</Snap></View>;
   };
-  const moveTo = (x: Tk, due: string) => { setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, due } : y)) }); setMoveFor(null); say('Moved to ' + (due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : dueText(due))); };
+  const moveTo = (x: Tk, due: string) => { setD({ ...d, tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, due, time: moveTime || undefined } : y)) }); setMoveFor(null); say('Moved to ' + (due === today ? 'today' : due === addDays(today, 1) ? 'tomorrow' : dueText(due))); };
   const quickBar = () => (
     <View style={{ marginTop: 14 }}>
       <GlowField focused={qf} radius={999} soft>
@@ -984,7 +1131,7 @@ export default function Planner() {
       <Blob size={300} color="rgba(124,156,255,.38)" style={{ right: -100, top: -40 }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0.78 }}><PlannerArt /></View>
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
+        <ScrollView ref={pageRef} keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Daily Planner</Text>
@@ -1000,7 +1147,7 @@ export default function Planner() {
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: mood.a, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{'RIGHT NOW · ' + clock12}</Text>
                       <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginTop: 5 }} numberOfLines={2}>{soon && nextP ? nextP.name + ' in ' + durTxt(toNext) : sug ? sug.title : 'You are all clear'}</Text>
-                      <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{soon ? 'Time to get ready.' : sug ? sug.body : nextP ? nextP.name + ' in ' + durTxt(toNext) + '. Nothing else is waiting.' : 'Nothing is waiting. Enjoy the rest of your day.'}</Text>
+                      <Text numberOfLines={why ? undefined : 3} style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>{soon ? 'Time to get ready.' : sug ? sug.body : nextP ? nextP.name + ' in ' + durTxt(toNext) + '. Nothing else is waiting.' : 'Nothing is waiting. Enjoy the rest of your day.'}</Text>
                       {!soon && sug ? (
                         <View style={{ flexDirection: 'row', gap: 8, marginTop: 11 }}>
                           {sug.go || sug.task || sug.ev ? <Pressable onPress={() => { if (sug.go) router.push(sug.go as any); else if (sug.task) setStatus(sug.task.id, 'done'); else if (sug.ev) toggleEv(sug.ev); }} accessibilityLabel={sug.go ? 'Open' : 'Mark done'}><View style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 99, overflow: 'hidden', backgroundColor: mood.a }}><LinearGradient colors={['rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} /><Text style={{ color: '#17123a', fontSize: 12.5, fontWeight: '800' }}>{sug.med ? 'Taken' : sug.go ? 'Open' : 'Mark done'}</Text></View></Pressable> : null}
@@ -1008,7 +1155,7 @@ export default function Planner() {
                         </View>
                       ) : null}
                     </View>
-                    <DayRing body={bodyPct} work={workPct} score={score} onPress={() => setWhy(!why)} />
+                    <DayRing body={bodyPct} work={workPct} score={score} onPress={() => setWhy(!why)} more={why} />
                   </View>
                   <Expand open={why}>
                     <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)', gap: 5 }}>
@@ -1050,10 +1197,10 @@ export default function Planner() {
                     <Text style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700' }}>{late.length + (late.length === 1 ? ' task is' : ' tasks are') + ' late'}</Text>
                     <Pressable onPress={pullLate}><View style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 99, backgroundColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>Move to today</Text></View></Pressable>
                   </View>
-                  <View style={{ marginTop: 10, gap: 8 }}>
-                    {late.slice(0, 3).map((x) => (
-                      <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.1)' }}>
-                        <Check on={false} warn onPress={() => toggleTk(x)} />
+                  <View style={{ marginTop: 6 }}>
+                    {late.slice(0, 3).map((x, k) => (
+                      <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.12)' }}>
+                        <Check on={snap === 't' + x.id} warn onPress={() => doneTk(x)} />
                         <Pressable onPress={() => setEdit(editOf(x))} accessibilityLabel={'Open ' + x.name} style={{ flex: 1 }}>
                           <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>{x.name}</Text>
                           <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'Late since ' + dueText(x.due)}</Text>
@@ -1080,7 +1227,7 @@ export default function Planner() {
                       const fillTop = nowIdx >= 0 && i <= nowIdx, fillBot = nowIdx >= 0 && i < nowIdx;
                       const dim = x.done || x.passed;
                       return (
-                        <View key={x.key} style={{ flexDirection: 'row', alignItems: 'stretch' }}>
+                        <Snap key={x.key} on={snap === x.key}><View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
                           <View style={{ width: 30, alignItems: 'center' }}>
                             <View style={{ flex: 1, width: 3, backgroundColor: i === 0 ? 'transparent' : fillTop ? '#4fd9e0' : 'rgba(255,255,255,.16)' }} />
                             <TNode s={st} ic={x.ic} />
@@ -1088,11 +1235,11 @@ export default function Planner() {
                           </View>
                           <Pressable disabled={!x.go && !x.tap} onPress={() => (x.tap ? x.tap() : x.go && router.push(x.go as any))} style={{ flex: 1, paddingVertical: 4, paddingLeft: 8 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: x.sug ? 'rgba(94,234,212,.07)' : st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: x.sug || st === 'now' ? 1 : 0, borderStyle: x.sug ? 'dashed' : 'solid', borderColor: x.sug ? 'rgba(94,234,212,.4)' : 'rgba(142,168,255,.5)' }}>
-                              {x.check ? <Check on={x.done} onPress={x.check} /> : null}
+                              {x.check ? <Check on={x.done || snap === x.key} onPress={x.check} /> : null}
                               <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 1 }}>{i === nowIdx && !x.done ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') : x.cap}</Text>
-                                <Text style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 1, opacity: dim ? 0.55 : 1, textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
-                                {x.sub ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 1 }}>{x.sub}</Text> : null}
+                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>{i === nowIdx && !x.done && !String(x.key).startsWith('m') ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') + (x.min != null && x.cap && x.cap !== 'EVENT' && x.cap !== 'TASK' ? ' · ' + x.cap : '') : x.cap}</Text>
+                                <Text style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 2, opacity: dim ? 0.55 : 1, textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
+                                {x.sub ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: String(x.key).startsWith('m') ? 5 : 3 }}>{x.sub}</Text> : null}
                                 {x.prog ? <View style={{ marginTop: 6 }}><View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }}><View style={{ width: Math.round(x.prog.v * 100) + '%', height: 4, borderRadius: 2, backgroundColor: '#2dd4bf' }} /></View><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 3 }}>{x.prog.t}</Text></View> : null}
                               </View>
                               {x.tag ? <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: (x.tagc || '#8ea8ff') + '30' }}><Text numberOfLines={1} style={{ color: x.tagc || '#8ea8ff', fontSize: 10.5, fontWeight: '800' }}>{x.tag}</Text></View> : null}
@@ -1100,7 +1247,7 @@ export default function Planner() {
                               {x.dismiss ? <Ic t="✕" label="Hide this tip" onPress={x.dismiss} /> : null}
                             </View>
                           </Pressable>
-                        </View>
+                        </View></Snap>
                       );
                     })}
                     {hiddenN > 0 || (moreOpen && body.length > 5) ? (
@@ -1143,18 +1290,37 @@ export default function Planner() {
                 <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }}>{total ? doneAll.length + ' of ' + total + ' done' : 'No tasks yet'}</Text>
                 <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)' }}><LinearGradient colors={['#8fe9e2', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 5, borderRadius: 3, width: pct + '%' }} /></View>
               </View>
-              {groups.map((g) => (
-                <View key={g.k}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 18, marginBottom: 7, marginLeft: 4 }}>
-                    <Text style={{ color: g.c, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>{g.t}</Text>
-                    <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{g.l.length}</Text></View>
+              {groups.map((g) => {
+                // Late and Today stay open. The rest fold into one line, so the page stays short. A short list is left open. The choice is remembered.
+                const open = g.k in gs ? gs[g.k] : (g.k === 'late' || g.k === 'today' || pendAll.length <= 5);
+                const peek = g.l.map((x) => x.name).join(' · ');
+                return (
+                  <View key={g.k} style={{ marginTop: 14 }}>
+                    <Pressable onPress={() => setGs({ ...gs, [g.k]: !open })} accessibilityLabel={(open ? 'Fold ' : 'Open ') + g.t.toLowerCase()} style={{ marginBottom: open ? 8 : 0 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: open ? 4 : 11, paddingHorizontal: open ? 4 : 14, borderRadius: 18, backgroundColor: open ? 'transparent' : 'rgba(255,255,255,.07)', borderWidth: open ? 0 : 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                        <Text style={{ color: g.c, fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>{g.t}</Text>
+                        <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{g.l.length}</Text></View>
+                        <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.5)', fontSize: 12, marginLeft: 2 }}>{open ? '' : peek}</Text>
+                        <Chevron open={open} size={20} />
+                      </View>
+                    </Pressable>
+                    <Expand open={open}><View style={{ gap: 8, paddingBottom: 1 }}>{g.l.map((x, k) => tkRow(x, k, true))}</View></Expand>
                   </View>
-                  <View style={{ gap: 8 }}>{g.l.map((x, k) => tkRow(x, k, true))}</View>
-                </View>
-              ))}
+                );
+              })}
               {ok && pendAll.length === 0 && <View style={{ marginTop: 16 }}><Empty t="All caught up. Nothing waiting." c="#b794ff" /></View>}
-              <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks"><Glass radius={20} style={{ marginTop: 18, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{'Done · ' + doneAll.length}</Text>{showDone && doneAll.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !(x.status === 'done' && (cat < 0 || (x.cat || 'Tasks') === curCat))) }), { title: 'Clear done tasks?', message: 'All done tasks in this view are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 14 }}>Clear</Text></Pressable> : null}<Chevron open={showDone} /></Glass></Pressable>
-              {showDone && doneAll.length ? <View style={{ marginTop: 8, gap: 8 }}>{doneAll.map((x, k) => tkRow(x, k, false))}</View> : null}
+              <View style={{ marginTop: 14 }}>
+                <Pressable onPress={() => setShowDone(!showDone)} accessibilityLabel="Show or hide done tasks" style={{ marginBottom: showDone && doneAll.length ? 8 : 0 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                    <Text style={{ color: '#7ee8b0', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>DONE</Text>
+                    <View style={{ minWidth: 20, height: 18, borderRadius: 9, paddingHorizontal: 6, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '800' }}>{doneAll.length}</Text></View>
+                    <Text numberOfLines={1} style={{ flex: 1, color: 'rgba(255,255,255,.5)', fontSize: 12, marginLeft: 2 }}>{showDone ? '' : doneAll.length ? doneAll.map((x) => x.name).join(' · ') : 'Nothing finished yet'}</Text>
+                    {showDone && doneAll.length ? <Pressable onPress={() => confirmDelete('done tasks', () => setD({ ...d, tasks: d.tasks.filter((x) => !(x.status === 'done' && (cat < 0 || (x.cat || 'Tasks') === curCat))) }), { title: 'Clear done tasks?', message: 'All done tasks in this view are removed.', yes: 'Clear' })} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '700', marginRight: 6 }}>Clear</Text></Pressable> : null}
+                    <Chevron open={showDone} size={20} />
+                  </View>
+                </Pressable>
+                <Expand open={showDone && doneAll.length > 0}><View style={{ gap: 8, paddingBottom: 1 }}>{doneAll.map((x, k) => <Enter key={x.id} on={justDone === 't' + x.id}>{tkRow(x, k, false)}</Enter>)}</View></Expand>
+              </View>
               {cat > 0 && <Pressable onPress={() => confirmDelete('this list', () => { const n = curCat; setD({ ...d, cats: d.cats.filter((c) => c !== n), tasks: d.tasks.filter((x) => (x.cat || 'Tasks') !== n) }); setCat(-1); say('Category deleted'); }, { title: 'Delete this list?', message: 'All tasks in it are deleted too. This cannot be undone.' })} style={{ alignSelf: 'center', marginTop: 12 }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '700' }}>Delete this category</Text></Pressable>}
             </View>
           ) : (
@@ -1196,6 +1362,33 @@ export default function Planner() {
                 </View>
               </Glass>
 
+              <Sec t="Custom days" hint="added by you" c="#ffb86b" n={mh.list.length} />
+              <Glass radius={22} style={{ padding: 12 }}>
+                <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18 }}>Mark a day on your calendar that is not there yet, like a holiday missing from your country's list, a day off at work or school, or an important date. It shows as a yellow dot, like a public holiday.</Text>
+                {[...mh.list].sort((a, b) => (a.date < b.date ? -1 : 1)).map((h) => {
+                  const pp = h.date.split('-');
+                  return (
+                    <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: '#ffb86b' }}>
+                        <Text style={{ color: '#ffb86b', fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{h.name}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{h.yearly ? 'Every year' : 'Only ' + pp[0]}</Text>
+                      </View>
+                      <Ic t="✕" label="Remove custom day" onPress={() => confirmDelete('this custom day', () => setMh({ ...mh, list: mh.list.filter((x) => x.id !== h.id) }))} />
+                    </View>
+                  );
+                })}
+                <Pressable buzz onPress={() => setHAdd({ name: '', date: calSel, yearly: false })} accessibilityLabel="Add a custom day" style={{ marginTop: 14 }}>
+                  <LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8 }}>
+                    <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round"><Path d="M12 5v14M5 12h14" /></Svg>
+                    <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Add a custom day</Text>
+                  </LinearGradient>
+                </Pressable>
+              </Glass>
+
+              <View ref={holRef} collapsable={false}>
               <Sec t={regionCountry().flag + ' ' + regionCountry().name + ' events'} hint="auto · official calendar" c="#ffd27d" n={my.length} />
               <Glass radius={22} style={{ padding: 12, paddingBottom: 4 }}>
                 {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays found for {regionCountry().name} yet. Connect to the internet once and they will appear here.</Text> : null}
@@ -1206,13 +1399,14 @@ export default function Planner() {
                   const pp = e.date.split('-');
                   return (
                     <MyRow key={e.date + e.name} leaving={sx.leaving} fresh={sx.fresh}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
+                      <View style={{ width: 44, height: 46, flexShrink: 0, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
                         <Text style={{ color: c, fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
-                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{e.days === 0 ? 'Today' : e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}{e.moon ? ' · may shift 1 day' : ''}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{e.days === 0 ? 'Today' : e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}{e.fixed ? ' · your date' : e.moon ? ' · may shift 1 day' : ''}</Text>
                       </View>
+                      <Ic t="✎" label="Adjust date" onPress={() => setFixFor({ e, date: e.date })} />
                       <Pressable disabled={added} onPress={() => addHol(e)}>
                         <View style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{added ? 'Added' : '+ Add'}</Text></View>
                       </Pressable>
@@ -1225,34 +1419,23 @@ export default function Planner() {
                   const pp = e.date.split('-');
                   return (
                     <View key={'m' + e.date + e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                      <View style={{ width: 44, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
+                      <View style={{ width: 44, height: 46, flexShrink: 0, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: c }}>
                         <Text style={{ color: c, fontSize: 9.5, fontWeight: '700' }}>{MON[+pp[1] - 1]}</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{pp[2]}</Text>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{e.name}</Text>
-                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'In ' + e.days + ' days'}{e.moon ? ' · may shift 1 day' : ''}</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{'In ' + e.days + ' days'}{e.fixed ? ' · your date' : e.moon ? ' · may shift 1 day' : ''}</Text>
                       </View>
+                      <Ic t="✎" label="Adjust date" onPress={() => setFixFor({ e, date: e.date })} />
                       <Pressable disabled={added} onPress={() => addHol(e)}>
                         <View style={{ paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{added ? 'Added' : '+ Add'}</Text></View>
                       </Pressable>
                     </View>
                   );
                 }) : null}
-                {myMore.length ? <Pressable onPress={() => setHolMore(!holMore)} accessibilityLabel={holMore ? 'Show fewer holidays' : 'Show more holidays'} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{holMore ? 'Show less' : 'See more'}</Text><Chevron open={holMore} size={24} /></Pressable> : null}
+                {myMore.length ? <Pressable onPress={() => { if (holMore) { try { holRef.current && pageRef.current && holRef.current.measureLayout(findNodeHandle(pageRef.current) as any, (_x: number, y: number) => { pageRef.current && pageRef.current.scrollTo({ y: Math.max(0, y - 14), animated: true }); }, () => {}); } catch (e) { } } try { LayoutAnimation.configureNext({ duration: 420, update: { type: 'easeInEaseOut' }, delete: { type: 'easeInEaseOut', property: 'opacity' }, create: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) { } setHolMore(!holMore); }} accessibilityLabel={holMore ? 'Show fewer holidays' : 'Show more holidays'} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, marginBottom: 6 }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>{holMore ? 'Show less' : 'See more'}</Text><Chevron open={holMore} size={24} /></Pressable> : null}
               </Glass>
-              <Glass radius={22} style={{ padding: 14, marginTop: 6 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Coming up</Text><Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11.5 }}>next 30 days</Text></View>
-                {calSoon.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingTop: 6 }}>Nothing coming up in the next 30 days.</Text> : null}
-                {calSoon.map((x, k) => (
-                  <Pressable key={x.date + x.name} onPress={() => { setCalM(x.date.slice(0, 7)); setCalSel(x.date); }} accessibilityLabel={'Open ' + x.name}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
-                      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x.c }} />
-                      <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{x.name}</Text>
-                      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12, fontWeight: '600' }}>{dueText(x.date) + ' · ' + diffTxt(dayDiff(x.date))}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </Glass>
+              </View>
 
               <LinearGradient colors={['rgba(124,156,255,.34)', 'rgba(183,148,255,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ marginTop: 14, padding: 16, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -1276,13 +1459,19 @@ export default function Planner() {
                   return (
                     <View key={e.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(0,0,0,.2)', marginTop: 10 }}>
                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#ffd24a' }} />
-                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{regionCountry().name + ' public holiday' + (e.moon ? ' · may shift 1 day' : '')}</Text></View>
+                      <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{e.name}</Text><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, marginTop: 2 }}>{e.mine ? 'Added by you' : regionCountry().name + ' public holiday' + (e.fixed ? ' · your date' : e.moon ? ' · may shift 1 day' : '')}</Text></View>
+                      {e.mine ? null : <Ic t="✎" label="Adjust date" onPress={() => setFixFor({ e, date: e.date })} />}
                       <Pressable disabled={added} onPress={() => addHol(e)}><View style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 99, backgroundColor: added ? 'rgba(125,240,160,.18)' : 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{added ? 'Added' : '+ Add'}</Text></View></Pressable>
                     </View>
                   );
                 })}
+                {evOn(calSel).some((x) => x.done) ? (
+                  <Pressable buzz onPress={() => confirmDelete('done events', () => setD({ ...d, events: d.events.filter((x) => !(x.date === calSel && x.done)) }), { title: 'Clear done events?', message: 'All done events on this day are removed.', yes: 'Clear' })} accessibilityLabel="Clear done events" hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 8 }}>
+                    <View style={{ paddingVertical: 6, paddingHorizontal: 13, borderRadius: 99, backgroundColor: 'rgba(143,233,226,.16)', borderWidth: 1, borderColor: 'rgba(143,233,226,.45)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Clear done</Text></View>
+                  </Pressable>
+                ) : null}
                 <View style={{ gap: 0 }}>
-                  {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <View key={x.id} style={{ marginTop: 10 }}><EventRow x={x} /></View>)}
+                  {evOn(calSel).slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((x) => <View key={x.id} style={{ marginTop: 10 }}>{EventRow({ x })}</View>)}
                 </View>
                 {evOn(calSel).length === 0 ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, textAlign: 'center', marginTop: 14 }}>{holOn(calSel).length ? 'Nothing else planned on this day.' : 'A free day. Nothing planned yet.'}</Text> : null}
                 <Pressable buzz onPress={openAdd} accessibilityLabel="Add event on this day" style={{ marginTop: 12 }}>
@@ -1291,6 +1480,41 @@ export default function Planner() {
                     <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Add event on this day</Text>
                   </LinearGradient>
                 </Pressable>
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.16)', marginTop: 16, marginBottom: 14 }} />
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 2 }}>
+                  <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Coming up</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '600' }}>Next 30 days</Text>
+                </View>
+                {calSoon.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12.5, paddingTop: 8 }}>Nothing coming up in the next 30 days.</Text> : null}
+                <View>
+                {calSoon.length > 1 ? <View pointerEvents="none" style={{ position: 'absolute', width: 2, left: 53, top: 30, bottom: 30, backgroundColor: 'rgba(255,255,255,.14)' }} /> : null}
+                {calSoon.slice(0, 5).map((x, k, arr) => {
+                  const on = x.date === calSel; const nd = dayDiff(x.date); const pd = parseD(x.date); const first = k === 0; const last = k === arr.length - 1;
+                  return (
+                    <Pressable key={x.date + x.name} onPress={() => { setCalM(x.date.slice(0, 7)); setCalSel(x.date); }} accessibilityLabel={'Open ' + x.name}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60 }}>
+                        <View style={{ width: 40, alignItems: 'center' }}>
+                          <Text style={{ color: on ? W : 'rgba(255,255,255,.92)', fontSize: 20, fontWeight: '900' }}>{pd.getDate()}</Text>
+                          <Text style={{ color: x.c, fontSize: 9, fontWeight: '800', letterSpacing: 1 }}>{MON[pd.getMonth()]}</Text>
+                        </View>
+                        <View style={{ width: 28, alignSelf: 'stretch', alignItems: 'center' }}>
+                          <View style={{ position: 'absolute', top: '50%', marginTop: on ? -8 : -6, width: on ? 16 : 12, height: on ? 16 : 12, borderRadius: 8, backgroundColor: on ? x.c : 'rgba(20,24,70,1)', borderWidth: 2.5, borderColor: x.c, shadowColor: x.c, shadowOpacity: on ? 0.9 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }} />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0, paddingVertical: 10, paddingRight: 10 }}>
+                          <Text style={{ color: on ? '#d8ceff' : W, fontSize: 15, fontWeight: '800' }}>{x.name}</Text>
+                          <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 1 }}>{DAYN[pd.getDay()]}</Text>
+                        </View>
+                        {nd === 0 ? (
+                          <LinearGradient colors={['#5ee7df', '#7c9cff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, flexShrink: 0 }}><Text style={{ color: '#06222a', fontSize: 11.5, fontWeight: '900' }}>Today</Text></LinearGradient>
+                        ) : (
+                          <View style={{ paddingVertical: 4, paddingHorizontal: 11, borderRadius: 99, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', flexShrink: 0 }}><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, fontWeight: '800' }}>{diffTxt(nd)}</Text></View>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+                </View>
+                {calSoon.length > 5 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 6 }}>{'+ ' + (calSoon.length - 5) + ' more in the next 30 days'}</Text> : null}
               </LinearGradient>
 
             </View>
@@ -1303,15 +1527,18 @@ export default function Planner() {
         </Pressable>
         {moveFor && (
           <Sheet onClose={() => setMoveFor(null)}>
-            <PopCard tone="info" sym="↷" inner={{ gap: 10 }}>
-              <Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Move this task</Text>
-              <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5 }} numberOfLines={2}>{moveFor.name}</Text>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
-                <SBtn t="Today" onPress={() => moveTo(moveFor, today)} />
-                <SBtn t="Tomorrow" onPress={() => moveTo(moveFor, addDays(today, 1))} />
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="move" title="Move this task" onClose={() => setMoveFor(null)} />
+              <View style={{ marginTop: 14, paddingVertical: 11, paddingHorizontal: 14, borderRadius: 15, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)' }}>
+                <Text style={{ color: W, fontSize: 15, fontWeight: '800' }} numberOfLines={2}>{moveFor.name}</Text>
+                <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, marginTop: 2 }}>{moveFor.due ? 'Now ' + (moveFor.due === today ? 'today' : moveFor.due === addDays(today, 1) ? 'tomorrow' : dueText(moveFor.due)) + (moveFor.time ? ' at ' + time12(moveFor.time) : '') : 'No date yet'}</Text>
               </View>
-              <SBtn t="Pick a date" onPress={() => { const x = moveFor; pickDate(x.due || today, (v) => moveTo(x, v)); }} />
-              <SBtn t="Cancel" onPress={() => setMoveFor(null)} />
+              <Lbl t="at (optional)" />
+              <TimeField value={moveTime} onChange={setMoveTime} />
+              <Lbl t="move to" />
+              <QuickDays today={today} value={moveFor.due || ''} skip={moveTime === (moveFor.time || '') ? moveFor.due || '' : ''} onPick={(v) => moveTo(moveFor, v)} />
+              <Lbl t="or pick a date" />
+              <DateField value={moveFor.due || today} onChange={(v) => moveTo(moveFor, v)} style={{ alignSelf: 'stretch' }} />
             </PopCard>
           </Sheet>
         )}
@@ -1332,21 +1559,72 @@ export default function Planner() {
               <Lbl t="at (optional)" />
               <TimeField value={add.time || ''} onChange={(v) => setAdd({ ...add, time: v })} />
               {add.kind === 'task' ? (<>
+                <Lbl t="reminder" />
+                <ReminderPicker value={add.trem} onChange={(v) => setAdd({ ...add, trem: v })} hasTime={!!add.time} />
                 <Lbl t="repeat" />
-                <Field t={RPT[add.repeat || 'none']} teal={!!add.repeat && add.repeat !== 'none'} label="Repeat" onPress={() => setAdd({ ...add, repeat: nextRpt(add.repeat) })} />
+                <RepeatPicker value={add.repeat} onChange={(v) => setAdd({ ...add, repeat: v })} />
                 <Lbl t="in" />
                 <CategoryPicker cats={d.cats} value={add.cat || 'Tasks'} onChange={(c) => setAdd({ ...add, cat: c })} onAdd={(n) => newCat(n, (c) => setAdd({ ...add, cat: c }))} onRename={renameCat} />
                 <Lbl t="priority" />
                 <PrioToggle on={isP(add.prio)} onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} />
                 <Lbl t="note (optional)" />
                 <GInp value={add.note} onChangeText={(v: string) => setAdd({ ...add, note: v })} placeholder="Anything to remember" />
+                <Lbl t="checklist (optional)" />
+                <View style={{ gap: 10 }}>
+                  {(add.steps || []).map((z: any, i: number) => (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: '#8fe9e2' }} />
+                      <Text style={{ flex: 1, color: W, fontSize: 14.5 }}>{z.t}</Text>
+                      <Ic t="✕" label="Delete item" onPress={() => confirmDelete('this checklist item', () => setAdd({ ...add, steps: add.steps.filter((_: any, j: number) => j !== i) }))} />
+                    </View>
+                  ))}
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                    <View style={{ flex: 1 }}><GInp value={stepIn} onChangeText={setStepIn} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={addStepNew} /></View>
+                    <Ic t="+" label="Add checklist item" onPress={addStepNew} />
+                  </View>
+                </View>
                 {add.due ? <LoadHint planned={d.tasks.filter((x) => x.due === add.due && x.status !== 'done').length + 1} usual={usual} dayName={add.due === today ? 'Today' : add.due === addDays(today, 1) ? 'Tomorrow' : dueText(add.due)} btn={add.due === today ? 'Use tomorrow instead' : 'Use the next day instead'} onTomorrow={() => setAdd({ ...add, due: addDays(add.due, 1) })} /> : null}
               </>) : (<>
                 <Lbl t="reminder" />
-                <Field t={add.remind} label="Reminder" onPress={() => setAdd({ ...add, remind: cyc(REM, add.remind) })} />
+                <ReminderPicker event value={add.remind} onChange={(v) => setAdd({ ...add, remind: v })} hasTime={!!add.time} />
+                <Lbl t="priority" />
+                <PrioToggle on={isP(add.prio)} onPress={() => setAdd({ ...add, prio: isP(add.prio) ? 'Normal' : 'High' })} />
               </>)}
               </FormScroll>
               <BigBtn t={add.kind === 'task' ? 'Add task' : 'Add event'} dim={!add.name.trim()} onPress={saveAdd} />
+            </PopCard>
+          </Sheet>
+        )}
+        {fixFor && (
+          <Sheet onClose={() => setFixFor(null)}>
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="event" title="Adjust date" onClose={() => setFixFor(null)} />
+              <FormScroll>
+              <Text style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 14 }}>{fixFor.e.name}</Text>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{'Official date: ' + (fixFor.e.orig || fixFor.e.date) + '. If the date in your country is different, pick the right one.'}</Text>
+              <Lbl t="Right date" />
+              <DateField value={fixFor.date} onChange={(v) => setFixFor({ ...fixFor, date: v })} style={{ alignSelf: 'stretch' }} />
+              {fixFor.e.fixed ? <Pressable buzz onPress={() => { const k = holFixKey(fixFor.e); const n = { ...hfix }; delete n[k]; setHfix(n); setFixFor(null); say('Back to the official date'); }} accessibilityLabel="Use the official date" style={{ marginTop: 14 }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '800' }}>Use the official date again</Text></Pressable> : null}
+              <Pressable buzz onPress={() => confirmDelete('this day from the calendar', () => { setHfix({ ...hfix, [holFixKey(fixFor.e)]: { hide: true } }); setFixFor(null); say('Removed from the calendar'); }, { title: 'Remove this day?', message: 'It is not a day off in your country. It is hidden from your calendar only.', yes: 'Remove' })} accessibilityLabel="Not a holiday here" style={{ marginTop: 14 }}><Text style={{ color: '#ff9aa8', fontSize: 13.5, fontWeight: '800' }}>Not a holiday here</Text></Pressable>
+              </FormScroll>
+              <BigBtn t="Save date" dim={!fixFor.date || fixFor.date === fixFor.e.date} onPress={() => { const o = fixFor.e.orig || fixFor.e.date; const k = holFixKey(fixFor.e); const n = { ...hfix }; if (fixFor.date === o) delete n[k]; else n[k] = { date: fixFor.date }; setHfix(n); setCalM(fixFor.date.slice(0, 7)); setCalSel(fixFor.date); setFixFor(null); say('Date saved'); }} />
+            </PopCard>
+          </Sheet>
+        )}
+        {hAdd && (
+          <Sheet onClose={() => setHAdd(null)}>
+            <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+              <SheetHead kind="event" title="New custom day" onClose={() => setHAdd(null)} />
+              <FormScroll>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, lineHeight: 17, marginTop: 14, marginLeft: 4 }}>What is a custom day? A day you mark on your calendar yourself, for example a holiday that is missing from your country's list, a day off at work or school, or a date that matters to you. It shows as a yellow dot with the public holidays. Unlike an event, it has no time and no reminder.</Text>
+              <Lbl t="Name of the day" />
+              <GInp autoFocus value={hAdd.name} onChangeText={(v: string) => setHAdd({ ...hAdd, name: v })} placeholder="Name of the day" />
+              <Lbl t="on" />
+              <DateField value={hAdd.date} onChange={(v) => setHAdd({ ...hAdd, date: v })} style={{ alignSelf: 'stretch' }} />
+              <Lbl t="Repeat" />
+              <EqPills tabs={['This year only', 'Every year']} index={hAdd.yearly ? 1 : 0} onChange={(i) => setHAdd({ ...hAdd, yearly: i === 1 })} colors={GP} fontSize={13.5} />
+              </FormScroll>
+              <BigBtn t="Add custom day" dim={!hAdd.name.trim() || !hAdd.date} onPress={() => { const nm = hAdd.name.trim(); if (!nm || !hAdd.date) return; setMh({ list: [...mh.list, { id: mh.next, name: nm, date: hAdd.date, yearly: hAdd.yearly }], next: mh.next + 1 }); setCalM(hAdd.date.slice(0, 7)); setCalSel(hAdd.date); setHAdd(null); say('Custom day added'); }} />
             </PopCard>
           </Sheet>
         )}

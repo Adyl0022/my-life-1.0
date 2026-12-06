@@ -285,8 +285,11 @@ export function AuthScreen() {
   const topA = useRef(new Animated.Value(wantTop)).current;
   useEffect(() => { Animated.timing(topA, { toValue: wantTop, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [wantTop]);
   useEffect(() => {
-    const a = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const b = Keyboard.addListener('keyboardDidHide', () => setKb(false));
-    return () => { a.remove(); b.remove(); };
+    // When you come back from another app, Android closes the keyboard and opens it again a moment later. Waiting a little before treating it as closed stops the logo from flashing in and out.
+    let t: any = null;
+    const a = Keyboard.addListener('keyboardDidShow', () => { if (t) { clearTimeout(t); t = null; } setKb(true); });
+    const b = Keyboard.addListener('keyboardDidHide', () => { if (t) clearTimeout(t); t = setTimeout(() => { t = null; setKb(false); }, 450); });
+    return () => { a.remove(); b.remove(); if (t) clearTimeout(t); };
   }, []);
   const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => { enter.setValue(0); Animated.timing(enter, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [mode]);
@@ -339,8 +342,6 @@ export function AuthScreen() {
       <Wallpaper />
       <Sky shooting={false} />
       <Planet />
-      <Collision left="70%" top="9%" ang={24} dur={15000} gap={2500} delay={1200} id="c1" on={!kb} />
-      <Collision left="26%" top="84%" ang={-18} dur={17000} gap={3500} delay={7000} id="c2" on={!kb} />
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-start', paddingBottom: 16 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Animated.View style={{ height: topA }} />
         {kb ? null : (
@@ -381,8 +382,8 @@ export function AuthScreen() {
               {err ? <View style={{ padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,107,129,.16)', borderWidth: 1, borderColor: 'rgba(255,107,129,.4)', marginBottom: 12 }}><Text style={{ color: '#ffc2cc', fontSize: 12.5, lineHeight: 17 }}>{err}</Text></View> : null}
               {info ? <View style={{ padding: 10, borderRadius: 12, backgroundColor: 'rgba(143,233,226,.12)', borderWidth: 1, borderColor: 'rgba(143,233,226,.35)', marginBottom: 12 }}><Text style={{ color: TEAL, fontSize: 12.5, lineHeight: 17 }}>{info}</Text></View> : null}
 
-              <Pressable onPress={main[1]} disabled={busy} style={{ shadowColor: '#8a7bff', shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8, borderRadius: 18 }}>
-                <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.75 : 1 }}>
+              <Pressable onPress={main[1]} disabled={busy} style={{ shadowColor: '#8a7bff', shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, borderRadius: 18 }}>
+                <LinearGradient colors={['#7c9cff', '#9a8cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}>
                   {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: W, fontSize: 16, fontWeight: '800', letterSpacing: 0.3 }}>{main[0]}</Text>}
                 </LinearGradient>
               </Pressable>

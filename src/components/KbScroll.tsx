@@ -4,8 +4,10 @@ import { Dimensions, Keyboard, Platform, ScrollView, TextInput } from 'react-nat
 
 // A ScrollView that never lets the keyboard cover the field being typed in: it adds room under the content while the keyboard is up
 // and scrolls the active field into view.
-export function KbScroll({ contentContainerStyle, children, ...rest }: any) {
+export function KbScroll({ contentContainerStyle, children, topKey, ...rest }: any) {
   const ref = useRef<any>(null);
+  // When the page behind changes (topKey), start from the top, not where the last page was scrolled to.
+  useEffect(() => { if (topKey !== undefined) ref.current?.scrollTo({ y: 0, animated: false }); }, [topKey]);
   const y = useRef(0);
   const [kb, setKb] = useState(0);
   // Screens below the one on top stay mounted. They must not react to the keyboard of the screen in front, or they scroll away behind it.

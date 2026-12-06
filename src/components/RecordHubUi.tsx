@@ -1,29 +1,33 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, Easing } from 'react-native';
+import { Reveal } from './Late';
+import { View, ScrollView, Animated, Easing, Platform } from 'react-native';
 const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, Rect, Stop } from 'react-native-svg';
-import { useRouter } from 'expo-router';
+import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Text } from './Txt';
+import { KbScroll } from './KbScroll';
 import { Glass } from './Glass';
 import { Blob } from './Bg';
-import { Collision, Sky } from './AuthScreen';
+import { Sky } from './AuthScreen';
 import { W } from './Ui';
 import { TOP } from '../lib/layout';
+import { useReduceMotion } from './artMotion';
 
 
 // Slow, quiet motion for the My Record screens.
 function useCycle(dur: number, delay = 0, back = true) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
   useEffect(() => {
+    if (calm) return;
     const a = back
       ? Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true })]))
       : Animated.loop(Animated.sequence([Animated.delay(delay), Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.linear, useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true })]));
     const t = setTimeout(() => a.start(), back ? delay : 0);
     return () => { clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
   return v;
 }
 function Drift({ dx, dy, dur, delay = 0, children }: { dx: number; dy: number; dur: number; delay?: number; children: React.ReactNode }) {
@@ -50,12 +54,13 @@ function Sheen({ delay = 0 }: { delay?: number }) {
 
 // Documents: a thin light line goes down the card like a scanner, then rests.
 function ScanBeam() {
-  const [h, setH] = useState(0);
+  const [h, setH] = useState(0); const calm = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (calm) return;
     const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(9000)]));
     const t = setTimeout(() => a.start(), 6000); return () => { clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
   return (
     <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
       {h > 0 ? <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 26, opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-26, h] }) }] }}>
@@ -80,11 +85,13 @@ function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: 
 }
 // A bright dash that runs along one circuit line of the My Vehicle card.
 function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
   useEffect(() => {
+    if (calm) return;
     const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
     const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
-  }, []);
+  }, [calm]);
+  if (calm) return null;
   return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
 }
 function Spin({ dur, children, style }: { dur: number; children: React.ReactNode; style?: any }) {
@@ -93,32 +100,48 @@ function Spin({ dur, children, style }: { dur: number; children: React.ReactNode
 }
 
 // The soft dark-pink page used by every My Record screen.
-export function RecordPage({ title, sub, children, art, right, bg, tone }: { title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+/** The moving page art only runs while this page is the one on screen. When another page opens on top of it, the art is removed
+ *  a moment after the page has slid in, so the phone is not drawing two busy pages at once (a very sharp screen froze on this). It comes back on return. */
+function Gate({ children }: { children: React.ReactNode }) {
+  const [on, setOn] = useState(true); const tm = useRef<any>(null);
+  useFocusEffect(React.useCallback(() => {
+    if (tm.current) clearTimeout(tm.current); setOn(true);
+    return () => { if (tm.current) clearTimeout(tm.current); tm.current = setTimeout(() => setOn(false), 900); };
+  }, []));
+  useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
+  return on ? <>{children}</> : null;
+}
+
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still }: { still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   return (
-    <View style={{ flex: 1, backgroundColor: tone ? tone.base : '#1b0f26' }}>
-      <LinearGradient colors={tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+    <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
+      <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <Gate>
+      {still ? (<></>) : (<>
       <Drift dx={-28} dy={26} dur={7000}><Blob size={320} color={tone ? tone.a : "rgba(255,143,171,.38)"} style={{ right: -100, top: -40 }} /></Drift>
-      <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift>
+      <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift></>)}
+      {still ? <StillArt /> : null}
       {art ? <PageArt /> : null}
       {bg}
       {art ? <Sky shooting={false} /> : null}
-      {art ? <Collision left="84%" top="7%" ang={24} dur={15000} gap={2500} delay={1500} id="rc1" soft /> : null}
-      {art ? <Collision left="19%" top="92%" ang={-16} dur={17000} gap={3500} delay={8000} id="rc2" soft /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
+      </Gate>
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
+        <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>{sub}</Text>
             </View>
             {right}
           </View>
-          {children}
-        </ScrollView>
+          {onBack ? <View style={{ height: 18 }} /> : null}
+          <Reveal>{children}</Reveal>
+        </KbScroll>
       </SafeAreaView>
+      {footer}
     </View>
   );
 }
@@ -160,6 +183,41 @@ export function ModCard({ e, title, sub, chip, colors, pat, onPress }: { e: stri
 }
 
 // Quiet decoration behind the hub: a faint grid at the top and dots fading up from the bottom.
+// A calm wallpaper that never moves: soft glows, thin rings, a light beam, a quiet wave and still stars.
+const DOTS: [number, number, number, number][] = [[6, 8, 1.6, .5], [18, 4, 1, .35], [31, 11, 1.4, .45], [44, 6, 1, .3], [58, 13, 1.8, .55], [72, 5, 1.2, .4], [86, 10, 1.5, .5], [94, 20, 1, .3], [10, 24, 1.1, .3], [26, 33, 1.7, .45], [40, 27, 1, .3], [66, 31, 1.3, .35], [80, 38, 1.8, .5], [92, 46, 1.1, .3], [5, 48, 1.4, .4], [20, 58, 1, .3], [48, 52, 1.5, .35], [74, 60, 1, .3], [88, 68, 1.6, .45], [12, 74, 1.7, .5], [34, 82, 1, .3], [56, 76, 1.3, .35], [70, 88, 1.8, .5], [90, 92, 1.1, .35], [22, 94, 1.4, .4], [46, 96, 1, .3]];
+/** The calm page background of PDF Tools (blue gradient with fine line art). Used behind every full screen sheet of Documents. */
+export function StillBg() {
+  return (
+    <>
+      <LinearGradient colors={['#0b1430', '#13234a', '#0b3546']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <StillArt />
+    </>
+  );
+}
+export function StillArt() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+      <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        <Defs>
+          <RadialGradient id="g1" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#6c8cff" stopOpacity="0.5" /><Stop offset="1" stopColor="#6c8cff" stopOpacity="0" /></RadialGradient>
+          <RadialGradient id="g2" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#2fd6c8" stopOpacity="0.38" /><Stop offset="1" stopColor="#2fd6c8" stopOpacity="0" /></RadialGradient>
+          <RadialGradient id="g3" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#a47bff" stopOpacity="0.34" /><Stop offset="1" stopColor="#a47bff" stopOpacity="0" /></RadialGradient>
+        </Defs>
+        <Circle cx="92%" cy="6%" r="230" fill="url(#g1)" />
+        <Circle cx="4%" cy="46%" r="210" fill="url(#g3)" />
+        <Circle cx="82%" cy="96%" r="250" fill="url(#g2)" />
+        <G fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2}>
+          <Circle cx="94%" cy="7%" r="96" /><Circle cx="94%" cy="7%" r="140" strokeDasharray="2 8" /><Circle cx="94%" cy="7%" r="190" strokeOpacity={0.07} />
+          <Circle cx="2%" cy="90%" r="110" /><Circle cx="2%" cy="90%" r="160" strokeDasharray="2 8" />
+        </G>
+        <Path d="M0 640 C 90 600, 160 690, 260 650 S 380 610, 400 640" fill="none" stroke="#7df0e6" strokeOpacity={0.18} strokeWidth={1.4} strokeDasharray="1 7" />
+        <Path d="M0 668 C 100 630, 170 716, 270 676 S 380 640, 400 668" fill="none" stroke="#b9a0ff" strokeOpacity={0.14} strokeWidth={1.4} strokeDasharray="1 7" />
+        {DOTS.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3]} />)}
+      </Svg>
+    </View>
+  );
+}
+
 function PageArt() {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
@@ -177,20 +235,22 @@ function PageArt() {
 
 // Top banner of My Record: same shape as the Daily Planner banner, in this page's pink and violet.
 export function Intro({ title, text, colors, plain }: { title: string; text: string; colors?: [string, string]; plain?: boolean }) {
+  // The colour sits behind the words as its own layer, so the words are never drawn inside the gradient view itself.
   return (
-    <View style={{ marginTop: 16, borderRadius: 26, shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12, elevation: 8 }}>
+    <View style={{ marginTop: 16, borderRadius: 26, ...(Platform.OS === 'ios' ? { shadowColor: '#000', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.35, shadowRadius: 12 } : null) }}>
       <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
-        <LinearGradient colors={colors || ['rgba(255,143,171,.5)', 'rgba(150,120,255,.42)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingHorizontal: 18, paddingVertical: 20 }}>
-          {plain ? null : <Spin dur={40000} style={{ position: 'absolute', right: -34, top: -40, width: 150, height: 150 }}>
-            <Svg width={150} height={150} viewBox="0 0 150 150">
-              <G fill="none" stroke="#fff" strokeOpacity={0.22} strokeWidth={1.2}>
-                <Circle cx={75} cy={75} r={70} strokeDasharray="2 9" /><Circle cx={75} cy={75} r={52} strokeDasharray="3 5" /><Circle cx={75} cy={75} r={34} />
-              </G>
-            </Svg>
-          </Spin>}
+        <LinearGradient colors={colors || ['rgba(255,143,171,.5)', 'rgba(150,120,255,.42)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        {plain ? null : <Spin dur={40000} style={{ position: 'absolute', right: -34, top: -40, width: 150, height: 150 }}>
+          <Svg width={150} height={150} viewBox="0 0 150 150">
+            <G fill="none" stroke="#fff" strokeOpacity={0.22} strokeWidth={1.2}>
+              <Circle cx={75} cy={75} r={70} strokeDasharray="2 9" /><Circle cx={75} cy={75} r={52} strokeDasharray="3 5" /><Circle cx={75} cy={75} r={34} />
+            </G>
+          </Svg>
+        </Spin>}
+        <View style={{ paddingHorizontal: 18, paddingVertical: 20 }}>
           <Text style={{ color: W, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
           <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 14, marginTop: 4 }}>{text}</Text>
-        </LinearGradient>
+        </View>
       </View>
     </View>
   );

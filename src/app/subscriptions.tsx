@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AmountField } from '../components/AmountField';
 import { photoSyncOn } from '../lib/sync';
 import { View, Platform, ScrollView, Image } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -92,7 +93,7 @@ function Sheet({ f, setF, onSave, onSaveNow, onDelete, onClose }: { f: Form; set
       <Sec><L2 t="DETAILS" />
       <Inp value={f.name} onChangeText={(x: string) => set({ name: x })} placeholder="Name, e.g. Streaming" maxLength={40} />
       {tried && !f.name.trim() ? <Err t="Please enter a name." /> : null}
-      <Inp form="sub" need="a price" style={{ marginTop: 9 }} value={f.price} onChangeText={(x: string) => set({ price: x })} keyboardType="decimal-pad" placeholder={'Price in ' + curCode()} />
+      <View style={{ marginTop: 9 }}><AmountField form="sub" value={f.price} onChangeText={(x: string) => set({ price: x })} label={'Price in ' + curCode()} /></View>
       {tried && f.price.trim() && !numberError(f.price) && !(price > 0) ? <Err t="Please enter a price above 0." /> : null}
       </Sec>
       {f.id ? <Sec>

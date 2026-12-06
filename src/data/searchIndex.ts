@@ -257,6 +257,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "fuel petrol minyak liter litre kos cost fuel economy"
  },
  {
+  "t": "Top-up estimate",
+  "s": "Bars left on the gauge and about how much to fill the tank",
+  "m": "Record",
+  "c": "#ff8fab",
+  "h": "Record.dc.html",
+  "k": "top up topup fuel minyak petrol tank full penuh bar gauge estimate anggaran rental sewa kereta car litre liter harga price"
+ },
+ {
   "t": "Parts and service countdown",
   "s": "Oil, tyres, chain and when they are due",
   "m": "Record",
@@ -283,7 +291,7 @@ export const SEARCH_INDEX: SearchItem[] = [
  {
   "t": "Scan to PDF",
   "s": "Scan letters and papers into one clean PDF",
-  "m": "Record",
+  "m": "Documents",
   "c": "#7c9cff",
   "h": "Record.dc.html",
   "k": "scan to pdf imbas surat certificate sijil tamat belajar graduation camscanner scanner clean white putih bersih pages halaman 2k quality kualiti export pdf scans"
@@ -291,10 +299,122 @@ export const SEARCH_INDEX: SearchItem[] = [
  {
   "t": "Documents",
   "s": "Passport, cards, warranty",
-  "m": "Record",
+  "m": "Documents",
   "c": "#7c9cff",
   "h": "Record.dc.html",
   "k": "documents dokumen passport pasport mykad ic cidb permit bank card kad member warranty waranti insurance agreement certificate sijil scan imbas scanner straighten crop enhance camscanner luruskan expiry tamat tempoh reminder peringatan renew renewing soon negara country another country luar negara issued in how to renew perbaharui lock kunci fingerprint cap jari biometric share kongsi watermark copy salin pdf pages halaman"
+ },
+ {
+  "t": "File info",
+  "s": "See what is inside any file and check it for warning signs",
+  "m": "Documents",
+  "c": "#9d7bff",
+  "h": "Record.dc.html",
+  "k": "file info maklumat fail virus malware safe selamat check semak metadata exif author pengarang camera kamera place lokasi gps word excel powerpoint zip picture gambar pdf macro hidden tersembunyi clean copy salinan bersih share kongsi ai studio understand"
+ },
+ {
+  "t": "Add a custom day",
+  "s": "Put a day that is not on the calendar yet, this year or every year",
+  "m": "Daily Planner",
+  "c": "#ffb86b",
+  "h": "Planner.dc.html",
+  "k": "holiday cuti custom own my sendiri tambah add calendar kalendar day off company school local public holiday cuti umum"
+ },
+ {
+  "t": "Choose from Files in AI Studio",
+  "s": "Use a PDF, Word or text file from Files in AI Studio tools",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
+ },
+{
+  "t": "Drag to place in PDF Tools",
+  "s": "Drag the signature, page numbers, watermark, crop edges, file order and pages",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "choose from files pdf word docx text file fail ai studio search summary translate edit words betulkan ayat carian dalam fail"
+ },
+{
+  "t": "PDF to Word, Excel and PowerPoint on your phone",
+  "s": "Make the file on your phone, or online with Adobe",
+  "m": "Documents",
+  "c": "#f2594a",
+  "h": "Record.dc.html",
+  "k": "pdf to word excel powerpoint convert tukar pdf ke word offline phone adobe"
+ },
+{
+  "t": "Word to PDF",
+  "s": "Make a PDF from a Word file in PDF Tools, on your phone or online",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "word to pdf docx convert tukar fail word ke pdf adobe offline phone"
+ },
+{
+  "t": "Ask a paper: find a word",
+  "s": "Type a word and see every place it appears in a paper, highlighted, with how many times and on which line. Works for photos, uploads and typed text",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "ask a paper find word search highlight count line cari perkataan kata ai studio"
+ },
+{
+  "t": "PDF to pictures on your phone",
+  "s": "Save every page of a PDF as a picture (JPG or PNG) on your phone, with no daily limit. Packed in one ZIP file",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "pdf to pictures jpg png image gambar tukar halaman pdf tools on this phone offline"
+ },
+{
+  "t": "Type or paste text",
+  "s": "In Summary and the other paper tools, type or paste your own text. Spaces, indents, commas, full stops and new lines stay exactly as written",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "summary paste text type copy tampal taip teks format ai studio words found layout line breaks indent"
+ },
+{
+  "t": "Free after payments this month",
+  "s": "Money you can spend minus the commitments, fixed bills and subscriptions still to pay this month, with a warning when an account is short",
+  "m": "Finance",
+  "c": "#5ee7b5",
+  "h": "Finance.dc.html",
+  "k": "not enough money warning notification account short free after payments free after bills available balance after debts commitments fixed subscriptions due end of month my accounts baki lepas bayar hutang"
+ },
+{
+  "t": "Lock a PDF, picture, Word, Excel, PowerPoint or ZIP, and Unlock a file",
+  "s": "Each file type has its own Lock tool in AI Studio, with a short guide",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "lock pdf lock picture lock word lock excel lock powerpoint lock zip my life lock unlock recovery code forgot password lupa kata laluan kunci buka password kata laluan zip pdf encrypt sulit protect file fail"
+ },
+ {
+  "t": "Read with AI",
+  "s": "Read handwriting or a hard to read photo with Online AI",
+  "m": "Documents",
+  "c": "#8ea8ff",
+  "h": "Record.dc.html",
+  "k": "read with ai handwriting tulisan tangan ocr scan imbas nota note photo gambar words perkataan online ai salah wrong garbled mengarut ai studio summary"
+ },
+ {
+  "t": "Tax Records and tax relief",
+  "s": "Keep tax papers and receipts, and add up your relief by group",
+  "m": "Documents",
+  "c": "#ffd593",
+  "h": "Record.dc.html",
+  "k": "tax cukai relief pelepasan receipt resit limit had lhdn ea form ec form pcb income pendapatan year tahun 2026 income tax return withholding records export csv pdf"
+ },
+ {
+  "t": "My ID & Cards",
+  "s": "Bank, member, ID and student cards as real looking cards",
+  "m": "Documents",
+  "c": "#7c9cff",
+  "h": "Record.dc.html",
+  "k": "card wallet dompet kad bank debit credit kredit visa mastercard amex member ahli parkson id licence lesen student pelajar cidb green card swipe leret tilt condong look rupa kad logo barcode expired tamat tempoh preview"
  },
  {
   "t": "Road tax, insurance and licence",
@@ -343,6 +463,22 @@ export const SEARCH_INDEX: SearchItem[] = [
   "c": "#ff8fab",
   "h": "Habit.dc.html",
   "k": "cycle kitaran haid period datang bulan menstruation tracker symptoms simptom cramps flow wellbeing"
+ },
+ {
+  "t": "My Habits",
+  "s": "Make your own habits, tick them daily and keep a streak",
+  "m": "Habit",
+  "c": "#7df0c6",
+  "h": "Habit.dc.html",
+  "k": "habit habits own custom tick streak daily reminder tabiat rutin harian baca read stretch no sugar"
+ },
+ {
+  "t": "Workout",
+  "s": "Log what exercise you did and for how many minutes",
+  "m": "Habit",
+  "c": "#ffb86b",
+  "h": "Habit.dc.html",
+  "k": "workout exercise gym run walk cycling swim yoga sports senaman minutes minit lari berenang"
  },
  {
   "t": "Experiments",

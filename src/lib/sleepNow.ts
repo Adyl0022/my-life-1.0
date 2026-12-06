@@ -34,11 +34,13 @@ async function saveSleep(start: number, end: number): Promise<{ title: string; m
   const pd = periodOf(new Date(end)); let title = pd === 'Night' ? (new Date(end).getHours() >= 20 ? 'Good evening' : 'Hello') : 'Good ' + pd.toLowerCase();
   if (ms < 10 * 60000) return { title, msg: 'That was under 10 minutes, so it was not saved.' };
   if (ms > 16 * 3600000) return { title, msg: 'That was over 16 hours, so it was not saved. You can type your sleep by hand.' };
-  const hrs = Math.round(ms / 360000) / 10; const w = new Date(end); const k = keyOfDate(w);
+  const one = Math.round(ms / 360000) / 10; const w = new Date(end); const k = keyOfDate(w);
   const h = await getItem<HData>('ml_habit', HEMPTY);
   const day: HDay = { ...BLANK, ...(h.days[k] || {}) };
-  await setItem('ml_habit', { ...h, days: { ...h.days, [k]: { ...day, sleep: hrs, bed: hhmm(new Date(start)), wake: hhmm(w) } } });
-  let msg = 'You slept ' + fmtDur(ms) + '. Saved to Sleep Tracker.';
+  // A second sleep on the same day (for example a nap after a day sleep) is added to the first one, not written over it.
+  const more = day.sleep > 0; const hrs = more ? Math.round((day.sleep + one) * 10) / 10 : one;
+  await setItem('ml_habit', { ...h, days: { ...h.days, [k]: { ...day, sleep: hrs, bed: more && day.bed ? day.bed : hhmm(new Date(start)), wake: hhmm(w) } } });
+  let msg = more ? 'You slept ' + fmtDur(ms) + '. Today\'s total: ' + fmtDur(hrs * 3600000) + '. Saved to Sleep Tracker.' : 'You slept ' + fmtDur(ms) + '. Saved to Sleep Tracker.';
   if (hrs < 6) { title = 'Short sleep'; msg += ' Less than 6 hours is not enough. Try to get more rest next time.'; }
   else if (hrs > 9) { title = 'Long sleep'; msg += ' More than 9 hours is a lot. Try to keep your sleep steady.'; }
   return { title, msg };
