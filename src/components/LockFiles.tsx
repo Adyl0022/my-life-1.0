@@ -19,13 +19,15 @@ const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 type Chosen = { uri: string; name: string; size: number };
 type Method = 'pdf' | 'zip' | 'mylife';
-export type LockVariant = 'pdf' | 'image' | 'word' | 'sheet' | 'slide' | 'zip' | 'mylife' | 'any' | 'updf' | 'uzip' | 'uml';
+export type LockVariant = 'pdf' | 'image' | 'word' | 'sheet' | 'slide' | 'zip' | 'mylife' | 'text' | 'any' | 'updf' | 'uzip' | 'uml';
 const ML = 'The file stays exactly as it is. Only My Life 1.0 can open it again, in Unlock My Life 1.0.';
 const CFG: Record<LockVariant, { title: string; sub: string; what: string[]; steps: string[][]; kinds: string[]; pick: string; methods: Method[]; word: string }> = {
   pdf: { title: 'Lock a PDF', sub: 'Put a password on a PDF', what: ['Puts a password on a PDF. It stays a PDF.', 'It opens in any PDF app, but only with the password.'], kinds: ['pdf'], pick: 'A PDF file, up to ' + P.MAX_PDF_MB + ' MB', methods: ['pdf'], word: 'PDF',
     steps: [['Choose a PDF', 'Pick it from your phone or from your Files.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'You get a new locked PDF. Your original stays as it is.']] },
   image: { title: 'Lock a picture', sub: 'Put a password on a photo', what: ['Puts a password on a picture, such as a photo or a scan.', 'Choose a locked PDF that opens anywhere, or the My Life 1.0 lock that keeps the picture as a picture.'], kinds: ['image'], pick: 'A JPG or PNG picture', methods: ['pdf', 'mylife'], word: 'picture',
     steps: [['Choose a picture', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'A locked PDF opens in any PDF app. The My Life 1.0 lock keeps the picture exactly as it is.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
+  text: { title: 'Lock a text file', sub: 'Notes and plain text', what: ['Puts a password on a text file, such as notes (.txt) or a list.', 'Choose a locked PDF that opens anywhere, or the My Life 1.0 lock that keeps the file exactly as it is.'], kinds: ['text'], pick: 'A text file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'pdf', 'zip'], word: 'text file',
+    steps: [['Choose a text file', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'The My Life 1.0 lock keeps the file as it is. A locked PDF opens in any PDF app. Password ZIP is best to send it to someone.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
   word: { title: 'Lock a Word file', sub: 'Keeps the layout', what: ['Puts a password on a Word file (.docx).', 'The My Life 1.0 lock keeps every page exactly as it is. A locked ZIP opens in other apps.'], kinds: ['word'], pick: 'A Word file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'zip'], word: 'Word file',
     steps: [['Choose a Word file', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'The My Life 1.0 lock keeps the file as it is. Use Password ZIP to send it to someone without My Life 1.0.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
   sheet: { title: 'Lock an Excel file', sub: 'Keeps the sheets', what: ['Puts a password on an Excel file (.xlsx or .csv).', 'The My Life 1.0 lock keeps every sheet and formula exactly as it is. A locked ZIP opens in other apps.'], kinds: ['sheet'], pick: 'An Excel file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'zip'], word: 'Excel file',
@@ -60,7 +62,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   const methods: { k: Method; name: string; sub: string; rec?: boolean }[] = [];
   if (lk) {
     for (const m of cf.methods) {
-      if (m === 'pdf') methods.push({ k: 'pdf', name: 'Password PDF', sub: variant === 'image' ? 'The picture becomes a PDF page, then it is locked. Opens in any PDF app.' : 'Stays a PDF. Opens in any PDF app with the password.' });
+      if (m === 'pdf') methods.push({ k: 'pdf', name: 'Password PDF', sub: variant === 'text' ? 'The words become a PDF, then it is locked. Opens in any PDF app.' : variant === 'image' ? 'The picture becomes a PDF page, then it is locked. Opens in any PDF app.' : 'Stays a PDF. Opens in any PDF app with the password.' });
       if (m === 'zip') methods.push({ k: 'zip', name: 'Password ZIP', sub: 'The file goes inside a locked ZIP (AES-256). Opens in 7-Zip, WinZip, ZArchiver and most ZIP apps. Choose this to send it to someone.' });
       if (m === 'mylife') methods.push({ k: 'mylife', name: 'My Life 1.0 lock', sub: 'Locked with AES-256. ' + ML });
     }
