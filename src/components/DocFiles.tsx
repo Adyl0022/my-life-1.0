@@ -29,7 +29,7 @@ const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedb
 function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: number; t: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(40,34,92,.82)', borderWidth: 1, borderColor: c + '88' }}>
+      <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: c + '88' }}>
         <View style={{ width: 66, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1.5, borderColor: c + 'AA' }}><FileGlyph kind={kind} s={28} /><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11.5, fontWeight: '800', marginTop: 5, letterSpacing: 0.3 }}>{({ image: 'IMAGE', scan: 'SCAN', pdf: 'PDF', word: 'DOCX', sheet: 'XLSX', slide: 'PPTX', text: 'TXT', zip: 'ZIP' } as Record<string, string>)[kind] || 'FILE'}</Text></View>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
         <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 2 }}>{n}</Text>
@@ -643,7 +643,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       {busy ? (
         <Modal visible transparent animationType="fade" statusBarTranslucent>
           <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.55)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
-            {/^Making the PDF/.test(busy) ? <View style={{ width: '100%', maxWidth: 420 }}><LiveWork label={busy} /></View> : <View style={{ paddingVertical: 22, paddingHorizontal: 28, borderRadius: 22, backgroundColor: '#241338', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" size="large" /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{busy}</Text></View>}
+            {/^Making the PDF/.test(busy) ? <View style={{ width: '100%', maxWidth: 420 }}><LiveWork label={busy} inline /></View> : <View style={{ paddingVertical: 22, paddingHorizontal: 28, borderRadius: 22, backgroundColor: '#241338', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', gap: 12 }}><ActivityIndicator color="#b794ff" size="large" /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{busy}</Text></View>}
           </View>
         </Modal>
       ) : null}

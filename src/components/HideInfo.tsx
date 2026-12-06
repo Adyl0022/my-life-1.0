@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -63,7 +64,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
       const b = await scanBoxes(u, 'Latin');
       if (!b) setMsg('The words could not be read on this device.'); else if (!b.length) setMsg('No words were found in this picture.'); else { setBoxes(b); setSel(sensitiveBoxes(b)); }
     } catch (e) { setMsg('Could not open this picture.'); }
-    setBusy('');
+    await holdAnim(); setBusy('');
   };
   const toggle = (i: number) => { light(); setOut(''); setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]); };
   const k = size ? Math.min(1, MAXPX / Math.max(size.w, size.h)) : 1; const sc = size ? cw / size.w : 1;
@@ -73,7 +74,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
       const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); setOut(to);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } catch (e) { setMsg('Could not make the picture. Please try again.'); }
-    setCapt(false); setBusy('');
+    await holdAnim(); setCapt(false); setBusy('');
   };
   const sharePic = async () => { try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) { setMsg('Sharing is not available on this phone.'); return; } await SH.shareAsync(out, { mimeType: 'image/jpeg', dialogTitle: 'Document-my-life-export' }); } catch (e) { setMsg('Could not open sharing on this phone.'); } };
   const sharePdf = async () => { try { const r = await P.picturesToPdf([out], 'high'); const o = await P.savePdf(r.b64, r.pages); if (!(await P.sharePdf(o))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the PDF.'); } };
@@ -178,7 +179,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
               <Btn label="Hide and save the PDF" disabled={web || !!busy || !txSel.length} onPress={async () => {
                 setBusy('Taking the words out…'); setMsg(''); setTxOut(null);
                 try { const r = await pdfHideWords(tx.b64, txSel); if (!r.b64) setMsg('Those words were not found on the pages.'); else { const doc = await (await import('pdf-lib')).PDFDocument.load(r.b64); const o = await P.savePdf(r.b64, doc.getPageCount(), '-hidden'); setTxOut(o); setTxN(r.hidden); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } } catch (e) { setMsg('Could not make the PDF. Please try again.'); }
-                setBusy(''); }} />
+                await holdAnim(); setBusy(''); }} />
               {msg && !txOut ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Only words that are text can be taken out. A picture inside the PDF stays as it is. Your original is not changed.</Text>
             </Step>

@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { Pressable } from './Press';
@@ -5,7 +6,7 @@ import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
-import { Btn, Note, Step, Field, Pick } from './PdfTools';
+import { Btn, Note, Step, Field, Pick, StartAgain } from './PdfTools';
 import { ToolAbout } from './ToolAbout';
 import { LiveWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
@@ -19,37 +20,63 @@ const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 type Chosen = { uri: string; name: string; size: number };
 type Method = 'pdf' | 'zip' | 'mylife';
+export type LockVariant = 'pdf' | 'image' | 'word' | 'sheet' | 'slide' | 'zip' | 'mylife' | 'text' | 'any' | 'updf' | 'uzip' | 'uml';
+const ML = 'The file stays exactly as it is. Only My Life 1.0 can open it again, in Unlock My Life 1.0.';
+const CFG: Record<LockVariant, { title: string; sub: string; what: string[]; steps: string[][]; kinds: string[]; pick: string; methods: Method[]; word: string }> = {
+  pdf: { title: 'Lock a PDF', sub: 'Put a password on a PDF', what: ['Puts a password on a PDF. It stays a PDF.', 'It opens in any PDF app, but only with the password.'], kinds: ['pdf'], pick: 'A PDF file, up to ' + P.MAX_PDF_MB + ' MB', methods: ['pdf'], word: 'PDF',
+    steps: [['Choose a PDF', 'Pick it from your phone or from your Files.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'You get a new locked PDF. Your original stays as it is.']] },
+  image: { title: 'Lock a picture', sub: 'Put a password on a photo', what: ['Puts a password on a picture, such as a photo or a scan.', 'Choose a locked PDF that opens anywhere, or the My Life 1.0 lock that keeps the picture as a picture.'], kinds: ['image'], pick: 'A JPG or PNG picture', methods: ['pdf', 'mylife'], word: 'picture',
+    steps: [['Choose a picture', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'A locked PDF opens in any PDF app. The My Life 1.0 lock keeps the picture exactly as it is.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
+  text: { title: 'Lock a text file', sub: 'Notes and plain text', what: ['Puts a password on a text file, such as notes (.txt) or a list.', 'Choose a locked PDF that opens anywhere, or the My Life 1.0 lock that keeps the file exactly as it is.'], kinds: ['text'], pick: 'A text file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'pdf', 'zip'], word: 'text file',
+    steps: [['Choose a text file', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'The My Life 1.0 lock keeps the file as it is. A locked PDF opens in any PDF app. Password ZIP is best to send it to someone.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
+  word: { title: 'Lock a Word file', sub: 'Keeps the layout', what: ['Puts a password on a Word file (.docx).', 'The My Life 1.0 lock keeps every page exactly as it is. A locked ZIP opens in other apps.'], kinds: ['word'], pick: 'A Word file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'zip'], word: 'Word file',
+    steps: [['Choose a Word file', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'The My Life 1.0 lock keeps the file as it is. Use Password ZIP to send it to someone without My Life 1.0.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
+  sheet: { title: 'Lock an Excel file', sub: 'Keeps the sheets', what: ['Puts a password on an Excel file (.xlsx or .csv).', 'The My Life 1.0 lock keeps every sheet and formula exactly as it is. A locked ZIP opens in other apps.'], kinds: ['sheet'], pick: 'An Excel file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'zip'], word: 'Excel file',
+    steps: [['Choose an Excel file', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'The My Life 1.0 lock keeps the file as it is. Use Password ZIP to send it to someone without My Life 1.0.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
+  slide: { title: 'Lock a PowerPoint', sub: 'Keeps the slides', what: ['Puts a password on a PowerPoint file (.pptx).', 'The My Life 1.0 lock keeps every slide exactly as it is. A locked ZIP opens in other apps.'], kinds: ['slide'], pick: 'A PowerPoint file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife', 'zip'], word: 'PowerPoint file',
+    steps: [['Choose a PowerPoint file', 'Pick it from your phone or from your Files.'], ['Pick how to lock it', 'The My Life 1.0 lock keeps the file as it is. Use Password ZIP to send it to someone without My Life 1.0.'], ['Choose a password', 'Type it twice. It cannot be recovered if you forget it.'], ['Tap Lock the file', 'Then share or save the new file. Your original stays as it is.']] },
+  zip: { title: 'Lock into a ZIP', sub: 'Opens in any ZIP app', what: ['Puts any file inside a ZIP that has a password (AES-256).', 'It opens in 7-Zip, WinZip, ZArchiver and most ZIP apps. Best for sending a file to someone.'], kinds: [], pick: 'Any file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['zip'], word: 'file',
+    steps: [['Choose a file', 'Any kind of file, from your phone or your Files.'], ['Choose a password', 'Type it twice. Tell the other person the password in a different message.'], ['Tap Lock the file', 'You get a locked ZIP. Your original stays as it is.']] },
+  mylife: { title: 'My Life 1.0 lock', sub: 'Any file, strongest', what: ['Locks any file with AES-256. The file stays exactly as it is, with no change to its layout.', 'Only My Life 1.0 can open it again. You also get a recovery code.'], kinds: [], pick: 'Any file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife'], word: 'file',
+    steps: [['Choose a file', 'Any kind of file, from your phone or your Files.'], ['Choose a password', 'Type it twice. You also get a recovery code, shown once. Keep both safe.'], ['Tap Lock the file', 'You get a .mlk file. To open it later, use Unlock My Life 1.0 (it works for Word, Excel, PowerPoint, pictures and any other file).']] },
+  any: { title: '', sub: '', what: [], steps: [], kinds: [], pick: '', methods: [], word: '' },
+  updf: { title: 'Unlock a PDF', sub: 'Open a PDF that has a password', what: ['Opens a PDF that has a password, and makes a new copy with no password.', 'Works with PDF files locked in My Life 1.0 or in another app.'], kinds: ['.pdf'], pick: 'A locked PDF', methods: [], word: 'PDF',
+    steps: [['Choose the locked PDF', 'From your phone or your Files.'], ['Type the password', 'The one used when the PDF was locked.'], ['Tap Unlock the file', 'You get a new PDF with no password. Share it or save it.']] },
+  uzip: { title: 'Unlock a ZIP', sub: 'Open a ZIP that has a password', what: ['Opens a ZIP that has a password, and takes out the files inside.', 'Works with locked ZIP files from My Life 1.0 or from other apps.'], kinds: ['.zip'], pick: 'A locked ZIP', methods: [], word: 'ZIP',
+    steps: [['Choose the locked ZIP', 'From your phone or your Files.'], ['Type the password', 'The one used when the ZIP was locked.'], ['Tap Unlock the file', 'You get the file (or a new ZIP with no password if there are many). Share it or save it.']] },
+  uml: { title: 'Unlock a My Life 1.0 file', sub: 'Open a file with the My Life 1.0 lock', what: ['Opens any file locked with the My Life 1.0 lock (a .mlk file), such as a Word, Excel or PowerPoint file, a picture or a PDF, and gives back the original file.', 'Forgot the password? Use the recovery code shown when the file was locked.'], kinds: ['.mlk'], pick: 'A .mlk file', methods: [], word: 'My Life 1.0 lock file',
+    steps: [['Choose the .mlk file', 'From your phone or your Files.'], ['Type the password', 'Or tap Forgot password and use your recovery code to set a new one.'], ['Tap Unlock the file', 'You get the original file back. Share it or save it.']] },
+};
 const MIME: Record<string, string> = { pdf: 'application/pdf', zip: 'application/zip', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', txt: 'text/plain', csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
 const extOf = (n: string) => { const m = /\.([A-Za-z0-9]{1,5})$/.exec(n); return m ? m[1].toLowerCase() : ''; };
 const stem = (n: string) => n.replace(/\.[A-Za-z0-9]{1,5}$/, '');
 
 /** AI Studio, Lock & Unlock: put a password on any file, or open a file that has one. All on this phone. */
-export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose: () => void }) {
-  const lk = mode === 'lock'; const web = Platform.OS === 'web';
+export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | 'unlock'; variant?: LockVariant; onClose: () => void }) {
+  const lk = mode === 'lock'; const cf = CFG[variant]; const web = Platform.OS === 'web';
   const [file, setFile] = useState<Chosen | null>(null); const [showFiles, setShowFiles] = useState(false);
   const [method, setMethod] = useState<Method>('pdf'); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [show, setShow] = useState(false);
   const [help, setHelp] = useState(false); const [rc, setRc] = useState(''); const [copied, setCopied] = useState(false); const [forgot, setForgot] = useState(false); const [sec, setSec] = useState('');
   const [guide, setGuide] = useState(true); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [out, setOut] = useState<P.PdfOut | null>(null);
-  const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => r.kind !== 'scan');
+  const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => r.kind !== 'scan' && (!cf.kinds.length || (lk ? cf.kinds.includes(r.kind) : cf.kinds.includes('.' + extOf(r.name)))));
   const kind = file ? kindOf(file.name) : 'other';
   const methods: { k: Method; name: string; sub: string; rec?: boolean }[] = [];
-  const hard = lk && !!file && ['word', 'sheet', 'slide', 'other', 'zip'].includes(kind);
-  if (lk && file) {
-    if (kind === 'pdf') methods.push({ k: 'pdf', name: 'Password PDF', sub: 'Stays a PDF. Opens in any PDF app with the password.' });
-    if (kind === 'image') methods.push({ k: 'pdf', name: 'Password PDF', sub: 'The picture becomes a PDF page, then it is locked. Opens in any PDF app.' });
-    if (kind === 'text') methods.push({ k: 'pdf', name: 'Password PDF', sub: 'The words become a PDF, then it is locked. Opens in any PDF app.' });
-    const zipM = { k: 'zip' as Method, name: 'Password ZIP', sub: 'The file goes inside a locked ZIP (AES-256). Opens in 7-Zip, WinZip, ZArchiver and most ZIP apps. Choose this to send it to someone.' };
-    const myM = { k: 'mylife' as Method, name: 'My Life 1.0 lock', sub: 'Locked with AES-256. The file stays exactly as it is. Only My Life 1.0 can open it again, in Unlock a file.', rec: hard };
-    if (hard) methods.push(myM, zipM); else methods.push(zipM, myM);
-    if (methods[0]) methods[0].rec = true;
+  if (lk) {
+    for (const m of cf.methods) {
+      if (m === 'pdf') methods.push({ k: 'pdf', name: 'Password PDF', sub: variant === 'text' ? 'The words become a PDF, then it is locked. Opens in any PDF app.' : variant === 'image' ? 'The picture becomes a PDF page, then it is locked. Opens in any PDF app.' : 'Stays a PDF. Opens in any PDF app with the password.' });
+      if (m === 'zip') methods.push({ k: 'zip', name: 'Password ZIP', sub: 'The file goes inside a locked ZIP (AES-256). Opens in 7-Zip, WinZip, ZArchiver and most ZIP apps. Choose this to send it to someone.' });
+      if (m === 'mylife') methods.push({ k: 'mylife', name: 'My Life 1.0 lock', sub: 'Locked with AES-256. ' + ML });
+    }
+    if (methods.length > 1) methods[0].rec = true;
   }
   const meth = methods.find((m) => m.k === method) ? method : methods[0] ? methods[0].k : 'zip';
+  const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : undefined;
   const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
-  const choose = (f: Chosen | null) => { if (!f) return; setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); const k = kindOf(f.name); setMethod(k === 'pdf' || k === 'image' || k === 'text' ? 'pdf' : 'mylife'); };
+  const choose = (f: Chosen | null) => { if (!f) return; if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { setErr(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + '.'); return; } if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
-  const done = async (o: P.PdfOut) => { setOut(o); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); };
+  const done = async (o: P.PdfOut) => { await holdAnim(); setOut(o); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); };
   const heads = async (uri: string): Promise<Uint8Array> => { const FS: any = await import('expo-file-system/legacy'); return P.b64ToU8(await FS.readAsStringAsync(uri, { encoding: 'base64', position: 0, length: 16 })); };
   const go = async () => {
     if (!file || web) return; setErr(''); setOut(null);
@@ -98,9 +125,10 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={lk ? 'Lock a file' : 'Unlock a file'} sub={lk ? 'Put a password on any file' : 'Open a file that has a password'} onBack={onClose} still>
+      <RecordPage title={cf.title || 'Unlock any file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot lock or unlock files." /> : null}
-        <ToolAbout what={lk ? ['Puts a password on any file, such as a PDF, picture, Word, Excel or PowerPoint file.', 'Useful for private papers. The password is not saved anywhere, so keep it safe.'] : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0.']} />
+        <ToolAbout what={cf.what.length ? (cf.what as [string, string]) : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0, such as Word, Excel, PowerPoint and pictures.']} />
+        {!busy && (file || out || err || pw || pw2) ? <StartAgain onPress={() => { setFile(null); setPw(''); setPw2(''); setShow(false); setForgot(false); setSec(''); setHelp(false); setShowFiles(false); reset(); }} /> : null}
         <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.07)' }}>
           <Pressable onPress={() => { light(); setGuide(!guide); }} accessibilityLabel="How to use" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO USE</Text>
@@ -108,12 +136,7 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
           </Pressable>
           {guide ? (
             <View style={{ marginTop: 10 }}>
-              {(lk ? [
-                ['Choose a file', 'Pick it from your phone or from your Files.'],
-                ['Pick how to lock it', 'A PDF, picture or text file can become a locked PDF. Any file can go into a locked ZIP or get the My Life 1.0 lock.'],
-                ['Choose a password', 'Type it twice. Use letters and numbers that are hard to guess. It cannot be recovered if you forget it.'],
-                ['Tap Lock the file', 'Then share or save the new locked file. Your original stays as it is.'],
-              ] : [
+              {(cf.steps.length ? cf.steps : [
                 ['Choose the locked file', 'A locked PDF, a locked ZIP or a My Life 1.0 lock file, from your phone or your Files.'],
                 ['Type the password', 'The one used when the file was locked.'],
                 ['Tap Unlock the file', 'You get a new copy with no password. Share it or save it.'],
@@ -123,12 +146,12 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
                   <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{d}</Text></View>
                 </View>
               ))}
-              {lk ? <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 14 }}>Which one? Word, Excel and PowerPoint keep their layout best with the My Life 1.0 lock. If you must send the file to someone who does not have My Life 1.0, use Password ZIP.</Text> : null}
+              {lk && (variant === 'word' || variant === 'sheet' || variant === 'slide') ? <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 14 }}>Which one? The My Life 1.0 lock keeps the layout exactly. If you must send the file to someone who does not have My Life 1.0, use Password ZIP.</Text> : null}
             </View>
           ) : null}
         </View>
-        <Step n={1} title="Choose a file">
-          <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? (unlockKind ? unlockKind + ' · ' : kindMeta(kind).n + ' · ') + P.sizeText(file.size) : lk ? 'Any file, up to ' + K.MAX_LOCK_MB + ' MB' : 'A locked PDF, ZIP or My Life 1.0 lock file'} disabled={web || !!busy} onPress={phone} />
+        <Step n={1} title={cf.steps.length ? cf.steps[0][0] : 'Choose a file'}>
+          <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? (unlockKind ? unlockKind + ' · ' : kindMeta(kind).n + ' · ') + P.sizeText(file.size) : cf.pick ? cf.pick : 'A locked PDF, ZIP or My Life 1.0 lock file'} disabled={web || !!busy} onPress={phone} />
           <View style={{ marginTop: 10 }}>
             <Pick icon="permit" title={showFiles ? 'Hide your Files' : 'Choose from Files'} sub={flist.length ? flist.length + (flist.length === 1 ? ' file in your Files' : ' files in your Files') : 'No file in your Files yet'} disabled={web || !!busy || !flist.length} onPress={() => { light(); setShowFiles(!showFiles); }} />
             {showFiles ? flist.slice(0, 60).map((r) => (
@@ -136,9 +159,8 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
             )) : null}
           </View>
         </Step>
-        {file && lk ? (
+        {file && lk && methods.length > 1 ? (
           <Step n={2} title="How to lock it">
-            {hard ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 10 }}>A Word, Excel, PowerPoint or other file cannot become a PDF without losing its layout. We recommend the My Life 1.0 lock, which keeps the file exactly as it is.</Text> : null}
             {methods.map((m) => { const on = m.k === meth; return (
               <Pressable key={m.k} onPress={() => { light(); setMethod(m.k); reset(); }} accessibilityLabel={m.name}>
                 <View style={{ padding: 14, borderRadius: 16, marginBottom: 8, borderWidth: 1.5, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.16)', backgroundColor: on ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.05)' }}>
@@ -149,7 +171,7 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
           </Step>
         ) : null}
         {file ? (
-          <Step n={lk ? 3 : 2} title={lk ? 'Choose a password' : forgot ? 'Set a new password' : 'Type the password'}>
+          <Step n={lk ? (methods.length > 1 ? 3 : 2) : 2} title={lk ? 'Choose a password' : forgot ? 'Set a new password' : 'Type the password'}>
             <Field label={!lk && forgot ? 'NEW PASSWORD' : 'PASSWORD'}><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); setOut(null); }} placeholder={lk || forgot ? 'At least 4 characters' : 'Password of this file'} secureTextEntry={!show} autoCapitalize="none" /></Field>
             {lk && meth === 'mylife' && OWNER_PUB ? (
               <Pressable onPress={() => { light(); setHelp(!help); }} accessibilityLabel="Allow the developer to help me recover this file" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.16)', backgroundColor: help ? 'rgba(142,168,255,.14)' : 'rgba(255,255,255,.05)' }}>
@@ -166,18 +188,18 @@ export function LockSheet({ mode, onClose }: { mode: 'lock' | 'unlock'; onClose:
           </Step>
         ) : null}
         {file ? (
-          <Step n={lk ? 4 : 3} title="Make it">
+          <Step n={lk ? (methods.length > 1 ? 4 : 3) : 3} title="Make it">
             <Btn label={lk ? 'Lock the file' : forgot ? 'Set the new password' : 'Unlock the file'} disabled={web || !!busy} onPress={go} />
             <Note t="The original file is not changed." />
           </Step>
         ) : null}
-        {busy ? <LiveWork label={busy} /> : null}
+        {busy ? <LiveWork label={busy} steps={lsteps} /> : null}
         {out ? (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(255,255,255,.06)' }}>
             <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
             <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 6 }}>{lk ? 'Your file is locked' : 'Your file is open'}</Text>
             <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{(out.label ? out.label + ' · ' : '') + P.sizeText(out.bytes)}</Text>
-            {lk && meth === 'mylife' ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 8, lineHeight: 17 }}>Only My Life 1.0 can open this file. Keep the password and the recovery code safe. To open it, use Unlock a file.</Text> : null}
+            {lk && meth === 'mylife' ? <Text style={{ color: '#ffd593', fontSize: 12, marginTop: 8, lineHeight: 17 }}>Only My Life 1.0 can open this file. Keep the password and the recovery code safe. To open it, use Unlock My Life 1.0 in AI Studio.</Text> : null}
             {lk && meth === 'mylife' && rc ? (
               <View style={{ marginTop: 12, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.08)' }}>
                 <Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>RECOVERY CODE</Text>

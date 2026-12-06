@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { View, Modal, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -5,7 +6,7 @@ import { Text } from './Txt';
 import { W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
-import { Btn, Note, Step, Pick } from './PdfTools';
+import { Btn, Note, Step, Pick, StartAgain } from './PdfTools';
 import { EqPills } from './TabSlide';
 import { ToolAbout } from './ToolAbout';
 import { LiveWork } from './LiveWork';
@@ -42,7 +43,7 @@ export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
       const b64 = await P.readB64(file.uri);
       if (mode === 0) { const r = await docxToPdfB64(P.b64ToU8(b64)); setNotes(r.notes); setOut(await P.savePdf(r.b64, r.pages, '-from-word')); }
       else setOut(await P.convertOnline(b64, 'topdf'));
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      await holdAnim(); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } catch (e: any) {
       const m = String((e && e.message) || '');
       setErr(m === 'notdocx' ? 'This is not a Word (.docx) file, or it is damaged.' : m === 'pages' ? 'This document is too long to make on this phone. Try Online (Adobe).' : m === 'login' ? 'Log in first. Online needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your online conversions for today. Try again tomorrow, or use On this phone.' : m === 'global_limit' ? 'Online conversion has reached its limit for this month. Use On this phone instead.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB for Online.' : m === 'notpdf' ? 'This is not a Word (.docx) file.' : m === 'busy' ? 'The online conversion did not work this time. Please try again later, or use On this phone.' : 'Could not make the PDF. Please try again.');
@@ -56,6 +57,7 @@ export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
       <RecordPage title="Word to PDF" sub="Make a PDF from a Word file" onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot make PDFs." /> : null}
         <ToolAbout what={['Turns a Word file (.docx) into a PDF.', 'Choose to make it on this phone, or online with Adobe for a closer match to the original.']} />
+        {!busy && (file || out || err) ? <StartAgain onPress={() => { setFile(null); setShowFiles(false); setOk(false); reset(); }} /> : null}
         <Step n={1} title="Choose a Word file">
           <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? 'Word file · ' + P.sizeText(file.size) : 'A .docx file'} disabled={web || !!busy} onPress={phone} />
           <View style={{ marginTop: 10 }}>

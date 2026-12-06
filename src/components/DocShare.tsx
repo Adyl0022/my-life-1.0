@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import { Toggle } from './Toggle';
 import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
@@ -119,6 +120,7 @@ export async function exportPdf(pages: string[], title: string, prefix = 'Docume
     const html = '<html><body style="margin:0;padding:12px">' + imgs.join('') + '</body></html>';
     const r = await PR.printToFileAsync({ html });
     let uri = r.uri; try { const to = (FS.cacheDirectory || '') + (exact ? prefix : prefix + '-' + fileStamp()) + '.pdf'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original file */ }
+    await holdAnim();
     try { onReady && onReady(); } catch (e) { /* ignore */ }
     if (await SH.isAvailableAsync()) await SH.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: title, UTI: 'com.adobe.pdf' });
     return 'ok';

@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { View, Modal, Platform, ActivityIndicator, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -40,7 +41,7 @@ const TOOLS: Tool[] = [
   { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'topics', name: 'PDF to pictures', sub: 'One picture per page', icon: 'topics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Words of a paper', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'words', name: 'Text to PDF', sub: 'Words only, plain layout', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'ocr', name: 'Make searchable', sub: 'Words of a scan', icon: 'ocr', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
   { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
@@ -68,6 +69,33 @@ export function Btn({ label, onPress, primary = true, disabled }: { label: strin
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 12, opacity: disabled ? 0.45 : 1 }}>
       {primary ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>{t}</LinearGradient>
         : <View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}>{t}</View>}
+    </Pressable>
+  );
+}
+/** Small labels that show a tool can use Adobe online or the AI model. */
+export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], summary: ['AI'], translate: ['AI'], ask: ['AI'], details: ['AI'], compare: ['AI'] };
+export function ToolTags({ tags }: { tags?: ('Adobe' | 'AI')[] }) {
+  if (!tags || !tags.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: 5 }}>
+      {tags.map((g) => (
+        <View key={g} style={{ paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 999, borderWidth: 1, borderColor: g === 'AI' ? 'rgba(201,179,255,.7)' : 'rgba(255,140,140,.7)', backgroundColor: g === 'AI' ? 'rgba(183,148,255,.25)' : 'rgba(242,89,74,.25)' }}>
+          <Text style={{ color: g === 'AI' ? '#d9c8ff' : '#ffc2bd', fontSize: 10, fontWeight: '800', letterSpacing: 0.4 }}>{g}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+export const TagLegend = () => <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: 12 }}>A tool with Adobe can also be done online with Adobe, for a closer match. A tool with AI can use the AI model.</Text>;
+
+/** Puts the tool back to how it was before anything was chosen. */
+export function StartAgain({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignSelf: 'flex-end', marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', backgroundColor: 'rgba(255,255,255,.1)' }}>
+        <Text style={{ color: '#8fe9e2', fontSize: 16, fontWeight: '900' }}>↺</Text>
+        <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Start again</Text>
+      </View>
     </Pressable>
   );
 }
@@ -148,13 +176,14 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
-  const open = (k: string) => { light(); setTool(k); setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
+  const wipe = () => { setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setWfile(null); setWfMsg(''); setWfBusy(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
+  const open = (k: string) => { light(); setTool(k); wipe(); };
   // Jump to another tool with the same file already chosen.
   const goTool = async (k: string) => { light(); const f0 = file, n0 = n, l0 = locked; open(k); setFile(f0); setN(n0); setLocked(l0); if (k === 'form' && f0 && !l0) { try { const b = await P.readB64(f0.uri); const ff0 = await P.formFieldsB64(b); setFf(ff0); const v: Record<string, string> = {}; ff0.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e) { setFf([]); } } };
-  const back = () => { if (tool && tool !== start) { setTool(''); reset(); } else onClose(); };
+  const back = () => { if (tool && tool !== start) { setTool(''); wipe(); } else { wipe(); onClose(); } };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
-    try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
+    try { const o0 = await f(); await holdAnim(); setOut(o0); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
     catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'nowords' ? 'This PDF has no words to read, so it may be a scan. Use Make searchable first, or choose Online (Adobe).' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
@@ -198,6 +227,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     body = (
       <>
         {web ? <Notice title="PDF tools are not available" text="This device cannot make PDF files." /> : null}
+        <TagLegend />
         {GROUPS.map((g) => (
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
@@ -208,6 +238,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                     <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                     <LinearGradient colors={[t.c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                     <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
+                    <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 10 }}><ToolTags tags={TOOL_TAGS[t.k]} /></View>
                     <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
                       <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
                       <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{t.sub}</Text></View>
@@ -742,6 +773,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
+          {cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : null}
           {body}
           {busy ? <LiveWork label={busy} online={(['toword', 'toexcel', 'toppt'].includes(tool) && omode === 1) || (tool === 'ocr' && omode === 1)} steps={['toword', 'toexcel', 'toppt'].includes(tool) && omode === 0 ? ['Opening your PDF', 'Reading the words and where they sit', 'Finding headings, lists and tables', tool === 'toword' ? 'Writing the Word file' : tool === 'toexcel' ? 'Putting the tables into cells' : 'Making one slide for each page'] : undefined} /> : null}
           {out ? (
