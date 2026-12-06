@@ -72,6 +72,22 @@ export function Btn({ label, onPress, primary = true, disabled }: { label: strin
     </Pressable>
   );
 }
+/** Small labels that show a tool can use Adobe online or the AI model. */
+export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], summary: ['AI'], translate: ['AI'] };
+export function ToolTags({ tags }: { tags?: ('Adobe' | 'AI')[] }) {
+  if (!tags || !tags.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: 5 }}>
+      {tags.map((g) => (
+        <View key={g} style={{ paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 999, borderWidth: 1, borderColor: g === 'AI' ? 'rgba(201,179,255,.7)' : 'rgba(255,140,140,.7)', backgroundColor: g === 'AI' ? 'rgba(183,148,255,.25)' : 'rgba(242,89,74,.25)' }}>
+          <Text style={{ color: g === 'AI' ? '#d9c8ff' : '#ffc2bd', fontSize: 10, fontWeight: '800', letterSpacing: 0.4 }}>{g}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+export const TagLegend = () => <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: 12 }}>A tool with Adobe can also be done online with Adobe, for a closer match. A tool with AI can use the AI model.</Text>;
+
 /** Puts the tool back to how it was before anything was chosen. */
 export function StartAgain({ onPress }: { onPress: () => void }) {
   return (
@@ -211,6 +227,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     body = (
       <>
         {web ? <Notice title="PDF tools are not available" text="This device cannot make PDF files." /> : null}
+        <TagLegend />
         {GROUPS.map((g) => (
           <View key={g}>
             <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 20, marginBottom: 10 }}>{g}</Text>
@@ -221,6 +238,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
                     <LinearGradient colors={['rgba(255,255,255,.13)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                     <LinearGradient colors={[t.c + '59', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                     <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.icon} size={96} /></View>
+                    <View pointerEvents="none" style={{ position: 'absolute', right: 10, top: 10 }}><ToolTags tags={TOOL_TAGS[t.k]} /></View>
                     <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
                       <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
                       <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 1 }}>{t.sub}</Text></View>

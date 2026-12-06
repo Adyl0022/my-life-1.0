@@ -21,7 +21,7 @@ import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
 import { copyText } from './DocShare';
-import { PdfToolsSheet, StartAgain } from './PdfTools';
+import { PdfToolsSheet, StartAgain, ToolTags, TagLegend, TOOL_TAGS } from './PdfTools';
 import { LiveWork } from './LiveWork';
 import { LockSheet } from './LockFiles';
 import { WordToPdfSheet } from './WordToPdf';
@@ -367,6 +367,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
 
   return (
     <>
+      <TagLegend />
       {TGROUPS.map((g) => (
         <View key={g}>
           <Lab t={g} />
@@ -396,6 +397,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
                   <View style={{ width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}</View>
                   <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
+                  <ToolTags tags={TOOL_TAGS[t.k]} />
                   <Chevron dir="right" />
                 </View>
               </Pressable>
