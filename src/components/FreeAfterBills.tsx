@@ -9,7 +9,7 @@ import { cs } from '../lib/region';
 import { freeAfterBills, type Bill, type AccAvail } from '../lib/freeAfter';
 import { Toggle } from './Toggle';
 import { useStored } from '../lib/store';
-import { askShortAlert } from '../lib/shortAlert';
+import { askShortAlert, testShortAlert } from '../lib/shortAlert';
 import type { DebtData } from '../lib/debts';
 import { useSubsG } from '../lib/subs';
 
@@ -49,6 +49,7 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs }: { canSpend: n
           <Toggle on={warn === 1} colors={['#5ee7b5', '#5ee7b5']} label="Warn me before the due date" />
         </Pressable>
       ) : null}
+      {warn === 1 && r.bills.length ? <Pressable onPress={async () => { setWmsg(''); const ok = await testShortAlert(); setWmsg(ok ? 'A test warning will arrive in a few seconds. Leave this screen or lock the phone to see it.' : 'Notifications are off for My Life 1.0. Turn them on in your phone settings, then try again.'); }} accessibilityLabel="Send a test warning" style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 6, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.34)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>Send a test warning</Text></Pressable> : null}
       {wmsg ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{wmsg}</Text> : null}
       {r.bills.length ? (
         <Pressable onPress={() => setOpen(!open)} accessibilityLabel={open ? 'Hide how it is worked out' : 'Show how it is worked out'} style={{ alignSelf: 'flex-start', marginTop: 12, paddingVertical: 6, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.34)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{open ? 'Hide how it is worked out' : 'Show how it is worked out'}</Text></Pressable>
