@@ -135,13 +135,13 @@ export function FileCheck() {
       const r: any = await DP.getDocumentAsync({ type: '*/*', multiple: false, copyToCacheDirectory: true });
       if (r.canceled || !r.assets || !r.assets[0]) return;
       const a = r.assets[0]; const f = { uri: String(a.uri), name: String(a.name || 'File'), size: Number(a.size) || 0 };
-      setFile(f); setScan(null);
-      if (f.size > MAX_MB * 1048576) { setErr(f.name + ' is bigger than ' + MAX_MB + ' MB.'); return; }
-      setBusy(true);
+      setScan(null);
+      if (f.size > MAX_MB * 1048576) { setFile(f); setErr(f.name + ' is bigger than ' + MAX_MB + ' MB.'); return; }
+      setFile(null); setBusy(true);
       setTimeout(async () => {
         try { const bytes = await readPicked(f.uri, f.size); KEEP = { name: f.name, bytes }; setScan(scanBytes(f.name, bytes)); }
         catch (e) { setErr('This file could not be read. Please try another.'); }
-        await holdAnim(6200); setBusy(false);
+        await holdAnim(6200); setFile(f); setBusy(false);
       }, 60);
     } catch (e) { setErr('Could not open the file picker.'); }
   };
