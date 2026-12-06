@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
-import { markWorkStart } from '../lib/liveGate';
+import { showWork, hideWork, updateWork, watchWork, currentWork } from '../lib/liveGate';
 
 const W = '#fff'; const dim = 'rgba(255,255,255,.66)';
 
@@ -30,14 +30,40 @@ export function stepsFor(label: string, online = false): string[] {
 
 export { holdAnim } from '../lib/liveGate';
 
-/** The working card, in the middle of the screen over a soft dark cover, so it is always seen in full. Use inline to put it in the page instead. */
+/** Asks for the working card to be shown in the middle of the screen. It shows nothing itself: the host below does, softly. Use inline to put it in the page instead. */
 export function LiveWork(props: { label: string; steps?: string[]; online?: boolean; inline?: boolean }) {
-  if (props.inline) return <LiveCard {...props} />;
+  const { inline, ...wp } = props;
+  const id = useRef(0);
+  useEffect(() => { if (inline) return; id.current = showWork(wp); return () => hideWork(id.current); }, [inline]);
+  useEffect(() => { if (!inline && id.current) updateWork(id.current, wp); }, [wp.label, (wp.steps || []).join('|'), wp.online]);
+  if (inline) return <LiveCard {...wp} />;
+  return null;
+}
+
+/** Shows the working card over a soft dark cover. It fades in slowly, and only if the work lasts a moment (a quick task never flashes). Once shown it stays long enough to read, then fades out. */
+export function LiveHost() {
+  const [w, setW] = useState<ReturnType<typeof currentWork>>(null);
+  const [show, setShow] = useState(false);
+  const op = useRef(new Animated.Value(0)).current; const sc = useRef(new Animated.Value(0.96)).current;
+  const since = useRef(0); const tIn = useRef<any>(null); const tOut = useRef<any>(null);
+  useEffect(() => watchWork(() => {
+    const c = currentWork();
+    if (c) {
+      if (tOut.current) { clearTimeout(tOut.current); tOut.current = null; Animated.timing(op, { toValue: 1, duration: 300, useNativeDriver: true }).start(); }
+      setW(c);
+      if (!show && !tIn.current) tIn.current = setTimeout(() => { tIn.current = null; since.current = Date.now(); setShow(true); op.setValue(0); sc.setValue(0.96); Animated.parallel([Animated.timing(op, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }), Animated.timing(sc, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }, 600);
+    } else {
+      if (tIn.current) { clearTimeout(tIn.current); tIn.current = null; return; }
+      const left = Math.max(0, 1800 - (Date.now() - since.current));
+      tOut.current = setTimeout(() => { tOut.current = null; Animated.timing(op, { toValue: 0, duration: 600, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => { if (!currentWork()) { setShow(false); setW(null); } }); }, left);
+    }
+  }), [show]);
+  if (!show || !w) return null;
   return (
-    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(8,6,30,.8)', alignItems: 'center', justifyContent: 'center', padding: 22 }}>
-        <View style={{ width: '100%', maxWidth: 440 }}><LiveCard {...props} /></View>
-      </View>
+    <Modal transparent animationType="none" statusBarTranslucent onRequestClose={() => {}}>
+      <Animated.View style={{ flex: 1, backgroundColor: 'rgba(8,6,30,.8)', alignItems: 'center', justifyContent: 'center', padding: 22, opacity: op }}>
+        <Animated.View style={{ width: '100%', maxWidth: 440, transform: [{ scale: sc }] }}><LiveCard label={w.label} steps={w.steps} online={w.online} /></Animated.View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -49,8 +75,7 @@ function LiveCard({ label, steps, online }: { label: string; steps?: string[]; o
   const m = /(\d+)\s+of\s+(\d+)/.exec(label); const prog = m && +m[2] > 0 ? Math.min(1, Math.max(0.04, (+m[1] - 1) / +m[2])) : null;
   const head = label.replace(/[….]+$/, '');
 
-  useEffect(() => { markWorkStart(); }, []);
-  useEffect(() => { setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1700); } }; t = setTimeout(next, 1600); return () => clearTimeout(t); }, [sig]);
+    useEffect(() => { setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1700); } }; t = setTimeout(next, 1600); return () => clearTimeout(t); }, [sig]);
   useEffect(() => { const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { setTyped(0); const t = setInterval(() => setTyped((c) => c + 1), 28); return () => clearInterval(t); }, [idx, sig]);
 
