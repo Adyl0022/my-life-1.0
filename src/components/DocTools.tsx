@@ -400,7 +400,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   <ToolAbout what={['Put a password on a file, or open a file that has one.', 'Everything is done on this phone. Choose Lock or Unlock to see the tools.']} />
                   {cards.map((c) => (
                     <Pressable key={c.k} onPress={() => { light(); setHub(c.k); }} accessibilityLabel={c.title} style={({ pressed }) => ({ marginTop: 16, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.c + '88', shadowColor: c.c, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+                      <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.c + '88', shadowColor: c.c, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } }}>
                         <LinearGradient colors={['rgba(255,255,255,.14)', 'rgba(255,255,255,.04)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                         <LinearGradient colors={[c.c + '66', c.c + '10', 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
                         <View pointerEvents="none" style={{ position: 'absolute', right: -22, bottom: -26, opacity: 0.1 }}><PdfIcon k={c.ic} size={190} /></View>
