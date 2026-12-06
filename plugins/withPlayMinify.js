@@ -25,7 +25,8 @@ const RULES = `
 `;
 
 module.exports = function withPlayMinify(config) {
-  if (process.env.EXPO_PUBLIC_EDITION !== 'play') return config;
+  // Off unless asked for: the first minified Play build crashed on open. Set PLAY_MINIFY=1 to try it again.
+  if (process.env.EXPO_PUBLIC_EDITION !== 'play' || process.env.PLAY_MINIFY !== '1') return config;
   config = withGradleProperties(config, (cfg) => {
     const set = (k, v) => {
       const i = cfg.modResults.findIndex((x) => x.type === 'property' && x.key === k);
