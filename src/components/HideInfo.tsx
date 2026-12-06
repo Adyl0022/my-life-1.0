@@ -47,7 +47,7 @@ const Step = ({ n, title, children }: { n: number; title: string; children: Reac
 export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => void }) {
   const { width } = useWindowDimensions(); const cw = Math.min(width - 40 - 28, 460);
   const [uri, setUri] = useState(''); const [size, setSize] = useState<{ w: number; h: number } | null>(null); const [boxes, setBoxes] = useState<Box[]>([]); const [sel, setSel] = useState<number[]>([]);
-  const [capt, setCapt] = useState(false); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState(''); const ref = useRef<any>(null);
+  const [capt, setCapt] = useState(false); const [busy, setBusy] = useState(''); const [reading, setReading] = useState(false); const [msg, setMsg] = useState(''); const [out, setOut] = useState(''); const ref = useRef<any>(null);
   const web = Platform.OS === 'web';
   const [pdfShots, setPdfShots] = useState<string[]>([]); const [kept, setKept] = useState<string[]>([]);
   const [tx, setTx] = useState<{ b64: string; name: string; words: string[] } | null>(null); const [txSel, setTxSel] = useState<string[]>([]); const [txAll, setTxAll] = useState(false); const [txOut, setTxOut] = useState<P.PdfOut | null>(null); const [txN, setTxN] = useState(0);
@@ -58,23 +58,23 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const shots = pdfShots.length ? pdfShots.map((u, i) => ({ u, t: 'Page ' + (i + 1) })) : shots0.filter((x) => !gone.includes(x.u));
 
   const choose = async (u: string) => {
-    light(); setUri(u); setOut(''); setMsg(''); setBoxes([]); setSel([]); setSize(null); setBusy('Reading the words…');
+    light(); setUri(u); setOut(''); setMsg(''); setBoxes([]); setSel([]); setSize(null); setReading(true);
     try {
       const sz: { w: number; h: number } = await new Promise((res, rej) => Image.getSize(u, (w, h) => res({ w, h }), rej)); setSize(sz);
       const b = await scanBoxes(u, 'Latin');
       if (!b) setMsg('The words could not be read on this device.'); else if (!b.length) setMsg('No words were found in this picture.'); else { setBoxes(b); setSel(sensitiveBoxes(b)); }
     } catch (e) { setMsg('Could not open this picture.'); }
-    await holdAnim(); setBusy('');
+    setReading(false);
   };
   const toggle = (i: number) => { light(); setOut(''); setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]); };
   const k = size ? Math.min(1, MAXPX / Math.max(size.w, size.h)) : 1; const sc = size ? cw / size.w : 1;
   const make = async () => {
-    if (!size || web) return; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
+    if (!size || web) return; let made = ''; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
     try { const VS = await import('react-native-view-shot'); const f = await VS.captureRef(ref.current, { format: 'jpg', quality: 0.92, result: 'tmpfile', width: Math.round(size.w * k), height: Math.round(size.h * k) });
-      const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); setOut(to);
+      const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); made = to;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } catch (e) { setMsg('Could not make the picture. Please try again.'); }
-    await holdAnim(); setCapt(false); setBusy('');
+    await holdAnim(); if (made) setOut(made); setCapt(false); setBusy('');
   };
   const sharePic = async () => { try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) { setMsg('Sharing is not available on this phone.'); return; } await SH.shareAsync(out, { mimeType: 'image/jpeg', dialogTitle: 'Document-my-life-export' }); } catch (e) { setMsg('Could not open sharing on this phone.'); } };
   const sharePdf = async () => { try { const r = await P.picturesToPdf([out], 'high'); const o = await P.savePdf(r.b64, r.pages); if (!(await P.sharePdf(o))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the PDF.'); } };
@@ -132,6 +132,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
           </Pressable>
         </Step>
         {busy ? <LiveWork label={busy} /> : null}
+        {reading ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingHorizontal: 4 }}><ActivityIndicator color="#8fe9e2" /><Text style={{ color: dim, fontSize: 13 }}>Reading the words on this picture…</Text></View> : null}
         {msg && !out ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
         {size && boxes.length ? (
           <>
@@ -177,9 +178,9 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
             <Step n={3} title="Make it">
               <Text style={{ color: dim, fontSize: 12.5 }}>{txSel.length} {txSel.length === 1 ? 'word' : 'words'} will be hidden.</Text>
               <Btn label="Hide and save the PDF" disabled={web || !!busy || !txSel.length} onPress={async () => {
-                setBusy('Taking the words out…'); setMsg(''); setTxOut(null);
-                try { const r = await pdfHideWords(tx.b64, txSel); if (!r.b64) setMsg('Those words were not found on the pages.'); else { const doc = await (await import('pdf-lib')).PDFDocument.load(r.b64); const o = await P.savePdf(r.b64, doc.getPageCount(), '-hidden'); setTxOut(o); setTxN(r.hidden); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } } catch (e) { setMsg('Could not make the PDF. Please try again.'); }
-                await holdAnim(); setBusy(''); }} />
+                let tmade: any = null; let thid = 0; setBusy('Taking the words out…'); setMsg(''); setTxOut(null);
+                try { const r = await pdfHideWords(tx.b64, txSel); if (!r.b64) setMsg('Those words were not found on the pages.'); else { const doc = await (await import('pdf-lib')).PDFDocument.load(r.b64); const o = await P.savePdf(r.b64, doc.getPageCount(), '-hidden'); tmade = o; thid = r.hidden; Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } } catch (e) { setMsg('Could not make the PDF. Please try again.'); }
+                await holdAnim(); if (tmade) { setTxOut(tmade); setTxN(thid); } setBusy(''); }} />
               {msg && !txOut ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Only words that are text can be taken out. A picture inside the PDF stays as it is. Your original is not changed.</Text>
             </Step>

@@ -10,7 +10,7 @@ export const AI_ABOUT: Record<string, [string, string]> = {
   'Translate a paper': ['Turns the words of a paper into another language, on this phone.', 'Useful for a paper in a language you do not read. Check names and numbers yourself.'],
   'Search inside papers': ['Finds a word, name or number inside the words of all your saved papers.', 'Useful when you remember a detail but not which paper it was in.'],
   'Key details': ['Finds dates, amounts, emails and phone numbers inside a paper and lists them.', 'Useful to pick out the due date or amount without reading the whole paper.'],
-  'Ask a paper': ['You type a question and it shows the lines of the paper that match it, word for word.', 'Useful to check one thing, like "when does it end?". It quotes the paper and never makes up an answer.'],
+  'Ask a paper': ['Type a word and it finds every place that word is in the paper. Each one is highlighted, and you see how many times it appears and on which line.', 'It works for a photo, an upload or typed text. It quotes the paper and never makes up an answer.'],
   'Compare two papers': ['Puts two papers side by side and shows what is the same and what is different.', 'Useful for two versions of a contract, or this year\'s and last year\'s bill.'],
 };
 export const PDF_ABOUT: Record<string, [string, string]> = {
