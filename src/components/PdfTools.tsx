@@ -40,7 +40,7 @@ const TOOLS: Tool[] = [
   { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'topics', name: 'PDF to pictures', sub: 'One picture per page', icon: 'topics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toppt', name: 'PDF to PowerPoint', sub: 'Each page a slide', icon: 'toppt', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
-  { k: 'words', name: 'Words to PDF', sub: 'Words of a paper', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
+  { k: 'words', name: 'Text to PDF', sub: 'Words only, plain layout', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'ocr', name: 'Make searchable', sub: 'Words of a scan', icon: 'ocr', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'compress', name: 'Compress', sub: 'Make the file smaller', icon: 'compress', c: '#17c291', c2: '#0a6a52', group: 'OPTIMIZE' },
   { k: 'size', name: 'Page size', sub: 'A4, Letter and more', icon: 'size', c: '#2fbf6b', c2: '#146b38', group: 'OPTIMIZE' },
