@@ -1,6 +1,6 @@
 import { OrbMini } from './OrbLive';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, Easing, Modal, useWindowDimensions } from 'react-native';
+import { View, ActivityIndicator, Animated, Easing, Modal, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { showWork, hideWork, updateWork, watchWork, currentWork, isCalm } from '../lib/liveGate';
@@ -212,6 +212,16 @@ function WaveTitle({ text, dots, stopped }: { text: string; dots: boolean; stopp
           {dots && wi === words.length - 1 ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginLeft: 3, marginBottom: fs * 0.3, gap: 4 }}>{[0, 1, 2].map((d) => { const i = k++; return <Animated.View key={'d' + d} style={[{ width: 5, height: 5, borderRadius: 3, backgroundColor: d === 1 ? '#b794ff' : d === 2 ? '#7c9cff' : '#8fe9e2' }, fx(i, true)]} />; })}</View> : null}
         </View>
       ))}
+    </View>
+  );
+}
+
+/** A plain, quiet note for work that needs no animation: a small spinner and a line of words. */
+export function PlainWork({ label }: { label: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+      <ActivityIndicator color="#b794ff" size="small" />
+      <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', flex: 1 }}>{label}</Text>
     </View>
   );
 }
