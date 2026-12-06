@@ -69,12 +69,12 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const toggle = (i: number) => { light(); setOut(''); setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]); };
   const k = size ? Math.min(1, MAXPX / Math.max(size.w, size.h)) : 1; const sc = size ? cw / size.w : 1;
   const make = async () => {
-    if (!size || web) return; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
+    if (!size || web) return; let made = ''; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
     try { const VS = await import('react-native-view-shot'); const f = await VS.captureRef(ref.current, { format: 'jpg', quality: 0.92, result: 'tmpfile', width: Math.round(size.w * k), height: Math.round(size.h * k) });
-      const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); setOut(to);
+      const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); made = to;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     } catch (e) { setMsg('Could not make the picture. Please try again.'); }
-    await holdAnim(); setCapt(false); setBusy('');
+    await holdAnim(); if (made) setOut(made); setCapt(false); setBusy('');
   };
   const sharePic = async () => { try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) { setMsg('Sharing is not available on this phone.'); return; } await SH.shareAsync(out, { mimeType: 'image/jpeg', dialogTitle: 'Document-my-life-export' }); } catch (e) { setMsg('Could not open sharing on this phone.'); } };
   const sharePdf = async () => { try { const r = await P.picturesToPdf([out], 'high'); const o = await P.savePdf(r.b64, r.pages); if (!(await P.sharePdf(o))) setMsg('Could not open sharing on this phone.'); } catch (e) { setMsg('Could not make the PDF.'); } };
@@ -178,9 +178,9 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
             <Step n={3} title="Make it">
               <Text style={{ color: dim, fontSize: 12.5 }}>{txSel.length} {txSel.length === 1 ? 'word' : 'words'} will be hidden.</Text>
               <Btn label="Hide and save the PDF" disabled={web || !!busy || !txSel.length} onPress={async () => {
-                setBusy('Taking the words out…'); setMsg(''); setTxOut(null);
-                try { const r = await pdfHideWords(tx.b64, txSel); if (!r.b64) setMsg('Those words were not found on the pages.'); else { const doc = await (await import('pdf-lib')).PDFDocument.load(r.b64); const o = await P.savePdf(r.b64, doc.getPageCount(), '-hidden'); setTxOut(o); setTxN(r.hidden); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } } catch (e) { setMsg('Could not make the PDF. Please try again.'); }
-                await holdAnim(); setBusy(''); }} />
+                let tmade: any = null; let thid = 0; setBusy('Taking the words out…'); setMsg(''); setTxOut(null);
+                try { const r = await pdfHideWords(tx.b64, txSel); if (!r.b64) setMsg('Those words were not found on the pages.'); else { const doc = await (await import('pdf-lib')).PDFDocument.load(r.b64); const o = await P.savePdf(r.b64, doc.getPageCount(), '-hidden'); tmade = o; thid = r.hidden; Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); } } catch (e) { setMsg('Could not make the PDF. Please try again.'); }
+                await holdAnim(); if (tmade) { setTxOut(tmade); setTxN(thid); } setBusy(''); }} />
               {msg && !txOut ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
               <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Only words that are text can be taken out. A picture inside the PDF stays as it is. Your original is not changed.</Text>
             </Step>

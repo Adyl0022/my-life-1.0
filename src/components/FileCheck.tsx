@@ -139,9 +139,9 @@ export function FileCheck() {
       if (f.size > MAX_MB * 1048576) { setFile(f); setErr(f.name + ' is bigger than ' + MAX_MB + ' MB.'); return; }
       setFile(null); setBusy(true);
       setTimeout(async () => {
-        try { const bytes = await readPicked(f.uri, f.size); KEEP = { name: f.name, bytes }; setScan(scanBytes(f.name, bytes)); }
+        let sc: any = null; try { const bytes = await readPicked(f.uri, f.size); KEEP = { name: f.name, bytes }; sc = scanBytes(f.name, bytes); }
         catch (e) { setErr('This file could not be read. Please try another.'); }
-        await holdAnim(6200); setFile(f); setBusy(false);
+        await holdAnim(6200); setFile(f); if (sc) setScan(sc); setBusy(false);
       }, 60);
     } catch (e) { setErr('Could not open the file picker.'); }
   };
