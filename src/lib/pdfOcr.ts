@@ -71,3 +71,41 @@ export async function pagePictures(b64: string, max = 12): Promise<string[]> {
   }
   return out;
 }
+
+/** The words of chosen pages of a scanned PDF, read by the phone (ML Kit), with their place on the page. Used to make Word, Excel and PowerPoint from a scan.
+ *  `want` holds the page numbers (from 0) to read. A page with no picture, or that cannot be read, gives an empty list. */
+export async function scanItems(b64: string, want: number[], onProgress?: (done: number, total: number) => void): Promise<{ w: number; h: number; items: { x: number; y: number; size: number; w: number; text: string; bold: boolean; italic: boolean }[] }[]> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const PL: any = await import('pdf-lib'); const { PDFDocument, PDFName, PDFRawStream, PDFDict } = PL;
+  const FS: any = await import('expo-file-system/legacy'); const M: any = await import('@react-native-ml-kit/text-recognition'); const rec = (M.default || M);
+  const doc = await PDFDocument.load(b64); const pages = doc.getPages(); if (pages.length > MAX_OCR_PAGES) throw new Error('pages');
+  const clean = (t: string) => t.replace(/[^\x20-\x7E -ÿ]/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  const out: any[] = []; let k = 0; const todo = want.length; let did = 0;
+  for (const page of pages) {
+    const { width: pw, height: ph } = page.getSize(); const res0 = { w: pw, h: ph, items: [] as any[] };
+    if (!want.includes(k)) { out.push(res0); k++; continue; }
+    if (onProgress) onProgress(did, todo);
+    try {
+      const res = page.node.Resources(); const xo = res && res.lookupMaybe(PDFName.of('XObject'), PDFDict); let best: any = null;
+      if (xo) for (const [, ref] of xo.entries()) {
+        const o = doc.context.lookup(ref); if (!(o instanceof PDFRawStream)) continue;
+        const sub = o.dict.get(PDFName.of('Subtype')); const fl = o.dict.get(PDFName.of('Filter'));
+        if (!sub || String(sub) !== '/Image' || !fl || String(fl).indexOf('DCTDecode') < 0 || String(fl).indexOf('FlateDecode') >= 0) continue;
+        const w = Number(o.dict.lookup(PDFName.of('Width')).asNumber()); const h = Number(o.dict.lookup(PDFName.of('Height')).asNumber());
+        if (!best || w * h > best.w * best.h) best = { bytes: o.contents as Uint8Array, w, h };
+      }
+      if (best && page.getRotation().angle === 0) {
+        const uri = (FS.cacheDirectory || '') + 'conv-page-' + (k + 1) + '.jpg'; await FS.writeAsStringAsync(uri, u8ToB64(best.bytes), { encoding: 'base64' });
+        const r = await rec.recognize(uri, 'Latin'); try { await FS.deleteAsync(uri, { idempotent: true }); } catch (e) { /* ignore */ }
+        const sx = pw / best.w; const sy = ph / best.h;
+        for (const b of (r && r.blocks) || []) for (const ln of b.lines || []) {
+          const t = clean(String(ln.text || '')); const f = ln.frame; if (!t || !f) continue;
+          res0.items.push({ x: f.left * sx, y: ph - (f.top + f.height) * sy + f.height * sy * 0.2, size: Math.max(6, f.height * sy * 0.8), w: f.width * sx, text: t, bold: false, italic: false });
+        }
+      }
+    } catch (e) { /* this page stays empty */ }
+    did++; out.push(res0); k++;
+  }
+  if (onProgress) onProgress(todo, todo);
+  return out;
+}

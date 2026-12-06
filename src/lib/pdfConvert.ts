@@ -1,6 +1,6 @@
 // PDF to Word, Excel and PowerPoint, made on the phone. Nothing is sent online.
 // It reads the words of a text PDF with their place on the page, finds lines, paragraphs, headings and tables, and writes a new file.
-// A PDF that is only a picture of a page (a scan) has no words to read, so it cannot be converted this way.
+// A PDF that is only a picture of a page (a scan) is read by the phone like a photo (ML Kit), so check the words in the new file.
 import { zipSync, strToU8 } from 'fflate';
 import { pdfTextItems, type PageItems, type TextItem } from './pdfWords';
 
@@ -52,8 +52,9 @@ function tablesOf(lines: Line[], pageH: number): { tables: Table[]; used: Set<nu
 }
 
 /** Reads a PDF into pages of paragraphs, headings and tables. */
-export async function readLayout(b64: string, maxPages = 60): Promise<PageOut[]> {
-  const pages: PageItems[] = await pdfTextItems(b64, maxPages); const sizes: number[] = [];
+export async function readLayout(b64: string, maxPages = 60): Promise<PageOut[]> { return layoutOf(await pdfTextItems(b64, maxPages)); }
+export function layoutOf(pages: PageItems[]): PageOut[] {
+  const sizes: number[] = [];
   for (const p of pages) for (const it of p.items) for (let k = 0; k < Math.min(it.text.length, 40); k++) sizes.push(Math.round(it.size * 2) / 2);
   const body = median(sizes) || 11; const out: PageOut[] = [];
   for (const p of pages) {
@@ -168,9 +169,16 @@ export function toPptx(pages: PageOut[]): string {
 
 export type PhoneTo = 'docx' | 'xlsx' | 'pptx';
 /** Makes a Word, Excel or PowerPoint file from a text PDF, on this phone. Gives the file as base64. */
-export async function convertOnPhone(b64: string, to: PhoneTo): Promise<{ b64: string; pages: number; mime: string; ext: string }> {
-  const pages = await readLayout(b64); if (!hasWords(pages)) throw new Error('nowords');
-  if (to === 'docx') return { b64: toDocx(pages), pages: pages.length, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: '.docx' };
+export async function convertOnPhone(b64: string, to: PhoneTo, onProgress?: (done: number, total: number) => void): Promise<{ b64: string; pages: number; mime: string; ext: string; scanned?: number }> {
+  let raw: PageItems[] = await pdfTextItems(b64, 60); let scanned = 0;
+  // A scan keeps one picture for each page and, at most, a few stamped words. A page with almost no words of its own is read by the phone like a photo.
+  const few = raw.map((p, i) => ({ i, n: p.items.reduce((a, t) => a + t.text.replace(/\s/g, '').length, 0) })).filter((x) => x.n < 40).map((x) => x.i);
+  if (few.length && few.length >= raw.length * 0.5) {
+    try { const { scanItems } = await import('./pdfOcr'); const got = await scanItems(b64, few, onProgress); raw = raw.map((p, i) => { const g = got[i]; if (few.includes(i) && g && g.items.length >= 3) { scanned++; return g as PageItems; } return p; }); }
+    catch (e: any) { if (e && e.message === 'pages') throw e; }
+  }
+  const pages = layoutOf(raw); if (!hasWords(pages)) throw new Error('nowords');
+  if (to === 'docx') return { b64: toDocx(pages), pages: pages.length, scanned, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: '.docx' };
   if (to === 'xlsx') return { b64: await toXlsx(pages), pages: pages.length, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ext: '.xlsx' };
   return { b64: toPptx(pages), pages: pages.length, mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', ext: '.pptx' };
 }

@@ -610,7 +610,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     const what = tool === 'toword' ? 'Word file' : tool === 'toexcel' ? 'Excel file' : tool === 'toppt' ? 'PowerPoint file' : tool === 'topics' ? 'pictures' : 'searchable PDF';
     const mine = tool === 'toword' || tool === 'toexcel' || tool === 'toppt'; const phoneMode = mine && omode === 0;
     const big = !!file && file.size > (phoneMode ? P.MAX_PHONE_PDF_MB : P.MAX_CONVERT_MB) * 1048576;
-    const hint = tool === 'toword' ? 'Works best on PDFs made from a document. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
+    const hint = tool === 'toword' ? 'Works best on PDFs made from a document. A scan is read by the phone, so check the words. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
       <>
         {fileStep()}
@@ -653,7 +653,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
             </Pressable>
           </Step>
         ) : null}
-        {ready && !big ? (tool === 'ocr' && omode === 0 ? make(3, 'Make the searchable PDF', () => run('Reading page 1…', async () => ocrOnPhone(await P.readB64(file!.uri), (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : phoneMode ? make(3, 'Make the ' + what, () => run('Making the ' + what + '…', async () => { const C = await import('../lib/pdfConvert'); const o = await C.convertOnPhone(await P.readB64(file!.uri), fmt as 'docx' | 'xlsx' | 'pptx'); return P.saveFile(o.b64, o.ext, o.mime, what); }), false) : make(tool === 'ocr' ? 5 : tool === 'topics' ? 4 : mine ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend)) : null}
+        {ready && !big ? (tool === 'ocr' && omode === 0 ? make(3, 'Make the searchable PDF', () => run('Reading page 1…', async () => ocrOnPhone(await P.readB64(file!.uri), (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : phoneMode ? make(3, 'Make the ' + what, () => run('Making the ' + what + '…', async () => { const C = await import('../lib/pdfConvert'); const o = await C.convertOnPhone(await P.readB64(file!.uri), fmt as 'docx' | 'xlsx' | 'pptx', (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…')); return P.saveFile(o.b64, o.ext, o.mime, o.scanned ? what + ', read from ' + (o.scanned === 1 ? 'a scanned page' : o.scanned + ' scanned pages') + '. Check the words' : what); }), false) : make(tool === 'ocr' ? 5 : tool === 'topics' ? 4 : mine ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend)) : null}
         <Note t={hint + (mine && phoneMode ? 'The original is not changed.' : 'Adobe has a limit, so each person can convert a few files a day. The original is not changed.')} />
       </>
     );
