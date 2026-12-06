@@ -19,7 +19,7 @@ const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 type Chosen = { uri: string; name: string; size: number };
 type Method = 'pdf' | 'zip' | 'mylife';
-export type LockVariant = 'pdf' | 'image' | 'word' | 'sheet' | 'slide' | 'zip' | 'mylife' | 'any';
+export type LockVariant = 'pdf' | 'image' | 'word' | 'sheet' | 'slide' | 'zip' | 'mylife' | 'any' | 'updf' | 'uzip' | 'uml';
 const ML = 'The file stays exactly as it is. Only My Life 1.0 can open it again, in Unlock a file.';
 const CFG: Record<LockVariant, { title: string; sub: string; what: string[]; steps: string[][]; kinds: string[]; pick: string; methods: Method[]; word: string }> = {
   pdf: { title: 'Lock a PDF', sub: 'Put a password on a PDF', what: ['Puts a password on a PDF. It stays a PDF.', 'It opens in any PDF app, but only with the password.'], kinds: ['pdf'], pick: 'A PDF file, up to ' + P.MAX_PDF_MB + ' MB', methods: ['pdf'], word: 'PDF',
@@ -37,6 +37,12 @@ const CFG: Record<LockVariant, { title: string; sub: string; what: string[]; ste
   mylife: { title: 'My Life 1.0 lock', sub: 'Any file, strongest', what: ['Locks any file with AES-256. The file stays exactly as it is, with no change to its layout.', 'Only My Life 1.0 can open it again. You also get a recovery code.'], kinds: [], pick: 'Any file, up to ' + K.MAX_LOCK_MB + ' MB', methods: ['mylife'], word: 'file',
     steps: [['Choose a file', 'Any kind of file, from your phone or your Files.'], ['Choose a password', 'Type it twice. You also get a recovery code, shown once. Keep both safe.'], ['Tap Lock the file', 'You get a .mlk file. To open it later, use Unlock a file.']] },
   any: { title: '', sub: '', what: [], steps: [], kinds: [], pick: '', methods: [], word: '' },
+  updf: { title: 'Unlock a PDF', sub: 'Open a PDF that has a password', what: ['Opens a PDF that has a password, and makes a new copy with no password.', 'Works with PDF files locked in My Life 1.0 or in another app.'], kinds: ['.pdf'], pick: 'A locked PDF', methods: [], word: 'PDF',
+    steps: [['Choose the locked PDF', 'From your phone or your Files.'], ['Type the password', 'The one used when the PDF was locked.'], ['Tap Unlock the file', 'You get a new PDF with no password. Share it or save it.']] },
+  uzip: { title: 'Unlock a ZIP', sub: 'Open a ZIP that has a password', what: ['Opens a ZIP that has a password, and takes out the files inside.', 'Works with locked ZIP files from My Life 1.0 or from other apps.'], kinds: ['.zip'], pick: 'A locked ZIP', methods: [], word: 'ZIP',
+    steps: [['Choose the locked ZIP', 'From your phone or your Files.'], ['Type the password', 'The one used when the ZIP was locked.'], ['Tap Unlock the file', 'You get the file (or a new ZIP with no password if there are many). Share it or save it.']] },
+  uml: { title: 'Unlock a My Life 1.0 file', sub: 'Open a file with the My Life 1.0 lock', what: ['Opens a file locked with the My Life 1.0 lock (a .mlk file), and gives back the original file.', 'Forgot the password? Use the recovery code shown when the file was locked.'], kinds: ['.mlk'], pick: 'A .mlk file', methods: [], word: 'My Life 1.0 lock file',
+    steps: [['Choose the .mlk file', 'From your phone or your Files.'], ['Type the password', 'Or tap Forgot password and use your recovery code to set a new one.'], ['Tap Unlock the file', 'You get the original file back. Share it or save it.']] },
 };
 const MIME: Record<string, string> = { pdf: 'application/pdf', zip: 'application/zip', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', txt: 'text/plain', csv: 'text/csv', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
 const extOf = (n: string) => { const m = /\.([A-Za-z0-9]{1,5})$/.exec(n); return m ? m[1].toLowerCase() : ''; };
@@ -49,7 +55,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   const [method, setMethod] = useState<Method>('pdf'); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [show, setShow] = useState(false);
   const [help, setHelp] = useState(false); const [rc, setRc] = useState(''); const [copied, setCopied] = useState(false); const [forgot, setForgot] = useState(false); const [sec, setSec] = useState('');
   const [guide, setGuide] = useState(true); const [busy, setBusy] = useState(''); const [err, setErr] = useState(''); const [out, setOut] = useState<P.PdfOut | null>(null);
-  const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => r.kind !== 'scan' && (!lk || !cf.kinds.length || cf.kinds.includes(r.kind)));
+  const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const flist = live(fst || EMPTY_FILES).filter((r) => r.kind !== 'scan' && (!cf.kinds.length || (lk ? cf.kinds.includes(r.kind) : cf.kinds.includes('.' + extOf(r.name)))));
   const kind = file ? kindOf(file.name) : 'other';
   const methods: { k: Method; name: string; sub: string; rec?: boolean }[] = [];
   if (lk) {
@@ -63,7 +69,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   const meth = methods.find((m) => m.k === method) ? method : methods[0] ? methods[0].k : 'zip';
   const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : undefined;
   const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
-  const choose = (f: Chosen | null) => { if (!f) return; if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
+  const choose = (f: Chosen | null) => { if (!f) return; if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
@@ -116,9 +122,9 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={lk ? cf.title : 'Unlock a file'} sub={lk ? cf.sub : 'Open a file that has a password'} onBack={onClose} still>
+      <RecordPage title={cf.title || 'Unlock a file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot lock or unlock files." /> : null}
-        <ToolAbout what={lk ? (cf.what as [string, string]) : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0.']} />
+        <ToolAbout what={cf.what.length ? (cf.what as [string, string]) : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0.']} />
         <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.07)' }}>
           <Pressable onPress={() => { light(); setGuide(!guide); }} accessibilityLabel="How to use" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO USE</Text>
@@ -126,7 +132,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
           </Pressable>
           {guide ? (
             <View style={{ marginTop: 10 }}>
-              {(lk ? cf.steps : [
+              {(cf.steps.length ? cf.steps : [
                 ['Choose the locked file', 'A locked PDF, a locked ZIP or a My Life 1.0 lock file, from your phone or your Files.'],
                 ['Type the password', 'The one used when the file was locked.'],
                 ['Tap Unlock the file', 'You get a new copy with no password. Share it or save it.'],
@@ -140,8 +146,8 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
             </View>
           ) : null}
         </View>
-        <Step n={1} title={lk ? cf.steps[0][0] : 'Choose a file'}>
-          <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? (unlockKind ? unlockKind + ' · ' : kindMeta(kind).n + ' · ') + P.sizeText(file.size) : lk ? cf.pick : 'A locked PDF, ZIP or My Life 1.0 lock file'} disabled={web || !!busy} onPress={phone} />
+        <Step n={1} title={cf.steps.length ? cf.steps[0][0] : 'Choose a file'}>
+          <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? (unlockKind ? unlockKind + ' · ' : kindMeta(kind).n + ' · ') + P.sizeText(file.size) : cf.pick ? cf.pick : 'A locked PDF, ZIP or My Life 1.0 lock file'} disabled={web || !!busy} onPress={phone} />
           <View style={{ marginTop: 10 }}>
             <Pick icon="permit" title={showFiles ? 'Hide your Files' : 'Choose from Files'} sub={flist.length ? flist.length + (flist.length === 1 ? ' file in your Files' : ' files in your Files') : 'No file in your Files yet'} disabled={web || !!busy || !flist.length} onPress={() => { light(); setShowFiles(!showFiles); }} />
             {showFiles ? flist.slice(0, 60).map((r) => (

@@ -128,7 +128,7 @@ const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   </View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'unlock' | 'word2pdf';
+type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' | 'word2pdf';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean }[] = [
@@ -151,7 +151,10 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'lockppt', name: 'Lock a PowerPoint', sub: 'Keeps the slides', icon: 'lock', c: '#e8734a', g: 'LOCK', custom: true },
   { k: 'lockzip', name: 'Lock into a ZIP', sub: 'Opens in any ZIP app', icon: 'lock', c: '#d9a62e', g: 'LOCK', custom: true },
   { k: 'lockml', name: 'My Life 1.0 lock', sub: 'Any file, strongest', icon: 'lock', c: '#b07cf0', g: 'LOCK', custom: true },
-  { k: 'unlock', name: 'Unlock a file', sub: 'Open a locked file', icon: 'unlock', c: '#2f9fe8', g: 'UNLOCK', custom: true },
+  { k: 'unlock', name: 'Unlock a file', sub: 'Finds the lock itself', icon: 'unlock', c: '#2f9fe8', g: 'UNLOCK', custom: true },
+  { k: 'unlockpdf', name: 'Unlock a PDF', sub: 'Open a locked PDF', icon: 'unlock', c: '#3f7cf0', g: 'UNLOCK', custom: true },
+  { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', g: 'UNLOCK', custom: true },
+  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Open a .mlk file', icon: 'unlock', c: '#b07cf0', g: 'UNLOCK', custom: true },
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK', 'UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
@@ -384,7 +387,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool === 'word2pdf' ? <WordToPdfSheet onClose={close} /> : null}
-      {tool === 'unlock' ? <LockSheet mode="unlock" variant="any" onClose={close} /> : null}
+      {tool.startsWith('unlock') ? <LockSheet mode="unlock" variant={({ unlock: 'any', unlockpdf: 'updf', unlockzip: 'uzip', unlockml: 'uml' } as any)[tool]} onClose={close} /> : null}
       {tool.startsWith('lock') ? <LockSheet mode="lock" variant={({ lock: 'pdf', lockpic: 'image', lockword: 'word', lockxls: 'sheet', lockppt: 'slide', lockzip: 'zip', lockml: 'mylife' } as any)[tool]} onClose={close} /> : null}
       {tool === 'pdf' ? <PdfToolsSheet docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
       {tool === 'fileinfo' ? <PdfToolsSheet start="info" docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
