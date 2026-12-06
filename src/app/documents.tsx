@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { LiveWork } from '../components/LiveWork';
+import { PlainWork } from '../components/LiveWork';
 import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { KbScroll } from '../components/KbScroll';
@@ -170,7 +170,7 @@ function Detail({ d, cat, onEdit, onAddPhoto, onClose, onRemind }: { d: Doc; cat
               {pages.length > 1 ? <Pressable onPress={async () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setPm('Making the PDF…'); const r = await exportPdf(pages, d.title, undefined, undefined, () => setPm('')); setPm(r === 'ok' ? '' : r === 'web' ? 'Making a PDF works in the Android app.' : 'Could not make the PDF. Please try again.'); }} accessibilityLabel="Export as one PDF" style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}><View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Export as one PDF</Text></View></Pressable> : null}
             </View>
           ) : null}
-          {pm ? (/^Making/.test(pm) ? <LiveWork label={pm} /> : <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10 }}>{pm}</Text>) : null}
+          {pm ? (/^Making/.test(pm) ? <PlainWork label={pm} /> : <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10 }}>{pm}</Text>) : null}
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{photoSyncOn() ? "Pictures are saved to your account too." : "Pictures stay on this phone only."} Sharing and the PDF are made on the phone.</Text>
           <Pressable onPress={onEdit} accessibilityLabel="Edit document" style={{ marginTop: 20 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Edit</Text></LinearGradient></Pressable>
         </ScrollView>

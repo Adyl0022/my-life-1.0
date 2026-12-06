@@ -1,6 +1,6 @@
 import { holdAnim, calmWhile } from '../lib/liveGate';
 import { fileStamp } from '../lib/exporter';
-import { LiveWork } from './LiveWork';
+import { PlainWork } from './LiveWork';
 import { SafeImage } from './SafeImage';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Image, Modal, Platform, Animated, Easing, PanResponder } from 'react-native';
@@ -404,7 +404,7 @@ export function ExportCard({ name, d, latest }: { name: string; d: any; latest: 
   return (
     <Card title="Export Report" sub="One PDF with readings, spending, parts and fuel">
       <View style={{ marginTop: 12 }}><Btn t={busy ? 'Preparing…' : 'Export ' + name + ' as PDF'} onPress={go} h={46} /></View>
-      {busy ? <LiveWork label="Making the PDF…" /> : null}
+      {busy ? <PlainWork label="Making the PDF…" /> : null}
       {msg ? <Text style={{ color: '#ffb3c6', fontSize: 12, marginTop: 6 }}>{msg}</Text> : null}
     </Card>
   );
