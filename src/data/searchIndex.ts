@@ -361,6 +361,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "ask a paper find word search highlight count line cari perkataan kata ai studio"
  },
 {
+  "t": "PDF to pictures on your phone",
+  "s": "Save every page of a PDF as a picture (JPG or PNG) on your phone, with no daily limit. Packed in one ZIP file",
+  "m": "Documents",
+  "c": "#e5405e",
+  "h": "Record.dc.html",
+  "k": "pdf to pictures jpg png image gambar tukar halaman pdf tools on this phone offline"
+ },
+{
   "t": "Type or paste text",
   "s": "In Summary and the other paper tools, type or paste your own text. Spaces, indents, commas, full stops and new lines stay exactly as written",
   "m": "Documents",

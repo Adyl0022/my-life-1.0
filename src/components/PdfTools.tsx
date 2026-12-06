@@ -19,6 +19,7 @@ import { FileCheck, PdfSafety } from './FileCheck';
 import { confirmDelete } from '../lib/dialog';
 import { pickPages, scanPages } from '../lib/photo';
 import { ocrOnPhone, MAX_OCR_PAGES } from '../lib/pdfOcr';
+import { picturesOnPhone, picturesOnPhoneOk, MAX_PICTURE_PAGES } from '../lib/pdfPictures';
 import * as P from '../lib/pdfTools';
 import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
@@ -186,7 +187,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { const o0 = await f(); await holdAnim(); setOut(o0); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); if (m === 'password' && tool === 'unlock') await failWork(1, 'The password is not correct.'); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'nowords' ? 'This PDF has no words to read, so it may be a scan. Use Make searchable first, or choose Online (Adobe).' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); if (m === 'password' && tool === 'unlock') await failWork(1, 'The password is not correct.'); setMsg(m === 'pages' && tool === 'topics' ? 'On this phone it works for up to ' + MAX_PICTURE_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'password' && tool === 'topics' ? 'This PDF is locked. Use Unlock PDF first.' : m === 'notpdf' && tool === 'topics' ? 'This file could not be opened as a PDF.' : m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'nowords' ? 'This PDF has no words to read, so it may be a scan. Use Make searchable first, or choose Online (Adobe).' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const [fpl, setFpl] = useState(0);
@@ -608,7 +609,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   } else if (tool === 'toword' || tool === 'toexcel' || tool === 'toppt' || tool === 'topics' || tool === 'ocr') {
     const fmt: P.ConvertTo = tool === 'toword' ? 'docx' : tool === 'toexcel' ? 'xlsx' : tool === 'toppt' ? 'pptx' : tool === 'topics' ? pfmt : 'ocr';
     const what = tool === 'toword' ? 'Word file' : tool === 'toexcel' ? 'Excel file' : tool === 'toppt' ? 'PowerPoint file' : tool === 'topics' ? 'pictures' : 'searchable PDF';
-    const mine = tool === 'toword' || tool === 'toexcel' || tool === 'toppt'; const phoneMode = mine && omode === 0;
+    const mine = tool === 'toword' || tool === 'toexcel' || tool === 'toppt'; const picPhone = tool === 'topics' && picturesOnPhoneOk(); const phoneMode = (mine || picPhone) && omode === 0;
     const big = !!file && file.size > (phoneMode ? P.MAX_PHONE_PDF_MB : P.MAX_CONVERT_MB) * 1048576;
     const hint = tool === 'toword' ? 'Works best on PDFs made from a document. A scan is read by the phone, so check the words. ' : tool === 'toexcel' ? 'Works best on PDFs with tables. ' : tool === 'toppt' ? 'Each page becomes a slide. ' : tool === 'topics' ? 'You get one picture for each page, packed in one ZIP file. ' : 'Use it for a scanned PDF, so you can search and copy its words. The pages look the same. ';
     body = (
@@ -619,12 +620,24 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
         ) : (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: '#ffb36b', backgroundColor: 'rgba(255,179,107,.12)' }}>
             <Text style={{ color: '#ffb36b', fontSize: 14.5, fontWeight: '800' }}>This PDF is a scan</Text>
-            <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It is only pictures of pages, with no words inside, so there is nothing to turn into {tool === 'toword' ? 'Word' : tool === 'toexcel' ? 'Excel' : 'slides'}. Do this first:</Text>
-            <Btn label="1. Make searchable" primary={false} onPress={() => goTool('ocr')} />
-            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>It reads the words and makes a new PDF. Then choose that new PDF here. If you only need the words, open AI Studio and use Export words.</Text>
+            {omode === 0 ? (
+              <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It is only pictures of pages. On this phone its words are read from the pages like a photo, so check them afterwards. Pictures and drawings are not kept.</Text>
+            ) : (
+              <>
+                <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>It is only pictures of pages, with no words inside, so there is nothing to turn into {tool === 'toword' ? 'Word' : tool === 'toexcel' ? 'Excel' : 'slides'}. Do this first:</Text>
+                <Btn label="1. Make searchable" primary={false} onPress={() => goTool('ocr')} />
+                <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: 10 }}>It reads the words and makes a new PDF. Then choose that new PDF here. If you only need the words, open AI Studio and use Export words.</Text>
+              </>
+            )}
           </View>
         )) : null}
         {big ? <Notice title="This file is too big" text={'This choice takes files up to ' + (phoneMode ? P.MAX_PHONE_PDF_MB : P.MAX_CONVERT_MB) + ' MB.'} /> : null}
+        {ready && !big && picPhone ? (
+          <Step n={2} title="Where to make it">
+            <EqPills tabs={['On this phone', 'Online (Adobe)']} index={omode} onChange={(i: number) => { setOmode(i); reset(); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
+            <Note t={omode === 0 ? 'Nothing leaves this phone, and there is no daily limit. Works on any PDF, up to ' + MAX_PICTURE_PAGES + ' pages and ' + P.MAX_PHONE_PDF_MB + ' MB.' : 'Sent online to Adobe. The file leaves this phone, and Adobe has a limit each day.'} />
+          </Step>
+        ) : null}
         {ready && !big && mine ? (
           <Step n={2} title="Where to make it">
             <EqPills tabs={['On this phone', 'Online (Adobe)']} index={omode} onChange={(i: number) => { setOmode(i); reset(); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
@@ -638,14 +651,14 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
           </Step>
         ) : null}
         {ready && !big && (tool === 'topics' || (tool === 'ocr' && omode === 1)) ? (
-          <Step n={tool === 'ocr' ? 3 : 2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
+          <Step n={tool === 'ocr' || picPhone ? 3 : 2} title={tool === 'topics' ? 'Picture type' : 'Language of the words'}>
             {tool === 'topics' ? <Chips items={[{ k: 'jpeg' as const, name: 'JPG' }, { k: 'png' as const, name: 'PNG' }]} value={pfmt} onChange={(v: 'jpeg' | 'png') => { setPfmt(v); reset(); }} />
               : <Chips items={P.OCR_LANGS.map((x) => ({ k: x.k, name: x.name }))} value={olang} onChange={(v: string) => { setOlang(v); reset(); }} />}
             {tool === 'ocr' && omode === 1 ? <Note t="Other languages may not be read well." /> : null}
           </Step>
         ) : null}
         {ready && !big && !(tool === 'ocr' && omode === 0) && !phoneMode ? (
-          <Step n={tool === 'ocr' ? 4 : tool === 'topics' ? 3 : mine ? 3 : 2} title="Before you start">
+          <Step n={tool === 'ocr' ? 4 : tool === 'topics' ? (picPhone ? 4 : 3) : mine ? 3 : 2} title="Before you start">
             <Notice title="This file goes online" text={'To make the ' + what + ', the PDF is sent over the internet to Adobe, through our server. It is used only for this and is not kept. Do not use it for papers you do not want to leave this phone.'} />
             <Pressable onPress={() => { light(); setOkSend(!okSend); reset(); }} accessibilityLabel="I agree to send this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
               <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: okSend ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: okSend ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{okSend ? <Text style={{ color: '#0b1430', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
@@ -653,8 +666,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
             </Pressable>
           </Step>
         ) : null}
-        {ready && !big ? (tool === 'ocr' && omode === 0 ? make(3, 'Make the searchable PDF', () => run('Reading page 1…', async () => ocrOnPhone(await P.readB64(file!.uri), (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : phoneMode ? make(3, 'Make the ' + what, () => run('Making the ' + what + '…', async () => { const C = await import('../lib/pdfConvert'); const o = await C.convertOnPhone(await P.readB64(file!.uri), fmt as 'docx' | 'xlsx' | 'pptx', (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…')); return P.saveFile(o.b64, o.ext, o.mime, o.scanned ? what + ', read from ' + (o.scanned === 1 ? 'a scanned page' : o.scanned + ' scanned pages') + '. Check the words' : what); }), false) : make(tool === 'ocr' ? 5 : tool === 'topics' ? 4 : mine ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend)) : null}
-        <Note t={hint + (mine && phoneMode ? 'The original is not changed.' : 'Adobe has a limit, so each person can convert a few files a day. The original is not changed.')} />
+        {ready && !big ? (tool === 'ocr' && omode === 0 ? make(3, 'Make the searchable PDF', () => run('Reading page 1…', async () => ocrOnPhone(await P.readB64(file!.uri), (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : tool === 'topics' && phoneMode ? make(4, 'Make the pictures', () => run('Drawing page 1…', async () => picturesOnPhone(file!.uri, pfmt, (d, t) => setBusy('Drawing page ' + Math.min(d + 1, t) + ' of ' + t + '…'))), false) : phoneMode ? make(3, 'Make the ' + what, () => run('Making the ' + what + '…', async () => { const C = await import('../lib/pdfConvert'); const o = await C.convertOnPhone(await P.readB64(file!.uri), fmt as 'docx' | 'xlsx' | 'pptx', (d, t) => setBusy('Reading page ' + Math.min(d + 1, t) + ' of ' + t + '…')); return P.saveFile(o.b64, o.ext, o.mime, o.scanned ? what + ', read from ' + (o.scanned === 1 ? 'a scanned page' : o.scanned + ' scanned pages') + '. Check the words' : what); }), false) : make(tool === 'ocr' ? 5 : tool === 'topics' ? (picPhone ? 5 : 4) : mine ? 4 : 3, 'Make the ' + what, () => run('Working… this can take a minute', async () => convertOne(fmt)), !okSend)) : null}
+        <Note t={hint + ((mine || picPhone) && phoneMode ? 'The original is not changed.' : 'Adobe has a limit, so each person can convert a few files a day. The original is not changed.')} />
       </>
     );
   } else if (tool === 'info') {
