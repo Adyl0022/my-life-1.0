@@ -51,14 +51,15 @@ function readPp(n: Node | undefined): PP {
 type Run = { text: string; rp: RP; img?: { data: Uint8Array; kind: 'jpg' | 'png'; w: number; h: number }; br?: 'line' | 'page'; tab?: boolean };
 type Para = { sid?: string; ctx?: boolean; runs: Run[]; pp: PP; mark?: string; markRp?: RP };
 type Cell = { paras: Block[]; w: number; fill?: string; span: number };
-type Block = { k: 'p'; p: Para } | { k: 'tbl'; rows: Cell[][]; grid: number[]; border: boolean };
+type GItem = { t: 'img'; x: number; y: number; w: number; h: number; img: NonNullable<Run['img']> } | { t: 'path'; x: number; y: number; paths: string[]; fill: string; alpha: number } | { t: 'txt'; x: number; y: number; w: number; h: number; ins: number[]; blocks: Block[] };
+type Block = { k: 'p'; p: Para } | { k: 'tbl'; rows: Cell[][]; grid: number[]; border: boolean } | { k: 'grp'; w: number; h: number; items: GItem[]; anchor?: { hrel: string; hx: number; vrel: string; vy: number } };
 
 const WIN: Record<number, number> = { 0x20AC: 1, 0x201A: 1, 0x0192: 1, 0x201E: 1, 0x2026: 1, 0x2020: 1, 0x2021: 1, 0x02C6: 1, 0x2030: 1, 0x0160: 1, 0x2039: 1, 0x0152: 1, 0x017D: 1, 0x2018: 1, 0x2019: 1, 0x201C: 1, 0x201D: 1, 0x2022: 1, 0x2013: 1, 0x2014: 1, 0x02DC: 1, 0x2122: 1, 0x0161: 1, 0x203A: 1, 0x0153: 1, 0x017E: 1, 0x0178: 1 };
 const clean = (s: string, st: { lost: number }) => {
   let o = '';
   for (const ch of s) {
     const c = ch.codePointAt(0)!;
-    if (c === 0xA0 || c === 0x202F) { o += ' '; continue; } if (c === 0x2011 || c === 0x2212) { o += '-'; continue; } if (c === 0x200B || c === 0xFEFF || c === 0xAD) continue;
+    if (c === 0xA0 || c === 0x202F) { o += ' '; continue; } if (c === 0x2011 || c === 0x2212) { o += '-'; continue; } if (c === 0x2236) { o += ':'; continue; } if (c === 0x200B || c === 0xFEFF || c === 0xAD) continue;
     if ((c >= 32 && c < 127) || (c >= 0xA1 && c <= 0xFF) || WIN[c]) o += ch; else if (c === 9) o += ' '; else if (c > 255) { o += '?'; st.lost++; }
   }
   return o;
@@ -127,8 +128,8 @@ export async function docxToPdfB64(file: Uint8Array): Promise<{ b64: string; pag
             else if (x.t === 'w:tab') out.push({ text: '', rp, tab: true });
             else if (x.t === 'w:br') out.push({ text: '', rp, br: x.a['w:type'] === 'page' ? 'page' : 'line' });
             else if (x.t === 'w:cr') out.push({ text: '', rp, br: 'line' });
-            else if (x.t === 'w:drawing') { const im = imgOf(x); if (im) out.push(im); }
-            else if (x.t === 'w:pict' || x.t === 'mc:AlternateContent') { const ds = deep(x, 'w:drawing'); if (ds[0]) { const im = imgOf(ds[0]); if (im) out.push(im); } else { const bl = deep(x, 'v:imagedata')[0]; if (bl) hasImgSkip = hasImgSkip || false; } }
+            else if (x.t === 'w:drawing') { if (deep(x, 'wpg:wgp').length) continue; const im = imgOf(x); if (im) out.push(im); }
+            else if (x.t === 'w:pict' || x.t === 'mc:AlternateContent') { if (deep(x, 'wpg:wgp').length) continue; const ds = deep(x, 'w:drawing'); if (ds[0]) { const im = imgOf(ds[0]); if (im) out.push(im); } else { const bl = deep(x, 'v:imagedata')[0]; if (bl) hasImgSkip = hasImgSkip || false; } }
           }
         } else if (c.t === 'w:hyperlink' || c.t === 'w:smartTag' || c.t === 'w:sdt' || c.t === 'w:sdtContent' || c.t === 'w:ins' || c.t === 'w:fldSimple') walk(c, inheritRp);
       }
@@ -176,10 +177,53 @@ export async function docxToPdfB64(file: Uint8Array): Promise<{ b64: string; pag
     const g2 = grid.length ? grid : rows[0] ? rows[0].map((c) => c.w) : [];
     return { k: 'tbl', rows, grid: g2, border };
   };
+  let txRendered = 0;
+  const emu = (v: string | undefined) => (num(v) || 0) / 12700;
+  const grpsOf = (p: Node): Block[] => {
+    const out: Block[] = [];
+    const draws: Node[] = [];
+    const find = (n: Node) => { for (const c of n.c) { if (c.t === 'w:drawing') draws.push(c); else if (c.t === 'mc:AlternateContent') { const ch = kid(c, 'mc:Choice'); if (ch) find(ch); } else if (c.t === 'w:r' || c.t === 'w:hyperlink' || c.t === 'w:sdt' || c.t === 'w:sdtContent') find(c); } };
+    find(p);
+    for (const d of draws) {
+      const g = deep(d, 'wpg:wgp')[0]; if (!g) continue;
+      const host = kid(d, 'wp:anchor') || kid(d, 'wp:inline'); const ex = host ? kid(host, 'wp:extent') : undefined; if (!ex) continue;
+      const W = emu(ex.a['cx']), H = emu(ex.a['cy']); if (W < 2 || H < 2 || W > 2000 || H > 2000) continue;
+      const gx = kid(kid(g, 'wpg:grpSpPr'), 'a:xfrm'); const gext = kid(gx, 'a:ext'), gch = kid(gx, 'a:chExt'), gco = kid(gx, 'a:chOff');
+      const sx = gext && gch && num(gch.a['cx']) ? (num(gext.a['cx']) || 1) / (num(gch.a['cx']) as number) : 1; const sy = gext && gch && num(gch.a['cy']) ? (num(gext.a['cy']) || 1) / (num(gch.a['cy']) as number) : 1;
+      const ox = gco ? num(gco.a['x']) || 0 : 0, oy = gco ? num(gco.a['y']) || 0 : 0;
+      const items: GItem[] = [];
+      for (const it of g.c) {
+        const sp = it.t === 'pic:pic' ? kid(it, 'pic:spPr') : it.t === 'wps:wsp' ? kid(it, 'wps:spPr') : undefined; if (!sp) continue;
+        const xf = kid(sp, 'a:xfrm'); const off = kid(xf, 'a:off'), ext = kid(xf, 'a:ext'); if (!off || !ext) continue;
+        const X = ((num(off.a['x']) || 0) - ox) * sx / 12700, Y = ((num(off.a['y']) || 0) - oy) * sy / 12700, w = (num(ext.a['cx']) || 0) * sx / 12700, h = (num(ext.a['cy']) || 0) * sy / 12700;
+        if (it.t === 'pic:pic') { const im = imgOf(it); if (im && im.img) items.push({ t: 'img', x: X, y: Y, w, h, img: im.img }); continue; }
+        const tb = kid(kid(it, 'wps:txbx'), 'w:txbxContent');
+        if (tb) { const bp = kid(it, 'wps:bodyPr'); const ins = ['a:lIns', 'a:tIns', 'a:rIns', 'a:bIns'].map((k, i) => (bp && num(bp.a[k.replace('a:', '')]) !== undefined ? (num(bp.a[k.replace('a:', '')]) as number) / 12700 : (i % 2 ? 3.6 : 7.2))); items.push({ t: 'txt', x: X, y: Y, w, h, ins, blocks: blocksOf(tb) }); txRendered++; continue; }
+        const cg = kid(sp, 'a:custGeom'); const sf = kid(sp, 'a:solidFill'); const clr = sf ? kid(sf, 'a:srgbClr') : undefined;
+        if (cg && clr && /^[0-9a-fA-F]{6}$/.test(clr.a['val'] || '')) {
+          const al = kid(clr, 'a:alpha'); const alpha = al && num(al.a['val']) !== undefined ? (num(al.a['val']) as number) / 100000 : 1; const paths: string[] = [];
+          for (const pa of deep(cg, 'a:path')) {
+            if (pa.a['fill'] === 'none') continue; const pw0 = num(pa.a['w']) || 0, ph0 = num(pa.a['h']) || 0; if (!pw0 || !ph0) continue; const fx = w / pw0, fy = h / ph0; let d = '';
+            const pt = (n: Node) => { const q = kid(n, 'a:pt'); return q ? ((num(q.a['x']) || 0) * fx).toFixed(2) + ' ' + ((num(q.a['y']) || 0) * fy).toFixed(2) : ''; };
+            for (const c of pa.c) {
+              if (c.t === 'a:moveTo') d += 'M' + pt(c); else if (c.t === 'a:lnTo') d += 'L' + pt(c); else if (c.t === 'a:close') d += 'Z';
+              else if (c.t === 'a:cubicBezTo') d += 'C' + kids(c, 'a:pt').map((q) => ((num(q.a['x']) || 0) * fx).toFixed(2) + ' ' + ((num(q.a['y']) || 0) * fy).toFixed(2)).join(' ');
+            }
+            if (d) paths.push(d);
+          }
+          if (paths.length) items.push({ t: 'path', x: X, y: Y, paths, fill: clr.a['val'], alpha });
+        }
+      }
+      let anchor: { hrel: string; hx: number; vrel: string; vy: number } | undefined;
+      if (host && host.t === 'wp:anchor') { const ph = kid(host, 'wp:positionH'), pv = kid(host, 'wp:positionV'); anchor = { hrel: (ph && ph.a['relativeFrom']) || 'column', hx: emu(ph ? (kid(ph, 'wp:posOffset')?.c[0]?.x) : '0'), vrel: (pv && pv.a['relativeFrom']) || 'paragraph', vy: emu(pv ? (kid(pv, 'wp:posOffset')?.c[0]?.x) : '0') }; }
+      out.push({ k: 'grp', w: W, h: H, items, anchor });
+    }
+    return out;
+  };
   function blocksOf(n: Node, tpp?: PP, trp?: RP): Block[] {
     const out: Block[] = [];
     for (const c of n.c) {
-      if (c.t === 'w:p') out.push({ k: 'p', p: paraOf(c, tpp, trp) });
+      if (c.t === 'w:p') { const gs = grpsOf(c); const pr = paraOf(c, tpp, trp); out.push(...gs); if (!(gs.length && !pr.runs.some((r) => r.text.trim() || r.img))) out.push({ k: 'p', p: pr }); }
       else if (c.t === 'w:tbl') out.push(tableOf(c));
       else if (c.t === 'w:sdt') { const sc = kid(c, 'w:sdtContent'); if (sc) out.push(...blocksOf(sc, tpp, trp)); }
     }
@@ -278,7 +322,7 @@ export async function docxToPdfB64(file: Uint8Array): Promise<{ b64: string; pag
       const measured: { cell: Cell; paras: { para: Para; lines: Tok[][] }[]; h: number; x: number; w: number }[] = []; let x = ml; let rh = 0;
       for (const cell of row) {
         const w = cell.w * sc; const cparas: { para: Para; lines: Tok[][] }[] = []; let h = PAD * 2;
-        const flat = (bs: Block[]): Para[] => bs.flatMap((b) => (b.k === 'p' ? [b.p] : b.rows.flatMap((r) => r.flatMap((c) => flat(c.paras)))));
+        const flat = (bs: Block[]): Para[] => bs.flatMap((b) => (b.k === 'p' ? [b.p] : b.k === 'grp' ? [] : b.rows.flatMap((r) => r.flatMap((c) => flat(c.paras)))));
         for (const p of flat(cell.paras)) { const wid = Math.max(20, w - PAD * 2 - (p.pp.left || 0)); const lines = await layout(p, wid, 0); cparas.push({ para: p, lines }); h += lines.reduce((s, l) => s + lineH(l, p.pp), 0) + Math.min(p.pp.after || 0, 12) + Math.min(p.pp.before || 0, 12); }
         measured.push({ cell, paras: cparas, h, x, w }); rh = Math.max(rh, h); x += w;
       }
@@ -295,10 +339,39 @@ export async function docxToPdfB64(file: Uint8Array): Promise<{ b64: string; pag
     y -= 8;
   };
 
-  for (const b of blocks) { if (b.k === 'p') await drawPara(b.p); else await drawTable(b); }
+  let lastA: { top: number; x: number; vy: number } | null = null;
+  const drawGrp = async (g: Extract<Block, { k: 'grp' }>) => {
+    const a = g.anchor; let x0 = ml; let top = y;
+    if (a) { x0 = a.hrel === 'page' ? a.hx : a.hrel === 'margin' || a.hrel === 'column' ? ml + a.hx : ml + a.hx; }
+    const same = !!(a && lastA && a.vrel === 'paragraph' && Math.abs(a.vy - lastA.vy) < 6 && x0 > lastA.x);
+    if (same) top = lastA!.top; else {
+      const off = a ? (a.vrel === 'page' ? 0 : a.vrel === 'margin' ? 0 : a.vy) : 0;
+      if (a && a.vrel === 'page') top = ph - a.vy; else if (a && a.vrel === 'margin') top = ph - mt - a.vy; else { if (y - off - g.h < mb && y < ph - mt - 1) newPage(); top = y - off; }
+    }
+    lastA = a && a.vrel === 'paragraph' ? { top, x: x0, vy: a.vy } : null;
+    for (const it of g.items) {
+      const ix = x0 + it.x, iy = top - it.y - (it.t === 'path' ? 0 : it.h);
+      if (it.t === 'img') { try { const e = await embed(it.img); page.drawImage(e, { x: ix, y: iy, width: it.w, height: it.h }); } catch (e) { } }
+      else if (it.t === 'path') { for (const d of it.paths) { try { page.drawSvgPath(d, { x: ix, y: top - it.y, color: col(it.fill), opacity: it.alpha, borderWidth: 0 }); } catch (e) { } } }
+      else {
+        const fl: Para[] = []; const flat2 = (bs: Block[]) => { for (const b of bs) { if (b.k === 'p') fl.push(b.p); else if (b.k === 'tbl') b.rows.forEach((r) => r.forEach((c) => flat2(c.paras))); } }; flat2(it.blocks);
+        const cx = { y: top - it.y - it.ins[1] }; const pg = { page };
+        for (const p of fl) {
+          const left = p.pp.left || 0; const jc = p.pp.jc; const wid = Math.max(20, it.w - it.ins[0] - it.ins[2] - left + (!jc || jc === 'left' ? Math.max(30, Math.min(150, g.w - it.x - it.w)) : 0));
+          const lines = await layout(p, wid, 0); cx.y -= Math.min(p.pp.before || 0, 12);
+          await drawLines(lines, p.pp, ix + it.ins[0] + left, wid, 0, p.mark ? { text: p.mark, rp: p.markRp || {} } : null, cx, pg, false); cx.y -= Math.min(p.pp.after || 0, 12);
+        }
+      }
+    }
+    if (!same) y = Math.min(y, top - g.h - 4); else y = Math.min(y, top - g.h - 4);
+  };
+  for (const b of blocks) {
+    if (b.k === 'grp') { await drawGrp(b); continue; }
+    if (b.k === 'p') { if (lastA && !b.p.runs.some((r) => r.text.trim() || r.img)) continue; lastA = null; await drawPara(b.p); } else { lastA = null; await drawTable(b); }
+  }
   if (lost.lost) notes.push('Some letters that a PDF cannot write here were shown as ?.');
   if (hasImgSkip) notes.push('Some pictures could not be placed.');
-  if (deep(body, 'w:txbxContent').length || deep(body, 'w:pgNumType').length) notes.push('Text boxes were left out.');
+  if (deep(body, 'wps:txbx').length > txRendered || deep(body, 'w:pgNumType').length) notes.push('Text boxes were left out.');
   if (z['word/header1.xml'] || z['word/footer1.xml']) notes.push('Headers and footers were left out.');
   return { b64: await pdf.saveAsBase64(), pages: pdf.getPageCount(), notes };
 }
