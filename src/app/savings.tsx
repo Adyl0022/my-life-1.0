@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AmountField } from '../components/AmountField';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
@@ -147,10 +148,10 @@ export default function Savings() {
                 {KINDS.map((k) => <Chip key={k.k} t={ICON[k.k] + ' ' + k.label} on={kind === k.k} c={k.color} onPress={() => pickKind(k.k)} />)}
               </View>
               <Inp onFocus={reveal} style={{ marginTop: 10 }} value={name} onChangeText={setName} placeholder="Name your goal, for example Wedding fund" />
-              <Inp form="goalNew" need="a target amount" onFocus={reveal} style={{ marginTop: 8 }} keyboardType="decimal-pad" value={target} onChangeText={setTarget} placeholder={'Target (' + cu() + ')'} />
+              <View style={{ marginTop: 8 }}><AmountField form="goalNew" value={target} onChangeText={setTarget} label="Target" /></View>
               <Inp onFocus={reveal} style={{ marginTop: 8 }} value={place} onChangeText={setPlace} placeholder="Kept in, e.g. Bank account" />
               <AccPick v={acc} set={setAcc} />
-              <Inp onFocus={reveal} style={{ marginTop: 8 }} keyboardType="decimal-pad" value={start} onChangeText={setStart} placeholder={'Already saved (' + cu() + '), optional'} />
+              <View style={{ marginTop: 8 }}><AmountField zeroOk value={start} onChangeText={setStart} label="Already saved (optional)" /></View>
               <Text style={{ color: dimC, fontSize: 11.5, marginTop: 10 }}>Target date (optional)</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
                 <View style={{ flex: 1 }}><DateField value={due || todayStr()} onChange={setDue} /></View>
@@ -200,7 +201,7 @@ export default function Savings() {
                 {isOpen && (mode === 'add' || mode === 'out') ? (
                   <View style={{ marginTop: 12, gap: 8 }}>
                     <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{mode === 'add' ? 'Add money to this goal' : 'Take money out of this goal'}</Text>
-                    <Inp form="goalMoney" need="an amount" onFocus={reveal} autoFocus keyboardType="decimal-pad" value={amt} onChangeText={setAmt} placeholder={'Amount (' + cu() + ')'} onSubmitEditing={() => (mode === 'add' ? addMoney(g) : withdraw(g))} />
+                    <AmountField form="goalMoney" autoFocus value={amt} onChangeText={setAmt} label="Amount" />
                     <Inp onFocus={reveal} value={note} onChangeText={setNote} placeholder={mode === 'add' ? 'Note (optional), e.g. March saving' : 'Why? (optional)'} />
                     <DateField value={dt} onChange={setDt} />
                     {g.acc && accs.some((x) => x.id === g.acc) ? <View style={{ marginTop: 2 }}><EqPills tabs={[mode === 'add' ? 'Take off ' + accName(g) : 'Put back into ' + accName(g), 'Do not change the account']} index={useAcc} onChange={setUseAcc} colors={['#5ee7b5', '#7c9cff']} fontSize={12} /></View> : null}
@@ -215,7 +216,7 @@ export default function Savings() {
                     <Inp onFocus={reveal} value={eName} onChangeText={setEName} placeholder="Goal name" />
                     <Inp onFocus={reveal} value={ePlace} onChangeText={setEPlace} placeholder="Kept in, e.g. Bank account" />
                     <AccPick v={eAcc} set={setEAcc} />
-                    <Inp form="goalEdit" need="a target amount" onFocus={reveal} keyboardType="decimal-pad" value={eTarget} onChangeText={setETarget} placeholder={'Target (' + cu() + ')'} />
+                    <AmountField form="goalEdit" value={eTarget} onChangeText={setETarget} label="Target" />
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <View style={{ flex: 1 }}><DateField value={eDue || todayStr()} onChange={setEDue} /></View>
                       {eDue ? <Pressable onPress={() => setEDue('')} style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>No date</Text></Pressable> : null}

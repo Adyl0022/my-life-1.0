@@ -346,7 +346,7 @@ export const SEARCH_INDEX: SearchItem[] = [
  },
 {
   "t": "Word to PDF",
-  "s": "Make a PDF from a Word file in AI Studio, on your phone or online",
+  "s": "Make a PDF from a Word file in PDF Tools, on your phone or online",
   "m": "Documents",
   "c": "#e5405e",
   "h": "Record.dc.html",

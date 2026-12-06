@@ -9,6 +9,7 @@ import { Tile } from './ColUi';
 import { MoveBtn } from './MoveBtn';
 import { ToolAbout, PDF_ABOUT } from './ToolAbout';
 import { copyText } from './DocShare';
+import { WordToPdfSheet } from './WordToPdf';
 import { LineIcon } from './LineIcon';
 import { PdfIcon, Notice } from './PdfIcons';
 import { Inp, W } from './Ui';
@@ -23,7 +24,7 @@ import type { PdfPick, PdfOut, Q, Corner, NumPos } from '../lib/pdfTools';
 import type { Doc } from '../lib/documents';
 import * as Haptics from '../lib/haptics';
 import { useStored } from '../lib/store';
-import { LiveWork, Rise } from './LiveWork';
+import { LiveWork, Rise, failWork } from './LiveWork';
 import { SignPad } from './SignPad';
 import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
@@ -36,6 +37,7 @@ const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch
 type Out = PdfOut & { before?: number; parts?: PdfOut[] };
 type Tool = { k: string; name: string; sub: string; icon: string; c: string; c2: string; group: string };
 const TOOLS: Tool[] = [
+  { k: 'word2pdf', name: 'Word to PDF', sub: 'On this phone or online', icon: 'words', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toword', name: 'PDF to Word', sub: 'Keeps the layout', icon: 'toword', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
   { k: 'pics', name: 'Pictures to PDF', sub: 'One picture per page', icon: 'pics', c: '#e5405e', c2: '#8a1c3a', group: 'CONVERT' },
   { k: 'toexcel', name: 'PDF to Excel', sub: 'Tables into cells', icon: 'toexcel', c: '#f2594a', c2: '#9a2a1f', group: 'CONVERT' },
@@ -91,11 +93,11 @@ export const TagLegend = () => <Text style={{ color: 'rgba(255,255,255,.62)', fo
 /** Puts the tool back to how it was before anything was chosen. */
 export function StartAgain({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignSelf: 'flex-end', marginTop: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', backgroundColor: 'rgba(255,255,255,.1)' }}>
-        <Text style={{ color: '#8fe9e2', fontSize: 16, fontWeight: '900' }}>↺</Text>
-        <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Start again</Text>
+    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignItems: 'center', width: 52 }}>
+      <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 20, fontWeight: '700', marginTop: -1 }}>↺</Text>
       </View>
+      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '700', marginTop: 3 }}>Clear</Text>
     </Pressable>
   );
 }
@@ -184,7 +186,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
     try { const o0 = await f(); await holdAnim(); setOut(o0); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
-    catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'nowords' ? 'This PDF has no words to read, so it may be a scan. Use Make searchable first, or choose Online (Adobe).' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
+    catch (e: any) { const m = String((e && e.message) || ''); if (m === 'password' && tool === 'unlock') await failWork(1, 'The password is not correct.'); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'nowords' ? 'This PDF has no words to read, so it may be a scan. Use Make searchable first, or choose Online (Adobe).' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
   const [fpl, setFpl] = useState(0);
@@ -769,13 +771,14 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     );
   }
 
+  if (tool === 'word2pdf') return <WordToPdfSheet onClose={back} />;
+
   return (
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
-      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
+      <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still right={cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : undefined}>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
-          {cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : null}
           {body}
-          {busy ? <LiveWork label={busy} online={(['toword', 'toexcel', 'toppt'].includes(tool) && omode === 1) || (tool === 'ocr' && omode === 1)} steps={['toword', 'toexcel', 'toppt'].includes(tool) && omode === 0 ? ['Opening your PDF', 'Reading the words and where they sit', 'Finding headings, lists and tables', tool === 'toword' ? 'Writing the Word file' : tool === 'toexcel' ? 'Putting the tables into cells' : 'Making one slide for each page'] : undefined} /> : null}
+          {busy ? <LiveWork label={busy} online={(['toword', 'toexcel', 'toppt'].includes(tool) && omode === 1) || (tool === 'ocr' && omode === 1)} steps={tool === 'unlock' ? ['Reading the locked PDF', 'Checking your password', 'Unlocking the pages', 'Saving the open PDF'] : ['toword', 'toexcel', 'toppt'].includes(tool) && omode === 0 ? ['Opening your PDF', 'Reading the words and where they sit', 'Finding headings, lists and tables', tool === 'toword' ? 'Writing the Word file' : tool === 'toexcel' ? 'Putting the tables into cells' : 'Making one slide for each page'] : undefined} /> : null}
           {out ? (
             <View style={{ ...card, marginTop: 12, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.12)' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>

@@ -1,14 +1,16 @@
 import { holdAnim } from '../lib/liveGate';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { Pressable } from './Press';
+import { Linking } from 'react-native';
+import { SUPPORT_EMAIL, SUPPORT_EMAIL2 } from '../lib/legal';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
 import { Btn, Note, Step, Field, Pick, StartAgain } from './PdfTools';
 import { ToolAbout } from './ToolAbout';
-import { LiveWork } from './LiveWork';
+import { LiveWork, failWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
 import * as K from '../lib/fileLock';
 import { OWNER_PUB } from '../lib/ownerKey';
@@ -70,7 +72,11 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
     if (methods.length > 1) methods[0].rec = true;
   }
   const meth = methods.find((m) => m.k === method) ? method : methods[0] ? methods[0].k : 'zip';
-  const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : undefined;
+  const [dev, setDev] = useState<null | boolean>(null);
+  useEffect(() => { let on = true; setDev(null); if (lk || !forgot || !file) return; (async () => { try { const u = P.b64ToU8(await P.readB64(file.uri)); const inf = K.mylifeInfo(u); if (on) setDev(!!(inf && inf.owner)); } catch (e) { if (on) setDev(false); } })(); return () => { on = false; }; }, [forgot, file && file.uri]);
+  const shareLocked = async () => { light(); try { const SH: any = await import('expo-sharing'); if (file && (await SH.isAvailableAsync())) await SH.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Send the locked file to the developer' }); } catch (e) { setErr('Could not open the share sheet.'); } };
+  const mailDev = () => { light(); Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent('Help to recover my locked file') + '&body=' + encodeURIComponent('Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. I am attaching the locked file (.mlk). Please send me the helper key.\n\n')).catch(() => setErr('Could not open your email app.')); };
+  const lsteps = lk ? (meth === 'pdf' ? [kind === 'pdf' ? 'Opening your PDF' : 'Opening your picture', kind === 'pdf' ? 'Checking the pages' : 'Turning it into a PDF page', 'Adding your password', 'Saving the locked PDF'] : meth === 'zip' ? ['Opening your file', 'Packing it into a ZIP', 'Locking it with AES-256', 'Saving the locked ZIP'] : ['Opening your file', 'Making a secret key from your password', 'Scrambling it with AES-256', 'Saving the locked file']) : forgot ? ['Reading the locked file', 'Checking your recovery code', 'Setting the new password', 'Saving the file'] : ['Reading the locked file', 'Checking your password', 'Unlocking it', 'Saving the open file'];
   const reset = () => { setOut(null); setErr(''); setRc(''); setCopied(false); };
   const choose = (f: Chosen | null) => { if (!f) return; if (!lk && cf.kinds.length && !cf.kinds.includes('.' + extOf(f.name))) { setErr(extOf(f.name) === 'mlk' ? 'This is a My Life 1.0 lock file. Use Unlock My Life 1.0 to open it.' : 'Not valid file. Choose a ' + cf.word + '.'); return; } if (lk && cf.kinds.length && !cf.kinds.includes(kindOf(f.name))) { setErr('Not valid file. Choose a ' + cf.word + '.'); return; } setFile(f); setPw(''); setPw2(''); setForgot(false); setSec(''); reset(); setShowFiles(false); setMethod(cf.methods[0] || 'mylife'); };
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
@@ -116,7 +122,8 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
         } else { setErr('This file has no password that My Life 1.0 can open. It works with locked PDF, ZIP and My Life 1.0 lock files.'); }
       }
     } catch (e: any) {
-      const m = String((e && e.message) || ''); setErr(m === 'password' ? (forgot ? 'The recovery code is not correct.' : 'The password is not correct.') : m === 'norecovery' ? 'This file was locked before recovery codes existed, so it has no recovery code.' : m === 'latin' ? 'This text has letters that a PDF cannot write here. Use Password ZIP instead.' : m === 'unsupported' ? 'This kind of lock is not supported.' : m === 'notzip' ? 'This ZIP could not be read. It may be damaged.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is already locked.' : 'Could not finish. Please try again.');
+      const m = String((e && e.message) || ''); if (m === 'password' && !lk) await failWork(1, forgot ? 'The recovery code is not correct.' : 'The password is not correct.');
+      setErr(m === 'password' ? (forgot ? 'The recovery code is not correct.' : 'The password is not correct.') : m === 'norecovery' ? 'This file was locked before recovery codes existed, so it has no recovery code.' : m === 'latin' ? 'This text has letters that a PDF cannot write here. Use Password ZIP instead.' : m === 'unsupported' ? 'This kind of lock is not supported.' : m === 'notzip' ? 'This ZIP could not be read. It may be damaged.' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is already locked.' : 'Could not finish. Please try again.');
     }
     setBusy('');
   };
@@ -125,10 +132,9 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={cf.title || 'Unlock any file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
+      <RecordPage right={!busy && (file || out || err || pw || pw2) ? <StartAgain onPress={() => { setFile(null); setPw(''); setPw2(''); setShow(false); setForgot(false); setSec(''); setHelp(false); setShowFiles(false); reset(); }} /> : undefined} title={cf.title || 'Unlock any file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot lock or unlock files." /> : null}
         <ToolAbout what={cf.what.length ? (cf.what as [string, string]) : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0, such as Word, Excel, PowerPoint and pictures.']} />
-        {!busy && (file || out || err || pw || pw2) ? <StartAgain onPress={() => { setFile(null); setPw(''); setPw2(''); setShow(false); setForgot(false); setSec(''); setHelp(false); setShowFiles(false); reset(); }} /> : null}
         <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.07)' }}>
           <Pressable onPress={() => { light(); setGuide(!guide); }} accessibilityLabel="How to use" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO USE</Text>
@@ -174,16 +180,38 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
           <Step n={lk ? (methods.length > 1 ? 3 : 2) : 2} title={lk ? 'Choose a password' : forgot ? 'Set a new password' : 'Type the password'}>
             <Field label={!lk && forgot ? 'NEW PASSWORD' : 'PASSWORD'}><Inp value={pw} onChangeText={(v: string) => { setPw(v); setErr(''); setOut(null); }} placeholder={lk || forgot ? 'At least 4 characters' : 'Password of this file'} secureTextEntry={!show} autoCapitalize="none" /></Field>
             {lk && meth === 'mylife' && OWNER_PUB ? (
-              <Pressable onPress={() => { light(); setHelp(!help); }} accessibilityLabel="Allow the developer to help me recover this file" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.16)', backgroundColor: help ? 'rgba(142,168,255,.14)' : 'rgba(255,255,255,.05)' }}>
-                <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: help ? '#8ea8ff' : 'rgba(255,255,255,.4)', backgroundColor: help ? '#8ea8ff' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{help ? <Text style={{ color: '#10162c', fontSize: 13, fontWeight: '900' }}>✓</Text> : null}</View>
-                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Allow the developer to help me recover this file</Text><Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 2 }}>Off by default. If you turn it on and forget both the password and the recovery code, the developer can give you a helper key. The developer cannot read your file without you sending it.</Text></View>
-              </Pressable>
+              <View style={{ marginTop: 14, borderRadius: 18, borderWidth: 1.5, borderColor: help ? 'rgba(94,231,181,.8)' : 'rgba(255,200,120,.7)', backgroundColor: help ? 'rgba(94,231,181,.1)' : 'rgba(255,200,120,.09)', overflow: 'hidden' }}>
+                <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 }}>
+                  <Text style={{ color: help ? '#7ff0c4' : '#ffd593', fontSize: 11.5, fontWeight: '900', letterSpacing: 0.8 }}>IF YOU FORGET EVERYTHING</Text>
+                  <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 4 }}>{help ? 'The developer can help you open this file' : 'Nobody can open this file if you forget'}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>{help ? 'If you forget both the password and the recovery code, send the locked file to the developer and you get a helper key. The developer cannot read what is inside your file.' : 'If you forget both the password and the recovery code, the file is lost forever. Turn this on if the file is important and you want a second chance.'}</Text>
+                </View>
+                <Pressable onPress={() => { light(); setHelp(!help); }} accessibilityLabel="Allow the developer to help me recover this file" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.12)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+                  <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: help ? '#5ee7b5' : 'rgba(255,255,255,.5)', backgroundColor: help ? '#5ee7b5' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{help ? <Text style={{ color: '#0b3a2a', fontSize: 15, fontWeight: '900' }}>✓</Text> : null}</View>
+                  <Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '800' }}>Allow the developer to help me recover this file</Text>
+                </Pressable>
+              </View>
             ) : null}
             {lk ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
             <Pressable onPress={() => { light(); setShow(!show); }} accessibilityLabel={show ? 'Hide password' : 'Show password'} style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{show ? 'Hide the password' : 'Show the password'}</Text></Pressable>
             {!lk && forgot ? <Field label="RECOVERY CODE"><Inp value={sec} onChangeText={(v: string) => { setSec(v); setErr(''); }} placeholder="Code shown when the file was locked" autoCapitalize="characters" autoCorrect={false} /></Field> : null}
             {!lk && forgot ? <Field label="TYPE IT AGAIN"><Inp value={pw2} onChangeText={(v: string) => { setPw2(v); setErr(''); }} placeholder="Same new password" secureTextEntry={!show} autoCapitalize="none" /></Field> : null}
             {!lk && unlockKind === 'My Life 1.0 lock' ? <Pressable onPress={() => { light(); setForgot(!forgot); setErr(''); }} accessibilityLabel="Forgot password" style={{ marginTop: 10, alignSelf: 'flex-start' }}><Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{forgot ? 'I remember the password' : 'Forgot password?'}</Text></Pressable> : null}
+            {!lk && forgot ? (
+              <View style={{ marginTop: 12, padding: 14, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)' }}>
+                <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>I lost the password and the recovery code</Text>
+                {dev === null ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>Checking this file…</Text> : dev ? (
+                  <View>
+                    <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>When this file was locked, you allowed the developer to help. Send the locked file to the developer by email. You get back a helper key of 64 letters and numbers. Paste it in Recovery code above and set a new password. The developer never sees what is inside your file.</Text>
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                      <Pressable onPress={shareLocked} accessibilityLabel="Send the locked file" style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>1. Send the file</Text></Pressable>
+                      <Pressable onPress={mailDev} accessibilityLabel="Write to the developer" style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>2. Write the email</Text></Pressable>
+                    </View>
+                    <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 8 }}>Tap 2 to write the email. It goes to {SUPPORT_EMAIL} with a copy to {SUPPORT_EMAIL2}. Then attach the locked file, or tap 1 to send the file from your email app and add those two addresses.</Text>
+                  </View>
+                ) : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>The developer cannot help with this file, because the help option was not turned on when it was locked. Without the password or the recovery code, nobody can open it, and that is what keeps it safe.</Text>}
+              </View>
+            ) : null}
             {err ? <Note warn t={err} /> : <Note t={lk ? 'Remember it. It cannot be recovered, and it is not saved anywhere. Use letters and numbers that are hard to guess.' : 'Only open files you have the right to open. The new file has no password.'} />}
           </Step>
         ) : null}

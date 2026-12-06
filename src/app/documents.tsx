@@ -3,7 +3,7 @@ import { LiveWork } from '../components/LiveWork';
 import { SafeImage } from '../components/SafeImage';
 import { photoSyncOn } from '../lib/sync';
 import { KbScroll } from '../components/KbScroll';
-import { View, Animated, Easing, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler } from 'react-native';
+import { View, Animated, Easing, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler, Alert } from 'react-native';
 import { Pressable } from '../components/Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -88,7 +88,7 @@ function Row({ d, cat, onPress }: { d: Doc; cat: Cat; onPress: () => void }) {
   );
 }
 
-function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdit: () => void; onClose: () => void; onRemind: (r: Remind) => void }) {
+function Detail({ d, cat, onEdit, onAddPhoto, onClose, onRemind }: { d: Doc; cat: Cat; onEdit: () => void; onAddPhoto: (a: 'scan' | 'upload') => void; onClose: () => void; onRemind: (r: Remind) => void }) {
   const t = { lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d); const [rv, setRv] = useState(false); const kd = d.cat ? kindOf(d, cat) : legacyKindLabel(d); const fx = d.fx || {}; const [big, setBig] = useState(false); const [bi, setBi] = useState(0); const [rn, setRn] = useState(false); const [sh, setSh] = useState(false); const [pm, setPm] = useState('');
   const pages = [d.photo, ...(d.photos || [])].filter(Boolean) as string[];
   const sug = cat.key === 'passport' || d.type === 'passport' ? '6m' : d.type === 'bank' || d.type === 'warranty' || d.type === 'insurance' ? '1m' : '3m'; const sugN = (REMINDS.find((x) => x.k === sug) as any).n;
@@ -116,8 +116,8 @@ function Detail({ d, cat, onEdit, onClose, onRemind }: { d: Doc; cat: Cat; onEdi
               <Text style={{ color: dim, fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>Tap the photo to see it full screen</Text>
             </Pressable>
           ) : (
-            <Pressable onPress={onEdit} style={{ marginTop: 20, height: 150, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.3)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.05)' }}>
-              <LineIcon name="photo" c="rgba(255,255,255,.8)" size={32} /><Text style={{ color: W, fontSize: 14, fontWeight: '700', marginTop: 8 }}>No photo yet</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>Tap to add one</Text>
+            <Pressable onPress={() => Alert.alert('Add a photo', 'Take a photo of the real card or paper, then crop it. Or choose a photo from your gallery.', [{ text: 'Take a photo', onPress: () => onAddPhoto('scan') }, { text: 'Choose from gallery', onPress: () => onAddPhoto('upload') }, { text: 'Cancel', style: 'cancel' }])} accessibilityLabel="Add a photo" style={{ marginTop: 20, height: 150, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.3)', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.05)' }}>
+              <LineIcon name="photo" c="rgba(255,255,255,.8)" size={32} /><Text style={{ color: W, fontSize: 14, fontWeight: '700', marginTop: 8 }}>No photo yet</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>Tap to take a photo or choose one</Text>
             </Pressable>
           )}
           <View style={{ marginTop: 18, borderRadius: 20, borderWidth: 1, borderColor: s.hot ? 'rgba(255,107,129,.5)' : 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 16, paddingVertical: 6 }}>
@@ -257,7 +257,7 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
             <Pressable onPress={() => pick(true)} disabled={busy}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{busy ? null : <LineIcon name="camera" c="#fff" size={22} w={1.7} />}<Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{busy ? 'Reading…' : 'Scan with camera'}</Text></View></LinearGradient></Pressable>
             <Pressable onPress={() => pick(false)} disabled={busy} style={{ marginTop: 10, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="photo" c="#fff" size={22} /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Choose a photo</Text></View></Pressable>
             {msg ? <Text style={{ color: msg.startsWith('✓') ? '#5ee7b5' : '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
-            <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>The words are read on this phone. The photo is not sent anywhere and is not backed up online. Only the details are.</Text>
+            <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Add a photo of the real card or paper here. Take one with the camera and crop it to the edges, or choose one from your gallery. The words are read on this phone. The photo is not sent anywhere and is not backed up online. Only the details are.</Text>
             {f.photo ? (
               <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable onPress={() => setView(true)}><SafeImage source={{ uri: f.photo }} style={{ width: 96, height: 64, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.1)' }} resizeMode="cover" /></Pressable>
@@ -395,7 +395,7 @@ function DocumentsInner() {
     return docs.filter((d) => catKeyOf(d) === catKey && (!tc || tf === 2 || ((kindOf(d, tc) === 'Receipt') === (tf === 0))) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
   }, [docs, catKey, q, tf, cats]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
-  const openEdit = (d: Doc) => { const c = catFor(d); setAuto(''); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
+  const openEdit = (d: Doc, a: '' | 'scan' | 'upload' = '') => { const c = catFor(d); setAuto(a); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
   const save = () => {
     if (!f) return;
     const c = findCat(cats, f.cat);
@@ -516,7 +516,7 @@ function DocumentsInner() {
   );
   const sheets = (
     <>
-      {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r, up: Date.now() } : x)) })} /> : null}
+      {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onAddPhoto={(a) => { setDet(0); openEdit(detDoc, a); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r, up: Date.now() } : x)) })} /> : null}
       {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
       {cc ? <CustomCatSheet cat={cc === 'edit' && cat && isCustomKey(cat.key) ? (cs.custom.find((x) => 'c' + x.id === cat.key) || null) : null} count={cat ? countOf(cat.key) : 0} onSave={saveCustom} onDelete={cc === 'edit' ? delCustom : undefined} onClose={() => setCc('')} /> : null}
       {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} counts={Object.fromEntries(ordered.map((c) => [c.key, countOf(c.key)]))} onNew={() => { setMg(false); setCc('new'); }} onEditOwn={(k) => { setMg(false); openCat(k, 'all'); setCc('edit'); }} onClose={() => setMg(false)} /> : null}

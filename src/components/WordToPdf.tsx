@@ -54,10 +54,9 @@ export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title="Word to PDF" sub="Make a PDF from a Word file" onBack={onClose} still>
+      <RecordPage right={!busy && (file || out || err) ? <StartAgain onPress={() => { setFile(null); setShowFiles(false); setOk(false); reset(); }} /> : undefined} title="Word to PDF" sub="Make a PDF from a Word file" onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot make PDFs." /> : null}
         <ToolAbout what={['Turns a Word file (.docx) into a PDF.', 'Choose to make it on this phone, or online with Adobe for a closer match to the original.']} />
-        {!busy && (file || out || err) ? <StartAgain onPress={() => { setFile(null); setShowFiles(false); setOk(false); reset(); }} /> : null}
         <Step n={1} title="Choose a Word file">
           <Pick icon="permit" title={file ? file.name : 'Choose from your phone'} sub={file ? 'Word file · ' + P.sizeText(file.size) : 'A .docx file'} disabled={web || !!busy} onPress={phone} />
           <View style={{ marginTop: 10 }}>
