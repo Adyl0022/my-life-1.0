@@ -57,7 +57,7 @@ const Chip = ({ t, on, c, onPress, onDel }: { t: string; on: boolean; c?: string
     {onDel ? <Pressable onPress={onDel} hitSlop={8} accessibilityLabel={'Delete category ' + t} style={{ width: 17, height: 17, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? 'rgba(42,16,48,.2)' : 'rgba(255,255,255,.16)' }}><Text style={{ color: on ? '#2a1030' : W, fontSize: 10, fontWeight: '900' }}>✕</Text></Pressable> : null}
   </Pressable>
 );
-const SEC = { marginTop: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
+const SEC = { marginTop: 16 } as const;
 const SECL = { color: 'rgba(255,255,255,.65)', fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 8 } as const;
 // The look of a section in the Add spending popup: a bordered box, a coloured bar, the title and (when it can be skipped) an Optional tag.
 const BOXS = { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', padding: 14 } as const;
