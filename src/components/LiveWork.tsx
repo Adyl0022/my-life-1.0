@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing, Modal, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
-import { showWork, hideWork, updateWork, watchWork, currentWork } from '../lib/liveGate';
+import { showWork, hideWork, updateWork, watchWork, currentWork, isCalm } from '../lib/liveGate';
 export { failWork } from '../lib/liveGate';
 
 const W = '#fff'; const dim = 'rgba(255,255,255,.66)';
@@ -73,16 +73,18 @@ export function LiveHost() {
 export function LiveCard({ label, steps, online, fail }: { label: string; steps?: string[]; online?: boolean; fail?: { at: number; msg: string } }) {
   const list = (steps && steps.length ? steps : stepsFor(label, online)).slice(0, 6); const sig = list.join('|');
   const [idx, setIdx] = useState(0); const [sec, setSec] = useState(0); const [typed, setTyped] = useState(0);
+  const [calm, setCalm] = useState(isCalm()); useEffect(() => { setCalm(isCalm()); return watchWork(() => setCalm(isCalm())); }, []);
   const m = /(\d+)\s+of\s+(\d+)/.exec(label); const prog = m && +m[2] > 0 ? Math.min(1, Math.max(0.04, (+m[1] - 1) / +m[2])) : null;
   const head = label.replace(/[….]+$/, '');
 
     useEffect(() => { if (fail) { setIdx(Math.min(fail.at, list.length - 1)); return; } setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1700); } }; t = setTimeout(next, 1600); return () => clearTimeout(t); }, [sig, !!fail]);
   useEffect(() => { if (fail) return; const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, [!!fail]);
-  useEffect(() => { setTyped(0); const t = setInterval(() => setTyped((c) => c + 1), 28); return () => clearInterval(t); }, [idx, sig]);
+  useEffect(() => { setTyped(0); if (isCalm()) { setTyped(999); return; } const t = setInterval(() => setTyped((c) => c + 1), 28); return () => clearInterval(t); }, [idx, sig, calm]);
 
   const rings = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
   const spin = useRef(new Animated.Value(0)).current; const glow = useRef(new Animated.Value(0)).current; const beat = useRef(new Animated.Value(0)).current; const bar = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (calm) return;
     const loops = rings.map((v, i) => Animated.loop(Animated.sequence([Animated.delay(i * 700), Animated.timing(v, { toValue: 1, duration: 2100, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true })])));
     const s = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: true }));
     const g = Animated.loop(Animated.sequence([Animated.timing(glow, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(glow, { toValue: 0, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true })]));
@@ -90,7 +92,7 @@ export function LiveCard({ label, steps, online, fail }: { label: string; steps?
     const sh = Animated.loop(Animated.timing(bar, { toValue: 1, duration: 1900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }));
     [...loops, s, g, b, sh].forEach((a) => a.start());
     return () => { [...loops, s, g, b, sh].forEach((a) => a.stop()); };
-  }, []);
+  }, [calm]);
   const [bw, setBw] = useState(0);
 
   const cur = list[Math.min(idx, list.length - 1)] || '';

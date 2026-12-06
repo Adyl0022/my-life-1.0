@@ -1,4 +1,4 @@
-import { holdAnim } from '../lib/liveGate';
+import { holdAnim, calmWhile } from '../lib/liveGate';
 import { Toggle } from './Toggle';
 import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
@@ -118,7 +118,7 @@ export async function exportPdf(pages: string[], title: string, prefix = 'Docume
     const imgs: string[] = [];
     for (const p of pages) { const b64 = await FS.readAsStringAsync(p, { encoding: 'base64' as any }); imgs.push('<div style="page-break-after:always;text-align:center"><img style="max-width:100%;max-height:96vh" src="data:image/jpeg;base64,' + b64 + '"/></div>'); }
     const html = '<html><body style="margin:0;padding:12px">' + imgs.join('') + '</body></html>';
-    const r = await PR.printToFileAsync({ html });
+    const r = await calmWhile(() => PR.printToFileAsync({ html }));
     let uri = r.uri; try { const to = (FS.cacheDirectory || '') + (exact ? prefix : prefix + '-' + fileStamp()) + '.pdf'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original file */ }
     await holdAnim();
     try { onReady && onReady(); } catch (e) { /* ignore */ }

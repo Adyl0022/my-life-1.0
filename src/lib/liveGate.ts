@@ -4,6 +4,10 @@ let cur: (WorkProps & { id: number }) | null = null;
 let seq = 0;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
+let calm = false;
+export const isCalm = () => calm;
+/** While the phone draws a long PDF the card stands still, so the animation does not slow the drawing down. */
+export const calmWhile = async <T,>(f: () => Promise<T>): Promise<T> => { calm = true; emit(); try { return await f(); } finally { calm = false; emit(); } };
 export const watchWork = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const currentWork = () => cur;
 /** A working card asks to be shown. The host shows it, in the middle of the screen. */

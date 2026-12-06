@@ -1,4 +1,4 @@
-import { holdAnim } from './liveGate';
+import { holdAnim, calmWhile } from './liveGate';
 import { CATS as DOC_CATS, catKeyOf } from './docCats';
 import { Platform } from 'react-native';
 import { getText, DEFAULT_NAME } from './store';
@@ -311,7 +311,7 @@ export async function deliver(name: string, mime: string, body: string, base64 =
 export async function deliverPdf(html: string, name = 'my-life-report.pdf'): Promise<boolean> {
   const Print = await import('expo-print');
   if (Platform.OS === 'web') { await Print.printAsync({ html }); return true; }
-  const r = await Print.printToFileAsync({ html }); const Sh = await import('expo-sharing');
+  const r = await calmWhile(() => Print.printToFileAsync({ html })); const Sh = await import('expo-sharing');
   if (!(await Sh.isAvailableAsync())) return false;
   let uri = r.uri;
   try { const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + name; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original name */ }
