@@ -151,10 +151,10 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'lockppt', name: 'Lock a PowerPoint', sub: 'Keeps the slides', icon: 'lock', c: '#e8734a', g: 'LOCK', custom: true },
   { k: 'lockzip', name: 'Lock into a ZIP', sub: 'Opens in any ZIP app', icon: 'lock', c: '#d9a62e', g: 'LOCK', custom: true },
   { k: 'lockml', name: 'My Life 1.0 lock', sub: 'Any file, strongest', icon: 'lock', c: '#b07cf0', g: 'LOCK', custom: true },
-  { k: 'unlock', name: 'Unlock a file', sub: 'Finds the lock itself', icon: 'unlock', c: '#2f9fe8', g: 'UNLOCK', custom: true },
+  { k: 'unlock', name: 'Unlock any file', sub: 'PDF, ZIP, Word, Excel, picture', icon: 'unlock', c: '#2f9fe8', g: 'UNLOCK', custom: true },
   { k: 'unlockpdf', name: 'Unlock a PDF', sub: 'Open a locked PDF', icon: 'unlock', c: '#3f7cf0', g: 'UNLOCK', custom: true },
   { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', g: 'UNLOCK', custom: true },
-  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Open a .mlk file', icon: 'unlock', c: '#b07cf0', g: 'UNLOCK', custom: true },
+  { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', g: 'UNLOCK', custom: true },
 ];
 const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK', 'UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
