@@ -20,7 +20,7 @@ const dnice = (d: string) => Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5
 const KC: Record<Bill['kind'], string> = { Commitment: '#b794ff', 'Fixed bill': '#ffc46b', Subscription: '#7c9cff' };
 
 /** Free after payments: the money you can spend now, minus everything still to be paid before the end of this month. */
-export function FreeAfterBills({ canSpend, debts, minKept, accs }: { canSpend: number; debts: DebtData | null | undefined; minKept: boolean; accs: AccAvail[] }) {
+export function FreeAfterBills({ canSpend, debts, minKept, accs, kept = 0 }: { kept?: number; canSpend: number; debts: DebtData | null | undefined; minKept: boolean; accs: AccAvail[] }) {
   useSubsG(); const [open, setOpen] = useState(false); const [warn, setWarn] = useStored<number>('ml_short_alert', 0); const [wmsg, setWmsg] = useState('');
   const now = new Date(); const r = freeAfterBills(canSpend, debts, now, accs);
   const good = r.status === 'good'; const col = r.status === 'short' ? '#ff8fab' : r.status === 'tight' ? '#ffc46b' : '#5ee7b5';
@@ -38,6 +38,12 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs }: { canSpend: n
       <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{'Until the end of ' + MONTH[now.getMonth()]}</Text>
       <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.14)' }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 9 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600' }}>Money you can spend</Text><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{(canSpend < 0 ? '-' : '') + cs() + money(Math.abs(canSpend))}</Text></View>
+        {kept > 0 ? (
+          <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.08)' }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#ffd593' }} />
+            <Text style={{ flex: 1, color: 'rgba(255,255,255,.72)', fontSize: 11.5, lineHeight: 16 }}>{cs() + money(canSpend + kept) + ' in your accounts, less ' + cs() + money(kept) + ' your banks ask you to keep'}</Text>
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 7 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600' }}>{r.bills.length ? 'Payments still to pay (' + r.bills.length + ')' : 'Payments still to pay'}</Text><Text style={{ color: '#ff8fab', fontSize: 13, fontWeight: '800' }}>{'- ' + cs() + money(r.total)}</Text></View>
       </View>
       <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Counts every commitment, fixed bill and subscription that is not paid yet. It shows if you can pay them all on time.</Text>

@@ -663,7 +663,7 @@ export default function Accounts() {
               </Glass>
             );
           })() : null;
-            return (<>{block(SECS[0], false)}<FreeAfterBills canSpend={t.assets - resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />{nwEl || block(SECS[1], false)}</>);
+            return (<>{block(SECS[0], false)}<FreeAfterBills canSpend={t.assets - resv} kept={resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />{nwEl || block(SECS[1], false)}</>);
           })()}
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 17, marginTop: 16 }}>Balances are worked out on your phone and synced like your other finance entries. My Life 1.0 never connects to your bank.</Text>
         </ScrollView>
