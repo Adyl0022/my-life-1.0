@@ -216,7 +216,7 @@ export default function Finance() {
                   return (
                     <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.22)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11, fontWeight: '800', letterSpacing: 1 }}>FREE AFTER PAYMENTS THIS MONTH</Text>
+                        <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11, fontWeight: '800', letterSpacing: 1, lineHeight: 15 }}>{'FREE AFTER PAYMENTS\nTHIS MONTH'}</Text>
                         <Text style={{ color: col, fontSize: 17, fontWeight: '800', marginTop: 2 }}>{(fa.result < 0 ? '-' : '') + cs() + money(Math.abs(fa.result))}</Text>
                       </View>
                       <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: col, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: col, fontSize: 11, fontWeight: '800' }}>{fa.status === 'short' ? 'Short' : fa.status === 'tight' ? 'Getting tight' : 'In good shape'}</Text></View>
