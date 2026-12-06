@@ -369,7 +369,27 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       {TGROUPS.map((g) => (
         <View key={g}>
           <Lab t={g} />
-          <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
+          {g === 'LOCK' || g === 'UNLOCK' ? (
+            <View>
+              <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginBottom: 10, marginTop: -2 }}>{g === 'LOCK' ? 'Pick the kind of file you want to protect. Each tool explains what it does.' : 'Pick the kind of lock your file has. If you are not sure, choose Unlock any file.'}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                {TOOLS.filter((t) => t.g === g).map((t, ix, arr) => (
+                  <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={{ width: '48.4%', marginBottom: 11 }}>
+                    <View style={{ borderRadius: 22, borderWidth: 1, borderColor: t.c + '66', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden', minHeight: 132, padding: 14 }}>
+                      <LinearGradient colors={[t.c + '40', t.c + '10', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                      <View style={{ position: 'absolute', right: -26, top: -26, width: 86, height: 86, borderRadius: 43, backgroundColor: t.c + '26' }} />
+                      <View style={{ width: 46, height: 46, borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center', shadowColor: t.c, shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
+                        <LinearGradient colors={[t.c, t.c + '99']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+                        {t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}
+                      </View>
+                      <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 12 }}>{t.name}</Text>
+                      <Text style={{ color: dim, fontSize: 12, lineHeight: 16, marginTop: 3 }}>{t.sub}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
             {TOOLS.filter((t) => t.g === g).map((t, ix) => (
               <Pressable key={t.k} onPress={() => open(t.k)} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
@@ -379,7 +399,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                 </View>
               </Pressable>
             ))}
-          </View>
+          </View>}
         </View>
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
