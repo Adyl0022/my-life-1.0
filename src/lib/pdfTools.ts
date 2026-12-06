@@ -237,6 +237,8 @@ export async function isLockedB64(b64: string): Promise<boolean> {
 /** The same pages, protected with a password. Anyone who has the password can open it in any PDF app. */
 export async function lockB64(b64: string, password: string): Promise<{ b64: string; pages: number }> {
   const { PDFDocument, PDFName } = await cl(); const d = await PDFDocument.load(b64);
+  // The PDF library needs secure random numbers to lock a file, and the phone does not have them built in, so they come from expo-crypto.
+  const g: any = globalThis; if (!g.crypto || typeof g.crypto.getRandomValues !== 'function') { const C: any = await import('expo-crypto'); const poly = { getRandomValues: (a: any) => C.getRandomValues(a) }; try { g.crypto = poly; } catch (e) { Object.defineProperty(g, 'crypto', { value: poly, configurable: true }); } }
   try { d.catalog.delete(PDFName.of('Metadata')); } catch (e) { /* a PDF/A claim blocks a password, so it is dropped */ }
   d.encrypt({ userPassword: password, ownerPassword: password, permissions: { printing: 'highResolution', copying: true, modifying: false } as any });
   return { b64: await d.saveAsBase64(), pages: d.getPageCount() };
