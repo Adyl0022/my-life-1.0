@@ -165,13 +165,20 @@ export function FileCheck() {
 }
 
 /** The same safety answers for a PDF, shown under its details. */
-export function PdfSafety({ uri, name, size, n }: { uri: string; name: string; size: number; n: number }) {
+export function PdfSafety({ uri, name, size, n, onDone }: { uri: string; name: string; size: number; n: number; onDone?: (uri: string) => void }) {
   const [scan, setScan] = useState<Scan | null>(null); const [err, setErr] = useState('');
   const key = useRef('');
   useEffect(() => {
     if (key.current === uri) return; key.current = uri; setScan(null); setErr('');
-    if (size > MAX_MB * 1048576) return;
-    const t = setTimeout(async () => { try { const bytes = await readPicked(uri, size); KEEP = { name, bytes }; setScan(scanBytes(name, bytes)); } catch (e) { setErr('The safety check could not read this file.'); } }, 120);
+    if (size > MAX_MB * 1048576) { if (onDone) onDone(uri); return; }
+    const t = setTimeout(async () => {
+      let sc: Scan | null = null, bad = false;
+      try { const bytes = await readPicked(uri, size); KEEP = { name, bytes }; sc = scanBytes(name, bytes); } catch (e) { bad = true; }
+      await holdAnim(6200);
+      if (key.current !== uri) return;
+      if (bad) setErr('The safety check could not read this file.'); else setScan(sc);
+      if (onDone) onDone(uri);
+    }, 120);
     return () => clearTimeout(t);
   }, [uri]);
   if (err) return <Step n={n} title="Safe to open and share?"><Text style={{ color: AMBER, fontSize: 12.5 }}>{err}</Text></Step>;
