@@ -11,7 +11,6 @@ import { Bg, Blob } from '../../components/Bg';
 import { Glass } from '../../components/Glass';
 import { useHidden, useModOrder } from '../../lib/hidden';
 import { PlannerArt, IslamicArt, FinanceArt, RecordArt, DocumentsArt, HabitArt, HabitBanner, FamilyArt, ChipIcon, CARDS } from '../../components/dashArt';
-import { SlowArt } from '../../components/Late';
 import { SkyArt } from '../../components/SkyArt';
 import { Orb, OrbSvg } from '../../components/Orb';
 import { useUsage } from '../../lib/usage';
@@ -78,7 +77,7 @@ export default function Home() {
       <Pressable key={k} onPress={() => go(k)} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
         <Halo k={k} />
         <Glass style={{ flex: 1 }}>
-          <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{k === 'Documents' ? <SlowArt fill={false} delay={700} duration={2600}>{art}</SlowArt> : art}</LinearGradient>
+          <LinearGradient colors={[c.c1, c.c2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>{art}</LinearGradient>
           <View style={{ height: 42, paddingHorizontal: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: '#fff', fontSize: 14.5, fontWeight: '700' }}>{title}</Text>
