@@ -15,7 +15,7 @@ import { useMonths, useMonthSeen } from '../lib/useMonth';
 import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend, scoreTone } from '../lib/monthSummary';
 import { monthPdf } from '../lib/monthPdf';
 import { useName } from '../lib/store';
-import { LiveWork } from '../components/LiveWork';
+import { PlainWork } from '../components/LiveWork';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
@@ -394,7 +394,7 @@ function Body({ s }: { s: MSum }) {
           <Head t={s.partial ? 'Goals for the rest of the month' : 'Goals for next month'} c="#8fe9e2" /><Items items={s.focus} c="#8fe9e2" ic="box" />
         </Part>
       </Rise>
-      {busy ? <LiveWork label="Making your report" steps={['Collecting your month', 'Working out the scores', 'Laying out the pages', 'Writing the PDF']} /> : null}
+      {busy ? <PlainWork label="Making your report…" /> : null}
       <Rise i={n++}>
         <Pressable onPress={share} accessibilityLabel="Save the report as a PDF" style={({ pressed }) => ({ marginTop: 28, borderRadius: 999, overflow: 'hidden', transform: [{ scale: pressed ? 0.98 : 1 }], opacity: busy ? 0.6 : 1 })}>
           <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ paddingVertical: 13, alignItems: 'center' }}>

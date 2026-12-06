@@ -1,7 +1,7 @@
 /** AI Studio, File info for every kind of file: what is inside, whether it is safe to open, and whether it is safe to share. All on the phone. */
 import { holdAnim } from '../lib/liveGate';
 import React, { useEffect, useRef, useState } from 'react';
-import { LiveWork } from './LiveWork';
+import { PlainWork } from './LiveWork';
 import { View, ActivityIndicator } from 'react-native';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -156,7 +156,7 @@ export function FileCheck() {
           </View>
         </Pressable>
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>The file stays on this phone. Its temporary copy is removed a few minutes after you leave this tool.</Text>
-        {busy ? <LiveWork label="Looking inside the file…" steps={['Opening the file', 'Reading what is inside', 'Looking for names and places', 'Checking for warning signs']} /> : null}
+        {busy ? <PlainWork label="Looking inside the file…" /> : null}
         {err ? <Text style={{ color: AMBER, fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{err}</Text> : null}
       </Step>
       {scan ? <ScanReport s={scan} /> : null}
@@ -182,7 +182,7 @@ export function PdfSafety({ uri, name, size, n, onDone }: { uri: string; name: s
     return () => clearTimeout(t);
   }, [uri]);
   if (err) return <Step n={n} title="Safe to open and share?"><Text style={{ color: AMBER, fontSize: 12.5 }}>{err}</Text></Step>;
-  if (!scan) return <Step n={n} title="Safe to open and share?"><LiveWork label="Checking the file…" steps={['Opening the file', 'Looking for hidden parts', 'Checking for warning signs', 'Writing what it found']} /></Step>;
+  if (!scan) return <Step n={n} title="Safe to open and share?"><PlainWork label="Checking the file…" /></Step>;
   // the details of the PDF are already shown above, so only the two answers are drawn
   return <ScanReport s={scan} startAt={n} about={false} />;
 }

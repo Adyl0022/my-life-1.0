@@ -12,7 +12,7 @@ import { Notice } from './PdfIcons';
 import { pickPages } from '../lib/photo';
 import { scanBoxes, sensitiveBoxes, type Box } from '../lib/docAi';
 import { pdfHideWords } from '../lib/pdfWords';
-import { LiveWork } from './LiveWork';
+import { PlainWork } from './LiveWork';
 import { Detected } from './Detected';
 import { fileStamp } from '../lib/exporter';
 import * as P from '../lib/pdfTools';
@@ -131,7 +131,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
             </View>
           </Pressable>
         </Step>
-        {busy ? <LiveWork label={busy} /> : null}
+        {busy ? <PlainWork label={busy} /> : null}
         {reading ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingHorizontal: 4 }}><ActivityIndicator color="#8fe9e2" /><Text style={{ color: dim, fontSize: 13 }}>Reading the words on this picture…</Text></View> : null}
         {msg && !out ? <Notice kind="error" title="Could not finish" text={msg} /> : null}
         {size && boxes.length ? (

@@ -9,7 +9,7 @@ import { Notice } from './PdfIcons';
 import { Btn, Note, Step, Pick, StartAgain } from './PdfTools';
 import { EqPills } from './TabSlide';
 import { ToolAbout } from './ToolAbout';
-import { LiveWork } from './LiveWork';
+import { PlainWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
 import { docxToPdfB64, MAX_DOCX_MB } from '../lib/docxPdf';
 import { EMPTY_FILES, live, kindMeta, pickFiles, type FileStore, type FileRec } from '../lib/files';
@@ -90,7 +90,7 @@ export function WordToPdfSheet({ onClose }: { onClose: () => void }) {
           </Step>
         ) : null}
         {err ? <Note warn t={err} /> : null}
-        {busy ? <LiveWork label={busy} steps={mode === 1 ? ['Sending the Word file safely', 'Adobe is making the PDF', 'Getting the PDF back', 'Checking it'] : ['Opening the Word file', 'Reading the headings, lists and tables', 'Placing the words and pictures on pages', 'Writing the PDF']} /> : null}
+        {busy ? <PlainWork label={busy} /> : null}
         {out ? (
           <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: '#5ee7b5', backgroundColor: 'rgba(255,255,255,.06)' }}>
             <Text style={{ color: '#5ee7b5', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>READY</Text>
