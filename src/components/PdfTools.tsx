@@ -1,6 +1,7 @@
 import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { View, Modal, Platform, ActivityIndicator, Image } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -93,11 +94,11 @@ export const TagLegend = () => <Text style={{ color: 'rgba(255,255,255,.62)', fo
 /** Puts the tool back to how it was before anything was chosen. */
 export function StartAgain({ onPress }: { onPress: () => void }) {
   return (
-    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignItems: 'center', width: 52 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 20, fontWeight: '700', marginTop: -1 }}>↺</Text>
+    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 9, paddingLeft: 11, paddingRight: 14, borderRadius: 999, backgroundColor: 'rgba(94,231,223,.2)', borderWidth: 1.2, borderColor: 'rgba(143,233,226,.75)', shadowColor: '#5ee7df', shadowOpacity: Platform.OS === 'ios' ? 0.45 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } }}>
+        <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" /><Path d="M4 4.2 V8.6 H8.4" fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+        <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Clear</Text>
       </View>
-      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, fontWeight: '700', marginTop: 3 }}>Clear</Text>
     </Pressable>
   );
 }
