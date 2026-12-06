@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { Pressable } from './Press';
@@ -5,7 +6,7 @@ import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
 import { Notice } from './PdfIcons';
-import { Btn, Note, Step, Field, Pick } from './PdfTools';
+import { Btn, Note, Step, Field, Pick, StartAgain } from './PdfTools';
 import { ToolAbout } from './ToolAbout';
 import { LiveWork } from './LiveWork';
 import * as P from '../lib/pdfTools';
@@ -75,7 +76,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   const phone = async () => { light(); try { const g = await pickFiles(); if (g[0]) choose({ uri: g[0].uri, name: g[0].name, size: g[0].size }); } catch (e) { setErr('Could not open the file picker.'); } };
   const fromFiles = (r: FileRec) => { light(); choose({ uri: r.uri, name: r.name, size: r.size }); };
 
-  const done = async (o: P.PdfOut) => { setOut(o); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); };
+  const done = async (o: P.PdfOut) => { await holdAnim(); setOut(o); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); };
   const heads = async (uri: string): Promise<Uint8Array> => { const FS: any = await import('expo-file-system/legacy'); return P.b64ToU8(await FS.readAsStringAsync(uri, { encoding: 'base64', position: 0, length: 16 })); };
   const go = async () => {
     if (!file || web) return; setErr(''); setOut(null);
@@ -127,6 +128,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
       <RecordPage title={cf.title || 'Unlock any file'} sub={cf.sub || 'Open a file that has a password'} onBack={onClose} still>
         {web ? <Notice title="Not available" text="This device cannot lock or unlock files." /> : null}
         <ToolAbout what={cf.what.length ? (cf.what as [string, string]) : ['Opens a file that has a password, and makes a new copy with no password.', 'Works with locked PDF files, locked ZIP files and files locked by My Life 1.0, such as Word, Excel, PowerPoint and pictures.']} />
+        {!busy && (file || out || err || pw || pw2) ? <StartAgain onPress={() => { setFile(null); setPw(''); setPw2(''); setShow(false); setForgot(false); setSec(''); setHelp(false); setShowFiles(false); reset(); }} /> : null}
         <View style={{ marginTop: 12, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.07)' }}>
           <Pressable onPress={() => { light(); setGuide(!guide); }} accessibilityLabel="How to use" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ flex: 1, color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO USE</Text>

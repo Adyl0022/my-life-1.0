@@ -21,7 +21,7 @@ import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
 import { Detected } from './Detected';
 import { copyText } from './DocShare';
-import { PdfToolsSheet } from './PdfTools';
+import { PdfToolsSheet, StartAgain } from './PdfTools';
 import { LiveWork } from './LiveWork';
 import { LockSheet } from './LockFiles';
 import { WordToPdfSheet } from './WordToPdf';
@@ -44,10 +44,10 @@ const dim = 'rgba(255,255,255,.62)';
 const box = { marginTop: 10, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-function Shell({ title, sub, onClose, children }: { title: string; sub: string; onClose: () => void; children: React.ReactNode }) {
+function Shell({ title, sub, onClose, again, children }: { title: string; sub: string; onClose: () => void; again?: () => void; children: React.ReactNode }) {
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <RecordPage title={title} sub={sub} onBack={onClose} still><ToolAbout what={AI_ABOUT[title]} />{children}</RecordPage>
+      <RecordPage title={title} sub={sub} onBack={onClose} still><ToolAbout what={AI_ABOUT[title]} />{again ? <StartAgain onPress={again} /> : null}{children}</RecordPage>
     </Modal>
   );
 }
@@ -221,6 +221,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const editWords = (d: Doc | undefined) => (d && d.id < 0 ? (t: string) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setCmp(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined);
   const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); setFresh([]); setShowFiles(false); setSmsg(''); setXo(null); };
   useEffect(() => () => { tidyTemp(); }, []);
+  const dirtyD = !!(q || sel.length || ans || ai || tr || xo || cmp || done || fresh.length || showFiles);
   const close = () => { setTool(''); setTimeout(() => { tidyTemp(); }, 150000); tidyTemp(); };
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
@@ -416,7 +417,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
 
 
       {tool === 'export' ? (
-        <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close}>
+        <Shell title="Export words" sub="Save the words of a paper as a file" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           <Notice title="Have a PDF file?" text="This tool is for the words of a paper you snapped or uploaded here. For a PDF file that keeps its layout, use PDF to Word in PDF Tools." />
           {paper(1, 'Choose your paper', 1, () => { setXo(null); setXmsg(''); })}
           {one && words(one) ? (
@@ -444,7 +445,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'summary' ? (
-        <Shell title="Summary" sub="Main points from the words of a paper" onClose={close}>
+        <Shell title="Summary" sub="Main points from the words of a paper" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           {paper(1, 'Choose your paper', 1, () => { setAi(null); })}
           {one && words(one) ? (
             <>
@@ -493,7 +494,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'translate' ? (
-        <Shell title="Translate a paper" sub="Done on this phone" onClose={close}>
+        <Shell title="Translate a paper" sub="Done on this phone" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           {paper(1, 'Choose your paper', 1, (x) => { setTr(''); const d = docs.find((y) => y.id === x[0]); if (d && words(d)) { const l = detectLang(words(d)); setFrom(l); if (l === to) setTo(l === 'en' ? 'ms' : 'en'); } })}
           {!xlOk ? <Notice title="Translation is not available" text="This device cannot translate papers." /> : one && words(one) ? (
             <>
@@ -543,7 +544,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'search' ? (
-        <Shell title="Search inside papers" sub="Names, numbers and saved words" onClose={close}>
+        <Shell title="Search inside papers" sub="Names, numbers and saved words" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           <View style={{ marginTop: 16 }}><SearchField value={q} onChangeText={setQ} placeholder="Search words in your papers…" /></View>
           {q.trim() && !found.length && !fileHits.length && !fIdx ? <Text style={{ color: dim, fontSize: 13.5, marginTop: 16 }}>Nothing found for “{q.trim()}”.</Text> : null}
           {fIdx ? <LiveWork label="Reading the words in your Files…" /> : null}
@@ -561,7 +562,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'details' ? (
-        <Shell title="Key details" sub="Found by simple rules, not by AI" onClose={close}>
+        <Shell title="Key details" sub="Found by simple rules, not by AI" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           {paper(1, 'Choose your paper', 1, () => {})}
           {one ? (
             <>
@@ -588,7 +589,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'ask' ? (
-        <Shell title="Ask a paper" sub="Search that quotes the paper, not a chat AI" onClose={close}>
+        <Shell title="Ask a paper" sub="Search that quotes the paper, not a chat AI" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           {paper(1, 'Choose your paper', 1, () => setAns(null))}
           {one && words(one) ? (
             <>
@@ -613,7 +614,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ) : null}
 
       {tool === 'compare' ? (
-        <Shell title="Compare two papers" sub="Choose two papers" onClose={close}>
+        <Shell title="Compare two papers" sub="Choose two papers" onClose={close} again={dirtyD ? () => open(tool) : undefined}>
           {paper(1, sel.length === 1 ? 'Choose the second paper' : 'Choose two papers', 2, () => {})}
           {sel.length >= 2 && one && two ? (
             <>

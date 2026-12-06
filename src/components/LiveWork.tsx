@@ -1,8 +1,9 @@
 import { OrbMini } from './OrbLive';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, Easing } from 'react-native';
+import { View, Animated, Easing, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
+import { markWorkStart } from '../lib/liveGate';
 
 const W = '#fff'; const dim = 'rgba(255,255,255,.66)';
 
@@ -27,14 +28,29 @@ export function stepsFor(label: string, online = false): string[] {
   return ['Opening your file', 'Working on it', 'Building the result', 'Almost ready'];
 }
 
+export { holdAnim } from '../lib/liveGate';
+
+/** The working card, in the middle of the screen over a soft dark cover, so it is always seen in full. Use inline to put it in the page instead. */
+export function LiveWork(props: { label: string; steps?: string[]; online?: boolean; inline?: boolean }) {
+  if (props.inline) return <LiveCard {...props} />;
+  return (
+    <Modal transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(8,6,30,.8)', alignItems: 'center', justifyContent: 'center', padding: 22 }}>
+        <View style={{ width: '100%', maxWidth: 440 }}><LiveCard {...props} /></View>
+      </View>
+    </Modal>
+  );
+}
+
 /** A modern live work card: a pulsing orb, a pipeline that fills step by step, lines that appear one at a time, and a moving light. */
-export function LiveWork({ label, steps, online }: { label: string; steps?: string[]; online?: boolean }) {
+function LiveCard({ label, steps, online }: { label: string; steps?: string[]; online?: boolean }) {
   const list = (steps && steps.length ? steps : stepsFor(label, online)).slice(0, 6); const sig = list.join('|');
   const [idx, setIdx] = useState(0); const [sec, setSec] = useState(0); const [typed, setTyped] = useState(0);
   const m = /(\d+)\s+of\s+(\d+)/.exec(label); const prog = m && +m[2] > 0 ? Math.min(1, Math.max(0.04, (+m[1] - 1) / +m[2])) : null;
   const head = label.replace(/[….]+$/, '');
 
-  useEffect(() => { setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1500 + k * 450); } }; t = setTimeout(next, 1300); return () => clearTimeout(t); }, [sig]);
+  useEffect(() => { markWorkStart(); }, []);
+  useEffect(() => { setIdx(0); let k = 0; let t: any; const next = () => { k++; if (k < list.length) { setIdx(k); t = setTimeout(next, 1700); } }; t = setTimeout(next, 1600); return () => clearTimeout(t); }, [sig]);
   useEffect(() => { const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { setTyped(0); const t = setInterval(() => setTyped((c) => c + 1), 28); return () => clearInterval(t); }, [idx, sig]);
 
@@ -56,7 +72,7 @@ export function LiveWork({ label, steps, online }: { label: string; steps?: stri
   const mm = Math.floor(sec / 60); const ss = String(sec % 60).padStart(2, '0');
 
   return (
-    <View style={{ marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(36,31,86,.9)', overflow: 'hidden' }} accessibilityLabel={head + '. ' + cur}>
+    <View style={{ marginTop: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(36,31,86,.96)', overflow: 'hidden' }} accessibilityLabel={head + '. ' + cur}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) }}>
         <LinearGradient colors={['rgba(124,156,255,.2)', 'rgba(183,148,255,.14)', 'rgba(94,231,223,.1)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
       </Animated.View>

@@ -1,3 +1,4 @@
+import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { View, Modal, Platform, ActivityIndicator, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -68,6 +69,17 @@ export function Btn({ label, onPress, primary = true, disabled }: { label: strin
     <Pressable onPress={onPress} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 12, opacity: disabled ? 0.45 : 1 }}>
       {primary ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}>{t}</LinearGradient>
         : <View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}>{t}</View>}
+    </Pressable>
+  );
+}
+/** Puts the tool back to how it was before anything was chosen. */
+export function StartAgain({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignSelf: 'flex-end', marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 38, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', backgroundColor: 'rgba(255,255,255,.1)' }}>
+        <Text style={{ color: '#8fe9e2', fontSize: 16, fontWeight: '900' }}>↺</Text>
+        <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Start again</Text>
+      </View>
     </Pressable>
   );
 }
@@ -155,7 +167,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const back = () => { if (tool && tool !== start) { setTool(''); wipe(); } else { wipe(); onClose(); } };
   const run = async (label: string, f: () => Promise<Out>) => {
     setBusy(label); setMsg(''); setOut(null); setErr('');
-    try { setOut(await f()); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
+    try { const o0 = await f(); await holdAnim(); setOut(o0); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); }
     catch (e: any) { const m = String((e && e.message) || ''); setMsg(m === 'pages' && tool === 'ocr' ? 'On this phone it works for up to ' + MAX_OCR_PAGES + ' pages at a time. Use Extract pages first, or choose Online.' : m === 'pages' ? 'The result would have too many pages.' : m === 'web' ? 'Making PDFs is not available on this device.' : m === 'nowords' ? 'This PDF has no words to read, so it may be a scan. Use Make searchable first, or choose Online (Adobe).' : /is encrypted|EncryptedPDF/i.test(m) ? 'This PDF is locked. Use Unlock PDF first.' : m === 'password' ? 'The password is not correct.' : m === 'open' ? 'Could not open this file.' : m === 'parts' ? 'That would make more than ' + P.MAX_PARTS + ' files. Choose bigger groups.' : m === 'latin' ? 'This tool can only write letters, numbers and common signs (no Chinese, Arabic and similar writing).' : m === 'hastext' ? 'This PDF already has its own words that you can select and search, so it does not need this. Make searchable is for PDFs that are only pictures of a paper.' : m === 'notscan' ? 'This PDF is not a simple scan, so the phone cannot take the pictures out of it. Choose Online instead.' : m === 'nowords' ? 'No words were found on the pages. Try a clearer scan, or choose Online.' : m === 'none' ? 'That would leave no pages.' : m === 'login' ? 'Log in first. This tool needs your My Life 1.0 account.' : m === 'offline' ? 'Could not reach the internet. Check your connection and try again.' : m === 'user_limit' ? 'You have used all your conversions for today. Try again tomorrow.' : m === 'global_limit' ? 'This tool has reached its limit for this month. Please try again next month.' : m === 'big' ? 'This file is bigger than ' + P.MAX_CONVERT_MB + ' MB. Choose a smaller one.' : m === 'notpdf' ? 'This file is not a PDF.' : m === 'busy' ? 'The conversion did not work this time. Please try again later.' : 'Could not make the PDF. Please try again.'); }
     setBusy('');
   };
@@ -743,6 +755,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
     <Modal animationType="slide" onRequestClose={back} statusBarTranslucent>
       <RecordPage title={cur ? cur.name : 'PDF Tools'} sub={cur ? cur.sub : 'Made on this phone'} onBack={back} still>
           {cur ? <ToolAbout what={PDF_ABOUT[cur.k]} /> : null}
+          {cur && !busy && (file || files.length || pics.length || out || msg || err || wfile || zf.length) ? <StartAgain onPress={wipe} /> : null}
           {body}
           {busy ? <LiveWork label={busy} online={(['toword', 'toexcel', 'toppt'].includes(tool) && omode === 1) || (tool === 'ocr' && omode === 1)} steps={['toword', 'toexcel', 'toppt'].includes(tool) && omode === 0 ? ['Opening your PDF', 'Reading the words and where they sit', 'Finding headings, lists and tables', tool === 'toword' ? 'Writing the Word file' : tool === 'toexcel' ? 'Putting the tables into cells' : 'Making one slide for each page'] : undefined} /> : null}
           {out ? (
