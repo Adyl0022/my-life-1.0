@@ -20,7 +20,7 @@ const rnd = (n: number) => Math.round(n).toLocaleString('en-MY');
 const COL = { commit: '#b794ff', spent: '#ffc46b', save: '#7c9cff', left: '#5ee7b5', over: '#ff7a8a' };
 const dim = 'rgba(255,255,255,.68)';
 
-type Props = { ym: string; income: number; spends: Sp[]; canSpend?: number };
+type Props = { ym: string; income: number; spends: Sp[]; canSpend?: number; onAdd?: () => void };
 
 const Row = ({ c, l, v, minus, bold }: { c?: string; l: string; v: string; minus?: boolean; bold?: boolean }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 }}>
@@ -38,7 +38,7 @@ const Tile = ({ l, v, sub, c }: { l: string; v: string; sub?: string; c?: string
 );
 const Sw = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => <Toggle on={on} onPress={() => set(!on)} label="Budget alerts" colors="#ffc46b" thumbOn="#2a1030" />;
 
-export function MoneyLeft({ ym, income, spends, canSpend }: Props) {
+export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
   const narrow = useWindowDimensions().width < 360;
   const [debts] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
   const [bc, setBc] = useStored<BudgetCfg>('ml_budget', BUDGET_EMPTY);
@@ -115,6 +115,9 @@ export function MoneyLeft({ ym, income, spends, canSpend }: Props) {
           ) : null}
         </>
       ) : null}
+
+      {/* Adding spending is the most common thing done here, so it sits on the card it changes, near the top of My Finance. */}
+      {isCur && onAdd ? <Pressable onPress={onAdd} accessibilityLabel="Add spending" style={{ marginTop: 14 }}><LinearGradient colors={['#ffc46b', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable> : null}
 
       <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{tip}</Text>
       {isCur && income > 0 && spent > 0 && oneOff > 0 ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 4 }}>{'Usual pace leaves out bills and big one-off buys (' + cs() + rnd(oneOff) + ' so far), because they do not repeat every day.'}</Text> : null}
