@@ -18,7 +18,7 @@ def sec(prefix, items):
     out = ''
     for i, (h, p) in enumerate(items, 1):
         c1, c2 = col(h, i)
-        out += f'<article class="card" id="{prefix}-{i}"><span class="num" style="background:linear-gradient(135deg,{c1},{c2})">{i}</span><div><h3>{e(h)}</h3><p>{e(p)}</p></div></article>'
+        out += f'<article class="card" id="{prefix}-{i}"><span class="num" style="background:linear-gradient(135deg,{c1},{c2})">{i}</span><div><h3>{e(h)}</h3><p>{e(p).replace(chr(92) + 'n', '<br>')}</p></div></article>'
     return out
 def toc(prefix, items):
     return ''.join(f'<a href="#{prefix}-{i}">{e(h)}</a>' for i, (h, _) in enumerate(items, 1))
