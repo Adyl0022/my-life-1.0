@@ -19,6 +19,7 @@ import { Blob } from '../components/Bg';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { Commitments } from '../components/Commitments';
+import { AddSpendBtn } from '../components/AddSpendBtn';
 import { FinArt } from '../components/FinArt';
 import { MoneyLeft } from '../components/MoneyLeft';
 import { TodaySpend } from '../components/TodaySpend';
@@ -409,7 +410,7 @@ export default function Finance() {
 
 
 
-              <Pressable onPress={() => setAddOpen(true)} accessibilityLabel="Add spending" style={{ marginTop: 12 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable>
+              <AddSpendBtn onPress={() => setAddOpen(true)} style={{ marginTop: 12 }} />
               {(
                 <SheetFrame noNote finance smooth open={addOpen} title="Add spending" sub="What you bought and how much" onClose={() => setAddOpen(false)}>
                   <View>
