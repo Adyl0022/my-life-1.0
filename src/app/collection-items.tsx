@@ -36,7 +36,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
   const check = (on: boolean, t: string, fn: () => void) => (
     <Pressable onPress={fn} accessibilityLabel={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
       <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)', backgroundColor: on ? 'rgba(94,231,223,.5)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
-      <Text style={{ color: W, fontSize: 14 }}>{t}</Text>
+      <Text style={{ color: W, fontSize: 14, flex: 1, lineHeight: 19 }}>{t}</Text>
     </Pressable>
   );
   return (

@@ -104,7 +104,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
   const find: { t: string; subs: string[] }[] = [];
   const moved = s.weeks.length > 1 || s.trend.length > 0, hl = s.awards.length > 0 || s.patterns.length > 0;
   const findings: string[] = [];
-  if (ind.length) findings.push('Summary of indicators'); if (moved) findings.push('How the month moved'); if (health) findings.push('Body and habits'); if (money) findings.push('Money'); if (pos) findings.push('Accounts and debts'); if (others.length) findings.push(list(others.map((x) => x.title))); if (hl) findings.push('Highlights and patterns');
+  if (ind.length) findings.push('Summary of indicators'); if (moved) findings.push('How the month moved'); if (health) findings.push('Body and habits'); if (money) findings.push('Money'); if (pos) findings.push('Accounts and debts'); if (others.length) findings.push(others.length <= 2 ? list(others.map((x) => x.title)) : 'More of your month'); if (hl) findings.push('Highlights and patterns');
   find.push({ t: 'Introduction', subs: [] }, { t: 'Scope and methodology', subs: [] }, { t: 'Executive summary', subs: [] }, { t: 'Findings', subs: findings });
   if (gc) find.push({ t: 'Review of last month\'s goals', subs: [] });
   find.push({ t: 'Conclusion', subs: [] }, { t: 'Recommendations', subs: [] }, { t: 'About this report', subs: [] });
@@ -187,7 +187,7 @@ export async function monthPdf(s: MSum, name?: string): Promise<boolean> {
     if (s.debtList.length) body += card('Loans and debts', s.debtList.map((d) => bar(d.l, d.p + '% paid · ' + Math.round(d.left).toLocaleString() + ' left', d.p, '#7c9cff')).join(''));
     if (s.savings.length) body += card('Savings goals', s.savings.map((g) => bar(g.l, Math.round(g.saved).toLocaleString() + (g.target > 0 ? ' of ' + Math.round(g.target).toLocaleString() : '') + (g.added > 0 ? ' · +' + Math.round(g.added).toLocaleString() : ''), g.p, '#52d6a6')).join(''));
   }
-  if (others.length) { body += '<div class="kt">' + subh(list(others.map((x) => x.title))) + others.map((x) => sec(x)).join('') + '</div>'; }
+  if (others.length) { body += '<div class="kt">' + subh(others.length <= 2 ? list(others.map((x) => x.title)) : 'More of your month') + others.map((x) => sec(x)).join('') + '</div>'; }
   if (hl) {
     body += '<div class="kt">' + subh('Highlights and patterns');
     if (s.awards.length) body += '<div class="aw">' + s.awards.map((a) => '<div><span class="e">' + a.e + '</span><b>' + esc(a.t) + '</b><span class="d">' + esc(a.s) + '</span></div>').join('') + '</div>';

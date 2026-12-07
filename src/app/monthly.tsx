@@ -193,8 +193,8 @@ const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
       {s.k === 'money' && sum.money ? <Money m={sum.money} cats={sum.cats} spent={sum.money.spent} /> : null}
       <View style={{ marginTop: s.k === 'money' ? 6 : 0 }}>
       {s.rows.map((r, k) => (
-        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
-          <Text style={{ flex: 1, color: DIM, fontSize: 12.5 }}>{r.l}</Text>
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
+          <Text style={{ flex: 1, color: DIM, fontSize: 12.5, lineHeight: 17 }}>{r.l}</Text>
           <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{r.v}</Text>
           {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : s.rows.some((x) => x.d !== undefined && x.d !== null && x.d !== 0) ? <View style={{ minWidth: 50 }} /> : null}
         </View>
@@ -342,7 +342,7 @@ function Body({ s }: { s: MSum }) {
 
       {others.length ? (
         <Rise i={n++}>
-          <Part t={others.map((x) => x.title).join(', ').replace(/, ([^,]*)$/, ' and $1')} sub="Your other areas this month.">
+          <Part t={others.length <= 2 ? others.map((x) => x.title).join(' and ') : 'More of your month'} sub={others.length <= 2 ? 'Your other areas this month.' : others.map((x) => x.title).join(', ').replace(/, ([^,]*)$/, ' and $1') + '.'}>
             {others.map((x) => <Section key={x.k} s={x} sum={s} />)}
           </Part>
         </Rise>

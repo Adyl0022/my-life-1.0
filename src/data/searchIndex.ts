@@ -630,7 +630,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   "m": "System",
   "c": "#5ee7df",
   "h": "Insights.dc.html",
-  "k": "month bulan monthly bulanan report laporan review rumusan summary pdf so far setakat ini bills loans bil hutang score skor"
+  "k": "month bulan monthly bulanan report laporan review rumusan summary pdf so far setakat ini bills loans bil hutang score skor habits habit workout senaman tax relief cukai"
  },
  {
   "t": "Stats",
