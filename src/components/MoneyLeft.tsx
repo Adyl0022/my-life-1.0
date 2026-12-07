@@ -4,7 +4,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Glass } from './Glass';
 import { W } from './Ui';
 import { useStored } from '../lib/store';
@@ -117,7 +117,7 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
       ) : null}
 
       {/* Adding spending is the most common thing done here, so it sits on the card it changes, near the top of My Finance. */}
-      {isCur && onAdd ? <Pressable onPress={onAdd} accessibilityLabel="Add spending" style={{ marginTop: 14 }}><LinearGradient colors={['#ffc46b', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable> : null}
+      {isCur && onAdd ? <Pressable onPress={onAdd} accessibilityLabel="Add spending" style={{ marginTop: 14 }}><LinearGradient colors={['#ffc46b', '#ff8fab']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}><View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(42,16,48,.88)', alignItems: 'center', justifyContent: 'center' }}><Svg width={14} height={14} viewBox="0 0 24 24"><Path d="M12 5v14M5 12h14" stroke="#ffd0a8" strokeWidth={3} strokeLinecap="round" /></Svg></View><Text style={{ color: '#2a1030', fontSize: 14.5, fontWeight: '800', letterSpacing: 0.2 }}>Add spending</Text></LinearGradient></Pressable> : null}
 
       <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>{tip}</Text>
       {isCur && income > 0 && spent > 0 && oneOff > 0 ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 4 }}>{'Usual pace leaves out bills and big one-off buys (' + cs() + rnd(oneOff) + ' so far), because they do not repeat every day.'}</Text> : null}
