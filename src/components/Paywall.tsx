@@ -34,6 +34,19 @@ const BodyHolo = ({ s = 34 }: { s?: number }) => (
   </Svg>
 );
 
+// Three tiles and a plus: "and more".
+const MoreTiles = ({ s = 34 }: { s?: number }) => (
+  <Svg width={s} height={s} viewBox="0 0 40 40">
+    <Defs>
+      <SvgGrad id="mt" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#d6fffb" /><Stop offset="1" stopColor="#2fd6c8" /></SvgGrad>
+    </Defs>
+    <Rect x="5" y="5" width="13" height="13" rx="4" fill="url(#mt)" />
+    <Rect x="22" y="5" width="13" height="13" rx="4" fill="url(#mt)" />
+    <Rect x="5" y="22" width="13" height="13" rx="4" fill="url(#mt)" />
+    <Path d="M28.5 22v13M22 28.5h13" stroke="url(#mt)" strokeWidth={3} strokeLinecap="round" />
+  </Svg>
+);
+
 const PERKS: { e: string; t: string }[] = [
   { e: '✨', t: 'Assistant' },
   { e: '📊', t: 'Spending & income trends' },
@@ -42,7 +55,7 @@ const PERKS: { e: string; t: string }[] = [
   { e: 'holo', t: 'Body hologram' },
   { e: '🔎', t: 'Pattern Finder' },
   { e: '🚗', t: 'Vehicle PDF & categories' },
-  { e: '⭐', t: 'And more' },
+  { e: 'more', t: 'And more' },
 ];
 
 // Small gold PRO tag that marks a feature of the yearly subscription.
@@ -108,7 +121,7 @@ export function PaywallHost() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 12, rowGap: 8 }}>
               {PERKS.map((p) => (
                 <View key={p.t} style={{ width: '48.5%', minHeight: 92, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(94,231,223,.22)', backgroundColor: 'rgba(255,255,255,.07)', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 8 }}>
-                  {p.e === 'holo' ? <View style={{ height: 34, justifyContent: 'center', marginTop: -2 }}><BodyHolo s={44} /></View> : <Text style={{ fontSize: 26, lineHeight: 32 }}>{p.e}</Text>}
+                  {p.e === 'holo' ? <View style={{ height: 34, justifyContent: 'center', marginTop: -2 }}><BodyHolo s={44} /></View> : p.e === 'more' ? <View style={{ height: 34, justifyContent: 'center' }}><MoreTiles s={32} /></View> : <Text style={{ fontSize: 26, lineHeight: 32 }}>{p.e}</Text>}
                   <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', textAlign: 'center', marginTop: 6, lineHeight: 16 }}>{p.t}</Text>
                 </View>
               ))}
