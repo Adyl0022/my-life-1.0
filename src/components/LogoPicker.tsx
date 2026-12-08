@@ -46,15 +46,15 @@ export function LogoPicker({ visible, kind, current, onClose, onPick, onGallery,
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#cfd3ff', fontSize: 14 }}>✕</Text></View></Pressable>
           </View>
           <Inp value={q} onChangeText={setQ} placeholder="Search banks and networks" maxLength={40} autoCorrect={false} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginTop: 10, marginBottom: 10 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 38, maxHeight: 38, marginTop: 10, marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {[...LOGO_GROUPS.map((g) => g.n), 'My Gallery'].map((n, i) => {
                 const on = !searching && tab === i;
-                return (<Pressable key={n} onPress={() => { setQ(''); setTab(i); }} accessibilityLabel={n}><View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: on ? '#7c9cff' : 'rgba(255,255,255,.1)', backgroundColor: on ? '#6f86ff' : 'rgba(255,255,255,.05)' }}><Text style={{ color: on ? '#fff' : '#b8bde6', fontSize: 12, fontWeight: on ? '700' : '500' }}>{n}</Text></View></Pressable>);
+                return (<Pressable key={n} onPress={() => { setQ(''); setTab(i); }} accessibilityLabel={n}><View style={{ height: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: on ? '#7c9cff' : 'rgba(255,255,255,.1)', backgroundColor: on ? '#6f86ff' : 'rgba(255,255,255,.05)' }}><Text numberOfLines={1} style={{ color: on ? '#fff' : '#b8bde6', fontSize: 12, lineHeight: 16, fontWeight: on ? '700' : '500' }}>{n}</Text></View></Pressable>);
               })}
             </View>
           </ScrollView>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}>
             {!searching && tab === gal ? (
               <View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(124,156,255,.5)', borderRadius: 16, padding: 12 }}>
