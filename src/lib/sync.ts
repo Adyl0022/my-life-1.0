@@ -201,6 +201,8 @@ export function startSync() {
 }
 export async function forgetSyncState() { meta = {}; fresh = true; dirty = new Set(); try { await AsyncStorage.multiRemove([META, UID]); } catch (e) {} }
 // Removes this account's saved copy from the cloud (used by "Reset all data").
+// Forgets which photos were uploaded, so they upload again (used when the cloud copies were removed).
+export async function forgetPhotoUploads() { upped = new Set(); try { await AsyncStorage.removeItem(UPKEY); } catch (e) {} }
 export async function wipeCloud(): Promise<boolean> {
   const s = getSession(); if (!s) return true;
   const { error } = await supabase.from('user_data').delete().eq('user_id', s.user.id);

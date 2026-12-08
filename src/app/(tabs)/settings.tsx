@@ -32,7 +32,7 @@ import { useSession, signOut, checkPassword, setNewPassword, deleteAccount } fro
 import { call as famCall } from '../../lib/family';
 import { syncNow, syncState, wipeCloud } from '../../lib/sync';
 import { GuideReplay } from '../../components/GuideReplay';
-import { PRIVACY, TERMS, COPYRIGHT, WHATS_NEW, LICENCES, HOWTO, FAQ, SUPPORT_EMAIL, SUPPORT_EMAIL2, PRIVACY_URL, Sec } from '../../lib/legal';
+import { PRIVACY, TERMS, PRIVACY_MS, TERMS_MS, COPYRIGHT, WHATS_NEW, LICENCES, HOWTO, FAQ, SUPPORT_EMAIL, SUPPORT_EMAIL2, PRIVACY_URL, Sec } from '../../lib/legal';
 import { TOP } from '../../lib/layout';
 import { useLock, setPin, patchLock, disableLock, bioReady, AFTER } from '../../lib/lock';
 import { PinDialog } from '../../components/LockScreen';
@@ -137,12 +137,15 @@ function Float({ children }: { children: React.ReactNode }) {
   return <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [4, -8] }) }] }}>{children}</Animated.View>;
 }
 
-function Doc({ title, secs, onClose }: { title: string; secs: Sec[]; onClose: () => void }) {
+// `ms` = the same text in Bahasa Melayu (Privacy Policy and Terms). When given, an English / Bahasa Melayu switch shows under the title.
+function Doc({ title, secs, onClose, ms, titleMs }: { title: string; secs: Sec[]; onClose: () => void; ms?: Sec[]; titleMs?: string }) {
+  const [lang, setLang] = useState(0); const show = ms && lang === 1 ? ms : secs;
   return (
     <Overlay onClose={onClose}>
       <PopCard tone="info" sym="i" style={{ maxHeight: '82%' }}>
-        <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 18 }}>{title}</Text>
-        <ScrollView>{secs.map((s) => s.h.indexOf('Version ') === 0 ? (
+        <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: ms ? 12 : 18 }}>{ms && lang === 1 && titleMs ? titleMs : title}</Text>
+        {ms ? <View style={{ marginBottom: 16 }}><EqPills tabs={['English', 'Bahasa Melayu']} index={lang} onChange={setLang} colors={GP} fontSize={12.5} /></View> : null}
+        <ScrollView key={lang}>{show.map((s) => s.h.indexOf('Version ') === 0 ? (
           <View key={s.h} style={{ marginTop: 6, marginBottom: 14, padding: 14, borderRadius: 18, borderWidth: 1.2, borderColor: 'rgba(143,233,226,.55)', backgroundColor: 'rgba(143,233,226,.1)' }}>
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{s.h}</Text>
             <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, lineHeight: 20, marginTop: 4 }}>{s.p}</Text>
@@ -434,8 +437,8 @@ export default function Settings() {
         {lkd === 'off' && <PinDialog mode="verify" bio={lk.bio} onClose={() => setLkd('')} onOk={async () => { await disableLock(); setLkd(''); say('App lock is off'); }} />}
         {lkd === 'chk' && <PinDialog mode="verify" bio={lk.bio} onClose={() => setLkd('')} onOk={() => setLkd('change')} />}
         {lkd === 'change' && <PinDialog mode="new" onClose={() => setLkd('')} onOk={async (pin) => { await setPin(pin!, lk.bio); setLkd(''); say('PIN changed'); }} />}
-        {dlg === 'privacy' && <Doc title="Privacy Policy" secs={PRIVACY} onClose={close} />}
-        {dlg === 'terms' && <Doc title="Terms of Use" secs={TERMS} onClose={close} />}
+        {dlg === 'privacy' && <Doc title="Privacy Policy" secs={PRIVACY} ms={PRIVACY_MS} titleMs="Dasar Privasi" onClose={close} />}
+        {dlg === 'terms' && <Doc title="Terms of Use" secs={TERMS} ms={TERMS_MS} titleMs="Terma Penggunaan" onClose={close} />}
         {dlg === 'copy' && <Doc title="Copyright and licence" secs={COPYRIGHT} onClose={close} />}
         {dlg === 'new' && <Doc title="What's new in 1.0.2" secs={WHATS_NEW} onClose={close} />}
         {dlg === 'done' && (
@@ -528,7 +531,7 @@ export default function Settings() {
           <Overlay onClose={close}><PopCard tone="danger" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{isDel ? 'Delete your account?' : 'Reset all your data?'}</Text>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 19, marginTop: 8, textAlign: 'center' }}>{isDel ? 'This permanently deletes your account and everything in it: planner, notes, finance, records and habits, on all your devices. This cannot be undone. Export your data first if you want a copy.' : 'This erases ALL your data: planner, notes, finance, records and habits. Your account and login stay, and the saved copy online is erased too. This cannot be undone. Export your data first if you want a copy.'}</Text>
-            {isDel && fam ? <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,213,147,.12)', borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}><Text style={{ color: '#ffe0ad', fontSize: 12.5, lineHeight: 18 }}>{fam.role === 'owner' ? 'You are the owner of the family "' + fam.name + '" (' + fam.n + (fam.n === 1 ? ' member' : ' members') + '). Deleting your account also deletes that family for everyone: its members, tasks, activities and shopping list. To keep the family, close this and make another member the owner first (Daily Planner, Family, Members).' : 'You are in the family "' + fam.name + '". Deleting your account also removes you from it.'}</Text></View> : null}
+            {isDel && fam ? <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,213,147,.12)', borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}><Text style={{ color: '#ffe0ad', fontSize: 12.5, lineHeight: 18 }}>{fam.role === 'owner' ? (fam.n > 1 ? 'You are the owner of the family "' + fam.name + '" (' + fam.n + ' members). When you delete your account, the family passes to another parent or member, so the others keep it. To choose who, close this and make them the owner first (Daily Planner, Family, Members).' : 'You are the only member of the family "' + fam.name + '". Deleting your account also deletes the family.') : 'You are in the family "' + fam.name + '". Deleting your account also removes you from it.'}</Text></View> : null}
             <Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 12, marginBottom: 6 }}>{isDel ? 'Type DELETE to confirm' : 'Type RESET to confirm'}</Text>
             <Inp autoCapitalize="characters" value={typed} onChangeText={setTyped} />
             {isDel && (<><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 10, marginBottom: 6 }}>Enter your password</Text><Inp secureTextEntry value={pwv} onChangeText={setPwv} /></>)}
