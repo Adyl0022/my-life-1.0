@@ -57,11 +57,12 @@ function checkSignature(apk) {
   catch (e) { problems.push('apksigner says the APK signature is NOT valid: ' + String(e.stderr || e.message).trim().split('\n')[0]); return; }
   // Show what apksigner printed, so the log can always be checked by eye (certificates are public information).
   console.log('apksigner output:\n' + out.split('\n').map((l) => '  | ' + l).join('\n'));
-  // Signer lines come in two shapes depending on the apksigner version and signing scheme:
+  // Signer lines come in several shapes depending on the apksigner version and signing scheme
+  // (the GitHub runner printed "V2 Signer: certificate SHA-256 digest: ..." on 2026-12-08):
   //   "Signer #1 certificate SHA-256 digest: ..."  and  "Signer (minSdkVersion=24, maxSdkVersion=...) certificate SHA-256 digest: ..."
   // The same certificate may be listed more than once, so unique certificates are counted.
-  const digests = [...new Set([...out.matchAll(/^\s*Signer\b[^\n]*?certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$/gim)].map((m) => m[1].replace(/:/g, '').toLowerCase()))];
-  const dns = [...out.matchAll(/^\s*Signer\b[^\n]*?certificate DN:\s*(.+)$/gim)].map((m) => m[1].trim());
+  const digests = [...new Set([...out.matchAll(/^\s*(?:V\d+(?:\.\d+)?\s+)?Signer\b[^\n]*?certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$/gim)].map((m) => m[1].replace(/:/g, '').toLowerCase()))];
+  const dns = [...out.matchAll(/^\s*(?:V\d+(?:\.\d+)?\s+)?Signer\b[^\n]*?certificate DN:\s*(.+)$/gim)].map((m) => m[1].trim());
   if (!/^\s*Verifies\s*$/m.test(out)) problems.push('apksigner did not report "Verifies".');
   if (digests.length !== 1) problems.push('expected exactly 1 signing certificate, apksigner output shows ' + digests.length + ' (see the output above).');
   for (const d of digests) {
