@@ -8,7 +8,8 @@ import { StillBg } from './RecordHubUi';
 import { useSession } from '../lib/auth';
 import { useLicense } from '../lib/license';
 import { PRIVACY_URL } from '../lib/legal';
-import { loadConsent, setConsent, useConsent } from '../lib/consent';
+import { loadConsent, setConsent, useConsent, hasOnlineCopy } from '../lib/consent';
+import { showAlert } from '../lib/dialog';
 
 const ND = Platform.OS !== 'web';
 const TXT = '#eef0ff', DIM = '#aeb4e2', ACC = '#7b7cf5', TEAL = '#8fe9e2';
@@ -82,6 +83,16 @@ function Body() {
     return () => { dead = true; loops.forEach((l) => l.stop()); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const answer = async (a: 'granted' | 'declined') => { if (busy) return; setBusy(a === 'granted' ? 'yes' : 'no'); await setConsent(a); setBusy(''); };
+  // Someone who already synced these records (on another phone) is warned before the online copy is deleted. A first-time user, who has none, is not.
+  const keepLocal = async () => {
+    if (busy) return; setBusy('no');
+    const has = await hasOnlineCopy(); setBusy('');
+    if (has === false) { answer('declined'); return; }
+    showAlert('Delete the online copy?', 'Your health and faith records are already saved online. If you keep them on this phone only, that online copy is deleted and will not come to this phone. Records on your other phones stay on those phones.', [
+      { text: 'Go back', style: 'cancel' },
+      { text: 'Delete online copy', style: 'destructive', onPress: () => { answer('declined'); } },
+    ]);
+  };
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#0a0f2c', zIndex: 50, overflow: 'hidden' }}>
       <StillBg />
@@ -107,7 +118,7 @@ function Body() {
         <Pressable onPress={() => answer('granted')} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Allow sync" style={{ height: 52, borderRadius: 16, backgroundColor: ACC, alignItems: 'center', justifyContent: 'center' }}>
           {busy === 'yes' ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Allow sync</Text>}
         </Pressable>
-        <Pressable onPress={() => answer('declined')} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Keep on this phone only" style={{ height: 52, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
+        <Pressable onPress={keepLocal} disabled={!!busy} accessibilityRole="button" accessibilityLabel="Keep on this phone only" style={{ height: 52, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', alignItems: 'center', justifyContent: 'center', marginTop: 12 }}>
           {busy === 'no' ? <ActivityIndicator color="#fff" /> : <Text style={{ color: TXT, fontSize: 15, fontWeight: '700' }}>Keep on this phone only</Text>}
         </Pressable>
         <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} hitSlop={8} accessibilityRole="link" style={{ alignItems: 'center', marginTop: 20, paddingVertical: 6 }}>

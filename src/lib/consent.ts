@@ -51,6 +51,15 @@ async function deleteSensitiveCloud(uid: string): Promise<boolean> {
     return !error;
   } catch (e) { return false; }
 }
+// Is there an online copy of the health and faith records right now? true / false, or null when it could not be checked (for example offline).
+export async function hasOnlineCopy(): Promise<boolean | null> {
+  const s = getSession(); if (!s) return null;
+  try {
+    const { count, error } = await supabase.from('user_data').select('key', { count: 'exact', head: true }).eq('user_id', s.user.id).in('key', SENSITIVE_KEYS);
+    if (error) return null;
+    return (count || 0) > 0;
+  } catch (e) { return null; }
+}
 // If the phone was offline when the person said no, the delete is tried again at the next sync.
 export async function retryCloudDelete(): Promise<void> {
   const s = getSession();
