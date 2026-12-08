@@ -36,7 +36,7 @@ import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
-import { Late, SkelPage, Reveal, Stage, SlowArt } from '../components/Late';
+import { Late, SkelPage, Reveal, Stage, SlowArt, useLateShown } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -51,10 +51,10 @@ function LateArt({ children }: { children: React.ReactNode }) {
   return <SlowArt>{children}</SlowArt>;
 }
 function FadeIn({ children }: { children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current; const [moving, setMoving] = useState(true);
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setMoving(false)); }, []);
+  const v = useRef(new Animated.Value(0)).current; const [moving, setMoving] = useState(true); const go = useLateShown(); // waits until the page's light copy has gone
+  useEffect(() => { if (!go) return; const a = Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(() => setMoving(false)); return () => a.stop(); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
   // Drawn as one picture while it fades, so card shadows never show through as dark boxes on Android (the 14 px margin keeps them inside).
-  return <Animated.View needsOffscreenAlphaCompositing={moving} renderToHardwareTextureAndroid={moving} style={{ margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+  return <Animated.View needsOffscreenAlphaCompositing={moving} style={{ margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
   const r = 20, C = 2 * Math.PI * r;
@@ -337,7 +337,9 @@ const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same re
 
 // Opens in two steps so the screen slides in at once: soft placeholders first, the real content a moment later.
 export default function Documents() {
-  return <Late delay={650} fadeMs={900} shell={<RecordPage title="Documents" sub="Your Personal Document Vault"><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
+  // The light copy shows the same + button (drawn only), so nothing pops in next to the title when the real page takes over.
+  const plusLook = <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient>;
+  return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault" right={plusLook}><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
 }
 
 function DocumentsInner() {

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing, StyleSheet, Platform, Dimensions } from 'react-native';
-import { useNavigation, useIsFocused } from 'expo-router';
+import { useNavigation, useIsFocused, useRoute } from 'expo-router';
 import { useReduceMotion } from './artMotion';
 
 const ND = Platform.OS !== 'web';
@@ -22,37 +22,40 @@ export const SkelPageOld = () => (
 );
 
 /**
- * Shows a light page with soft placeholders at once. The real screen is built behind it, then the placeholders fade away.
- * The screen slides in without waiting, and nothing blank flashes in between.
+ * The page slides in at once as a light copy of itself (its background and title only). The real screen is built underneath when the slide ends,
+ * and once it has drawn, the light copy is simply removed in one frame; then the cards rise in.
+ * The copy is not faded out: on Android a fading layer fades each of its parts on its own, so the title and the back button over the background
+ * went dim for a moment and came back (the blink near the title). Both copies draw the same title in the same place, so the swap cannot be seen.
  */
 export function Late({ shell, children }: { shell: React.ReactNode; children: React.ReactNode; delay?: number; fadeMs?: number }) {
-  const [ready, setReady] = useState(false); const [gone, setGone] = useState(false); const [shown, setShown] = useState(false); const [done, setDone] = useState(false); const fade = useRef(new Animated.Value(1)).current;
+  const [ready, setReady] = useState(false); const [gone, setGone] = useState(false); const [shown, setShown] = useState(false); const [done, setDone] = useState(false);
   const nav = useNavigation();
-  // The page slides in first with its light shell, so the slide starts at once and never stutters. The full screen is built the moment the slide ends
-  // (or after 360 ms at most, for phones that do not report it), so there is no long empty wait.
+  // The full screen is built the moment the slide ends (or after 360 ms at most, for phones that do not report it), so there is no long empty wait.
   useEffect(() => {
     let off = false; const go = () => { if (!off) { off = true; setReady(true); } };
     const t = setTimeout(go, 360);
     let un: (() => void) | undefined; try { un = (nav as any)?.addListener?.('transitionEnd', (e: any) => { if (!e?.data?.closing) go(); }); } catch (e) {}
     return () => { off = true; clearTimeout(t); if (un) un(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Two frames for the real screen to draw, plus a short wait so its frosted back button has drawn its blur, then the copy goes and the cards start.
   useEffect(() => {
     if (!ready) return;
-    const t = setTimeout(() => { setShown(true); setTimeout(() => setDone(true), 1200); Animated.timing(fade, { toValue: 0, duration: FADE, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(() => setGone(true)); }, 16);
-    return () => clearTimeout(t);
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+    let r1 = 0, r2 = 0, t1: any = 0, t2: any = 0, t3: any = 0;
+    r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { t1 = setTimeout(() => { setGone(true); t2 = setTimeout(() => { setShown(true); t3 = setTimeout(() => setDone(true), 1200); }, 16); }, SWAP); }); });
+    return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
+  }, [ready]);
   return (
     <View style={{ flex: 1 }}>
       {ready ? <LateCtx.Provider value={{ staged: true, shown, done }}>{children}</LateCtx.Provider> : null}
-      {gone ? null : <Animated.View pointerEvents={ready ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { opacity: fade }]}>{shell}</Animated.View>}
+      {gone ? null : <View pointerEvents={ready ? 'none' : 'auto'} style={StyleSheet.absoluteFill}>{shell}</View>}
     </View>
   );
 }
+const SWAP = 80;
 
 // The way My Life opens a page: the title is there while the page slides in; when the slide ends, the cards on screen rise and fade in one after
 // another (90 ms apart, about 0.75 s for a full screen); cards further down wait and rise in the same way when you scroll to them. It plays once when a page opens, never
 // when you come back to it, and phones set to reduce motion show the finished page at once.
-const FADE = 220;
 const STEP = 90, DUR = 420, LIFT = 14, MAXD = 4; // gap between cards, length of one card's entrance, how far it rises, most cards that wait in line
 const FIRST = 4; // sections built straight away: about one screen's worth
 const LateCtx = createContext<{ staged: boolean; shown: boolean; done: boolean }>({ staged: false, shown: true, done: true });
@@ -123,7 +126,7 @@ function RiseItem({ i, start, calm, born, children }: { i: number; start: boolea
   return (
     // While it fades, the card is drawn as one picture and that picture fades, so a card's shadow never shows through it as a dark box on Android.
     // The 14 px margin (taken back with padding, so nothing moves) keeps the shadow inside that picture.
-    <Animated.View ref={ref as any} collapsable={false} needsOffscreenAlphaCompositing={anim} renderToHardwareTextureAndroid={anim} onLayout={fin ? undefined : () => { if (start) look(true); }} style={fin ? undefined : { margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [LIFT, 0] }) }] }}>
+    <Animated.View ref={ref as any} collapsable={false} needsOffscreenAlphaCompositing={anim} onLayout={fin ? undefined : () => { if (start) look(true); }} style={fin ? undefined : { margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [LIFT, 0] }) }] }}>
       <ShownCtx.Provider value={vis}>{children}</ShownCtx.Provider>
     </Animated.View>
   );
@@ -131,12 +134,14 @@ function RiseItem({ i, start, calm, born, children }: { i: number; start: boolea
 
 // When each open page finished sliding in, so a part of the page that appears later (another tab inside it) starts at once with no entrance.
 const slidAt = new Map<string, number>();
-const keyOf = (nav: any): string => { try { const s = nav.getState(); return String(s.routes[s.index].key || ''); } catch (e) { return ''; } };
+// The page's own route key. (Reading the navigator's focused route instead gave the page underneath while a new page was still opening, so a
+// new page's slide was recorded under the page it came from: tabs opened later on that page then played the full entrance from empty.)
+const useRouteKey = (): string => { let k = ''; try { k = String((useRoute() as any)?.key || ''); } catch (e) {} return k; };
 const settledPage = (k: string) => !!k && slidAt.has(k) && Date.now() - (slidAt.get(k) as number) > 1200;
 
 /** Waits for the page's slide to finish (or 350 ms at most), so the cards rise on a page that has arrived. */
 export function useSlideDone() {
-  const nav = useNavigation(); const key = useRef(keyOf(nav)).current;
+  const nav = useNavigation(); const key = useRouteKey();
   const [ok, setOk] = useState(() => !!key && slidAt.has(key));
   useEffect(() => {
     if (ok) return;
@@ -150,10 +155,10 @@ export function useSlideDone() {
 
 /** The cards of a page, rising in one after another. `start` says when (default: when the page has slid in). */
 export function Cascade({ children, start }: { children: React.ReactNode; start?: boolean }) {
-  const slid = useSlideDone(); const calm = useReduceMotion(); const nav = useNavigation();
+  const slid = useSlideDone(); const calm = useReduceMotion(); const key = useRouteKey();
   const go = start === undefined ? slid : start && slid;
   // A little after the cards have risen, the page counts as settled: cards that appear after that (another tab, a new entry) need no entrance.
-  const [settled, setSettled] = useState(() => settledPage(keyOf(nav)));
+  const [settled, setSettled] = useState(() => settledPage(key));
   useEffect(() => { if (!go || settled) return; const t = setTimeout(() => setSettled(true), 1200); return () => clearTimeout(t); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = flat(children);
   return <>{items.map((c, i) => <RiseItem key={c.k} i={i} start={go} calm={calm} born={settled}>{c.el}</RiseItem>)}</>;
@@ -174,10 +179,15 @@ export function Reveal({ children, cascade }: { children: React.ReactNode; casca
   return <>{items.slice(0, n).map((c, i) => <RiseItem key={c.k} i={i} start={shown} calm={calm} born={born.current}>{c.el}</RiseItem>)}</>;
 }
 
+/** True once the page's light copy has gone (always true outside such a page), so an entrance can wait until it can be seen. */
+export const useLateShown = () => { const c = useContext(LateCtx); return !c.staged || c.shown; };
+
 /** Makes the sections inside appear one at a time again, for a tab that was opened after the page had settled (for example Home after AI Studio). */
 export function Stage({ children }: { children: React.ReactNode }) {
+  // Inside a page that is still covered by its light copy, wait until the copy has gone, so no card has started rising out of sight.
+  const go = useLateShown();
   const [shown, setShown] = useState(false); const [done, setDone] = useState(false);
-  useEffect(() => { const a = setTimeout(() => setShown(true), 16); const b = setTimeout(() => setDone(true), 1200); return () => { clearTimeout(a); clearTimeout(b); }; }, []);
+  useEffect(() => { if (!go) return; const a = setTimeout(() => setShown(true), 16); const b = setTimeout(() => setDone(true), 1200); return () => { clearTimeout(a); clearTimeout(b); }; }, [go]);
   return <LateCtx.Provider value={{ staged: true, shown, done }}>{children}</LateCtx.Provider>;
 }
 

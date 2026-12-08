@@ -24,7 +24,7 @@ export function Rise({ i = 0, children, style }: { i?: number; children: React.R
   const [moving, setMoving] = useState(false);
   const t = useReplay(0, i * 70, 560, true, setMoving);
   // Drawn as one picture while it fades, so a card's shadow never shows through it as a dark box on Android.
-  return <Animated.View needsOffscreenAlphaCompositing={moving} renderToHardwareTextureAndroid={moving} style={[{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] }, style]}>{children}</Animated.View>;
+  return <Animated.View needsOffscreenAlphaCompositing={moving} style={[{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] }, style]}>{children}</Animated.View>;
 }
 export function FillBar({ p, color, h = 6, delay = 0, dep = 0 }: { p: number; color: string; h?: number; delay?: number; dep?: any }) {
   const t = useReplay(dep, delay, 800);

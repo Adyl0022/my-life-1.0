@@ -55,13 +55,13 @@ const Ttl = ({ t, k, nm }: { t: string; k?: string; nm?: boolean }) => <View sty
 const Step = ({ t, onPress, label }: { t: string; onPress: () => void; label: string }) => (
   <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 20, fontWeight: '700', marginTop: -2 }}>{t}</Text></Pressable>
 );
-const Art = () => (
+const Art = React.memo(() => ( // memo: the page re-renders on every tab change; this art never changes
   <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
     <Defs><Pattern id="hgrid" width="44" height="44" patternUnits="userSpaceOnUse"><Path d="M0 22q11-9 22 0t22 0" fill="none" stroke="#fff" strokeWidth=".9" opacity=".08" /></Pattern></Defs>
     <Rect width="390" height="844" fill="url(#hgrid)" />
     <G fill="none" stroke={T} strokeWidth="1.4" opacity=".22"><Path d="M0 760q48-30 97 0t97 0 97 0 99 0" /><Path d="M0 790q48-30 97 0t97 0 97 0 99 0" opacity=".6" /></G>
   </Svg>
-);
+));
 const Heart = () => (
   <Svg width={46} height={46} viewBox="0 0 46 46"><Path d="M23 40S6 30 6 18a8 8 0 0 1 17-4 8 8 0 0 1 17 4c0 12-17 22-17 22z" fill="rgba(255,255,255,.22)" stroke="#fff" strokeWidth="1.8" /><Polyline points="10,24 18,24 21,17 25,31 28,24 36,24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></Svg>
 );

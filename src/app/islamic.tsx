@@ -36,6 +36,9 @@ export default function IslamicHub() {
   const [tab, setTab] = useState(0);
   const tabFx = useTabSlide(tab); const pill = useTabPill(tab, 4, ['#34d399', '#5ee7df']);
   const [q, setQ] = useState('');
+  // The Quran tab builds the first surahs with the tab and the rest a moment later, after the tab has faded in, so the switch never stalls.
+  const [many, setMany] = useState(false);
+  useEffect(() => { if (tab !== 1) { setMany(false); return; } const t = setTimeout(() => setMany(true), 380); return () => clearTimeout(t); }, [tab]);
   const [isl, setIsl] = useIslamic();
   const pr = usePrayer();
   const [now, setNow] = useState(new Date());
@@ -216,7 +219,7 @@ export default function IslamicHub() {
             {FEATURED.map((k) => <Item key={k} ic="star" t={SURAH[k].title} s={SURAH[k].sub + (isl.bm[k] ? ' · Saved' : '')} c="rgba(255,196,107,.4)" onPress={() => go('/surah/' + k)} />)}
             <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginTop: 6 }}>ALL 114 SURAHS</Text>
             <SearchField value={q} onChangeText={setQ} placeholder="Search surah name or number" />
-            {SURAH_LIST.filter((x) => { const t = q.trim().toLowerCase(); return !t || x.title.toLowerCase().includes(t) || String(x.num) === t || x.sub.toLowerCase().includes(t); }).map((x) => (
+            {SURAH_LIST.filter((x) => { const t = q.trim().toLowerCase(); return !t || x.title.toLowerCase().includes(t) || String(x.num) === t || x.sub.toLowerCase().includes(t); }).slice(0, many || q.trim() ? 114 : 12).map((x) => (
               <Pressable key={x.key} onPress={() => go('/surah/' + x.key)}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
                   <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{x.num}</Text></View>

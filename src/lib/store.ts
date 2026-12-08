@@ -9,14 +9,17 @@ const listeners = new Set<() => void>();
 // drawn instead of an empty state that then jumps. Every write path below drops the copy first, a read that overlaps a write is never kept,
 // and a screen still checks the saved text in the background and redraws only if it changed. Every write to these keys goes through
 // this file (setItem, applyRemote, clearMine, notifyStored); a new direct AsyncStorage write to a screen's key must call notifyStored().
-type Mem = { r: string | null; v: unknown };
+// The copy keeps the opened JSON text, not the parsed object: each screen parses its own fresh object (so one screen changing it cannot
+// change another's), and a key with nothing saved keeps no value, so each screen falls back to its own default (screens use different defaults).
+type Mem = { r: string | null; t: string | null };
 const mem = new Map<string, Mem>();
 const busy = new Map<string, number>(); // writes in progress per key
 let epoch = 0; const gen = new Map<string, number>(); // bumped on every write, so an older read cannot fill the copy afterwards
 const stamp = (k: string) => epoch + ':' + (gen.get(k) || 0);
 const drop = (k: string) => { mem.delete(k); gen.set(k, (gen.get(k) || 0) + 1); };
 const dropAll = () => { mem.clear(); epoch++; };
-const keep = (k: string, st: string, r: string | null, v: unknown) => { if (!busy.get(k) && stamp(k) === st) mem.set(k, { r, v }); };
+const keep = (k: string, st: string, r: string | null, t: string | null) => { if (!busy.get(k) && stamp(k) === st) mem.set(k, { r, t }); };
+const fromCopy = <T,>(c: Mem, d: T): T => { if (c.t == null) return d; try { return JSON.parse(c.t) as T; } catch (e) { return d; } };
 const begin = (k: string) => { busy.set(k, (busy.get(k) || 0) + 1); drop(k); };
 const end = (k: string) => { const n = (busy.get(k) || 1) - 1; if (n > 0) busy.set(k, n); else busy.delete(k); drop(k); };
 // When the app comes back to the front, read everything again, so a read that failed while the phone was asleep is repaired.
@@ -92,17 +95,17 @@ export async function clearMine(keepName: boolean) {
 export function useStored<T>(k: string, d: T): [T, (v: T) => void, boolean, boolean] {
   // With a copy from an earlier read, the screen starts with the real data and counts as read, so it draws once and does not jump.
   const [c0] = useState(() => mem.get(k));
-  const [v, setV] = useState<T>(() => (c0 ? (c0.v as T) : d)); const [ok, setOk] = useState(!!c0);
+  const [v, setV] = useState<T>(() => (c0 ? fromCopy(c0, d) : d)); const [ok, setOk] = useState(!!c0);
   const ready = useRef(!!c0); const bad = useRef(false); // true while the saved value could not be read: edits are not saved then, so they cannot erase it
   useEffect(() => {
     let alive = true; let last: string | null | undefined = c0 ? c0.r : undefined; let retries = 0; // last saved text we showed; undefined = nothing shown yet
     // Every write in the app re-reads every screen's data. Only update the screen when this key's saved text really changed, so the first sync after install does not make everything re-render and blink.
     const load = () => { const st = stamp(k); return AsyncStorage.getItem(k).then(async (r) => {
       if (!alive || r === last) return;
-      let x: T = d, good = true;
-      try { if (r != null) x = JSON.parse(await open(r)) as T; } catch (e) { good = false; }
+      let x: T = d, good = true, t: string | null = null;
+      try { if (r != null) { t = await open(r); x = JSON.parse(t) as T; } } catch (e) { good = false; }
       if (!alive) return;
-      if (good) keep(k, st, r, x);
+      if (good) keep(k, st, r, t);
       // A read that failed must not blank a screen that already shows the real data.
       last = good ? r : undefined; if (good || !ready.current) setV(x); setOk(true);
       bad.current = !good; if (good) ready.current = true;
@@ -126,7 +129,7 @@ export async function warmStore() {
       const st = stamp(k);
       try {
         const r = await AsyncStorage.getItem(k);
-        if (r != null && r.length < 300000) keep(k, st, r, JSON.parse(await open(r)));
+        if (r != null && r.length < 300000) { const t = await open(r); JSON.parse(t); keep(k, st, r, t); }
       } catch (e) {}
       await new Promise((res) => setTimeout(res, 0)); // let the screen breathe between keys
     }
