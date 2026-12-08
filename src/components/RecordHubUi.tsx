@@ -3,7 +3,7 @@ import { Reveal } from './Late';
 import { View, ScrollView, Animated, Easing, Platform } from 'react-native';
 const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useRouter, useFocusEffect, useIsFocused } from 'expo-router';
@@ -119,6 +119,9 @@ function Gate({ children }: { children: React.ReactNode }) {
 
 export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead }: { lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
+  // The phone's top and bottom gaps are read from the app's own measurements (ready from the first frame). The native SafeAreaView measured them
+  // only after its first frame on Android, so a page that had just opened was drawn one frame too high (the flash above the title, top left).
+  const ins = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
       <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -132,7 +135,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {art ? <Sky shooting={false} /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
       </Gate>
-      <SafeAreaView style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
         <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
@@ -145,7 +148,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
           {onBack ? <View style={{ height: 18 }} /> : null}
           <Reveal cascade={cascade} lead={lead}>{children}</Reveal>
         </KbScroll>
-      </SafeAreaView>
+      </View>
       {footer}
     </View>
   );

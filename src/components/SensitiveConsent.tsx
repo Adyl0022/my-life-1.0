@@ -90,7 +90,7 @@ function Body() {
           <Seal size={size} spin={spin} />
         </Animated.View>
         <Text style={{ color: TXT, fontSize: 25, fontWeight: '800', textAlign: 'center', lineHeight: 30, marginTop: 12 }}>Sync your health and faith records?</Text>
-        <Text style={{ color: '#c3c8f0', fontSize: 13.5, lineHeight: 20, textAlign: 'center', marginTop: 10, alignSelf: 'center', maxWidth: 330 }}>Habits, sleep, workouts, prayer, fasting, tasbih and Quran records, on every phone you use.</Text>
+        <Text style={{ color: '#c3c8f0', fontSize: 13.5, lineHeight: 20, textAlign: 'center', marginTop: 10, alignSelf: 'center', maxWidth: 330 }}>Habits, sleep, workouts and your daily worship records, on every phone you use.</Text>
         <View style={{ marginTop: 20 }}>
           {ROWS.map((r, i) => (
             <Animated.View key={r.k} style={{ opacity: rows[i], transform: [{ translateY: rows[i].interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }], flexDirection: 'row', gap: 14, alignItems: 'center', paddingVertical: 13, paddingHorizontal: 2, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>

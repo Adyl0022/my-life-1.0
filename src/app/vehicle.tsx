@@ -3,7 +3,7 @@ import { Late, Reveal } from '../components/Late';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Path, Pattern, Rect } from 'react-native-svg';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -71,13 +71,14 @@ const STY: Record<string, [string, string, string]> = { warn: ['rgba(255,196,107
 // nothing near the title changes (before, the copy was a different page style, so the art and the back button visibly swapped).
 function VehicleFrame({ scroll, children }: { scroll?: React.ReactNode; children?: React.ReactNode }) {
   const router = useRouter();
+  const ins = useSafeAreaInsets(); // ready from the first frame (see RecordPage)
   return (
     <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
       <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <Blob size={320} color="rgba(255,143,171,.38)" style={{ right: -100, top: -40 }} />
       <Blob size={340} color="rgba(124,156,255,.32)" style={{ left: -120, bottom: 10 }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><RecArt /></View>
-      <SafeAreaView style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass flat radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
@@ -89,7 +90,7 @@ function VehicleFrame({ scroll, children }: { scroll?: React.ReactNode; children
           {scroll}
         </ScrollView>
         {children}
-      </SafeAreaView>
+      </View>
     </View>
   );
 }
