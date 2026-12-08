@@ -36,7 +36,7 @@ import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
-import { Late, SkelPage, Reveal, Stage, SlowArt, useLateShown } from '../components/Late';
+import { Late, Reveal, Stage, SlowArt, useLateShown } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -51,8 +51,10 @@ function LateArt({ children }: { children: React.ReactNode }) {
   return <SlowArt>{children}</SlowArt>;
 }
 function FadeIn({ children }: { children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current; const [moving, setMoving] = useState(true); const go = useLateShown(); // waits until the page's light copy has gone
-  useEffect(() => { if (!go) return; const a = Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(() => setMoving(false)); return () => a.stop(); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
+  // On the page's first opening (still under its light copy) the cards have their own entrance, so this fade is only for tab changes later.
+  const go = useLateShown(); const opening = useRef(!go).current;
+  const v = useRef(new Animated.Value(opening ? 1 : 0)).current; const [moving, setMoving] = useState(!opening);
+  useEffect(() => { if (!go || opening) return; const a = Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(() => setMoving(false)); return () => a.stop(); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
   // Drawn as one picture while it fades, so card shadows never show through as dark boxes on Android (the 14 px margin keeps them inside).
   return <Animated.View needsOffscreenAlphaCompositing={moving} style={{ margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
@@ -339,7 +341,17 @@ const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same re
 export default function Documents() {
   // The light copy shows the same + button (drawn only), so nothing pops in next to the title when the real page takes over.
   const plusLook = <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient>;
-  return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault" right={plusLook}><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
+  // The search bar and the tab bar are drawn in the light copy too (look only), so they are there from the first frame instead of rising in under the title.
+  const frameLook = (
+    <View pointerEvents="none">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+        <View style={{ flex: 1 }}><SearchField value="" onChangeText={() => {}} placeholder="Search documents…" /></View>
+        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="filter" c="#fff" size={22} /></View>
+      </View>
+      <View style={{ marginTop: 12 }}><EqPills tabs={['Home', 'AI Studio', 'Files', 'Settings']} index={0} onChange={() => {}} colors={['#7c9cff', '#b794ff']} fontSize={13} /></View>
+    </View>
+  );
+  return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault" right={plusLook} lead={1}>{frameLook}</RecordPage>}><DocumentsInner /></Late>;
 }
 
 function DocumentsInner() {
@@ -742,7 +754,7 @@ function DocumentsInner() {
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
     return page('Your Personal Document Vault', (
-    <FadeIn key="home"><Stage><Reveal>
+    <FadeIn key="home"><Stage><Reveal lead={2}>
       {searchBar('Search documents…')}
       <View style={{ marginTop: 12 }}>{tabsBar}</View>
       {searching ? (

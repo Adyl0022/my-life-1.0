@@ -326,14 +326,6 @@ export default function Settings() {
                 </Glass>
               </Pressable>
 
-              <Glass style={{ padding: 16 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flex: 1 }}><Ttl t="Sync health and faith data" /><Lbl t="Habits, sleep, workouts, prayer, fasting and Quran records. Off means they stay on this phone only." /></View>
-                  <Toggle on={consent === 'granted'} onPress={flipConsent} label="Sync health and faith data" />
-                </View>
-                {consent === 'granted' && consentDate() ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '600', marginTop: 10 }}>{'You agreed on ' + new Date(consentDate()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</Text> : null}
-              </Glass>
-
               <Glass style={{ paddingHorizontal: 16 }}><Row k="lang" t="Language" last right={<Text style={{ color: DIM, fontSize: 12.5 }}>English</Text>} /></Glass>
               <Pressable onPress={() => setDlg('out')}><Glass style={{ paddingVertical: 14, alignItems: 'center' }}><Text style={{ color: '#ffb3bf', fontSize: 14, fontWeight: '700' }}>Log out</Text></Glass></Pressable>
             </View>
@@ -341,9 +333,27 @@ export default function Settings() {
 
           {tab === 1 && (
             <View style={{ gap: 12, marginTop: 14 }}>
-              <Glass style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Dot c="rgba(94,231,181,.4)" />
-                <View style={{ flex: 1 }}><Ttl t="Saved on your phone, backed up online" /><Lbl t={sess ? 'Saved on this phone first, then backed up automatically to ' + (sess.user.email || 'your account') + '.' : 'Stored on this phone.'} /></View>
+              <Glass style={{ padding: 16 }}>
+                <Ttl t="Your account" />
+                <Lbl t={'Activated  ·  ' + (lic.expires ? 'until ' + new Date(lic.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'lifetime')} style={{ marginBottom: 4 }} />
+                <Lbl t={(sess?.user?.email || '') + (synced ? '  ·  Last synced ' + new Date(synced).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')} style={{ marginBottom: 10 }} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Btn t={busy ? 'Syncing…' : 'Sync now'} kind="primary" onPress={doSync} />
+                  <Btn t="Change password" onPress={() => { setP1(''); setP2(''); setP3(''); setPwErr(''); setDlg('pw'); }} />
+                </View>
+                <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Send feedback" onPress={() => { setFbText(''); setFbMsg(''); setDlg('fb'); }} /></View>
+              </Glass>
+              <Glass style={{ padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Dot c="rgba(94,231,181,.4)" />
+                  <View style={{ flex: 1 }}><Ttl t="Saved on your phone, backed up online" /><Lbl t={sess ? 'Saved on this phone first, then backed up automatically to ' + (sess.user.email || 'your account') + '.' : 'Stored on this phone.'} /></View>
+                </View>
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.12)', marginVertical: 14 }} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ flex: 1 }}><Ttl t="Sync health and faith data" /><Lbl t="Habits, sleep, workouts, prayer, fasting and Quran records. Off means they stay on this phone only." /></View>
+                  <Toggle on={consent === 'granted'} onPress={flipConsent} label="Sync health and faith data" />
+                </View>
+                {consent === 'granted' && consentDate() ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '600', marginTop: 10 }}>{'You agreed on ' + new Date(consentDate()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</Text> : null}
               </Glass>
               <Glass style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
                 <Row k="pw" t="App lock" sub={lk.on ? 'On. Asks for ' + (lk.bio ? 'fingerprint or PIN' : 'your PIN') : 'Ask for a PIN or fingerprint to open the app'} last={!lk.on} onPress={() => setLkd(lk.on ? 'off' : 'set')} right={<Sw on={lk.on} />} />
@@ -359,16 +369,6 @@ export default function Settings() {
                     <View style={{ flexDirection: 'row', marginTop: 12 }}><Btn t="Change PIN" onPress={() => setLkd('chk')} /></View>
                   </View>
                 ) : null}
-              </Glass>
-              <Glass style={{ padding: 16 }}>
-                <Ttl t="Your account" />
-                <Lbl t={'Activated  ·  ' + (lic.expires ? 'until ' + new Date(lic.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'lifetime')} style={{ marginBottom: 4 }} />
-                <Lbl t={(sess?.user?.email || '') + (synced ? '  ·  Last synced ' + new Date(synced).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')} style={{ marginBottom: 10 }} />
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Btn t={busy ? 'Syncing…' : 'Sync now'} kind="primary" onPress={doSync} />
-                  <Btn t="Change password" onPress={() => { setP1(''); setP2(''); setP3(''); setPwErr(''); setDlg('pw'); }} />
-                </View>
-                <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Send feedback" onPress={() => { setFbText(''); setFbMsg(''); setDlg('fb'); }} /></View>
               </Glass>
               <Glass style={{ paddingHorizontal: 16 }}>
                 <Row k="bk" t="Backup reminder" sub={(bkLast ? 'Last backup ' + new Date(bkLast).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'You have not saved a backup yet') + (bkRem ? '. Reminds every 30 days' : '')} last onPress={() => setBkRem(!bkRem)} right={<Sw on={!!bkRem} />} />

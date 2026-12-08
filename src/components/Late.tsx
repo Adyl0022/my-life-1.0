@@ -164,19 +164,21 @@ export function Cascade({ children, start }: { children: React.ReactNode; start?
   return <>{items.map((c, i) => <RiseItem key={c.k} i={i} start={go} calm={calm} born={settled}>{c.el}</RiseItem>)}</>;
 }
 
-export function Reveal({ children, cascade }: { children: React.ReactNode; cascade?: boolean }) {
+// lead: how many of the first items belong to the page frame (a search bar, the tab bar, an intro card). The page's light copy already shows
+// them, so they are simply there from the first frame and never rise in next to the title.
+export function Reveal({ children, cascade, lead = 0 }: { children: React.ReactNode; cascade?: boolean; lead?: number }) {
   const { staged, shown, done } = useContext(LateCtx); const calm = useReduceMotion();
   const items = staged ? flat(children) : [];
   // The first screenful is built at once; the rest follow one per frame, so the phone never freezes and the lower part is ready before you scroll to it.
   const born = useRef(done); // true when the page was already settled at the start, so nothing needs to animate
-  const [n, setN] = useState(born.current ? items.length : Math.min(FIRST, items.length));
+  const [n, setN] = useState(born.current ? items.length : Math.min(Math.max(FIRST, lead), items.length));
   useEffect(() => {
     if (!staged || n >= items.length) return;
     let raf = 0; const t = setTimeout(() => { raf = requestAnimationFrame(() => setN((x) => x + 1)); }, 16);
     return () => { clearTimeout(t); cancelAnimationFrame(raf); };
   }, [n, items.length, staged]);
   if (!staged) return cascade ? <Cascade>{children}</Cascade> : <>{children}</>;
-  return <>{items.slice(0, n).map((c, i) => <RiseItem key={c.k} i={i} start={shown} calm={calm} born={born.current}>{c.el}</RiseItem>)}</>;
+  return <>{items.slice(0, n).map((c, i) => <RiseItem key={c.k} i={Math.max(0, i - lead)} start={shown} calm={calm} born={born.current || i < lead}>{c.el}</RiseItem>)}</>;
 }
 
 /** True once the page's light copy has gone (always true outside such a page), so an entrance can wait until it can be seen. */

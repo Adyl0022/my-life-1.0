@@ -117,7 +117,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: fade }}>{children}</Animated.View> : null;
 }
 
-export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade }: { cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead }: { lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   return (
     <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
@@ -143,7 +143,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
             {right}
           </View>
           {onBack ? <View style={{ height: 18 }} /> : null}
-          <Reveal cascade={cascade}>{children}</Reveal>
+          <Reveal cascade={cascade} lead={lead}>{children}</Reveal>
         </KbScroll>
       </SafeAreaView>
       {footer}
