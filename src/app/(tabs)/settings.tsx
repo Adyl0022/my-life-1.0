@@ -40,6 +40,7 @@ import { useKb } from '../../lib/keyboard';
 import { storageInfo, clearTemp, fmtBytes, pickText, parseBackup, applyBackup, Backup } from '../../lib/storage';
 import { Toggle } from '../../components/Toggle';
 import { showAlert } from '../../lib/dialog';
+import { useConsent, consentDate, setConsent } from '../../lib/consent';
 import { micAllowed, voiceOk } from '../../lib/voice';
 
 const W = '#fff', DIM = 'rgba(255,255,255,.7)';
@@ -195,6 +196,11 @@ export default function Settings() {
   };
     const [bkRem, setBkRem] = useStored<boolean>('ml_backup_rem', false);
   const [bkLast] = useStored<number>('ml_backup_last', 0);
+  const consent = useConsent();
+  const flipConsent = () => {
+    if (consent === 'granted') showAlert('Turn off online copy?', 'The online copy of your health and faith records is deleted. Everything stays on this phone, and you can turn it on again later.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Turn off', style: 'destructive', onPress: () => { setConsent('declined'); } }]);
+    else setConsent('granted');
+  };
   const mail = (subj: string, body: string) => Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body)).catch(() => say('No email app found. Write to ' + SUPPORT_EMAIL + ' or ' + SUPPORT_EMAIL2));
   const info = 'App: My Life 1.0 (1.0.2, build 1)\nPhone: ' + Platform.OS + ' ' + String(Platform.Version) + '\n\n';
   // Android 12+: without "Alarms & reminders" allowed, reminders and prayer alerts can arrive a few minutes late.
@@ -319,6 +325,14 @@ export default function Settings() {
                   <Chev />
                 </Glass>
               </Pressable>
+
+              <Glass style={{ padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ flex: 1 }}><Ttl t="Sync health and faith data" /><Lbl t="Habits, sleep, workouts, prayer, fasting and Quran records. Off means they stay on this phone only." /></View>
+                  <Toggle on={consent === 'granted'} onPress={flipConsent} label="Sync health and faith data" />
+                </View>
+                {consent === 'granted' && consentDate() ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '600', marginTop: 10 }}>{'You agreed on ' + new Date(consentDate()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</Text> : null}
+              </Glass>
 
               <Glass style={{ paddingHorizontal: 16 }}><Row k="lang" t="Language" last right={<Text style={{ color: DIM, fontSize: 12.5 }}>English</Text>} /></Glass>
               <Pressable onPress={() => setDlg('out')}><Glass style={{ paddingVertical: 14, alignItems: 'center' }}><Text style={{ color: '#ffb3bf', fontSize: 14, fontWeight: '700' }}>Log out</Text></Glass></Pressable>

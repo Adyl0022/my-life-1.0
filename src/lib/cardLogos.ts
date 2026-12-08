@@ -90,3 +90,8 @@ export function searchLogos(q: string, g?: LogoGroup): LibLogo[] {
   if (!w) return base;
   return base.filter((x) => norm(x.n).includes(w) || norm(x.m).includes(w) || x.id.includes(w));
 }
+
+/** What may go online with the card: a built-in badge id (plain text). A picture from Photos never does, except for the accounts that already back up their pictures. */
+export const syncLogo = (v?: string): string => (typeof v === 'string' && /^lib:[a-z0-9-]{1,40}$/.test(v) ? v : '');
+/** When the cloud copy of a card arrives: the cloud answer wins for a built-in badge, and a picture from Photos kept on this phone is put back if the cloud has none. */
+export const restoreLogo = (remote?: string, local?: string): string => remote || (local && !isLib(local) ? local : '');
