@@ -113,7 +113,10 @@ if (apkAt > 0) {
   try { bundle = execFileSync('unzip', ['-p', apk, 'assets/index.android.bundle'], { maxBuffer: 512 * 1024 * 1024 }); } catch (e) { problems.push('could not read assets/index.android.bundle from the APK.'); stop(); }
   if (!bundle.length) problems.push('the APK has an empty JavaScript bundle.');
   else if (!bundle.includes(Buffer.from(url))) problems.push('the staging address is NOT inside the APK, so it was not built as a staging build.');
-  if (/sb_secret_[A-Za-z0-9_-]{10,}/.test(bundle.toString('latin1'))) problems.push('the APK contains what looks like a secret key (sb_secret_...).');   // the word alone is in the app's own check
+  // The word "sb_secret_" is in the app's own check, and the compiled bundle packs its words together, so a normal word can sit right after it.
+  // A real key is random: 24 or more letters and digits with at least one capital letter, one small letter and one digit. Only that counts.
+  const hit = [...bundle.toString('latin1').matchAll(/sb_secret_([A-Za-z0-9_-]{24,})/g)].find((m) => /[A-Z]/.test(m[1].slice(0, 24)) && /[a-z]/.test(m[1].slice(0, 24)) && /[0-9]/.test(m[1].slice(0, 24)));
+  if (hit) problems.push('the APK contains what looks like a secret key (sb_secret_' + hit[1].slice(0, 4) + '..., hidden). It must never be in the app.');
   checkSignature(apk);
   checkIdentity(apk);
   if (problems.length) stop();
