@@ -1,12 +1,14 @@
 import { weekStart } from '../lib/region';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, TextInput, Animated, Easing, PanResponder, LayoutAnimation } from 'react-native';
+import { View, ScrollView, TextInput, Animated, Easing, PanResponder, LayoutAnimation, Platform } from 'react-native';
+const ND_BAR = Platform.OS !== 'web';
+import { Cascade } from '../components/Late';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, useTabPill } from '../components/TabSlide';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { Glass } from '../components/Glass';
 import { IslamicBg, Header, Ic } from '../components/IslamicUi';
@@ -73,7 +75,7 @@ export default function IslamicHub() {
   const [openEv, setOpenEv] = useState(false);
   const fade = useRef(new Animated.Value(1)).current;
   const tx = useRef(new Animated.Value(0)).current;
-  const prog = useRef(new Animated.Value(0)).current;
+  const prog = useRef(new Animated.Value(0)).current; const focused = useIsFocused();
   const [held, setHeld] = useState(false);
   const busy = useRef(false);
   const swap = (dir: number) => {
@@ -86,11 +88,11 @@ export default function IslamicHub() {
   const swapRef = useRef(swap); swapRef.current = swap;
   useEffect(() => {
     prog.setValue(0);
-    if (kinds.length < 2 || held || openEv) return;
-    const a = Animated.timing(prog, { toValue: 1, duration: 10000, easing: Easing.linear, useNativeDriver: false });
+    if (kinds.length < 2 || held || openEv || !focused) return; // paused while another screen is on top
+    const a = Animated.timing(prog, { toValue: 1, duration: 10000, easing: Easing.linear, useNativeDriver: ND_BAR });
     a.start(({ finished }) => { if (finished) swapRef.current(1); });
     return () => a.stop();
-  }, [kinds.length, held, openEv, slide]);
+  }, [kinds.length, held, openEv, slide, focused]);
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
     onPanResponderRelease: (_e, g) => { if (g.dx < -40) swapRef.current(1); else if (g.dx > 40) swapRef.current(-1); },
@@ -110,7 +112,8 @@ export default function IslamicHub() {
           ))}
         </View>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14 + TOP, paddingBottom: 50, gap: 12 }}>
-          <Animated.View style={[tabFx, { gap: 12 }]}>
+          <Animated.View style={[tabFx.style, { gap: 12 }]} {...tabFx.layer}>
+          <Cascade>
           {tab === 0 && (<>
             <Pressable onPress={() => go('/prayer')}>
               <Glass radius={26} style={{ padding: 18 }}>
@@ -186,7 +189,7 @@ export default function IslamicHub() {
             </Glass></Pressable>
             ) : null}
             </Animated.View>
-            {kinds.length > 1 ? (<View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 6 }}>{kinds.map((_k, i) => (<View key={i} style={{ flex: 1, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.2)' }}>{slide === i ? <Animated.View style={{ height: 3, borderRadius: 2, backgroundColor: '#5ee7df', width: prog.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /> : null}</View>))}</View>) : null}
+            {kinds.length > 1 ? (<View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 6 }}>{kinds.map((_k, i) => (<View key={i} style={{ flex: 1, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.2)' }}>{slide === i ? <Animated.View style={{ height: 3, borderRadius: 2, backgroundColor: '#5ee7df', width: '100%', transformOrigin: 'left', transform: [{ scaleX: prog }] }} /> : null}</View>))}</View>) : null}
             </View>
             {openEv && cur === 'ev' ? (<Glass radius={22} style={{ padding: 14 }}>
               {evs.slice(3).map((e) => (<View key={e.n + e.hText} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{e.n}</Text><Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12 }}>{e.days === 1 ? 'Tomorrow' : 'In ' + e.days + ' days'}</Text></View>))}
@@ -252,6 +255,7 @@ export default function IslamicHub() {
               );
             })];
           })()}
+          </Cascade>
           </Animated.View>
         </ScrollView>
       </SafeAreaView>

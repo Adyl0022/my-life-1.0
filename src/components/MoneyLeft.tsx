@@ -15,6 +15,7 @@ import { setup } from '../lib/adhan';
 import { BUDGET_EMPTY, BudgetCfg, checkBudget } from '../lib/budgetAlert';
 import { cs } from '../lib/region';
 import { Toggle } from './Toggle';
+import { useEntrance } from './Late';
 
 const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const rnd = (n: number) => Math.round(n).toLocaleString('en-MY');
@@ -49,6 +50,7 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
   const sc = state === 'over' ? COL.over : state === 'care' ? COL.spent : COL.left;
   const sl = state === 'over' ? 'Over budget' : state === 'care' ? (isCur ? 'Be careful' : 'Tight month') : 'On track';
   const R = 46, C = 2 * Math.PI * R;
+  const k = useEntrance(); // the ring fills and the numbers count up once, when this card appears
   const pct = income > 0 ? Math.min(100, Math.round(used * 100)) : 0;
   const seg = (v: number) => (income > 0 ? Math.max(0, Math.min(1, v / income)) : 0);
   const bar = [{ v: commit, c: COL.commit }, { v: spent, c: COL.spent }, { v: savings, c: COL.save }, { v: Math.max(0, left), c: COL.left }];
@@ -77,16 +79,16 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
         <View style={{ width: 112, height: 112, alignItems: 'center', justifyContent: 'center' }}>
           <Svg width={112} height={112} viewBox="0 0 112 112">
             <Circle cx="56" cy="56" r={R} stroke="rgba(255,255,255,.14)" strokeWidth="11" fill="none" />
-            {income > 0 ? <Circle cx="56" cy="56" r={R} stroke={sc} strokeWidth="11" fill="none" strokeLinecap="round" strokeDasharray={C + ' ' + C} strokeDashoffset={C * (1 - Math.min(1, used))} rotation={-90} origin="56, 56" /> : null}
+            {income > 0 ? <Circle cx="56" cy="56" r={R} stroke={sc} strokeWidth="11" fill="none" strokeLinecap="round" strokeDasharray={C + ' ' + C} strokeDashoffset={C * (1 - Math.min(1, used) * k)} rotation={-90} origin="56, 56" /> : null}
           </Svg>
           <View style={{ position: 'absolute', alignItems: 'center' }}>
-            <Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{income > 0 ? pct + '%' : '-'}</Text>
+            <Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{income > 0 ? Math.round(pct * k) + '%' : '-'}</Text>
             <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>used</Text>
           </View>
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }}>{over ? 'Over by' : 'Left to spend'}</Text>
-          <Text style={{ color: income <= 0 ? 'rgba(255,255,255,.5)' : over ? COL.over : W, fontSize: narrow ? 21 : 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{cs()}{money(income <= 0 ? 0 : Math.abs(left))}</Text>
+          <Text style={{ color: income <= 0 ? 'rgba(255,255,255,.5)' : over ? COL.over : W, fontSize: narrow ? 21 : 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{cs()}{money(income <= 0 ? 0 : Math.abs(left) * k)}</Text>
           <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 2 }}>{income > 0 ? 'from ' + cs() + money(income) + ' income' : 'No income saved yet'}</Text>
         </View>
       </View>

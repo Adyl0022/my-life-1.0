@@ -5,14 +5,19 @@ import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
 
 /** Slide and fade for the content under a tab bar. Give it the index of the current tab and wrap the content in `slide`. */
+// Use as <Animated.View style={slide.style} {...slide.layer}>. While the new tab fades in it is drawn as one picture that fades, so a card's
+// shadow never shows through it as a dark box on Android; the 14 px side margin (given back as padding, so nothing moves) keeps shadows inside.
 export function useTabSlide(index: number) {
-  const fx = useRef(new Animated.Value(1)).current; const prev = useRef(index); const dir = useRef(1);
+  const fx = useRef(new Animated.Value(1)).current; const prev = useRef(index); const dir = useRef(1); const [moving, setMoving] = useState(false);
   useLayoutEffect(() => {
     if (prev.current === index) return;
     dir.current = index > prev.current ? 1 : -1; prev.current = index;
-    fx.setValue(0); Animated.timing(fx, { toValue: 1, duration: 280, useNativeDriver: true }).start();
+    fx.setValue(0); setMoving(true); Animated.timing(fx, { toValue: 1, duration: 280, useNativeDriver: true }).start(() => setMoving(false));
   }, [index]);
-  return { opacity: fx, transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 38, 0] }) }] };
+  return {
+    style: { marginHorizontal: -14, paddingHorizontal: 14, opacity: fx, transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 38, 0] }) }] },
+    layer: { needsOffscreenAlphaCompositing: moving, renderToHardwareTextureAndroid: moving },
+  };
 }
 
 /** A coloured pill that glides between equal-width tabs. Put `indicator` first inside the bar (padding 3) and spread `onLayout` on the bar. */

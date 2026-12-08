@@ -51,9 +51,10 @@ function LateArt({ children }: { children: React.ReactNode }) {
   return <SlowArt>{children}</SlowArt>;
 }
 function FadeIn({ children }: { children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+  const v = useRef(new Animated.Value(0)).current; const [moving, setMoving] = useState(true);
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setMoving(false)); }, []);
+  // Drawn as one picture while it fades, so card shadows never show through as dark boxes on Android (the 14 px margin keeps them inside).
+  return <Animated.View needsOffscreenAlphaCompositing={moving} renderToHardwareTextureAndroid={moving} style={{ margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
   const r = 20, C = 2 * Math.PI * r;

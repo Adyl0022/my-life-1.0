@@ -1,4 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
+import { Cascade } from './Late';
 import React, { useState } from 'react';
 import { View, Share } from 'react-native';
 import { Pressable } from './Press';
@@ -104,7 +105,7 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
   };
   const dropExp = (id: string) => setH({ ...h, exps: (h.exps || []).filter((x) => x.id !== id) });
 
-  return (<>
+  return (<Cascade>
     <View style={{ marginTop: 12, padding: 16, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
       <LinearGradient colors={['#4b3fa6', '#6d4fc4']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <CardArt kind="intel" />
@@ -284,5 +285,5 @@ export function PatternsTab({ h, setH, onToday }: { h: HData; setH: (v: HData) =
         </View>
       ) : null}
     </Glass>
-  </>);
+  </Cascade>);
 }

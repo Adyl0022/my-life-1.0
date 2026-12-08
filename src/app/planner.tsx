@@ -9,6 +9,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, RadialGradient, Stop, Path } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { Cascade, useWhenShown } from '../components/Late';
 import { photoSyncOn } from '../lib/sync';
 import { W_EMPTY, progressOf, statsOf, ymd, type WStore, type WItem } from '../lib/watch';
 import { WIcon } from '../components/WatchViews';
@@ -440,13 +441,16 @@ const DayRing = ({ body, work, score, onPress, more }: { body: number | null; wo
   // The rings fill up and the number counts up when the screen opens, and again (from where they were) when the score changes.
   const tgt = { b: body || 0, w: work || 0, s: score == null ? 0 : score };
   const from = useRef({ b: 0, w: 0, s: 0 }).current; const p = useRef(new Animated.Value(1)).current; const [t, setT] = useState(0);
-  const shown = useRef({ b: 0, w: 0, s: 0 }).current;
+  const shown = useRef({ b: 0, w: 0, s: 0 }).current; const seen = useWhenShown(); // fills once its card has appeared
   useEffect(() => {
+    if (!seen) return;
     from.b = shown.b; from.w = shown.w; from.s = shown.s; p.setValue(0);
-    const id = p.addListener(({ value }) => { shown.b = from.b + (tgt.b - from.b) * value; shown.w = from.w + (tgt.w - from.w) * value; shown.s = from.s + (tgt.s - from.s) * value; setT(value); });
-    Animated.timing(p, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: false }).start(() => { p.removeListener(id); });
+    // Redrawn only when the fill moves by a whole percent (not every frame), and quicker, so the planner opens smoothly.
+    let lastStep = -1;
+    const id = p.addListener(({ value }) => { const st = Math.round(value * 100); if (st === lastStep) return; lastStep = st; shown.b = from.b + (tgt.b - from.b) * value; shown.w = from.w + (tgt.w - from.w) * value; shown.s = from.s + (tgt.s - from.s) * value; setT(value); });
+    Animated.timing(p, { toValue: 1, duration: 1400, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => { p.removeListener(id); setT(1); });
     return () => { p.removeListener(id); };
-  }, [tgt.b, tgt.w, tgt.s]);
+  }, [tgt.b, tgt.w, tgt.s, seen]);
   const bv = t >= 1 ? tgt.b : shown.b, wv = t >= 1 ? tgt.w : shown.w, sv = t >= 1 ? tgt.s : shown.s;
   return (
     <Pressable fx={false} onPress={onPress} accessibilityLabel={more ? 'Show less' : 'Show more'} style={{ alignItems: 'center' }}>
@@ -1134,9 +1138,9 @@ export default function Planner() {
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Daily Planner</Text>
           </View>
           <View style={{ marginTop: 14 }}><EqPills tabs={['Today', 'Tasks', 'Calendar']} index={tabIdx} onChange={(i) => { setTab(i === 0 ? 'today' : i === 1 ? 'tasks' : 'cal'); setEdit(null); setAddingCat(false); }} colors={GP} fontSize={13.5} /></View>
-          <Animated.View style={slide}>
+          <Animated.View style={slide.style} {...slide.layer}>
           {tab === 'today' ? (
-            <View>
+            <View><Cascade>
               <Text style={{ marginTop: 16, color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '800', letterSpacing: 1.2 }}>{DAYN[sd.getDay()].toUpperCase() + ' · ' + sd.getDate() + ' ' + MONN[sd.getMonth()].toUpperCase()}</Text>
               {isToday ? (
                 <RightNow mood={mood}>
@@ -1267,9 +1271,9 @@ export default function Planner() {
               {isToday && photoSyncOn() ? (() => { const wl = (wst && wst.items) || []; const w1 = wl.filter((x) => x.status === 'watching').sort((x, y) => (x.updated < y.updated ? 1 : -1))[0]; const ws = statsOf(wl, (wst && wst.history) || [], ymd()); return (
                 <WatchCard it={w1} onPress={() => router.push('/watchlist' as any)} chips={[{ l: 'Watching', v: String(wl.filter((x) => x.status === 'watching').length) }, { l: 'Want', v: String(wl.filter((x) => x.status === 'want').length) }, { l: 'Done', v: String(ws.done) }, { l: 'This month', v: String(ws.thisMonth) }]} />
               ); })() : null}
-            </View>
+            </Cascade></View>
           ) : tab === 'tasks' ? (
-            <View>
+            <View><Cascade>
               {quickBar()}
               <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 8, marginLeft: 6 }}>Things to do. Events on a date are in Calendar.</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
@@ -1319,9 +1323,9 @@ export default function Planner() {
                 <Expand open={showDone && doneAll.length > 0}><View style={{ gap: 8, paddingBottom: 1 }}>{doneAll.map((x, k) => <Enter key={x.id} on={justDone === 't' + x.id}>{tkRow(x, k, false)}</Enter>)}</View></Expand>
               </View>
               {cat > 0 && <Pressable onPress={() => confirmDelete('this list', () => { const n = curCat; setD({ ...d, cats: d.cats.filter((c) => c !== n), tasks: d.tasks.filter((x) => (x.cat || 'Tasks') !== n) }); setCat(-1); say('Category deleted'); }, { title: 'Delete this list?', message: 'All tasks in it are deleted too. This cannot be undone.' })} style={{ alignSelf: 'center', marginTop: 12 }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '700' }}>Delete this category</Text></Pressable>}
-            </View>
+            </Cascade></View>
           ) : (
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: 8 }}><Cascade>
               <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 8, marginLeft: 6 }}>Things on a date. To-do items are in Tasks.</Text>
               <Glass radius={26} style={{ padding: 12, paddingBottom: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -1514,7 +1518,7 @@ export default function Planner() {
                 {calSoon.length > 5 ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, fontWeight: '700', textAlign: 'center', marginTop: 6 }}>{'+ ' + (calSoon.length - 5) + ' more in the next 30 days'}</Text> : null}
               </LinearGradient>
 
-            </View>
+            </Cascade></View>
           )}
           </Animated.View>
         </ScrollView>

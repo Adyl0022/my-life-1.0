@@ -38,6 +38,7 @@ import { useRegion } from '../lib/region';
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from '../components/Toggle';
+import { Cascade } from '../components/Late';
 const T = '#5ee7df';
 // Slowly fades and slides in when shown, and slowly fades out (then frees its space) when hidden.
 function SoftShow({ show, children }: { show: boolean; children: React.ReactNode }) {
@@ -260,9 +261,9 @@ export default function Habit() {
           </View>
           {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
 
-          <Animated.View style={slide}>
+          <Animated.View style={slide.style} {...slide.layer}>
           {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
-          {view === 'today' && (<>
+          {view === 'today' && (<Cascade>
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
             <Ttl k="goal" t="Goal Tracker" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
@@ -430,8 +431,8 @@ export default function Habit() {
             </>) : null}
           </Glass>
           {finOn ? <View style={{ marginTop: 12 }}><HealthSpend /></View> : null}
-          </>)}
-          {view === 'progress' && (<>
+          </Cascade>)}
+          {view === 'progress' && (<Cascade>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View><Ttl k="streak" t="Habit Streak" /><Lbl t="Days reaching 70% of your goal" /></View>
@@ -491,8 +492,8 @@ export default function Habit() {
                 </View>); })}
             </View>
           </Glass>
-          </>)}
-          {view === 'body' && (<>
+          </Cascade>)}
+          {view === 'body' && (<Cascade>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Ttl k="weight" t="Weight & BMI" /><Lbl t={kg > 0 ? 'Your water goal follows your weight' : 'Add your weight to personalise your water goal'} />
             {kg > 0 && (
@@ -512,7 +513,7 @@ export default function Habit() {
           </Glass>
           <WeightGoal h={h} setH={setH} />
           <DailyNeeds h={h} setH={setH} />
-          </>)}
+          </Cascade>)}
           </Animated.View>
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 14 }}>Your habits are saved on this phone and backed up to your account.</Text>
         </ScrollView>
