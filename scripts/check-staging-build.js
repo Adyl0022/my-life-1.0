@@ -55,16 +55,22 @@ function checkSignature(apk) {
   let out;
   try { out = execFileSync(tool, ['verify', '--print-certs', '--verbose', apk], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }); }
   catch (e) { problems.push('apksigner says the APK signature is NOT valid: ' + String(e.stderr || e.message).trim().split('\n')[0]); return; }
-  const digests = [...out.matchAll(/^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$/gm)].map((m) => m[1].replace(/:/g, '').toLowerCase());
-  const dns = [...out.matchAll(/^Signer #\d+ certificate DN:\s*(.+)$/gm)].map((m) => m[1].trim());
-  if (!/^Verifies\s*$/m.test(out)) problems.push('apksigner did not report "Verifies".');
-  if (digests.length !== 1) problems.push('expected exactly 1 signer, apksigner shows ' + digests.length + '.');
+  // Show what apksigner printed, so the log can always be checked by eye (certificates are public information).
+  console.log('apksigner output:\n' + out.split('\n').map((l) => '  | ' + l).join('\n'));
+  // Signer lines come in two shapes depending on the apksigner version and signing scheme:
+  //   "Signer #1 certificate SHA-256 digest: ..."  and  "Signer (minSdkVersion=24, maxSdkVersion=...) certificate SHA-256 digest: ..."
+  // The same certificate may be listed more than once, so unique certificates are counted.
+  const digests = [...new Set([...out.matchAll(/^\s*Signer\b[^\n]*?certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$/gim)].map((m) => m[1].replace(/:/g, '').toLowerCase()))];
+  const dns = [...out.matchAll(/^\s*Signer\b[^\n]*?certificate DN:\s*(.+)$/gim)].map((m) => m[1].trim());
+  if (!/^\s*Verifies\s*$/m.test(out)) problems.push('apksigner did not report "Verifies".');
+  if (digests.length !== 1) problems.push('expected exactly 1 signing certificate, apksigner output shows ' + digests.length + ' (see the output above).');
   for (const d of digests) {
     if (d === PROD_CERT) problems.push('the APK is signed with the PRODUCTION release key.');
     else if (d !== DEBUG_CERT) problems.push('the APK is signed with an unknown key ' + d + ', not the debug key.');
   }
-  if (dns.length && !dns.every((n) => /CN=Android Debug/.test(n))) problems.push('signer is not "CN=Android Debug": ' + dns.join(' | '));
-  if (!problems.length) console.log('OK: apksigner verifies the APK; 1 signer, the debug certificate (' + DEBUG_CERT.slice(0, 16) + '...), not production.');
+  if (!dns.length) problems.push('apksigner output shows no certificate DN.');
+  else if (!dns.every((n) => /CN=Android Debug/.test(n))) problems.push('signer is not "CN=Android Debug": ' + dns.join(' | '));
+  if (!problems.length) console.log('OK: apksigner verifies the APK; 1 signing certificate, the debug certificate (' + DEBUG_CERT.slice(0, 16) + '...), not production.');
 }
 
 const isSecret = (v) => {
