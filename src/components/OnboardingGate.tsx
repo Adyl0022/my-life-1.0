@@ -10,6 +10,7 @@ import { GP, W } from './Ui';
 import { StillBg, Pat } from './RecordHubUi';
 import { useSession } from '../lib/auth';
 import { useLicense } from '../lib/license';
+import { FREEMIUM } from '../lib/edition';
 import { OB_CARDS, ObPick, finishOnboarding, maybeNew, shouldShow } from '../lib/onboarding';
 import { MOD_INTRO, MAIN_MODS, EXTRAS, ModKey, markSeen, modColor, isExtra } from '../lib/modIntro';
 import { Ico } from './ObIcons';
@@ -119,7 +120,7 @@ type Phase = 'show' | 'hide' | 'gone';
 export function OnboardingGate() {
   const [sess] = useSession(); const lic = useLicense(); const ins = useSafeAreaInsets();
   const user = sess ? sess.user : null; const uid = user ? user.id : '';
-  const gated = !!user && lic.status === 'active' && maybeNew(user);
+  const gated = !!user && (FREEMIUM || lic.status === 'active') && maybeNew(user);
   const [res, setRes] = useState<{ uid: string; phase: Phase } | null>(null);
   const [pick, setPick] = useState<ObPick[]>([]); const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'region' | 'pick'>('region');   // step 1 is the country, step 2 the modules

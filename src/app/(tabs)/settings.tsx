@@ -339,7 +339,7 @@ export default function Settings() {
             <View style={{ gap: 12, marginTop: 14 }}>
               <Glass style={{ padding: 16 }}>
                 <Ttl t="Your account" />
-                <Lbl t={'Activated  ·  ' + (lic.expires ? 'until ' + new Date(lic.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'lifetime')} style={{ marginBottom: 4 }} />
+                {!FREEMIUM || lic.status === 'active' ? <Lbl t={'Activated  ·  ' + (lic.expires ? 'until ' + new Date(lic.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'lifetime')} style={{ marginBottom: 4 }} /> : null}
                 <Lbl t={(sess?.user?.email || '') + (synced ? '  ·  Last synced ' + new Date(synced).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')} style={{ marginBottom: 10 }} />
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Btn t={busy ? 'Syncing…' : 'Sync now'} kind="primary" onPress={doSync} />
