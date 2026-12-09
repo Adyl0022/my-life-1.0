@@ -20,7 +20,7 @@ import { EMPTY_DOCS, type DocStore } from '../lib/documents';
 import { findCat, catKeyOf } from '../lib/docCats';
 import { deliver, deliverPdf } from '../lib/exporter';
 import { PACKS, packOf, yearsOf } from '../lib/tax/registry';
-import { review, STATUS_LABEL, ISSUE_LABEL, type TaxDoc, type RRow } from '../lib/tax/engine';
+import { review, ccOf, yearIdOf, STATUS_LABEL, ISSUE_LABEL, type TaxDoc, type RRow } from '../lib/tax/engine';
 import { taxCsv, taxSummaryHtml, CSV_KINDS, type CsvKind } from '../lib/tax/report';
 import { TAX_KEY, addProfile, removeProfile, saveResidency, activeProfile } from '../lib/tax/profile';
 import { TAX_EMPTY, SUPPORT_LABEL, type TaxStore, type TaxProfile, type ResidencyInput, type Support } from '../lib/tax/types';
@@ -140,7 +140,7 @@ function Residency({ prof, yearId, onSave }: { prof: TaxProfile; yearId: string;
     <View style={BOX}>
       <Cap t="RESIDENCY" />
       <Text style={{ color: col, fontSize: 15, fontWeight: '800', marginTop: 4 }}>{out ? resText(out.status) : 'Not answered yet'}</Text>
-      {out ? <Note t={out.basis + (out.note ? ' ' + out.note : '')} /> : <Note t={pk.cc === 'MY' ? "Are you a tax resident this year? It decides which tax rules apply. It takes one answer for most people. Your answers stay on this phone." : "My Life does not decide residency for " + pk.name + " yet. Answer the simple questions below to keep a note for your tax professional. Your answers stay on this phone."} />}
+      {out ? <Note t={out.basis + (out.note ? ' ' + out.note : '')} /> : <Note t={pk.cc === 'MY' ? "Are you a tax resident this year? It decides which tax rules apply. It takes one answer for most people. Your answers are saved with your account backup." : "My Life does not decide residency for " + pk.name + " yet. Answer the simple questions below to keep a note for your tax professional. Your answers are saved with your account backup."} />}
       {open ? (
         <View>
           {asksDays ? (
@@ -188,12 +188,19 @@ export default function TaxCentre() {
   const [ts, setTs] = useStored<TaxStore>(TAX_KEY, TAX_EMPTY); const s: TaxStore = { ...TAX_EMPTY, ...(ts || {}) };
   const [st] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
   const [adding, setAdding] = useState(false); const [yi, setYi] = useState(0); const [filter, setFilter] = useState(0); const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [learn, setLearn] = useState(false); const [exp, setExp] = useState(false); const [guide, setGuide] = useState(false); const scrollRef = useRef<any>(null); const learnY = useRef(0);
+  const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [learn, setLearn] = useState(false); const [exp, setExp] = useState(false); const [guide, setGuide] = useState(false); const [older, setOlder] = useState(false); const scrollRef = useRef<any>(null); const learnY = useRef(0);
   const toggleLearn = () => { glide(); const n = !learn; setLearn(n); if (n) setTimeout(() => scrollRef.current && scrollRef.current.scrollTo({ y: Math.max(0, learnY.current - 12), animated: true }), 120); };
   const prof = activeProfile(s); const legacyCc = regionCountry().cc;
   const pack = prof ? packOf(prof.cc, countryOf(prof.cc).name, countryOf(prof.cc).cur) : null;
-  const years = pack ? yearsOf(pack, today()) : []; const yearId = years[Math.min(yi, Math.max(0, years.length - 1))] || '';
   const taxDocs: TaxDoc[] = useMemo(() => { const docs = (st || EMPTY_DOCS).docs || []; return docs.filter((d) => catKeyOf(d) === 'tax') as unknown as TaxDoc[]; }, [st]);
+  // The last five years always show. A year older than that shows too when you have a record in it, so no record is out of reach.
+  const years = useMemo(() => {
+    if (!pack) return [] as string[]; const all = new Set(yearsOf(pack, today()));
+    taxDocs.forEach((d) => { if (ccOf(d, legacyCc) === pack.cc) { const y = yearIdOf(d, pack); if (/^\d{4}$/.test(y) && +y >= 2000) all.add(y); } });
+    return Array.from(all).sort((a, b) => +b - +a);
+  }, [pack, taxDocs, legacyCc]);
+  const yearCount = useMemo(() => { const m: Record<string, number> = {}; if (!pack) return m; taxDocs.forEach((d) => { if (ccOf(d, legacyCc) === pack.cc) { const y = yearIdOf(d, pack); if (y) m[y] = (m[y] || 0) + 1; } }); return m; }, [pack, taxDocs, legacyCc]);
+  const yearId = years[Math.min(yi, Math.max(0, years.length - 1))] || '';
   const rv = useMemo(() => (pack && yearId ? review(taxDocs, pack, yearId, legacyCc) : null), [taxDocs, pack, yearId, legacyCc]);
 
   const add = (p: Omit<TaxProfile, 'id' | 'made' | 'res'>) => { setTs(addProfile(s, p, Date.now())); setAdding(false); setYi(0); };
@@ -245,7 +252,41 @@ export default function TaxCentre() {
               {s.profiles.map((p) => <Chip key={p.id} t={countryOf(p.cc).flag + ' ' + countryOf(p.cc).name} on={p.id === prof.id} onPress={() => { setTs({ ...s, active: p.id }); setYi(0); }} />)}
               <Chip t="+ Add country" on={false} onPress={() => setAdding(true)} />
             </View>
-            {years.length > 1 ? <View style={{ marginTop: 12 }}><EqPills tabs={years.slice(0, 4).map((y) => pack.year(y).label)} index={Math.min(yi, 3)} onChange={setYi} colors={['#7c9cff', '#b794ff']} fontSize={12} /></View> : null}
+            {years.length > 1 ? (
+              <View style={{ marginTop: 12 }}>
+                {yi < 4 ? <EqPills tabs={years.slice(0, 4).map((y) => pack.year(y).label)} index={yi} onChange={setYi} colors={['#7c9cff', '#b794ff']} fontSize={12} /> : (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.1)' }}>
+                    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(143,233,226,.2)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="cal" c="#8fe9e2" size={20} /></View>
+                    <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{pack.year(yearId).label}</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 1 }}>{'Older year · ' + (yearCount[yearId] || 0) + (yearCount[yearId] === 1 ? ' record' : ' records')}</Text></View>
+                    <Pressable onPress={() => { glide(); setYi(0); setOlder(false); }} accessibilityLabel="Back to latest years"><View style={{ height: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>‹ Latest years</Text></View></Pressable>
+                  </View>
+                )}
+                {years.length > 4 ? (
+                  <View style={{ marginTop: 10 }}>
+                    <Pressable onPress={() => { glide(); setOlder(!older); }} accessibilityLabel="Older years">
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 44, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+                        <LineIcon name="cal" c="#8fe9e2" size={18} />
+                        <Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>Older years</Text>
+                        <View style={{ minWidth: 24, height: 24, paddingHorizontal: 7, borderRadius: 12, backgroundColor: 'rgba(143,233,226,.18)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{String(years.length - 4)}</Text></View>
+                        <Text style={{ color: DIM, fontSize: 18, width: 14, textAlign: 'center' }}>{older ? '−' : '+'}</Text>
+                      </View>
+                    </Pressable>
+                    {older ? (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                        {years.slice(4).map((y, k) => { const on = yi === 4 + k; return (
+                          <Pressable key={y} onPress={() => { glide(); setYi(4 + k); setOlder(false); }} accessibilityLabel={pack.year(y).label} accessibilityState={{ selected: on }}>
+                            <View style={{ minWidth: 104, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.2)', backgroundColor: on ? 'rgba(143,233,226,.18)' : 'rgba(255,255,255,.06)' }}>
+                              <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{pack.year(y).label}</Text>
+                              <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2 }}>{(yearCount[y] || 0) + ((yearCount[y] || 0) === 1 ? ' record' : ' records')}</Text>
+                            </View>
+                          </Pressable>
+                        ); })}
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             <View style={BOX}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
