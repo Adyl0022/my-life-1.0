@@ -35,6 +35,10 @@ ${MARK}: keep what is called by name, from native code or by reflection ---
 -keep class com.rnwhisper.** { *; }
 # Microphone stream for Hafazan Check: events are sent from a native thread.
 -keep class com.imxiqi.rnliveaudiostream.** { *; }
+# Room databases (WorkManager's WorkDatabase): Room finds the generated *_Impl class from the database class name.
+# With AGP 9 R8 this broke and the app crashed on open (emulator test, December 2026), so keep the names and constructors.
+-keepnames class * extends androidx.room.RoomDatabase
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
 -keepclasseswithmembernames class * { native <methods>; }
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
 # Readable crash reports in Play Console (with the uploaded mapping file).
