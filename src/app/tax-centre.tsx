@@ -12,6 +12,7 @@ import { Glass } from '../components/Glass';
 import { EqPills } from '../components/TabSlide';
 import { Inp } from '../components/Ui';
 import { PlainWork } from '../components/LiveWork';
+import { LineIcon } from '../components/LineIcon';
 import { TOP } from '../lib/layout';
 import { useStored } from '../lib/store';
 import { COUNTRIES, CURRENCIES, regionCountry, countryOf } from '../lib/region';
@@ -31,14 +32,20 @@ const SB = { marginTop: 8, padding: 12, borderRadius: 14, borderWidth: 1, border
 // Smooth open and close for the sections that expand, so the page does not jump.
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) { try { UIManager.setLayoutAnimationEnabledExperimental(true); } catch (e) { /* ignore */ } }
 const glide = () => LayoutAnimation.configureNext({ duration: 260, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
-const GUIDE: { t: string; d: string }[] = [
-  { t: 'Where each thing lives', d: 'Tax Records (in Documents) is where you keep each paper: one income record or one receipt at a time. Tax Centre is where My Life adds them all up for the tax year, applies the limits and makes your report.' },
-  { t: 'Add a receipt', d: 'Tap + Receipt. Pick the tax year when you paid. Copy the shop name, date and amount from the receipt. Add a photo or file if you want to keep it.' },
-  { t: 'Choose the relief group', d: 'Pick what the receipt is for, for example medical or lifestyle. Not sure? Leave it and choose "Needs professional review" in Eligibility.' },
-  { t: 'Eligibility decides if it counts', d: '"Not checked yet" is not counted. After you read the official rule and it fits, choose "I checked, it qualifies". Only those are counted.' },
-  { t: 'Paid in another currency?', d: 'Fill the exchange rate, its date and where you got it. Without these the receipt is not counted.' },
-  { t: 'Add an income record', d: 'Tap + Income record. Choose the type, then fill the employer, gross income, tax deducted and document date. Your employer gives you this paper.' },
-  { t: 'Check and export', d: 'Open "Your receipts". Review shows what still needs you, Counted shows what is in the total. When it looks right, tap Annual summary (PDF).' },
+// The guide is split into three short parts, each with its own colour and icon. Numbers run 1 to 6 across the parts, so people can follow it in order.
+const GUIDE: { h: string; sub: string; c: string; ic: string; steps: { n: number; t: string; d: string }[] }[] = [
+  { h: 'Add a receipt', sub: 'Shop bills you want to claim', c: '#ffd593', ic: 'warranty', steps: [
+    { n: 1, t: 'Add the receipt', d: 'Tap + Receipt. Pick the tax year when you paid. Copy the shop name, date and amount. Add a photo if you want to keep it.' },
+    { n: 2, t: 'Choose the relief group', d: 'Pick what it is for, for example medical or lifestyle. Not sure? Leave it and choose "Needs professional review" in Eligibility.' },
+    { n: 3, t: 'Say if it counts', d: '"Not checked yet" is not counted. Read the official rule first. If it fits, choose "I checked, it qualifies". Only those are counted.' },
+    { n: 4, t: 'Paid in another currency?', d: 'Fill the exchange rate, its date and where you got it. Without these the receipt is not counted.' },
+  ] },
+  { h: 'Add your income', sub: 'The paper your employer gives you', c: '#5ee7b5', ic: 'money', steps: [
+    { n: 5, t: 'Add an income record', d: 'Tap + Income record. Choose the type, then fill the employer, gross income, tax deducted and document date.' },
+  ] },
+  { h: 'Check and export', sub: 'One last look before you share', c: '#b794ff', ic: 'chart', steps: [
+    { n: 6, t: 'Check, then export', d: 'Open "Your receipts". Review shows what still needs you. Counted shows what is in the total. When it looks right, tap Annual summary (PDF).' },
+  ] },
 ];
 const SUP_C: Record<Support, string> = { full: GOOD, partial: '#8fe9e2', record: WARN, none: 'rgba(255,255,255,.6)' };
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -266,13 +273,45 @@ export default function TaxCentre() {
             </View>
 
             <View style={BOX}>
-              <Pressable onPress={() => { glide(); setGuide(!guide); }} accessibilityLabel="How to fill in your records"><View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>How to fill in your records</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 2 }}>Step by step, in plain words</Text></View><Text style={{ color: DIM, fontSize: 18 }}>{guide ? '−' : '+'}</Text></View></Pressable>
-              {guide ? GUIDE.map((g, k) => (
-                <View key={g.t} style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                  <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(143,233,226,.18)', borderWidth: 1, borderColor: '#8fe9e2', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{k === 0 ? 'i' : String(k)}</Text></View>
-                  <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800', lineHeight: 19 }}>{g.t}</Text><Text style={{ color: DIM, fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{g.d}</Text></View>
+              <Pressable onPress={() => { glide(); setGuide(!guide); }} accessibilityLabel="How to fill in your records">
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>How to fill in your records</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 2 }}>6 short steps, in plain words</Text></View>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 17, fontWeight: '700', marginTop: -1 }}>{guide ? '−' : '+'}</Text></View>
                 </View>
-              )) : null}
+              </Pressable>
+              {guide ? (
+                <View>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+                    {[{ ic: 'other', n: 'Tax Records', d: 'Keeps each paper, one at a time' }, { ic: 'chart', n: 'Tax Centre', d: 'Adds them up and makes your report' }].map((x) => (
+                      <View key={x.n} style={{ flex: 1, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+                        <LineIcon name={x.ic} c="#8fe9e2" size={22} />
+                        <Text style={{ color: W, fontSize: 13.5, fontWeight: '800', marginTop: 8 }}>{x.n}</Text>
+                        <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{x.d}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {GUIDE.map((g) => (
+                    <View key={g.h} style={{ marginTop: 14, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: g.c + '47', backgroundColor: g.c + '12' }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: g.c + '2E', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={g.ic} c={g.c} size={22} /></View>
+                        <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{g.h}</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 1 }}>{g.sub}</Text></View>
+                        <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: g.c + '26' }}><Text style={{ color: g.c, fontSize: 11, fontWeight: '800' }}>{g.steps.length > 1 ? 'Steps ' + g.steps[0].n + ' to ' + g.steps[g.steps.length - 1].n : 'Step ' + g.steps[0].n}</Text></View>
+                      </View>
+                      <View style={{ marginTop: 16 }}>
+                        {g.steps.map((x, k) => { const last = k === g.steps.length - 1; return (
+                          <View key={x.n} style={{ flexDirection: 'row', gap: 12 }}>
+                            <View style={{ width: 26, alignItems: 'center' }}>
+                              <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: g.c, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0a0f2c', fontSize: 13, fontWeight: '800' }}>{String(x.n)}</Text></View>
+                              {!last ? <View style={{ flex: 1, width: 2, marginTop: 4, marginBottom: 4, borderRadius: 1, backgroundColor: g.c + '55' }} /> : null}
+                            </View>
+                            <View style={{ flex: 1, paddingBottom: last ? 0 : 16 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800', lineHeight: 26 }}>{x.t}</Text><Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5, lineHeight: 19, marginTop: 1 }}>{x.d}</Text></View>
+                          </View>
+                        ); })}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
 
             {rv.lines.length || rv.groups.length ? (
