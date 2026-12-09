@@ -47,6 +47,6 @@ export async function askAiNotice(): Promise<boolean> {
     showAlert('Before you use Read with AI', 'The photo is sent over the internet to Google Gemini, through our server. We use Google\'s free service, so Google may use what is sent to improve its products, and people at Google may read it.\n\nDo not use it on pictures with sensitive details such as ID numbers, bank details or medical records.', [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
       { text: 'I understand, continue', onPress: () => { AsyncStorage.setItem(NOTICE_KEY, '1').catch(() => {}); resolve(true); } },
-    ]);
+    ], { stack: true });
   });
 }

@@ -15,7 +15,11 @@ export const CONSENT_VERSION = 1;
 // It belongs to one account on one phone: another account signing in is asked again.
 const KEY = 'consent_sensitive_v1';
 export type ConsentState = 'unset' | 'granted' | 'declined';
-type Rec = { s: 'granted' | 'declined'; t: number; u: string; v: number; d?: 1 };
+// d: the online copy still has to be deleted. p: this answer still has to be written to the account (see SERVER_KEY).
+type Rec = { s: 'granted' | 'declined'; t: number; u: string; v: number; d?: 1; p?: 1 };
+// The answer is also kept as one row of the account's own data, so every phone of the account follows a "no" given on
+// another phone, and there is a dated record of what was agreed. It holds only the answer, its time and its version.
+export const SERVER_KEY = 'ml_consent';
 
 let rec: Rec | null = null;
 const subs = new Set<() => void>();
@@ -72,13 +76,43 @@ export async function setConsent(answer: 'granted' | 'declined'): Promise<boolea
   const s = getSession(); if (!s) return false;
   const uid = s.user.id;
   if (answer === 'granted') {
-    await save({ s: 'granted', t: Date.now(), u: uid, v: CONSENT_VERSION });
+    await save({ s: 'granted', t: Date.now(), u: uid, v: CONSENT_VERSION, p: 1 });
+    await sendRecord();
     import('./sync').then((m) => m.syncNow()).catch(() => {});
     return true;
   }
-  await save({ s: 'declined', t: Date.now(), u: uid, v: CONSENT_VERSION, d: 1 });
+  await save({ s: 'declined', t: Date.now(), u: uid, v: CONSENT_VERSION, d: 1, p: 1 });
+  // The "no" goes to the account first, so another phone stops sending before the online copy is deleted.
+  await sendRecord();
   await retryCloudDelete();
   return true;
+}
+
+// Writes this phone's answer to the account. If the phone is offline, the next sync tries again.
+async function sendRecord(): Promise<void> {
+  const r = rec; const s = getSession();
+  if (!r || !r.p || !s || r.u !== s.user.id) return;
+  try {
+    const { error } = await supabase.from('user_data').upsert([{ user_id: r.u, key: SERVER_KEY, value: { s: r.s, t: r.t, v: r.v }, updated_at: new Date(r.t).toISOString() }], { onConflict: 'user_id,key' });
+    if (!error && rec && rec.t === r.t && rec.u === r.u) await save({ ...rec, p: undefined });
+  } catch (e) { /* tried again at the next sync */ }
+}
+
+// Called by every sync with the account's saved answer (null when there is none), before any health or faith record
+// is sent or loaded. A newer "no" from another phone is followed here too: nothing sensitive is sent or loaded any more,
+// and the records stay on this phone. A "yes" from another phone is not taken over: each phone asks for its own yes.
+// This phone's answer is written to the account when the account has none, an older one, or it was given offline.
+export async function reconcileConsent(uid: string, server: any): Promise<void> {
+  const mine = rec && rec.u === uid ? rec : null;
+  const sv = server && (server.s === 'granted' || server.s === 'declined') && typeof server.t === 'number' ? server : null;
+  if (sv && sv.s === 'declined' && sv.v === CONSENT_VERSION && mine && mine.s === 'granted' && sv.t > mine.t) {
+    // d: also delete anything this phone sent in the moment before the "no" reached it.
+    await save({ s: 'declined', t: sv.t, u: uid, v: sv.v, d: 1 });
+    await retryCloudDelete();
+    return;
+  }
+  if (mine && mine.v === CONSENT_VERSION && !mine.p && (!sv || mine.t > sv.t)) await save({ ...mine, p: 1 });
+  await sendRecord();
 }
 
 export function useConsent(): ConsentState {

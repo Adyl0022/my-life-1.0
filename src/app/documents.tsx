@@ -15,7 +15,8 @@ import { SearchField } from '../components/Shine';
 import { Inp, DateField, TimeField, W } from '../components/Ui';
 import { PrivateNote, Sections, Lab, Tile } from '../components/ColUi';
 import { useStored } from '../lib/store';
-import { confirmDelete } from '../lib/dialog';
+import { confirmDelete, showAlert } from '../lib/dialog';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tryForm } from '../lib/num';
 import { takePhoto, scanDocument, docFromGallery, SCAN_Q, type ScanQ } from '../lib/photo';
 import { askPaper, allowLockingPaper, usePaperLock } from '../lib/paperLock';
@@ -44,6 +45,7 @@ import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
 import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, DOCREM_DEFAULT, REM_DAYS, type DocRem, typeOf, statusOf, bySoon, validDate, readText, guessType, scanPhoto, ymd, type Doc, type DocStore, type DocTab, type Remind, type Read } from '../lib/documents';
 
+const MED_NOTICE = 'med_doc_notice_v1';
 const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
 // The moving background art is heavy to draw, so it comes in after the page has opened and fades in. The page itself opens at once, without lag.
@@ -411,7 +413,21 @@ function DocumentsInner() {
   }, [docs, catKey, q, tf, cats]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
   const openEdit = (d: Doc, a: '' | 'scan' | 'upload' = '') => { const c = catFor(d); setAuto(a); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
+  // Medical & Health papers are health details. Before the first one is saved on this phone, the person is told plainly that it goes to
+  // their online copy like every other document, and saves it only if they agree. Nothing is stripped from sync (that would lose data
+  // on their other phones, because the newest copy of all documents wins).
   const save = () => {
+    if (!f) return;
+    if (findCat(cats, f.cat).key !== 'medical') { saveNow(); return; }
+    AsyncStorage.getItem(MED_NOTICE).then((v) => {
+      if (v === '1') { saveNow(); return; }
+      showAlert('Before you save a medical paper', 'Medical papers hold health details. Like your other documents, this paper is saved on this phone and, while you are signed in, in your online copy on our server (Supabase, in Singapore), so it comes back on your other phones.\n\nIf you do not want it online, go back and do not save it here.', [
+        { text: 'Go back', style: 'cancel' },
+        { text: 'I understand, save', onPress: () => { AsyncStorage.setItem(MED_NOTICE, '1').catch(() => {}); saveNow(); } },
+      ], { stack: true });
+    }).catch(() => saveNow());
+  };
+  const saveNow = () => {
     if (!f) return;
     const c = findCat(cats, f.cat);
     const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
