@@ -27,5 +27,11 @@ for run in 1 2 3; do
 done
 
 grep -hE "FATAL EXCEPTION|AndroidRuntime|Cannot find native module|NoSuchMethodError|ClassNotFoundException|NoClassDefFoundError|ReactNativeJS.*(Error|Invariant)" "$OUT"/logcat-*.txt | head -200 > "$OUT/problems.txt" || true
+# Print each crash with its stack trace into the workflow log.
+for f in "$OUT"/logcat-*.txt; do
+  echo "===== $f"
+  grep -A 45 "FATAL EXCEPTION" "$f" | head -150
+  grep -E "Cannot find native module|NoSuchMethodError|ClassNotFoundException|NoClassDefFoundError" "$f" | head -10
+done
 if [ $fail = 0 ]; then echo "RESULT: opened 3 times without a crash" | tee -a "$OUT/result.txt"; else echo "RESULT: CRASH (see problems.txt and logcat)" | tee -a "$OUT/result.txt"; fi
 exit $fail
