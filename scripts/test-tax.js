@@ -75,7 +75,9 @@ scen(6, 'Resident and non-resident', () => {
   ok(d({ days: 100 }).status !== 'resident', '100 days not resident');
   ok(d({ days: 100, linked182: true }).status === 'review', 'Linked days need review');
   ok(d({}).status === 'unknown', 'No answers unknown');
-  ok(d({ days: 250, dualResident: true }).status === 'review', 'Dual resident needs review');
+  ok(d({ days: 250, dualResident: true }).status === 'resident' && /closer look/.test(d({ days: 250, dualResident: true }).note), '182+ days still resident, with a note when dual resident');
+  ok(d({ days: 100, dualResident: true }).status === 'review', 'Fewer days and dual resident needs review');
+  ok(d({ days: 365 }).status === 'resident' && d({ days: 365, movedThisYear: false }).status === 'resident', 'Whole year is resident');
 });
 scen(7, 'Income from two countries', () => {
   const d = [inc({ gross: '60000', payer: 'MY Co', docDate: '2025-12-31' }), inc({ gross: '10000', payer: 'SG Co', docDate: '2025-06-01', srcCc: 'SG', cur: 'SGD', fxRate: '3.30', fxDate: '2025-06-01', fxSrc: 'BNM' }, { kind: 'Other income document' })];
