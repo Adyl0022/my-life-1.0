@@ -21,7 +21,7 @@ export function DialogHost() {
       if (gen.current !== g) return; closing.current = false; setFading(false); setD(null); if (b && b.onPress) b.onPress();
     });
   };
-  const stack = d.buttons.length > 2; // three choices do not fit side by side, so they sit one under another (Cancel last)
+  const stack = !!d.stack || d.buttons.length > 2; // three choices do not fit side by side, so they sit one under another (Cancel last)
   const cancel = d.buttons.find((b) => b.style === 'cancel');
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => close(cancel)}>

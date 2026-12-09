@@ -91,7 +91,7 @@ function Body() {
     showAlert('Delete the online copy?', 'Your health and faith records are already saved online. If you keep them on this phone only, that online copy is deleted and will not come to this phone. Records on your other phones stay on those phones.', [
       { text: 'Go back', style: 'cancel' },
       { text: 'Delete online copy', style: 'destructive', onPress: () => { answer('declined'); } },
-    ]);
+    ], { stack: true });
   };
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: '#0a0f2c', zIndex: 50, overflow: 'hidden' }}>

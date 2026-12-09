@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 import { getSession } from './auth';
 import { getText, applyRemote, clearMine, readPlain } from './store';
 import { syncLogo, restoreLogo } from './cardLogos';
-import { isSensitiveKey, sensitiveSyncAllowed, retryCloudDelete } from './consent';
+import { isSensitiveKey, sensitiveSyncAllowed, retryCloudDelete, reconcileConsent, SERVER_KEY as CONSENT_KEY } from './consent';
 
 // Data that follows the account. Lock/PIN, keys, caches and per-phone switches stay on the phone.
 export const SYNC_KEYS = ['ml_planner', 'ml_notes', 'ml_islamic', 'ml_tasbih', 'ml_puasa', 'ml_finance', 'ml_debts', 'ml_savings', 'ml_accounts', 'ml_record', 'ml_habit', 'ml_name', 'ml_budget', 'ml_mean', 'ml_region', 'ml_toggles', 'ml_prayer_alerts', 'ml_prayer_lead', 'ml_backup_rem', 'ml_commit_order', 'ml_size', 'ml_tips_off', 'ml_read', 'ml_read_z', 'ml_hidden', 'ml_morder', 'ml_dcard2', 'ml_memories', 'ml_dashpages', 'ml_documents', 'ml_doccats', 'ml_collection', 'ml_subs', 'ml_watch', 'ml_my_holidays', 'ml_hol_fix', 'ml_nw_hist', 'ml_relief_limits', 'ml_docrem', 'ml_files_recent', 'ml_files_set', 'ml_files_grid'];
@@ -174,6 +174,8 @@ export async function syncNow(): Promise<boolean> {
       const nm = (s.user.user_metadata as any)?.name;
       if (typeof nm === 'string' && nm.trim()) await applyRemote('ml_name', nm.trim());
     }
+    // Follow a newer "no" given on another phone of this account, and save this phone's answer to the account.
+    try { const c = (data || []).find((r: any) => r.key === CONSENT_KEY); await reconcileConsent(uid, c ? c.value : null); } catch (e) { /* the next sync tries again */ }
     const toPush: string[] = [];
     // A "no" (or no answer yet) to the health and faith question: those records are neither sent nor loaded.
     const sens = sensitiveSyncAllowed();

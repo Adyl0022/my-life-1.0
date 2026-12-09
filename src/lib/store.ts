@@ -82,11 +82,22 @@ export async function encryptExisting() {
     }
   } catch (e) {}
 }
+// Personal files kept on the phone (photos of documents and receipts, scans, saved files). Quran Audio and the Hafazan model are shared
+// downloads with nothing personal in them, so they stay and do not need to be downloaded again.
+const MY_DIRS = ['docs/', 'receipts/', 'scans/', 'files/'];
+// Per-phone answers that belong to the person who used the app (sync consent, Read with AI and medical paper notices).
+const MY_NOTES = ['consent_sensitive_v1', 'ai_read_notice_v1', 'med_doc_notice_v1'];
 export async function clearMine(keepName: boolean) {
   try {
-    const ks = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('ml_') && !(keepName && k === 'ml_name'));
+    const ks = (await AsyncStorage.getAllKeys()).filter((k) => (k.startsWith('ml_') && !(keepName && k === 'ml_name')) || (!keepName && MY_NOTES.includes(k)));
     await AsyncStorage.multiRemove(ks);
   } catch (e) {}
+  if (Platform.OS !== 'web') {
+    try {
+      const FS: any = await import('expo-file-system/legacy'); const root = FS.documentDirectory || '';
+      if (root) for (const d of MY_DIRS) { try { await FS.deleteAsync(root + d, { idempotent: true }); } catch (e) { /* not there */ } }
+    } catch (e) {}
+  }
   dropAll();
   try { await (await import('./sync')).forgetSyncState(); } catch (e) {}
   listeners.forEach((f) => f());
