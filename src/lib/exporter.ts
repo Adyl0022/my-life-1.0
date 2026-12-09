@@ -308,10 +308,11 @@ export async function deliver(name: string, mime: string, body: string, base64 =
   await holdAnim(); await Sh.shareAsync(uri, { mimeType: mime, dialogTitle: name });
   return true;
 }
-export async function deliverPdf(html: string, name = 'my-life-report.pdf'): Promise<boolean> {
+/** `size` is the paper size in points (A4 = 595 x 842). Left out, Android uses its default (US Letter), as before. */
+export async function deliverPdf(html: string, name = 'my-life-report.pdf', size?: { width: number; height: number }): Promise<boolean> {
   const Print = await import('expo-print');
-  if (Platform.OS === 'web') { await Print.printAsync({ html }); return true; }
-  const r = await calmWhile(() => Print.printToFileAsync({ html })); const Sh = await import('expo-sharing');
+  if (Platform.OS === 'web') { await Print.printAsync({ html, ...(size || {}) }); return true; }
+  const r = await calmWhile(() => Print.printToFileAsync({ html, ...(size || {}) })); const Sh = await import('expo-sharing');
   if (!(await Sh.isAvailableAsync())) return false;
   let uri = r.uri;
   try { const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + name; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: r.uri, to }); uri = to; } catch (e) { /* keep the original name */ }
