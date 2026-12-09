@@ -119,7 +119,23 @@ h1{margin:18px 0 2px;font-size:clamp(28px,5vw,38px);letter-spacing:-.8px;line-he
 .btn{display:inline-block;padding:12px 24px;border-radius:999px;background:linear-gradient(135deg,#6fe3d2,#8fa3ff);color:#06231f;font-weight:800;text-decoration:none}
 footer{text-align:center;color:rgba(255,255,255,.55);font-size:12.5px;margin-top:30px}
 .hide{display:none!important}
-@media(prefers-reduced-motion:no-preference){.b1{animation:dr1 16s ease-in-out infinite alternate}.b2{animation:dr2 19s ease-in-out infinite alternate}@keyframes dr1{to{transform:translate(-60px,70px) scale(1.15)}}@keyframes dr2{to{transform:translate(70px,-60px) scale(1.12)}}.panel,.cat,.card,.full,.contact{animation:in .6s cubic-bezier(.2,.7,.2,1) both}.cat:nth-of-type(2n){animation-delay:.06s}@keyframes in{from{opacity:0;transform:translateY(16px)}}.glance:active,.cat>button:active,.sec>button:active,.full:active,.pills button:active,.btn:active{transform:scale(.97)}}
+.rv{opacity:0;transform:translateY(26px)}
+.rv.in{opacity:1;transform:none;transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+@media(prefers-reduced-motion:no-preference){
+.b1{animation:dr1 16s ease-in-out infinite alternate}.b2{animation:dr2 19s ease-in-out infinite alternate}
+@keyframes dr1{to{transform:translate(-60px,70px) scale(1.15)}}@keyframes dr2{to{transform:translate(70px,-60px) scale(1.12)}}
+.top img{animation:lg .9s cubic-bezier(.2,.8,.2,1) both,fl 6s ease-in-out .9s infinite}
+@keyframes lg{from{opacity:0;transform:scale(.6) translateY(14px)}}@keyframes fl{50%{transform:translateY(-5px)}}
+h1{animation:up .8s .15s cubic-bezier(.2,.7,.2,1) both;background:linear-gradient(90deg,#fff,#b8f5e6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{animation:up .8s .3s cubic-bezier(.2,.7,.2,1) both}.chips{animation:up .8s .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes up{from{opacity:0;transform:translateY(22px)}}
+.cat,.card,.panel{transition:transform .35s,border-color .35s,background .35s}.cat:hover,.card:hover{transform:translateY(-3px);border-color:rgba(45,212,167,.4)}
+.card .num{animation:pop .6s .15s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:scale(0) rotate(-40deg)}}
+.bd{animation:bp 3.6s ease-in-out infinite}@keyframes bp{50%{transform:scale(1.08) rotate(-4deg)}}
+.btn{position:relative;overflow:hidden}.btn:after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:sh 3.8s ease-in-out infinite}@keyframes sh{0%,55%{left:-60%}100%{left:130%}}
+.contact{animation:cg 5s ease-in-out infinite alternate}@keyframes cg{to{box-shadow:0 0 50px rgba(45,212,167,.25)}}
+.glance:active,.cat>button:active,.sec>button:active,.full:active,.pills button:active,.btn:active{transform:scale(.97)}}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none}}
 """
 JS = r"""
 var D=JSON.parse(document.getElementById('d').textContent),K='privacy',L=0,S='',full=false,openCat='',openSec={};
@@ -152,6 +168,16 @@ function render(){
   h+='<button class="full" id="fb">'+T('Read the full document','Baca dokumen penuh')+'</button>';
  }
  $('out').innerHTML=h;
+ reveal(q?'s':'')
+}
+var lastView='',io=null;
+function reveal(){
+ var vk=K+'|'+L+'|'+full+'|'+(S.trim()?1:0);if(vk===lastView)return;lastView=vk;
+ var els=document.querySelectorAll('#out .panel,#out .lab,#out .cat,#out .card,#out .full,#out .none');
+ if(!('IntersectionObserver' in window)){return}
+ if(io)io.disconnect();
+ io=new IntersectionObserver(function(a){a.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{rootMargin:'0px 0px -8% 0px',threshold:.08});
+ els.forEach(function(e,i){e.classList.add('rv');e.style.setProperty('--d',(i%3)*.07+'s');io.observe(e)});
 }
 function card(secs,i){return '<article class="card" id="f'+i+'"><span class="num">'+(i+1)+'</span><div><h3>'+esc(secs[i].h)+'</h3><p>'+esc(secs[i].p)+'</p></div></article>'}
 function go(k,l){if(k)K=k;if(l!==undefined)L=l;S='';$('q').value='';full=false;openCat='';openSec={};render();window.scrollTo(0,0)}
