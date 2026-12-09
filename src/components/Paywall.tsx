@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Pressable, ScrollView, Animated, Easing } from 'react-native';
+import { Modal, View, Pressable, ScrollView, Animated, Easing, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -86,10 +86,10 @@ export function Shine({ delay = 0 }: { delay?: number }) {
   );
 }
 
-function Btn({ t, onPress, solid }: { t: string; onPress: () => void; solid?: boolean }) {
+function Btn({ t, onPress, solid, k = 1 }: { t: string; onPress: () => void; solid?: boolean; k?: number }) {
   return solid ? (
     <Pressable onPress={onPress} accessibilityRole="button" style={{ borderRadius: 999, overflow: 'hidden', shadowColor: '#2fd6c8', shadowOpacity: 0.55, shadowRadius: 16, shadowOffset: { width: 0, height: 4 }, elevation: 8 }}>
-      <LinearGradient colors={['#2fd6c8', '#7ff3ea']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 15, alignItems: 'center' }}>
+      <LinearGradient colors={['#2fd6c8', '#7ff3ea']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: Math.round(14 * k), alignItems: 'center' }}>
         <Text style={{ color: '#04201f', fontSize: 15.5, fontWeight: '800' }}>{t}</Text>
       </LinearGradient>
       <Shine />
@@ -104,6 +104,11 @@ export function PaywallHost() {
   const PRICE = usePrice();
   const [, n] = useState(0); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { const f = () => { n((x) => x + 1); setMsg(''); }; subs.add(f); return () => { subs.delete(f); }; }, []);
+  // Shorter screens get a more compact sheet, so everything fits without being cut off.
+  const { height } = useWindowDimensions();
+  const k = Math.max(0.74, Math.min(1, height / 900));
+  const compact = height < 800;
+  const r = (v: number) => Math.round(v * k);
   const go = async (fn: typeof buyPro) => { setBusy(true); const r = await fn(); setBusy(false); setMsg(r.msg); if (r.ok) closePaywall(); };
   return (
     <Modal visible={shown} transparent animationType="fade" onRequestClose={closePaywall} statusBarTranslucent>
@@ -112,31 +117,37 @@ export function PaywallHost() {
           <LinearGradient colors={['#0e4f50', '#0a2230', '#070f1c']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.7 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
           <LinearGradient pointerEvents="none" colors={['rgba(94,231,223,.30)', 'rgba(94,231,223,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 230 }} />
           <LinearGradient pointerEvents="none" colors={['rgba(47,214,200,0)', 'rgba(47,214,200,.14)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 200 }} />
-          <ScrollView bounces={false} contentContainerStyle={{ padding: 20 }} showsVerticalScrollIndicator={false}>
+          <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: r(18) }} showsVerticalScrollIndicator={false}>
             <View style={{ alignItems: 'center' }}>
               <Text style={{ color: '#5ee7df', fontSize: 11.5, fontWeight: '800', letterSpacing: 3.5 }}>MY LIFE PRO</Text>
-              <Text style={{ color: '#fff', fontSize: 26, fontWeight: '800', marginTop: 6, textAlign: 'center' }}>Everything, unlocked</Text>
-              <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 13, marginTop: 4 }}>One yearly plan. Cancel anytime.</Text>
+              <Text style={{ color: '#fff', fontSize: r(24), fontWeight: '800', marginTop: r(5), textAlign: 'center' }}>Everything, unlocked</Text>
+              <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 13, marginTop: r(3) }}>One yearly plan. Cancel anytime.</Text>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: 12, rowGap: 8 }}>
-              {PERKS.map((p) => (
-                <View key={p.t} style={{ width: '48.5%', minHeight: 92, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(94,231,223,.22)', backgroundColor: 'rgba(255,255,255,.07)', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 8 }}>
-                  {p.e === 'holo' ? <View style={{ height: 34, justifyContent: 'center', marginTop: -2 }}><BodyHolo s={44} /></View> : p.e === 'more' ? <View style={{ height: 34, justifyContent: 'center' }}><MoreTiles s={32} /></View> : <Text style={{ fontSize: 26, lineHeight: 32 }}>{p.e}</Text>}
-                  <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', textAlign: 'center', marginTop: 6, lineHeight: 16 }}>{p.t}</Text>
-                </View>
-              ))}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: compact ? 18 : 22, rowGap: compact ? 8 : 10 }}>
+              {PERKS.map((p) => {
+                // Same icons and tile colours as before: only the size and layout change with the screen height.
+                const icon = p.e === 'holo' ? <BodyHolo s={compact ? 34 : 44} /> : p.e === 'more' ? <MoreTiles s={compact ? 26 : 32} /> : <Text style={{ fontSize: compact ? 22 : 26, lineHeight: compact ? 28 : 32 }}>{p.e}</Text>;
+                return (
+                  <View key={p.t} style={{ width: '48.5%', height: compact ? 62 : 98, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(94,231,223,.22)', backgroundColor: 'rgba(255,255,255,.07)', flexDirection: compact ? 'row' : 'column', alignItems: 'center', justifyContent: compact ? 'flex-start' : 'center', paddingHorizontal: 8 }}>
+                    <View style={{ width: compact ? 34 : undefined, height: compact ? 34 : 34, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+                    <View style={compact ? { flex: 1, marginLeft: 6, justifyContent: 'center' } : { height: 32, marginTop: 6, justifyContent: 'flex-start' }}>
+                      <Text style={{ color: '#fff', fontSize: compact ? 11.5 : 12.5, fontWeight: '700', textAlign: compact ? 'left' : 'center', lineHeight: compact ? 14 : 16 }}>{p.t}</Text>
+                    </View>
+                  </View>
+                );
+              })}
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginTop: 12 }}>
-              <Text style={{ color: '#fff', fontSize: 32, fontWeight: '800' }}>{PRICE}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginTop: compact ? 18 : 16 }}>
+              <Text style={{ color: '#fff', fontSize: r(29), fontWeight: '800' }}>{PRICE}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, fontWeight: '600', marginLeft: 6 }}>{PER}</Text>
             </View>
             {msg ? <Text style={{ color: '#ffd9a0', fontSize: 12.5, marginTop: 10, textAlign: 'center' }}>{msg}</Text> : null}
-            <View style={{ marginTop: 14 }}>
-              <Btn solid t={busy ? 'Please wait...' : 'Subscribe'} onPress={() => { if (!busy) go(buyPro); }} />
+            <View style={{ marginTop: r(12) }}>
+              <Btn solid k={k} t={busy ? 'Please wait...' : 'Subscribe'} onPress={() => { if (!busy) go(buyPro); }} />
               <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center' }}>
-                <Pressable onPress={() => { if (!busy) go(restorePurchases); }} accessibilityRole="button" style={{ paddingVertical: 12, paddingHorizontal: 6 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, fontWeight: '700' }}>Restore purchase</Text></Pressable>
+                <Pressable onPress={() => { if (!busy) go(restorePurchases); }} accessibilityRole="button" style={{ paddingVertical: Math.max(10, r(11)), paddingHorizontal: 6 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, fontWeight: '700' }}>Restore purchase</Text></Pressable>
                 <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 13.5 }}>·</Text>
-                <Pressable onPress={closePaywall} accessibilityRole="button" style={{ paddingVertical: 12, paddingHorizontal: 6 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, fontWeight: '700' }}>Not now</Text></Pressable>
+                <Pressable onPress={closePaywall} accessibilityRole="button" style={{ paddingVertical: Math.max(10, r(11)), paddingHorizontal: 6 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, fontWeight: '700' }}>Not now</Text></Pressable>
               </View>
               <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 2, lineHeight: 16 }}>Renews every year until you cancel. Cancel anytime in Google Play.</Text>
             </View>
