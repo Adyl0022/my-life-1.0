@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, View, Pressable, ScrollView, Animated, Easing, useWindowDimensions } from 'react-native';
+import { Modal, View, Pressable, ScrollView, Animated, Easing, useWindowDimensions, AccessibilityInfo, PanResponder } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Svg, { Path, Rect, Circle, Ellipse, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Text } from './Txt';
@@ -47,15 +47,14 @@ const MoreTiles = ({ s = 34 }: { s?: number }) => (
   </Svg>
 );
 
-const PERKS: { e: string; t: string }[] = [
-  { e: '✨', t: 'Assistant' },
-  { e: '📊', t: 'Spending & income trends' },
-  { e: '👨‍👩‍👧', t: 'Family Planner' },
-  { e: '🎧', t: 'Offline Quran recitations' },
-  { e: 'holo', t: 'Body hologram' },
-  { e: '🔎', t: 'Pattern Finder' },
-  { e: '🚗', t: 'Vehicle PDF & categories' },
-  { e: 'more', t: 'And more' },
+// The six tiles on the unlock card. `g` is the group of the full list that opens when the tile is tapped ('' = from the top).
+const PERKS: { e: string; t: string; g: string }[] = [
+  { e: '✨', t: 'Assistant', g: 'AI' },
+  { e: '📊', t: 'Spending & income trends', g: 'Money' },
+  { e: '👨‍👩‍👧', t: 'Family Planner', g: 'Family' },
+  { e: 'holo', t: 'Body hologram', g: 'Health' },
+  { e: '🔎', t: 'Pattern Finder', g: 'Health' },
+  { e: 'more', t: 'And more', g: '' },
 ];
 
 // Small gold PRO tag that marks a feature of the yearly subscription.
@@ -100,44 +99,123 @@ function Btn({ t, onPress, solid, k = 1 }: { t: string; onPress: () => void; sol
 }
 
 // Shown on top of the whole app when a locked feature is tapped.
+// Everything the yearly plan includes, grouped. Tapping a tile opens this list at that tile's group.
+const FEATURES: { g: string; items: [string, string][] }[] = [
+  { g: 'AI', items: [['Assistant', 'Talk to your app'], ['Read with AI', 'Reads a scanned paper online'], ['Simple words (AI)', 'Plain summary of a paper'], ['Online PDF tools', 'Convert PDF, Word and more online']] },
+  { g: 'Money', items: [['Spending by category', 'See where money goes'], ['Income trend', 'Month by month'], ['Where your income goes', 'Split of every ringgit']] },
+  { g: 'Health', items: [['Body hologram', 'Your week on a 3D body'], ['Pattern Finder', 'Habits that move your energy'], ['Experiments', 'Test one habit at a time'], ['Insights: Show more', 'The full list']] },
+  { g: 'Reports', items: [['Monthly report PDF', 'Your month, ready to share'], ['Vehicle report and categories', 'PDF and your own categories'], ['Collection PDF', 'Export a personal collection']] },
+  { g: 'Family', items: [['Family Planner', 'Tasks, events and shopping together']] },
+  { g: 'Quran', items: [['Offline recitations', 'Save to listen without internet']] },
+  { g: 'Year', items: [['Your Year in Review', 'Your year, looking back']] },
+];
+const FEATURE_COUNT = FEATURES.reduce((n, x) => n + x.items.length, 0);
+
+function FeatureSheet({ sh, H, bottom, group, price, msg, busy, rm, onClose, onSubscribe, k }: { sh: Animated.Value; H: number; bottom: number; group: string; price: string; msg: string; busy: boolean; rm: boolean; onClose: () => void; onSubscribe: () => void; k: number }) {
+  const scroller = React.useRef<any>(null);
+  const ys = React.useRef<Record<string, number>>({});
+  // After the sheet has risen, the list glides to the group of the tile that was tapped.
+  useEffect(() => {
+    if (!group) return;
+    const t = setTimeout(() => { const y = ys.current[group]; if (y != null && scroller.current) scroller.current.scrollTo({ y: Math.max(0, y - 6), animated: !rm }); }, rm ? 0 : 430);
+    return () => clearTimeout(t);
+  }, [group, rm]);
+  // Dragging the top of the sheet down closes it; a short drag springs back.
+  const pan = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderMove: (_e, g) => { if (g.dy > 0) sh.setValue(Math.max(0, 1 - g.dy / H)); },
+    onPanResponderRelease: (_e, g) => { if (g.dy > 110 || g.vy > 0.9) onClose(); else Animated.timing(sh, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); },
+    onPanResponderTerminate: () => { Animated.timing(sh, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); },
+  }), [sh, H, onClose]);
+  return (
+    <View style={{ flex: 1, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden', borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(94,231,223,.35)' }}>
+      <LinearGradient colors={['#0f3b45', '#0a1f2e', '#070f1c']} locations={[0, 0.4, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+      <View {...pan.panHandlers} style={{ paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: 'rgba(94,231,223,.16)', zIndex: 3 }}>
+        <LinearGradient colors={['#0f3b45', '#0d313c']} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={{ alignSelf: 'center', width: 42, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.35)', marginTop: 10 }} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+          <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>Everything in My Life Pro</Text>
+          <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, marginTop: 3 }}>{FEATURE_COUNT + ' things included in the yearly plan'}</Text>
+        </View>
+      </View>
+      <View style={{ flex: 1, overflow: 'hidden' }}>
+        <ScrollView ref={scroller} showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}>
+          {FEATURES.map((f) => (
+            <React.Fragment key={f.g}>
+              <Text onLayout={(e) => { ys.current[f.g] = e.nativeEvent.layout.y; }} style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.6, paddingTop: 14, paddingBottom: 4 }}>{f.g.toUpperCase()}</Text>
+              {f.items.map(([n, d]) => (
+                <View key={n} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.07)' }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{n}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 1 }}>{d}</Text>
+                  </View>
+                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.07)', alignItems: 'center', justifyContent: 'center' }}><Lock s={14} c="#8fe9e2" /></View>
+                </View>
+              ))}
+            </React.Fragment>
+          ))}
+        </ScrollView>
+        <LinearGradient pointerEvents="none" colors={['#0d313c', 'rgba(13,49,60,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 16 }} />
+        <LinearGradient pointerEvents="none" colors={['rgba(7,15,28,0)', '#070f1c']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 60 }} />
+      </View>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: bottom + 18 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginBottom: 8 }}>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{price}</Text>
+          <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 13, fontWeight: '600', marginLeft: 6 }}>{PER}</Text>
+        </View>
+        {msg ? <Text style={{ color: '#ffd9a0', fontSize: 12.5, marginBottom: 8, textAlign: 'center' }}>{msg}</Text> : null}
+        <Btn solid k={k} t={busy ? 'Please wait...' : 'Subscribe'} onPress={onSubscribe} />
+      </View>
+    </View>
+  );
+}
+
 export function PaywallHost() {
   const PRICE = usePrice();
   const [, n] = useState(0); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  useEffect(() => { const f = () => { n((x) => x + 1); setMsg(''); }; subs.add(f); return () => { subs.delete(f); }; }, []);
+  const sh = React.useRef(new Animated.Value(0)).current;
+  const [sheetOn, setSheetOn] = useState(false); const [group, setGroup] = useState(''); const [rm, setRm] = useState(false);
+  useEffect(() => { const f = () => { n((x) => x + 1); setMsg(''); setSheetOn(false); sh.setValue(0); }; subs.add(f); return () => { subs.delete(f); }; }, [sh]);
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setRm).catch(() => {}); }, []);
   // Shorter screens get a more compact sheet, so everything fits without being cut off.
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const k = Math.max(0.74, Math.min(1, height / 900));
   const compact = height < 800;
   const r = (v: number) => Math.round(v * k);
+  const H = Math.round(height * 0.86);
   const go = async (fn: typeof buyPro) => { setBusy(true); const r = await fn(); setBusy(false); setMsg(r.msg); if (r.ok) closePaywall(); };
+  const openSheet = (g: string) => { setGroup(g); setSheetOn(true); sh.setValue(0); Animated.timing(sh, { toValue: 1, duration: rm ? 120 : 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); };
+  const closeSheet = React.useCallback(() => { Animated.timing(sh, { toValue: 0, duration: rm ? 100 : 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished) setSheetOn(false); }); }, [sh, rm]);
   return (
-    <Modal visible={shown} transparent animationType="fade" onRequestClose={closePaywall} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#02060e', justifyContent: 'center', padding: 18 }}>
-        <View style={{ borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(94,231,223,.28)', maxHeight: '96%' }}>
+    <Modal visible={shown} transparent animationType="fade" onRequestClose={() => { if (sheetOn) closeSheet(); else closePaywall(); }} statusBarTranslucent>
+      {/* The card sits in the middle of the space between the status bar and the bottom of the screen, so the gap above and below is equal on every phone. */}
+      <View style={{ flex: 1, backgroundColor: '#02060e', justifyContent: 'center', paddingHorizontal: 18, paddingTop: insets.top + 18, paddingBottom: insets.bottom + 18 }}>
+        <View style={{ borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(94,231,223,.28)', maxHeight: '100%' }}>
           <LinearGradient colors={['#0e4f50', '#0a2230', '#070f1c']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 0.7 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
           <LinearGradient pointerEvents="none" colors={['rgba(94,231,223,.30)', 'rgba(94,231,223,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 230 }} />
           <LinearGradient pointerEvents="none" colors={['rgba(47,214,200,0)', 'rgba(47,214,200,.14)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 200 }} />
-          <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: r(18) }} showsVerticalScrollIndicator={false}>
+          <ScrollView bounces={false} contentContainerStyle={{ paddingHorizontal: 18, paddingVertical: compact ? 14 : 20 }} showsVerticalScrollIndicator={false}>
             <View style={{ alignItems: 'center' }}>
               <Text style={{ color: '#5ee7df', fontSize: 11.5, fontWeight: '800', letterSpacing: 3.5 }}>MY LIFE PRO</Text>
               <Text style={{ color: '#fff', fontSize: r(24), fontWeight: '800', marginTop: r(5), textAlign: 'center' }}>Everything, unlocked</Text>
               <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 13, marginTop: r(3) }}>One yearly plan. Cancel anytime.</Text>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: compact ? 18 : 22, rowGap: compact ? 8 : 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginTop: compact ? 16 : 26, rowGap: compact ? 9 : 12 }}>
               {PERKS.map((p) => {
                 // Same icons and tile colours as before: only the size and layout change with the screen height.
+                // Each tile is one block (icon + name) centred in the tile. Tapping it opens the full list.
                 const icon = p.e === 'holo' ? <BodyHolo s={compact ? 34 : 44} /> : p.e === 'more' ? <MoreTiles s={compact ? 26 : 32} /> : <Text style={{ fontSize: compact ? 22 : 26, lineHeight: compact ? 28 : 32 }}>{p.e}</Text>;
                 return (
-                  <View key={p.t} style={{ width: '48.5%', height: compact ? 62 : 98, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(94,231,223,.22)', backgroundColor: 'rgba(255,255,255,.07)', flexDirection: compact ? 'row' : 'column', alignItems: 'center', justifyContent: compact ? 'flex-start' : 'center', paddingHorizontal: 8 }}>
-                    <View style={{ width: compact ? 34 : undefined, height: compact ? 34 : 34, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
-                    <View style={compact ? { flex: 1, marginLeft: 6, justifyContent: 'center' } : { height: 32, marginTop: 6, justifyContent: 'flex-start' }}>
-                      <Text style={{ color: '#fff', fontSize: compact ? 11.5 : 12.5, fontWeight: '700', textAlign: compact ? 'left' : 'center', lineHeight: compact ? 14 : 16 }}>{p.t}</Text>
-                    </View>
-                  </View>
+                  <Pressable key={p.t} onPress={() => openSheet(p.g)} accessibilityRole="button" accessibilityLabel={p.t + ', see everything included'}
+                    style={({ pressed }) => ({ width: '48.5%', height: compact ? 66 : 112, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(94,231,223,.22)', backgroundColor: pressed ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.07)', flexDirection: compact ? 'row' : 'column', alignItems: 'center', justifyContent: compact ? 'flex-start' : 'center', paddingHorizontal: compact ? 10 : 8, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+                    <View style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+                    <Text style={compact ? { flex: 1, marginLeft: 8, color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 15 } : { marginTop: 8, color: '#fff', fontSize: 13, fontWeight: '700', textAlign: 'center', lineHeight: 17 }}>{p.t}</Text>
+                  </Pressable>
                 );
               })}
             </View>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginTop: compact ? 18 : 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginTop: compact ? 20 : 26 }}>
               <Text style={{ color: '#fff', fontSize: r(29), fontWeight: '800' }}>{PRICE}</Text>
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, fontWeight: '600', marginLeft: 6 }}>{PER}</Text>
             </View>
@@ -149,10 +227,21 @@ export function PaywallHost() {
                 <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 13.5 }}>·</Text>
                 <Pressable onPress={closePaywall} accessibilityRole="button" style={{ paddingVertical: Math.max(10, r(11)), paddingHorizontal: 6 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, fontWeight: '700' }}>Not now</Text></Pressable>
               </View>
-              <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 2, lineHeight: 16 }}>Renews every year until you cancel. Cancel anytime in Google Play.</Text>
+              {/* Two short lines, so the text is never cut off on a narrow phone or with a large font. */}
+              <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 2, lineHeight: 16 }}>{'Renews every year until you cancel.\nCancel anytime in Google Play.'}</Text>
             </View>
           </ScrollView>
         </View>
+        {sheetOn ? (
+          <>
+            <Pressable onPress={closeSheet} accessibilityLabel="Close the list" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+              <Animated.View style={{ flex: 1, backgroundColor: '#000', opacity: sh.interpolate({ inputRange: [0, 1], outputRange: [0, 0.55] }) }} />
+            </Pressable>
+            <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: H, transform: [{ translateY: sh.interpolate({ inputRange: [0, 1], outputRange: [H, 0] }) }] }}>
+              <FeatureSheet sh={sh} H={H} bottom={insets.bottom} group={group} price={PRICE} msg={msg} busy={busy} rm={rm} k={k} onClose={closeSheet} onSubscribe={() => { if (!busy) go(buyPro); }} />
+            </Animated.View>
+          </>
+        ) : null}
       </View>
     </Modal>
   );

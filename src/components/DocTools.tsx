@@ -110,8 +110,8 @@ function Rise({ delay, children }: { delay: number; children: React.ReactNode })
   React.useEffect(() => { Animated.sequence([Animated.delay(delay), Animated.timing(a, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }, []);
   return <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>{children}</Animated.View>;
 }
-const Chip = ({ on, label, onPress, c = '#8ea8ff' }: { on: boolean; label: string; onPress: () => void; c?: string }) => (
-  <Pressable onPress={() => { light(); onPress(); }} accessibilityLabel={label}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: on ? c : 'rgba(255,255,255,.14)', backgroundColor: on ? c + '55' : 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{label}</Text></View></Pressable>
+const Chip = ({ on, label, onPress, c = '#8ea8ff', tag }: { on: boolean; label: string; onPress: () => void; c?: string; tag?: boolean }) => (
+  <Pressable onPress={() => { light(); onPress(); }} accessibilityLabel={label}><View style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: on ? c : 'rgba(255,255,255,.14)', backgroundColor: on ? c + '55' : 'rgba(255,255,255,.08)' }}><View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{label}</Text>{tag ? <View style={{ marginLeft: 7 }}><ProTag s={9.5} /></View> : null}</View></View></Pressable>
 );
 const nWords = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 const nLines = (t: string) => t.split(/\n/).filter((x) => x.trim()).length;
@@ -191,7 +191,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
   const [from, setFrom] = useState('en'); const [to, setTo] = useState('ms'); const [tr, setTr] = useState(''); const [trBusy, setTrBusy] = useState(false); const [trMsg, setTrMsg] = useState(''); const packs = useLangPacks();
   const [xf, setXf] = useState<'txt' | 'doc'>('txt'); const [xo, setXo] = useState<PdfOut | null>(null); const [xmsg, setXmsg] = useState('');
-  const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules');
+  const [showSaved, setSaved] = useState(false); const [done, setDone] = useState(false); const [sumMode, setSumMode] = useState<'rules' | 'ai'>('rules'); const aiMode = sumMode === 'ai' && pro; // the AI summary belongs to the subscription
   const [pasteOpen, setPasteOpen] = useState(false); const [pasteV, setPasteV] = useState(''); const [pasteErr, setPasteErr] = useState(false);
   const [fresh, setFresh] = useState<{ id: number; text: string; title: string; uri?: string }[]>([]); const [rdBusy, setRdBusy] = useState(0); const [rdMsg, setRdMsg] = useState(''); const [sb, setSb] = useState(false); const [smsg, setSmsg] = useState('');
   // Only papers that were just snapped or uploaded, and saved papers that already have words, are shown here.
@@ -254,6 +254,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
   const [dlAi, setDlAi] = useState(false);
   const aiState = !(smartOk || gemmaOk) ? 'This phone cannot run the AI model.' : !smartReady() ? 'The AI model is not on this phone yet.' : '';
   const writeAi = async (d: Doc) => {
+    if (!pro) { openPaywall(); return; }
     const full = words(d); const cap = capFor(); const cut = full.length > cap; setAiBusy(true); setAi(null);
     const sys = 'You write short summaries of documents. Use ONLY facts that are written in the text. Do not add, guess or explain anything else. Write 3 to 5 short sentences in ' + aiLang + '. Copy numbers, dates and names exactly as written. If the text is unclear, say so.';
     let r = ''; try { r = await smartRaw('Text:\n"' + '""\n' + full.slice(0, cap) + '\n"' + '""\nSummary:', sys); } catch (e) { r = ''; }
@@ -408,7 +409,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
       ))}
       <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{wcount ? wcount + (wcount === 1 ? ' paper has' : ' papers have') + ' words saved on this phone.' : 'No words saved yet. Open a tool, scan or upload a paper there, and its words are kept on this phone only.'}</Text>
 
-      <SmartChatSheet visible={dlAi} onClose={() => setDlAi(false)} />
+      <SmartChatSheet visible={dlAi && pro} onClose={() => setDlAi(false)} />
       {hub ? (() => {
         const hubG = hub === 'unlock' ? 'UNLOCK' : 'LOCK';
         const home = hub === 'home';
@@ -511,22 +512,22 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
             <>
               <Step n={2} title="How to make it">
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <Chip on={sumMode === 'rules'} label="Main lines" onPress={() => { if (sumMode === 'rules') return; softLayout(); setSumMode('rules'); setDone(false); setAi(null); }} />
-                  <Chip on={sumMode === 'ai'} label="Simple words (AI)" onPress={() => { if (sumMode === 'ai') return; softLayout(); setSumMode('ai'); setDone(false); setAi(null); }} />
+                  <Chip on={!aiMode} label="Main lines" onPress={() => { if (!aiMode) return; softLayout(); setSumMode('rules'); setDone(false); setAi(null); }} />
+                  <Chip on={aiMode} tag={!pro} label="Simple words (AI)" onPress={() => { if (!pro) { openPaywall(); return; } if (aiMode) return; softLayout(); setSumMode('ai'); setDone(false); setAi(null); }} />
                 </View>
-                {sumMode === 'ai' ? (
+                {aiMode ? (
                   <>
                     <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 8 }}>LANGUAGE</Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>{(['English', 'Bahasa Malaysia'] as const).map((l) => <Chip key={l} on={aiLang === l} label={l} onPress={() => setAiLang(l)} />)}</View>
                   </>
                 ) : null}
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{sumMode === 'rules' ? 'Picks the most important lines by simple rules. Every line is copied from the paper, so nothing is made up. Works on every phone.' : 'An AI model on this phone rewrites the paper in simple words. It only works if you downloaded the AI model in My Life Assistant. Nothing is sent online.'}</Text>
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{!aiMode ? 'Picks the most important lines by simple rules. Every line is copied from the paper, so nothing is made up. Works on every phone.' : 'An AI model on this phone rewrites the paper in simple words. It only works if you downloaded the AI model in My Life Assistant. Nothing is sent online.'}</Text>
               </Step>
               <Step n={3} title="Make the summary">
-                {sumMode === 'ai' && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (sumMode === 'ai') writeAi(one); else setDone(true); }} />}
+                {aiMode && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (!pro) { openPaywall(); return; } if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (aiMode) writeAi(one); else setDone(true); }} />}
                 {aiBusy ? <PlainWork label="The AI model is writing the summary…" /> : null}
               </Step>
-              {sumMode === 'rules' && done ? (
+              {!aiMode && done ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read ' + plural(nWords(words(one)), 'word') + ' in ' + plural(nLines(words(one)), 'line'), 'Scored each line by how important it looks', 'Picked the best lines']} />
                   <Detected text={words(one)} label="BEFORE · WORDS FOUND ON YOUR PAPER" soft={softLayout} onSave={editWords(one)} />
@@ -535,7 +536,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
                   {summarize(words(one), 4).map((l, i) => <Text key={i} style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 19 }}>• {l}</Text>)}
                 </Step>
               ) : null}
-              {sumMode === 'ai' && ai ? (
+              {aiMode && ai ? (
                 ai.none ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 12 }}>{ai.none}</Text> : (
                   <Step n="✓" title="Result" tone="#5ee7b5">
                     <Proc rows={['Sent the words to the AI model on this phone', 'Checked every figure against the paper']} />
