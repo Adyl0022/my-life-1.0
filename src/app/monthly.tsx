@@ -192,13 +192,22 @@ const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
       {s.pct !== undefined && s.k !== 'money' ? <View style={{ marginTop: 9 }}><FillBar p={s.pct} color={s.c} dep={s.title + s.pct} /></View> : null}
       {s.k === 'money' && sum.money ? <Money m={sum.money} cats={sum.cats} spent={sum.money.spent} /> : null}
       <View style={{ marginTop: s.k === 'money' ? 6 : 0 }}>
-      {s.rows.map((r, k) => (
-        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
-          <Text style={{ flex: 1, color: DIM, fontSize: 12.5, lineHeight: 17 }}>{r.l}</Text>
-          <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right', maxWidth: '58%', flexShrink: 1 }}>{r.v}</Text>
-          {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : s.rows.some((x) => x.d !== undefined && x.d !== null && x.d !== 0) ? <View style={{ minWidth: 50 }} /> : null}
+      {s.rows.map((r, k) => {
+        // "Name (note)" is shown as the name with the note under it in smaller text, so a long label never wraps into three lines.
+        const m = /^(.*?) \((.*)\)$/.exec(r.l); const name = m ? m[1] : r.l; const note = m ? m[2] : '';
+        const hasD = r.d !== undefined && r.d !== null && r.d !== 0;
+        return (
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
+          <View style={{ flex: 1, minWidth: 110 }}>
+            <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 17 }}>{name}</Text>
+            {note ? <Text style={{ color: DIM, fontSize: 11, lineHeight: 15, opacity: 0.8 }}>{note}</Text> : null}
+          </View>
+          <View style={{ alignItems: 'flex-end', maxWidth: '62%', flexShrink: 1 }}>
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{r.v}</Text>
+            {hasD ? <Text style={{ color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800', marginTop: 1 }}>{((r.d as number) > 0 ? '+' : '') + r.d + '%'}</Text> : null}
+          </View>
         </View>
-      ))}
+        ); })}
       </View>
     </Card>
   </>
