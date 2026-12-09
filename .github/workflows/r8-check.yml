@@ -1,0 +1,96 @@
+name: R8 check (test only)
+# Test build of the Play edition with R8 on, opened on an Android emulator.
+# Runs only for the r8-check branch or by hand. It does not touch main, play-aab, apk-latest or any release:
+# results are kept as a workflow artifact for 14 days.
+on:
+  push:
+    branches: [r8-check]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: r8-check
+  cancel-in-progress: true
+jobs:
+  r8:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_EDITION: play
+      EXPO_PUBLIC_PLAY_TESTING: '1'
+      # R8 on, resource shrinking off (see plugins/withPlayMinify.js).
+      PLAY_MINIFY: '1'
+      PLAY_SHRINK_RES: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-aab-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: gradle-aab-${{ runner.os }}-
+      - run: npm ci
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Show R8 settings
+        run: |
+          grep -n "enableMinify\|enableShrinkResources" android/gradle.properties
+          grep -n "My Life 1.0 (Play edition)" android/app/proguard-rules.pro
+      - name: Build release APK for the emulator (debug key, x86_64)
+        working-directory: android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+        run: |
+          sed -i 's/^networkTimeout=.*/networkTimeout=120000/' gradle/wrapper/gradle-wrapper.properties || true
+          for i in 1 2 3; do
+            ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon && exit 0
+            echo "Build attempt $i failed, retrying in 45s..."
+            sleep 45
+          done
+          exit 1
+      - name: Collect build output and R8 report
+        run: |
+          mkdir -p r8-out
+          cp android/app/build/outputs/apk/release/app-release.apk MyLife-r8.apk
+          cp android/app/build/outputs/mapping/release/*.txt r8-out/ 2>/dev/null || true
+          {
+            echo "APK size: $(du -h MyLife-r8.apk | cut -f1)"
+            echo "DEX files:"; unzip -l MyLife-r8.apk 'classes*.dex' | tail -n +4 | head -n -2
+            echo; python3 .github/r8-check/stats.py r8-out/mapping.txt
+            echo; echo "Edge-to-edge classes still in the app after R8 (from the deprecated API warning):"
+            for c in com.google.android.material.bottomsheet.BottomSheetDialog com.google.android.material.sidesheet.SheetDialog com.google.android.material.internal.EdgeToEdgeUtils com.facebook.react.views.view.WindowUtilKt; do
+              if grep -q "^$c -> " r8-out/mapping.txt; then echo "  present: $c"; else echo "  removed: $c"; fi
+            done
+            echo; echo "Missing rules reported by R8:"; cat r8-out/missing_rules.txt 2>/dev/null || echo "  none"
+          } | tee r8-out/report.txt
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open the app on an Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disable-animations: true
+          script: bash .github/r8-check/emulator-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r8-check-results
+          path: |
+            r8-out/
+            MyLife-r8.apk
+          retention-days: 14
