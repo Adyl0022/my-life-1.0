@@ -1,4 +1,3 @@
-import { useTabSlide } from '../components/TabSlide';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, ScrollView, Platform, Keyboard, TextInput, Animated, Easing } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -93,16 +92,23 @@ export default function Habit() {
   // The slide starts only after the new tab is on screen, so the old tab does not vanish and the new one does not pop in late.
   // The tab bar moves at once. The heavy content is put on screen a moment later, so the bar never waits for it and the move stays smooth.
   const [view, setView] = useState(tab);
-  // Cross-fade: the old tab fades out first (90 ms), the new one is put on screen while it is invisible, then it fades in with the slide.
-  // So the screen never jumps from full colour to a dim copy, which looked like a blink.
-  const fade = useRef(new Animated.Value(1)).current;
+  // Smooth change: the old tab fades out and slides a little (90 ms). The new tab is built while it is invisible, and it only starts to fade in
+  // once the phone has finished building it (so a heavy tab such as Today or Patterns does not make the slide skip its first frames).
+  const fade = useRef(new Animated.Value(1)).current; const tx = useRef(new Animated.Value(0)).current; const dirR = useRef(1);
   useEffect(() => {
-    fade.stopAnimation();
-    if (tab === view) { Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }).start(); return; }
-    Animated.timing(fade, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setView(tab); });
+    fade.stopAnimation(); tx.stopAnimation();
+    if (tab === view) { Animated.parallel([Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }), Animated.timing(tx, { toValue: 0, duration: 140, useNativeDriver: true })]).start(); return; }
+    dirR.current = tabOrder.indexOf(tab) > tabOrder.indexOf(view) ? 1 : -1;
+    Animated.parallel([Animated.timing(fade, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(tx, { toValue: -dirR.current * 12, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true })]).start(({ finished }) => { if (finished) { tx.setValue(dirR.current * 20); setView(tab); } });
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (view === tab) Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
-  const slide = useTabSlide(tabOrder.indexOf(view));
+  useEffect(() => {
+    if (view !== tab) return; let alive = true;
+    // two frames after the new tab is on screen, so the fade starts only when the phone has finished building it
+    let r2 = 0; const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (!alive) return; Animated.parallel([Animated.timing(fade, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }), Animated.timing(tx, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }); });
+    return () => { alive = false; cancelAnimationFrame(r1); if (r2) cancelAnimationFrame(r2); };
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The 14 px side margin, given back as padding, keeps card shadows inside while the tab is drawn as one picture during the fade.
+  const slide = { style: { marginHorizontal: -14, paddingHorizontal: 14, opacity: fade, transform: [{ translateX: tx }] }, layer: { needsOffscreenAlphaCompositing: true } };
   const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
   useEffect(() => {
     const sh = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -267,9 +273,8 @@ export default function Habit() {
               </Pressable>
             ))}
           </View>
-          {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
+          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : view === 'today' ? 'Your goals, sleep, steps and mood for today' : view === 'progress' ? 'How you are doing, week by week' : 'Your weight, BMI and daily needs'}</Text>
 
-          <Animated.View style={{ opacity: fade }}>
           <Animated.View style={slide.style} {...slide.layer}>
           {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
           {view === 'today' && (<Cascade>
@@ -523,7 +528,6 @@ export default function Habit() {
           <WeightGoal h={h} setH={setH} />
           <DailyNeeds h={h} setH={setH} />
           </Cascade>)}
-          </Animated.View>
           </Animated.View>
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 14 }}>Your habits are saved on this phone and backed up to your account.</Text>
         </ScrollView>
