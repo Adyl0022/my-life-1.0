@@ -1,4 +1,6 @@
 export type Sec = { h: string; p: string };
+// Version of the Privacy Policy and Terms text. It has its own number, separate from the app version: raise `version` and set `updated` (to the day the text really changed) only when the wording changes. `app` is the app version the text applies to.
+export const LEGAL_META = { version: 1, updated: '9 Dec 2026', updatedMs: '9 Dis 2026', app: '1.0.2' };
 export const WHATS_NEW: Sec[] = [
   { h: 'Version 1.0.2', p: 'A new Daily Planner, a monthly report, Health Insights, a bigger My Documents with AI Studio and PDF Tools, and many smaller improvements.' },
   { h: 'Daily Planner, redesigned', p: '•  Three tabs: Today, Tasks and Calendar, with a quick add bar that understands "Call the bank tomorrow 3pm !"\n•  Right Now picks what to do next, and Today Story sums up your day from 8 pm\n•  Tasks can repeat and have a Checklist and a Reminder. Events have reminders too\n•  Add your own custom days, or fix a public holiday that is on the wrong date\n•  Wind down and daily tips follow your own sleep, even after a night shift' },

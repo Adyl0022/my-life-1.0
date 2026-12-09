@@ -32,6 +32,8 @@ import { useSession, signOut, checkPassword, setNewPassword, deleteAccount } fro
 import { call as famCall } from '../../lib/family';
 import { syncNow, syncState, wipeCloud } from '../../lib/sync';
 import { GuideReplay } from '../../components/GuideReplay';
+import { LegalReader } from '../../components/LegalReader';
+import { PRIVACY_GLANCE, PRIVACY_CATS, TERMS_GLANCE, TERMS_CATS } from '../../lib/legalView';
 import { PRIVACY, TERMS, PRIVACY_MS, TERMS_MS, COPYRIGHT, WHATS_NEW, LICENCES, HOWTO, FAQ, SUPPORT_EMAIL, SUPPORT_EMAIL2, PRIVACY_URL, Sec } from '../../lib/legal';
 import { TOP } from '../../lib/layout';
 import { useLock, setPin, patchLock, disableLock, bioReady, AFTER } from '../../lib/lock';
@@ -451,8 +453,8 @@ export default function Settings() {
         {lkd === 'off' && <PinDialog mode="verify" bio={lk.bio} onClose={() => setLkd('')} onOk={async () => { await disableLock(); setLkd(''); say('App lock is off'); }} />}
         {lkd === 'chk' && <PinDialog mode="verify" bio={lk.bio} onClose={() => setLkd('')} onOk={() => setLkd('change')} />}
         {lkd === 'change' && <PinDialog mode="new" onClose={() => setLkd('')} onOk={async (pin) => { await setPin(pin!, lk.bio); setLkd(''); say('PIN changed'); }} />}
-        {dlg === 'privacy' && <Doc title="Privacy Policy" secs={PRIVACY} ms={PRIVACY_MS} titleMs="Dasar Privasi" onClose={close} />}
-        {dlg === 'terms' && <Doc title="Terms of Use" secs={TERMS} ms={TERMS_MS} titleMs="Terma Penggunaan" onClose={close} />}
+        {dlg === 'privacy' && <LegalReader title="Privacy Policy" titleMs="Dasar Privasi" subEn="How My Life 1.0 handles your data" subMs="Bagaimana My Life 1.0 mengendalikan data anda" en={PRIVACY} ms={PRIVACY_MS} glance={PRIVACY_GLANCE} cats={PRIVACY_CATS} onClose={close} />}
+        {dlg === 'terms' && <LegalReader title="Terms of Use" titleMs="Terma Penggunaan" subEn="The simple rules for using the app" subMs="Peraturan ringkas menggunakan app" en={TERMS} ms={TERMS_MS} glance={TERMS_GLANCE} cats={TERMS_CATS} onClose={close} />}
         {dlg === 'copy' && <Doc title="Copyright and licence" secs={COPYRIGHT} onClose={close} />}
         {dlg === 'new' && <Doc title="What's new in 1.0.2" secs={WHATS_NEW} onClose={close} />}
         {dlg === 'done' && (

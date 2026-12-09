@@ -1,5 +1,5 @@
 # Builds public/privacy.html from src/lib/legal.ts so the web page and the in-app text never drift apart.
-import re, html, datetime
+import re, html
 s = open('src/lib/legal.ts').read()
 def grab(name):
     b = s.split('export const ' + name)[1].split('];')[0]
@@ -25,7 +25,10 @@ def toc(prefix, items):
 P, T = grab('PRIVACY'), grab('TERMS')
 PM, TM = grab('PRIVACY_MS'), grab('TERMS_MS')
 assert len(PM) == len(P) and len(TM) == len(T), 'The Bahasa Melayu text must have the same sections as the English one'
-today = datetime.date.today().strftime('%B %Y')
+# The version and date come from LEGAL_META in legal.ts (the day the text really changed), never from the day this script runs.
+M = re.search(r"LEGAL_META = \{ version: (\d+), updated: '([^']+)', updatedMs: '([^']+)', app: '([^']+)' \}", s)
+assert M, 'LEGAL_META not found in legal.ts'
+ver, upd, updms, appv = M.groups()
 ICON = {
  'phone': '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
  'shield': '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
@@ -99,7 +102,7 @@ footer{{text-align:center;color:#7f9aa6;font-size:12.5px;margin-top:34px}}
 </style><style>{MOTION_CSS}</style></head><body><div class="blob b1"></div><div class="blob b2"></div>
 <nav><div><b>My Life 1.0</b><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#privasi">BM</a><a href="#contact" class="h">Contact</a></div></nav>
 <main>
-<header class="hero"><img class="logo" src="icon.png" alt="My Life 1.0 app icon" width="84" height="84"><h1>Your data stays yours</h1><p class="sub">What My Life 1.0 stores, where it lives, and how you control it.</p><div class="meta"><span class="chip">Developer: Adli Syahmi</span><span class="chip">Last updated {today}</span></div></header>
+<header class="hero"><img class="logo" src="icon.png" alt="My Life 1.0 app icon" width="84" height="84"><h1>Your data stays yours</h1><p class="sub">What My Life 1.0 stores, where it lives, and how you control it.</p><div class="meta"><span class="chip">Developer: Adli Syahmi</span><span class="chip">Policy version {ver}</span><span class="chip">Updated {upd}</span><span class="chip">Applies to My Life {appv}</span></div></header>
 <section class="hl"><div class="c1"><i>{ic('phone')}</i><b>Phone first</b><span>Saved and encrypted on your phone.</span></div><div class="c2"><i>{ic('shield')}</i><b>No ads, no tracking</b><span>Your data is never sold.</span></div><div class="c3"><i>{ic('hand')}</i><b>You are in control</b><span>Export or erase everything at any time.</span></div></section>
 <section id="privacy"><h2>Privacy Policy</h2><p>What we store and why.</p><div class="toc">{toc('p', P)}</div>{sec('p', P)}</section>
 <section id="terms"><h2>Terms of Use</h2><p>The simple rules for using the app.</p><div class="toc">{toc('t', T)}</div>{sec('t', T)}</section>
