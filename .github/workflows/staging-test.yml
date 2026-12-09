@@ -1,0 +1,94 @@
+# STAGING TEST APK ONLY. Connects to the Supabase STAGING project, never production. Never released.
+# How it runs: push the code to the branch "staging-test" (no other branch, no tag, no schedule).
+# The production workflows (android.yml on main, play-aab.yml on play-aab) do not run for that branch.
+# Needs a GitHub Environment named "staging" with two secrets (Settings > Environments > staging):
+#   STAGING_SUPABASE_URL  https://<staging project>.supabase.co
+#   STAGING_SUPABASE_KEY  the staging PUBLISHABLE (anon) key. Never a secret or service_role key.
+# The APK is signed with the debug key and kept only as a run artifact for 7 days.
+# It installs as a separate app (com.adyl0022.mylife.staging, "My Life STAGING") next to the real app.
+name: Staging test APK (not for release)
+on:
+  push:
+    branches: [staging-test]
+permissions:
+  contents: read
+concurrency:
+  group: staging-test
+  cancel-in-progress: true
+jobs:
+  staging-apk:
+    if: github.ref == 'refs/heads/staging-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: staging
+    env:
+      EXPO_PUBLIC_SUPABASE_TARGET: staging
+      EXPO_PUBLIC_STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+      EXPO_PUBLIC_STAGING_SUPABASE_KEY: ${{ secrets.STAGING_SUPABASE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - name: Check staging settings (stops here if anything points to production or a secret key)
+        run: node scripts/check-staging-build.js
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+      - name: Give the test app its own identity (staging only, generated files only)
+        run: |
+          # Changes only the native files that prebuild just generated in this run. app.json and the production
+          # workflows are not touched, so production keeps com.adyl0022.mylife, "My Life 1.0" and the mylife:// scheme.
+          set -e
+          G=android/app/build.gradle; S=android/app/src/main/res/values/strings.xml; M=android/app/src/main/AndroidManifest.xml
+          grep -q "applicationId 'com.adyl0022.mylife'$" "$G"
+          sed -i "s/applicationId 'com.adyl0022.mylife'$/applicationId 'com.adyl0022.mylife.staging'/" "$G"
+          sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">My Life STAGING</string>#' "$S"
+          sed -i 's#<data android:scheme="mylife"/>#<data android:scheme="mylife-staging"/>#' "$M"
+          grep -q "applicationId 'com.adyl0022.mylife.staging'" "$G"
+          grep -q '<string name="app_name">My Life STAGING</string>' "$S"
+          grep -q 'android:scheme="mylife-staging"' "$M"
+          if grep -q 'android:scheme="mylife"' "$M"; then echo "The production scheme mylife:// is still in the test app."; exit 1; fi
+          echo "Test app identity: com.adyl0022.mylife.staging, My Life STAGING, mylife-staging://"
+      - name: Build staging test APK (arm64, debug key)
+        working-directory: android
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4g
+          EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
+        run: |
+          # Gradle's download servers sometimes time out (504). Allow a longer wait and retry the build.
+          sed -i 's/^networkTimeout=.*/networkTimeout=120000/' gradle/wrapper/gradle-wrapper.properties || true
+          # Download Gradle ourselves from several places (the official server has been returning 504), then point the wrapper at the local copy.
+          PROPS=gradle/wrapper/gradle-wrapper.properties
+          F=$(sed -n 's/^distributionUrl=//p' "$PROPS" | sed 's#\\##g' | xargs basename)
+          V=$(echo "$F" | sed -E 's/^gradle-(.*)-(bin|all)\.zip$/\1/')
+          for u in "https://services.gradle.org/distributions/$F" "https://downloads.gradle.org/distributions/$F" "https://github.com/gradle/gradle-distributions/releases/download/v$V/$F" "https://mirrors.cloud.tencent.com/gradle/$F" "https://repo.huaweicloud.com/gradle/$F"; do
+            echo "Trying $u"
+            if curl -fL --retry 2 --retry-delay 5 --connect-timeout 20 --max-time 400 -o "$RUNNER_TEMP/$F" "$u" && unzip -tq "$RUNNER_TEMP/$F" >/dev/null 2>&1; then
+              echo "Got Gradle from $u"
+              sed -i "s#^distributionUrl=.*#distributionUrl=file\\\\:$RUNNER_TEMP/$F#" "$PROPS"
+              break
+            fi
+            rm -f "$RUNNER_TEMP/$F"
+          done
+          grep distributionUrl "$PROPS"
+          for i in 1 2 3 4; do
+            ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon && exit 0
+            echo "Build attempt $i failed, retrying in 45s..."
+            sleep 45
+          done
+          exit 1
+      - name: Check the APK (staging address, debug signature, staging package and name)
+        run: node scripts/check-staging-build.js --apk android/app/build/outputs/apk/release/app-release.apk
+      - name: Name the test APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk MyLife-STAGING-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyLife-STAGING-test-apk
+          path: MyLife-STAGING-test.apk
+          retention-days: 7

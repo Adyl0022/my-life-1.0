@@ -14,15 +14,17 @@ COL = {
 }
 FALL = [('#4f8cff', '#2f6bff'), ('#34d399', '#12a58a'), ('#ffb454', '#f08a24'), ('#ff7a6b', '#e5484d'), ('#34c8f0', '#1e9be0')]
 def col(h, i): return COL.get(h, FALL[(i - 1) % len(FALL)])
-def sec(prefix, items):
+def sec(prefix, items, ref=None):
     out = ''
     for i, (h, p) in enumerate(items, 1):
-        c1, c2 = col(h, i)
-        out += f'<article class="card" id="{prefix}-{i}"><span class="num" style="background:linear-gradient(135deg,{c1},{c2})">{i}</span><div><h3>{e(h)}</h3><p>{e(p)}</p></div></article>'
+        c1, c2 = col(ref[i - 1][0] if ref else h, i)
+        out += f'<article class="card" id="{prefix}-{i}"><span class="num" style="background:linear-gradient(135deg,{c1},{c2})">{i}</span><div><h3>{e(h)}</h3><p>{e(p).replace(chr(92) + 'n', '<br>')}</p></div></article>'
     return out
 def toc(prefix, items):
     return ''.join(f'<a href="#{prefix}-{i}">{e(h)}</a>' for i, (h, _) in enumerate(items, 1))
 P, T = grab('PRIVACY'), grab('TERMS')
+PM, TM = grab('PRIVACY_MS'), grab('TERMS_MS')
+assert len(PM) == len(P) and len(TM) == len(T), 'The Bahasa Melayu text must have the same sections as the English one'
 today = datetime.date.today().strftime('%B %Y')
 ICON = {
  'phone': '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
@@ -95,12 +97,14 @@ h2{{margin:46px 0 6px;font-size:26px;letter-spacing:-.5px}}h2+p{{margin:0 0 16px
 footer{{text-align:center;color:#7f9aa6;font-size:12.5px;margin-top:34px}}
 @media(max-width:620px){{.hl{{grid-template-columns:1fr}}.card{{padding:16px}}nav a.h{{display:none}}}}
 </style><style>{MOTION_CSS}</style></head><body><div class="blob b1"></div><div class="blob b2"></div>
-<nav><div><b>My Life 1.0</b><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#contact" class="h">Contact</a></div></nav>
+<nav><div><b>My Life 1.0</b><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#privasi">BM</a><a href="#contact" class="h">Contact</a></div></nav>
 <main>
 <header class="hero"><img class="logo" src="icon.png" alt="My Life 1.0 app icon" width="84" height="84"><h1>Your data stays yours</h1><p class="sub">What My Life 1.0 stores, where it lives, and how you control it.</p><div class="meta"><span class="chip">Developer: Adli Syahmi</span><span class="chip">Last updated {today}</span></div></header>
 <section class="hl"><div class="c1"><i>{ic('phone')}</i><b>Phone first</b><span>Saved and encrypted on your phone.</span></div><div class="c2"><i>{ic('shield')}</i><b>No ads, no tracking</b><span>Your data is never sold.</span></div><div class="c3"><i>{ic('hand')}</i><b>You are in control</b><span>Export or erase everything at any time.</span></div></section>
 <section id="privacy"><h2>Privacy Policy</h2><p>What we store and why.</p><div class="toc">{toc('p', P)}</div>{sec('p', P)}</section>
 <section id="terms"><h2>Terms of Use</h2><p>The simple rules for using the app.</p><div class="toc">{toc('t', T)}</div>{sec('t', T)}</section>
+<section id="privasi" lang="ms"><h2>Dasar Privasi</h2><p>Versi Bahasa Melayu. Apa yang kami simpan dan mengapa.</p><div class="toc">{toc('pm', PM)}</div>{sec('pm', PM, P)}</section>
+<section id="terma" lang="ms"><h2>Terma Penggunaan</h2><p>Peraturan ringkas menggunakan app.</p><div class="toc">{toc('tm', TM)}</div>{sec('tm', TM, T)}</section>
 <section class="contact" id="contact"><h2>Questions?</h2><p>Write to the developer about privacy, a problem or an idea.</p><a class="btn" href="mailto:{email}">{email}</a></section>
 <footer>© 2026 Adli Syahmi. All rights reserved.</footer>
 </main><script>{MOTION_JS}</script></body></html>'''

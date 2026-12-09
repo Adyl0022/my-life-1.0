@@ -38,6 +38,7 @@ import { useRegion } from '../lib/region';
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from '../components/Toggle';
+import { Cascade } from '../components/Late';
 const T = '#5ee7df';
 // Slowly fades and slides in when shown, and slowly fades out (then frees its space) when hidden.
 function SoftShow({ show, children }: { show: boolean; children: React.ReactNode }) {
@@ -54,13 +55,13 @@ const Ttl = ({ t, k, nm }: { t: string; k?: string; nm?: boolean }) => <View sty
 const Step = ({ t, onPress, label }: { t: string; onPress: () => void; label: string }) => (
   <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 20, fontWeight: '700', marginTop: -2 }}>{t}</Text></Pressable>
 );
-const Art = () => (
+const Art = React.memo(() => ( // memo: the page re-renders on every tab change; this art never changes
   <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
     <Defs><Pattern id="hgrid" width="44" height="44" patternUnits="userSpaceOnUse"><Path d="M0 22q11-9 22 0t22 0" fill="none" stroke="#fff" strokeWidth=".9" opacity=".08" /></Pattern></Defs>
     <Rect width="390" height="844" fill="url(#hgrid)" />
     <G fill="none" stroke={T} strokeWidth="1.4" opacity=".22"><Path d="M0 760q48-30 97 0t97 0 97 0 99 0" /><Path d="M0 790q48-30 97 0t97 0 97 0 99 0" opacity=".6" /></G>
   </Svg>
-);
+));
 const Heart = () => (
   <Svg width={46} height={46} viewBox="0 0 46 46"><Path d="M23 40S6 30 6 18a8 8 0 0 1 17-4 8 8 0 0 1 17 4c0 12-17 22-17 22z" fill="rgba(255,255,255,.22)" stroke="#fff" strokeWidth="1.8" /><Polyline points="10,24 18,24 21,17 25,31 28,24 36,24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></Svg>
 );
@@ -260,9 +261,9 @@ export default function Habit() {
           </View>
           {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
 
-          <Animated.View style={slide}>
+          <Animated.View style={slide.style} {...slide.layer}>
           {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
-          {view === 'today' && (<>
+          {view === 'today' && (<Cascade>
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
             <Ttl k="goal" t="Goal Tracker" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
@@ -430,8 +431,8 @@ export default function Habit() {
             </>) : null}
           </Glass>
           {finOn ? <View style={{ marginTop: 12 }}><HealthSpend /></View> : null}
-          </>)}
-          {view === 'progress' && (<>
+          </Cascade>)}
+          {view === 'progress' && (<Cascade>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View><Ttl k="streak" t="Habit Streak" /><Lbl t="Days reaching 70% of your goal" /></View>
@@ -491,8 +492,8 @@ export default function Habit() {
                 </View>); })}
             </View>
           </Glass>
-          </>)}
-          {view === 'body' && (<>
+          </Cascade>)}
+          {view === 'body' && (<Cascade>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Ttl k="weight" t="Weight & BMI" /><Lbl t={kg > 0 ? 'Your water goal follows your weight' : 'Add your weight to personalise your water goal'} />
             {kg > 0 && (
@@ -512,7 +513,7 @@ export default function Habit() {
           </Glass>
           <WeightGoal h={h} setH={setH} />
           <DailyNeeds h={h} setH={setH} />
-          </>)}
+          </Cascade>)}
           </Animated.View>
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 14 }}>Your habits are saved on this phone and backed up to your account.</Text>
         </ScrollView>

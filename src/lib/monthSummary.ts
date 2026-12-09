@@ -1,4 +1,4 @@
-import type { HData, HDay } from './habit';
+import type { HData, HDay, Hab } from './habit';
 import type { Fin, Pl, Veh } from './insights';
 import type { DebtData } from './debts';
 import type { PuasaData } from './fasting';
@@ -16,11 +16,14 @@ export type MIn = {
   acc?: AccData; feeds?: Feeds;
   docs?: { docs: { expiry?: string; at?: number }[] }; col?: { items: unknown[]; loans: { done?: boolean }[] };
   subs?: { subs: { price: string; cycle: string; status?: string }[] }; notes?: { notes: { u?: number }[] };
+  // Tax Records: relief receipts in a month and the totals for that year, worked out by the Tax Records code. Null = nothing to show.
+  tax?: (y: number, m0: number) => MTax | null;
   // false = the person has no Pro subscription (Play edition): parts that are Pro features elsewhere in the app (the patterns we noticed) are left out of the summary and the PDF. Left out or true = everything is shown.
   pro?: boolean;
 };
 export type MRow = { l: string; v: string; d?: number | null; good?: boolean };
-export type MSec = { k: 'health' | 'money' | 'tasks' | 'faith' | 'vehicle' | 'documents' | 'accounts'; title: string; c: string; pct?: number; rows: MRow[] };
+export type MTax = { year: string; monthN: number; monthAmt: number; total: number; counted: number; lines: { k: string; total: number; limit?: number }[] };
+export type MSec = { k: 'health' | 'habits' | 'money' | 'tasks' | 'faith' | 'vehicle' | 'documents' | 'accounts' | 'tax'; title: string; c: string; pct?: number; rows: MRow[] };
 export type MTile = { l: string; v: string; u?: string; d?: number | null; good?: boolean };
 export type MCat = { l: string; v: string; p: number };
 export type MAward = { e: string; t: string; s: string };
@@ -160,8 +163,27 @@ function calc(i: MIn, y: number, m0: number) {
     if (odos.length >= 2) km += Math.max(...odos) - Math.min(...odos);
   });
 
+  // My Habits: the days each habit was planned for in the month (from the day it was made) and how many were ticked
+  const habL: { n: string; pl: number; dn: number }[] = [];
+  ((i.hd && i.hd.habits) || []).forEach((h: Hab) => {
+    const made = /^\d{12,}$/.test(String(h.id)) ? new Date(+h.id) : null; const madeK = made ? keyOf(made.getFullYear(), made.getMonth(), made.getDate()) : '';
+    let pl = 0, dn = 0;
+    for (let d = 1; d <= upto; d++) {
+      const k = keyOf(y, m0, d); if (madeK && k < madeK) continue;
+      const w = new Date(y, m0, d).getDay(); if (h.dw && h.dw.length && h.dw.indexOf(w) < 0) continue;
+      pl++; if ((h.dn || []).indexOf(k) >= 0) dn++;
+    }
+    if (pl > 0) habL.push({ n: h.n || 'Habit', pl, dn });
+  });
+  const habPl = habL.reduce((a, x) => a + x.pl, 0), habDn = habL.reduce((a, x) => a + x.dn, 0);
+  // Workouts logged in the month
+  const wkL = ((i.hd && i.hd.wk) || []).filter((w) => typeof w.d === 'string' && w.d.slice(0, 7) === ym && +w.d.slice(8, 10) <= upto && num(w.m) > 0);
+  const wkMin = wkL.reduce((a, w) => a + num(w.m), 0); const wkDays = new Set(wkL.map((w) => w.d)).size;
+  const wkBy: Record<string, number> = {}; wkL.forEach((w) => { const k = w.k || 'Other'; wkBy[k] = (wkBy[k] || 0) + num(w.m); });
+  const wkTop = Object.keys(wkBy).sort((a, b) => wkBy[b] - wkBy[a])[0] || '';
+
   return {
-    ym, y, m0, daysIn, upto, partial, logged, daily,
+    ym, y, m0, daysIn, upto, partial, logged, daily, habL, habPl, habDn, wkN: wkL.length, wkMin, wkDays, wkTop,
     steps: { avg: avg(stepsL), days: stepDays, n: stepsL.length }, water: { avg: avg(waterL), days: waterDays, n: waterL.length },
     sleep: { avg: avg(sleepL), ok: sleepOk, n: sleepL.length }, mood: { avg: avg(moodL), n: moodL.length, good: goodMood, low: lowMood },
     healthPct: Math.round(avg(pcts)), streak, relax: Math.round(relax), best, worst, maxSteps, maxCups, byDay, dayAt: day,
@@ -297,6 +319,24 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (c.income > 0 && c.saved === 0 && c.income > c.spent) advice.push('You had money left over. Moving even a small part to a savings goal on payday keeps it from being spent.');
   }
 
+  // ----- My Habits and workouts -----
+  if (H && (c.habPl > 0 || c.wkN > 0)) {
+    const rows: MRow[] = [];
+    const hp = c.habPl > 0 ? Math.round((c.habDn / c.habPl) * 100) : undefined;
+    if (c.habPl > 0) rows.push({ l: 'Habits ticked', v: c.habDn + ' of ' + c.habPl + ' planned days', d: full && p.habPl > 0 ? pctChange(c.habDn / c.habPl, p.habDn / p.habPl) : null, good: c.habPl > 0 && p.habPl > 0 ? c.habDn / c.habPl >= p.habDn / p.habPl : true });
+    const kept = c.habL.filter((x) => x.pl >= 3).map((x) => ({ n: x.n, r: x.dn / x.pl })).sort((a, b) => b.r - a.r);
+    if (kept.length) rows.push({ l: 'Best kept habit', v: kept[0].n + ' · ' + Math.round(kept[0].r * 100) + '%' });
+    if (kept.length > 1 && kept[kept.length - 1].r < 0.5) rows.push({ l: 'Hardest to keep', v: kept[kept.length - 1].n + ' · ' + Math.round(kept[kept.length - 1].r * 100) + '%' });
+    if (c.wkN > 0) rows.push({ l: 'Workouts', v: c.wkN + (c.wkN === 1 ? ' session · ' : ' sessions · ') + c.wkMin + ' min', d: full && p.wkMin > 0 ? pctChange(c.wkMin, p.wkMin) : null, good: c.wkMin >= p.wkMin });
+    if (c.wkN > 0) rows.push({ l: 'Days you worked out', v: String(c.wkDays) });
+    if (c.wkTop && c.wkN > 1) rows.push({ l: 'Most time on', v: c.wkTop });
+    sections.push({ k: 'habits', title: 'My habits and workouts', c: '#b794ff', pct: hp, rows });
+    if (hp !== undefined) parts.push(hp);
+    if (hp !== undefined && c.habPl >= 10 && hp >= 80) wins.push('You kept your own habits on ' + hp + '% of the planned days.');
+    if (c.wkMin >= 300) wins.push('You worked out for ' + c.wkMin + ' minutes over ' + c.wkDays + ' days.');
+    if (hp !== undefined && c.habPl >= 10 && hp < 50) { improve.push('Your own habits were ticked on ' + hp + '% of the planned days.'); advice.push('Keep one habit you care about most and plan it on fewer days. Doing it every time beats planning it every day.'); }
+  }
+
   // ----- Tasks -----
   if (hasT) {
     const tot = c.tasks + c.events, done = c.tasksDone + c.eventsDone; const tp = tot > 0 ? Math.round((done / tot) * 100) : undefined;
@@ -383,6 +423,19 @@ export function buildMonth(i: MIn, y: number, m0: number, deep = true): MSum {
     if (c.dAdded >= 3) wins.push('You added ' + c.dAdded + ' papers to My Documents.');
     if (c.dExpired > 0) { improve.push(c.dExpired + (c.dExpired === 1 ? ' paper has' : ' papers have') + ' expired.'); advice.push('Open My Documents, tap the expired paper and follow its renewal guide. Renewing early avoids fines and delays.'); }
     else if (c.dSoon > 0) advice.push(c.dSoon + (c.dSoon === 1 ? ' paper expires' : ' papers expire') + ' within 60 days. A reminder a month ahead leaves time to renew without a rush.');
+  }
+
+  // ----- Tax relief (Tax Records) -----
+  const tx = i.on.documents !== false && i.tax ? i.tax(y, m0) : null;
+  if (tx && (tx.monthN > 0 || tx.counted > 0)) {
+    const rows: MRow[] = [];
+    rows.push({ l: 'Relief receipts this month', v: tx.monthN > 0 ? tx.monthN + ' · ' + rm(tx.monthAmt) : 'None' });
+    if (tx.counted > 0) rows.push({ l: 'Counted for ' + tx.year + ' so far', v: rm(tx.total) });
+    tx.lines.slice(0, 4).forEach((x) => rows.push({ l: x.k, v: x.limit ? rm(x.total) + ' of ' + rm(x.limit) : rm(x.total) }));
+    sections.push({ k: 'tax', title: 'Tax relief', c: '#f5a524', rows });
+    if (tx.monthN >= 3) wins.push('You kept ' + tx.monthN + ' relief receipts in Tax Records.');
+    const over = tx.lines.filter((x) => x.limit && x.total > x.limit);
+    if (over.length) advice.push(over.map((x) => x.k).join(', ') + (over.length === 1 ? ' is' : ' are') + ' past the limit you set. Only the limit can be claimed, so check the amounts in Tax Records.');
   }
 
   const hasData = sections.length > 0;

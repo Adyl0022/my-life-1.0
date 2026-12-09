@@ -8,6 +8,7 @@ import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab
 import React, { useState, useEffect } from 'react';
 import { freeAfterBills } from '../lib/freeAfter';
 import { View, ScrollView } from 'react-native';
+import { Cascade, CountUp } from '../components/Late';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -19,6 +20,7 @@ import { Blob } from '../components/Bg';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { Commitments } from '../components/Commitments';
+import { AddSpendBtn } from '../components/AddSpendBtn';
 import { FinArt } from '../components/FinArt';
 import { MoneyLeft } from '../components/MoneyLeft';
 import { TodaySpend } from '../components/TodaySpend';
@@ -77,7 +79,7 @@ const Stat = ({ l, v, bg, vc }: { l: string; v: string; bg?: string; vc?: string
 export default function Finance() {
   useRegion();
   const router = useRouter();
-  const [d, setD] = useStored<Data>('ml_finance', EMPTY);
+  const [d, setD, , dShown] = useStored<Data>('ml_finance', EMPTY);
   const all = useMergedSpends(d.spends); const [vmode] = useVehMode();
   const now = new Date(); const curY = now.getFullYear(); const curKey = keyOf(curY, now.getMonth());
   const [ym, setYm] = useState(curKey);
@@ -85,11 +87,11 @@ export default function Finance() {
   const [limKey, setLimKey] = useState(''); const [limVal, setLimVal] = useState('');
   const [fDate, setFDate] = useState(todayStr()); const [fName, setFName] = useState(''); const [fAmt, setFAmt] = useState(''); const [fCat, setFCat] = useState('Food'); const [fGoal, setFGoal] = useState(0); const [fPre, setFPre] = useState('');
   const [fNote, setFNote] = useState(''); const [remId, setRemId] = useState(0); const [remF, setRemF] = useState({ name: '', amt: '', date: '', cat: 'Food', note: '', acc: 0 });
-  const [accD] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [fAcc, setFAcc] = useState(0);
+  const [accD, , , accShown] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [fAcc, setFAcc] = useState(0);
   const NOTE_QUICK = ['Cash', 'Card', 'E-wallet', 'With family', 'Debt'];
   const quickNote = (t: string) => { const parts = fNote.split(',').map((x) => x.trim()).filter(Boolean); setFNote((parts.includes(t) ? parts.filter((x) => x !== t) : [...parts, t]).join(', ')); };
-  const [sbs, setSbs] = useStored<SubStore>('ml_subs', SUB_EMPTY); useSubsG();
-  const [sav, setSav] = useStored<SavData>('ml_savings', SAV_EMPTY); const [dbt] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const accTot = totals(accD, d.spends as any, commitTotal(dbt.debts), { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) });
+  const [sbs, setSbs, , subShown] = useStored<SubStore>('ml_subs', SUB_EMPTY); useSubsG();
+  const [sav, setSav, , savShown] = useStored<SavData>('ml_savings', SAV_EMPTY); const [dbt, , , dbtShown] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const accTot = totals(accD, d.spends as any, commitTotal(dbt.debts), { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) });
 
   const selY = parseInt(ym.slice(0, 4), 10), selM = parseInt(ym.slice(5, 7), 10) - 1;
   const sumOf = (o?: Record<string, number>) => DEFS.reduce((a, x) => a + ((o || {})[x[0]] || 0), 0);
@@ -186,6 +188,9 @@ export default function Finance() {
   const diffTxt = gc === 0 && gp === 0 ? '-' : gd === 0 ? 'Same' : gp > 0 ? gPct + '% ' + (gd > 0 ? 'more' : 'less') : cs() + rnd(Math.abs(gd)) + ' more';
   const note = gc === 0 && gp === 0 ? 'Add your spending to see how this month compares with last month.' : gd === 0 ? 'Same spending as last month.' : gp > 0 ? (gd > 0 ? 'Up ' : 'Down ') + gPct + '% compared with last month.' : 'No spending recorded last month to compare with.';
   const dim = 'rgba(255,255,255,.65)';
+  // The cards below the title wait until your saved money data has been read (so the screen never flashes "Add your cash…" and RM 0.00 and then jumps),
+  // then rise in one after another like every module page; cards further down rise when you scroll to them.
+  const dataIn = dShown && accShown && dbtShown && savShown && subShown;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#1a1030' }}>
@@ -207,6 +212,7 @@ export default function Finance() {
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Track every {cw()}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, marginTop: 4 }}>Income and spending at a glance</Text></View>
           </Glass>
 
+          {dataIn ? <Cascade>
           <Pressable onPress={() => router.push('/accounts' as any)} accessibilityLabel="Open My Accounts" style={({ pressed }) => ({ marginTop: 14, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
             <View style={{ borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 16 }}>
               <LinearGradient colors={['rgba(124,156,255,.4)', 'rgba(183,148,255,.3)', 'rgba(255,180,94,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -215,7 +221,7 @@ export default function Finance() {
                 <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{accD.accs.length ? 'Manage ›' : 'Add ›'}</Text>
               </View>
               {accD.accs.length ? (<>
-                <Text style={{ color: accTot.assets < 0 ? '#ff8fab' : W, fontSize: 28, fontWeight: '800', marginTop: 4 }}>{(accTot.assets < 0 ? '-' : '') + cs()}{money(Math.abs(accTot.assets))}</Text>
+                <CountUp v={Math.abs(accTot.assets)}>{(x) => <Text style={{ color: accTot.assets < 0 ? '#ff8fab' : W, fontSize: 28, fontWeight: '800', marginTop: 4 }}>{(accTot.assets < 0 ? '-' : '') + cs()}{money(x)}</Text>}</CountUp>
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
                   <Stat l="Liabilities" v={cs() + money(accTot.liab)} vc="#ff8fab" /><Stat l="After debts" v={(accTot.total < 0 ? '-' : '') + cs() + money(Math.abs(accTot.total))} vc={accTot.total < 0 ? '#ff8fab' : '#9fb6ff'} />
                 </View>
@@ -241,7 +247,7 @@ export default function Finance() {
           </Pressable>
 
           <SubChargeCard subs={sbs} setSubs={setSbs} spends={d.spends} nextId={d.nextId} addSpend={(sp) => setD({ ...d, spends: [sp, ...d.spends], nextId: d.nextId + 1 })} today={ymdNow()} accName={(id) => { const a = accD.accs.find((x) => x.id === id); return a ? a.name : ''; }} accWarn={(id, am) => { const fa = accD.accs.find((x) => x.id === id); if (!fa || !(am > 0) || keepOf(fa) <= 0) return ''; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? 'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.' : ''; }} />
-          <MoneyLeft ym={ym} income={total} spends={all} canSpend={accD.accs.some((a) => !isLiab(a)) ? Math.max(0, accTot.assets - reservedTotal(accD)) : undefined} />
+          <MoneyLeft ym={ym} income={total} spends={all} canSpend={accD.accs.some((a) => !isLiab(a)) ? Math.max(0, accTot.assets - reservedTotal(accD)) : undefined} onAdd={() => setAddOpen(true)} />
           <TodaySpend spends={d.spends} />
 
           <Pressable onPress={() => router.push('/savings')}>
@@ -409,7 +415,7 @@ export default function Finance() {
 
 
 
-              <Pressable onPress={() => setAddOpen(true)} accessibilityLabel="Add spending" style={{ marginTop: 12 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>+ Add spending</Text></LinearGradient></Pressable>
+              <AddSpendBtn onPress={() => setAddOpen(true)} style={{ marginTop: 12 }} />
               {(
                 <SheetFrame noNote finance smooth open={addOpen} title="Add spending" sub="What you bought and how much" onClose={() => setAddOpen(false)}>
                   <View>
@@ -631,6 +637,7 @@ export default function Finance() {
             </View>
             {total <= 0 ? <Text style={{ marginTop: 8, color: dim, fontSize: 12 }}>No income saved for {MON[selM] + ' ' + selY} yet.</Text> : null}
           </Glass>
+          </Cascade> : null}
         </ScrollView>
       </SafeAreaView>
     </View>

@@ -36,7 +36,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
   const check = (on: boolean, t: string, fn: () => void) => (
     <Pressable onPress={fn} accessibilityLabel={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
       <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)', backgroundColor: on ? 'rgba(94,231,223,.5)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
-      <Text style={{ color: W, fontSize: 14 }}>{t}</Text>
+      <Text style={{ color: W, fontSize: 14, flex: 1, lineHeight: 19 }}>{t}</Text>
     </Pressable>
   );
   return (
@@ -125,7 +125,9 @@ export default function Screen() {
   const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';
   const [st] = useStored<ColStore>('ml_collection', EMPTY_COL);
   const n = ((st && st.items) || []).filter((x) => x.cat === cat).length;
-  return <Late shell={<RecordPage title={CATS[cat].title} sub={n + (n === 1 ? ' item' : ' items')} bg={<ColArt />}><SkelPage /></RecordPage>}><Inner /></Late>;
+  // The light copy shows the same + button (drawn only), so nothing pops in next to the title when the real page takes over.
+  const plusLook = <LinearGradient colors={BTN} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 28, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient>;
+  return <Late shell={<RecordPage title={CATS[cat].title} sub={n + (n === 1 ? ' item' : ' items')} right={plusLook} bg={<ColArt />}><SkelPage /></RecordPage>}><Inner /></Late>;
 }
 
 function Inner() {

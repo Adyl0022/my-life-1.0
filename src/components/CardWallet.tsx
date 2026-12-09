@@ -8,6 +8,8 @@ import { Text } from './Txt';
 import { statusOf, type Doc } from '../lib/documents';
 import { code128 } from '../lib/code128';
 import { CardPattern } from './CardPattern';
+import { CardLogo } from './CardLogo';
+import { isLib } from '../lib/cardLogos';
 import { designsFor, walletKind, lookOf, netOf, lastFour, mmyy, holderOf, initials, groupedNumber, defaultTheme, type Theme, type WalletKind } from '../lib/cardLook';
 
 // The Documents wallet: cards you swipe through and tap to turn over. Cards are drawn on the phone from what you typed.
@@ -88,7 +90,7 @@ function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: 
       <View style={{ flex: 1, padding: 20 * sc }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-            {fx.lmode === 'bank' && d.logo ? <Image source={{ uri: d.logo }} resizeMode="cover" style={{ width: 32 * sc, height: 32 * sc, borderRadius: 8 * sc, marginRight: 9 * sc, backgroundColor: 'rgba(255,255,255,.9)' }} /> : null}
+            {(fx.lmode === 'bank' || fx.lmode === 'both') && d.logo ? (isLib(d.logo) ? <View style={{ marginRight: 9 * sc }}><CardLogo value={d.logo} size={32 * sc} /></View> : <Image source={{ uri: d.logo }} resizeMode="cover" style={{ width: 32 * sc, height: 32 * sc, borderRadius: 8 * sc, marginRight: 9 * sc, backgroundColor: 'rgba(255,255,255,.9)' }} />) : null}
             <Text numberOfLines={1} style={{ flex: 1, color: t.ink, fontSize: 17 * sc, fontWeight: fx.lstyle === 'Light' ? '400' : '800', letterSpacing: 0.3, textTransform: fx.lstyle === 'Capitals' ? 'uppercase' : 'none' } as any}>{bank}</Text>
           </View>
           <Pill t={t} sc={sc} tone={toneOf(d)} label={dead ? (s.n != null && s.n < 0 ? 'EXPIRED' : (fx.cstatus || '').toUpperCase()) : soonOf(d) || (credit ? 'CREDIT' : 'DEBIT')} />
@@ -107,7 +109,7 @@ function BankFace({ d, t, w, h, show, setShow, active }: { d: Doc; t: Theme; w: 
             <Text style={{ color: t.soft, fontSize: 8.5 * sc, fontWeight: '800', letterSpacing: 1 }}>VALID THRU</Text>
             <Text style={{ color: t.ink, fontSize: 13 * sc, fontWeight: '700', letterSpacing: 1, marginTop: 1 }}>{mmyy(d.expiry) || '--/--'}</Text>
           </View>
-          {fx.lmode === 'net' && d.nlogo ? <Image source={{ uri: d.nlogo }} resizeMode="contain" style={{ width: 40 * sc, height: 28 * sc, borderRadius: 5 * sc }} /> : n.mark ? <Text numberOfLines={1} style={{ color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.4, maxWidth: w * 0.3 }}>{n.mark}</Text> : null}
+          {(fx.lmode === 'net' || fx.lmode === 'both') && d.nlogo ? (isLib(d.nlogo) ? <CardLogo value={d.nlogo} size={30 * sc} /> : <Image source={{ uri: d.nlogo }} resizeMode="contain" style={{ width: 40 * sc, height: 28 * sc, borderRadius: 5 * sc }} />) : n.mark ? <Text numberOfLines={1} style={{ color: t.ink, fontSize: 11.5 * sc, fontWeight: '800', fontStyle: 'italic', letterSpacing: 0.4, maxWidth: w * 0.3 }}>{n.mark}</Text> : null}
         </View>
       </View>
     </Frame>

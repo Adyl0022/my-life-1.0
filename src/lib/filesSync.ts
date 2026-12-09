@@ -124,3 +124,5 @@ export async function wipeFilesCloud(uid: string) {
   try { const { data } = await supabase.storage.from(BUCKET).list(uid, { limit: 1000 }); if (data && data.length) await supabase.storage.from(BUCKET).remove(data.map((f: any) => uid + '/' + f.name)); } catch (e) { /* ignore */ }
   up = new Set(); try { await AsyncStorage.multiRemove([UPKEY, SIGKEY]); } catch (e) { /* ignore */ }
 }
+/** Forgets which files were uploaded, so they upload again (used when the cloud copies were removed). */
+export async function forgetFileUploads() { up = new Set(); try { await AsyncStorage.multiRemove([UPKEY, SIGKEY]); } catch (e) { /* ignore */ } }

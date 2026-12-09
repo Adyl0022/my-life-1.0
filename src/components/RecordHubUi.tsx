@@ -3,10 +3,10 @@ import { Reveal } from './Late';
 import { View, ScrollView, Animated, Easing, Platform } from 'react-native';
 const AnimPath: any = Animated.createAnimatedComponent(Path as any);
 import { Pressable } from './Press';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGrad, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useIsFocused } from 'expo-router';
 import { Text } from './Txt';
 import { KbScroll } from './KbScroll';
 import { Glass } from './Glass';
@@ -84,13 +84,15 @@ function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: 
   );
 }
 // A bright dash that runs along one circuit line of the My Vehicle card.
+// It can only be drawn on the JS side, so it runs only while My Record is the page in front: opening Documents stops it at once,
+// and the page you open gets the phone's full attention.
 function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
-  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion(); const front = useIsFocused();
   useEffect(() => {
-    if (calm) return;
+    if (calm || !front) return;
     const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
     const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
-  }, [calm]);
+  }, [calm, front]);
   if (calm) return null;
   return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
 }
@@ -103,17 +105,23 @@ function Spin({ dur, children, style }: { dur: number; children: React.ReactNode
 /** The moving page art only runs while this page is the one on screen. When another page opens on top of it, the art is removed
  *  a moment after the page has slid in, so the phone is not drawing two busy pages at once (a very sharp screen froze on this). It comes back on return. */
 function Gate({ children }: { children: React.ReactNode }) {
-  const [on, setOn] = useState(true); const tm = useRef<any>(null);
+  const [on, setOn] = useState(true); const tm = useRef<any>(null); const onRef = useRef(true);
+  const fade = useRef(new Animated.Value(1)).current;
   useFocusEffect(React.useCallback(() => {
-    if (tm.current) clearTimeout(tm.current); setOn(true);
-    return () => { if (tm.current) clearTimeout(tm.current); tm.current = setTimeout(() => setOn(false), 900); };
-  }, []));
+    if (tm.current) clearTimeout(tm.current);
+    // Coming back: the art fades in softly while the page slides back, instead of appearing all at once.
+    if (!onRef.current) { onRef.current = true; fade.setValue(0); setOn(true); Animated.timing(fade, { toValue: 1, duration: 360, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(); }
+    return () => { if (tm.current) clearTimeout(tm.current); tm.current = setTimeout(() => { onRef.current = false; setOn(false); }, 900); };
+  }, [fade]));
   useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
-  return on ? <>{children}</> : null;
+  return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: fade }}>{children}</Animated.View> : null;
 }
 
-export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still }: { still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead }: { lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
+  // The phone's top and bottom gaps are read from the app's own measurements (ready from the first frame). The native SafeAreaView measured them
+  // only after its first frame on Android, so a page that had just opened was drawn one frame too high (the flash above the title, top left).
+  const ins = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : tone ? tone.base : '#1b0f26' }}>
       <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : tone ? tone.grad : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -127,7 +135,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {art ? <Sky shooting={false} /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
       </Gate>
-      <SafeAreaView style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
         <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
@@ -138,9 +146,9 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
             {right}
           </View>
           {onBack ? <View style={{ height: 18 }} /> : null}
-          <Reveal>{children}</Reveal>
+          <Reveal cascade={cascade} lead={lead}>{children}</Reveal>
         </KbScroll>
-      </SafeAreaView>
+      </View>
       {footer}
     </View>
   );

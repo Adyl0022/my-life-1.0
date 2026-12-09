@@ -5,6 +5,23 @@ import { seal, open } from './secure';
 
 export const DEFAULT_NAME = '';
 const listeners = new Set<() => void>();
+// The last value each key was read as (its saved text and the parsed value), kept in memory so a screen opens with its data already
+// drawn instead of an empty state that then jumps. Every write path below drops the copy first, a read that overlaps a write is never kept,
+// and a screen still checks the saved text in the background and redraws only if it changed. Every write to these keys goes through
+// this file (setItem, applyRemote, clearMine, notifyStored); a new direct AsyncStorage write to a screen's key must call notifyStored().
+// The copy keeps the opened JSON text, not the parsed object: each screen parses its own fresh object (so one screen changing it cannot
+// change another's), and a key with nothing saved keeps no value, so each screen falls back to its own default (screens use different defaults).
+type Mem = { r: string | null; t: string | null };
+const mem = new Map<string, Mem>();
+const busy = new Map<string, number>(); // writes in progress per key
+let epoch = 0; const gen = new Map<string, number>(); // bumped on every write, so an older read cannot fill the copy afterwards
+const stamp = (k: string) => epoch + ':' + (gen.get(k) || 0);
+const drop = (k: string) => { mem.delete(k); gen.set(k, (gen.get(k) || 0) + 1); };
+const dropAll = () => { mem.clear(); epoch++; };
+const keep = (k: string, st: string, r: string | null, t: string | null) => { if (!busy.get(k) && stamp(k) === st) mem.set(k, { r, t }); };
+const fromCopy = <T,>(c: Mem, d: T): T => { if (c.t == null) return d; try { return JSON.parse(c.t) as T; } catch (e) { return d; } };
+const begin = (k: string) => { busy.set(k, (busy.get(k) || 0) + 1); drop(k); };
+const end = (k: string) => { const n = (busy.get(k) || 1) - 1; if (n > 0) busy.set(k, n); else busy.delete(k); drop(k); };
 // When the app comes back to the front, read everything again, so a read that failed while the phone was asleep is repaired.
 AppState.addEventListener('change', (st) => { if (st === 'active') listeners.forEach((f) => f()); });
 export async function getItem<T>(k: string, d: T): Promise<T> {
@@ -20,16 +37,20 @@ export async function getItemStrict<T>(k: string, d: T, tries = 3): Promise<T | 
   return null;
 }
 // Tells every screen that reads saved values to read again (used by code that writes with AsyncStorage directly).
-export function notifyStored() { listeners.forEach((f) => f()); }
+export function notifyStored() { dropAll(); listeners.forEach((f) => f()); }
 export async function setItem(k: string, v: unknown) {
+  begin(k);
   try { await AsyncStorage.setItem(k, await seal(JSON.stringify(v))); } catch (e) {}
+  end(k);
   listeners.forEach((f) => f());
   import('./sync').then((m) => m.markDirty(k)).catch(() => {});
   if (k === 'ml_finance' || k === 'ml_debts') import('./budgetAlert').then((m) => m.checkBudget()).catch(() => {});
 }
 // Writes a value that came from the cloud: saved like normal but not marked as a local edit.
 export async function applyRemote(k: string, v: unknown) {
+  begin(k);
   try { await AsyncStorage.setItem(k, await seal(JSON.stringify(v))); } catch (e) {}
+  end(k);
   listeners.forEach((f) => f());
 }
 // Raw readable JSON text of a saved key (used by Export).
@@ -66,30 +87,53 @@ export async function clearMine(keepName: boolean) {
     const ks = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('ml_') && !(keepName && k === 'ml_name'));
     await AsyncStorage.multiRemove(ks);
   } catch (e) {}
+  dropAll();
   try { await (await import('./sync')).forgetSyncState(); } catch (e) {}
   listeners.forEach((f) => f());
 }
-export function useStored<T>(k: string, d: T): [T, (v: T) => void, boolean] {
-  const [v, setV] = useState<T>(d); const [ok, setOk] = useState(false);
-  const ready = useRef(false); const bad = useRef(false); // true while the saved value could not be read: edits are not saved then, so they cannot erase it
+// Returns [value, save, ok, shown]: ok = the saved value has been read; shown = the value on screen is real data (read now, or the copy from the last read).
+export function useStored<T>(k: string, d: T): [T, (v: T) => void, boolean, boolean] {
+  // With a copy from an earlier read, the screen starts with the real data and counts as read, so it draws once and does not jump.
+  const [c0] = useState(() => mem.get(k));
+  const [v, setV] = useState<T>(() => (c0 ? fromCopy(c0, d) : d)); const [ok, setOk] = useState(!!c0);
+  const ready = useRef(!!c0); const bad = useRef(false); // true while the saved value could not be read: edits are not saved then, so they cannot erase it
   useEffect(() => {
-    let alive = true; let last: string | null | undefined; let retries = 0; // last saved text we showed; undefined = nothing shown yet
+    let alive = true; let last: string | null | undefined = c0 ? c0.r : undefined; let retries = 0; // last saved text we showed; undefined = nothing shown yet
     // Every write in the app re-reads every screen's data. Only update the screen when this key's saved text really changed, so the first sync after install does not make everything re-render and blink.
-    const load = () => AsyncStorage.getItem(k).then(async (r) => {
+    const load = () => { const st = stamp(k); return AsyncStorage.getItem(k).then(async (r) => {
       if (!alive || r === last) return;
-      let x: T = d, good = true;
-      try { if (r != null) x = JSON.parse(await open(r)) as T; } catch (e) { good = false; }
+      let x: T = d, good = true, t: string | null = null;
+      try { if (r != null) { t = await open(r); x = JSON.parse(t) as T; } } catch (e) { good = false; }
       if (!alive) return;
+      if (good) keep(k, st, r, t);
       // A read that failed must not blank a screen that already shows the real data.
       last = good ? r : undefined; if (good || !ready.current) setV(x); setOk(true);
       bad.current = !good; if (good) ready.current = true;
       if (!good && retries++ < 4) setTimeout(() => { if (alive) load(); }, 1500);
       if (good) retries = 0;
-    }).catch(() => { if (alive) { last = undefined; setOk(true); bad.current = true; if (retries++ < 4) setTimeout(() => { if (alive) load(); }, 1500); } });
+    }).catch(() => { if (alive) { last = undefined; setOk(true); bad.current = true; if (retries++ < 4) setTimeout(() => { if (alive) load(); }, 1500); } }); };
     load(); listeners.add(load);
     return () => { alive = false; listeners.delete(load); };
   }, [k]);
   // Saving before the saved data has been read would write over it, so wait and say so instead of failing silently.
-  return [v, (x: T) => { if (bad.current || !ready.current) { if (Platform.OS === 'android') ToastAndroid.show('Your data is still loading. Please try again in a moment.', ToastAndroid.SHORT); return; } setV(x); setItem(k, x); }, ok];
+  return [v, (x: T) => { if (bad.current || !ready.current) { if (Platform.OS === 'android') ToastAndroid.show('Your data is still loading. Please try again in a moment.', ToastAndroid.SHORT); return; } setV(x); setItem(k, x); }, ok, ok];
+}
+// Reads every saved screen value once, a little at a time, shortly after the app opens, so even the first visit to a module draws its data at once.
+// Small bookkeeping keys and very large values are skipped; a value that cannot be opened right now is simply left for the screen to read.
+let warming = false;
+export async function warmStore() {
+  if (warming) return; warming = true;
+  try {
+    const ks = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('ml_') && !isPlainKey(k) && !mem.has(k));
+    for (const k of ks) {
+      const st = stamp(k);
+      try {
+        const r = await AsyncStorage.getItem(k);
+        if (r != null && r.length < 300000) { const t = await open(r); JSON.parse(t); keep(k, st, r, t); }
+      } catch (e) {}
+      await new Promise((res) => setTimeout(res, 0)); // let the screen breathe between keys
+    }
+  } catch (e) {}
+  warming = false;
 }
 export const useName = () => { const [n] = useStored<string>('ml_name', DEFAULT_NAME); return n; };

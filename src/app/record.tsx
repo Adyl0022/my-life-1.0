@@ -16,7 +16,7 @@ export default function RecordHub() {
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c); };
   }, []);
   return (
-    <RecordPage title="My Record" sub="Everything you keep, in one place" bg={<RecordBg />}>
+    <RecordPage cascade title="My Record" sub="Everything you keep, in one place" bg={<RecordBg />}>
       <Intro plain title="Keep what matters" text="Papers, vehicle and belongings, all saved" />
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 14 }}>
         <HalfCard e="📄" title="Documents" sub="Passport and cards" colors={['rgba(142,168,255,.62)', 'rgba(90,100,220,.4)']} pat="dots" sheen={0} live="scan" onPress={() => router.push('/documents' as any)} />
