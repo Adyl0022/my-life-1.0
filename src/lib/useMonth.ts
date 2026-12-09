@@ -10,7 +10,7 @@ import { CATS, catKeyOf, kindOf } from './docCats';
 import { summarise } from './taxRelief';
 import type { Doc } from './documents';
 
-const EMPTY = (y: number, m0: number): MSum => ({ ym: ymKey(y, m0), label: '', name: '', partial: false, daysIn: 30, upto: 0, logged: 0, hasData: false, score: null, headline: '', story: '', daily: [], stats: [], sections: [], wins: [], improve: [], advice: [], focus: [], prevScore: null, prevName: '', tiles: [], best: null, worst: null, weeks: [], cats: [], awards: [], trend: [], money: null, goalCheck: null, patterns: [], budgets: [], debtList: [], savings: [], position: null });
+const EMPTY = (y: number, m0: number): MSum => ({ ym: ymKey(y, m0), label: '', name: '', partial: false, daysIn: 30, upto: 0, logged: 0, hasData: false, score: null, headline: '', story: '', daily: [], stats: [], sections: [], wins: [], improve: [], advice: [], focus: [], prevScore: null, prevName: '', tiles: [], best: null, worst: null, weeks: [], cats: [], awards: [], trend: [], money: null, goalCheck: null, patterns: [], budgets: [], debtList: [], savings: [], position: null, parts: [], scoreNote: '', coverage: [], cmpLabel: '', spendOnly: [], stepDays: 0, notes: [] });
 // Tax Records receipts for the report: what was kept in that month and the totals for its year, using the same rules as the Relief summary.
 const TAX = CATS.find((x) => x.key === 'tax');
 function taxOf(docs: Doc[], limits: Record<string, number>) {

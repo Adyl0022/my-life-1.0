@@ -5,15 +5,15 @@ import type { Doc } from './documents';
 
 export type RGroup = { k: string; limit?: number; note?: string };
 
-// Malaysia (LHDN), limits for year of assessment 2026 (the main limits are the same as 2025). They can change each year, so the person can edit them.
+// Malaysia (LHDN), limits checked against the HASiL YA 2025 table on 9 Dec 2026. YA 2026 is not confirmed yet. The person can edit them.
 const MY: RGroup[] = [
-  { k: 'Medical and health', limit: 10000, note: 'Check-ups and registered vaccinations count up to RM1,000. Learning disability support of a child counts up to RM10,000' },
+  { k: 'Medical and health', limit: 10000, note: 'Inside this: vaccination up to RM1,000, dental up to RM1,000, check-ups up to RM1,000, child learning disability up to RM6,000' },
   { k: 'Education', limit: 7000, note: 'Courses and self-development count up to RM2,000' },
   { k: 'Lifestyle', limit: 2500, note: 'Books, phone, computer, internet, courses' },
   { k: 'Sports', limit: 1000, note: 'Equipment, facilities, gym and competitions' },
-  { k: 'Tourism and arts entrance fees', limit: 1000, note: 'New for 2026. Entrance to local attractions and cultural events' },
+  { k: 'Tourism and arts entrance fees', note: 'Not confirmed on the HASiL portal yet. No limit is set' },
   { k: 'Parents care and medical', limit: 8000 },
-  { k: 'Childcare and kindergarten', limit: 3000, note: 'Children aged 12 and below, including registered day-care centres' },
+  { k: 'Childcare and kindergarten', limit: 3000, note: 'Child aged 6 and below, registered childcare centre or kindergarten' },
   { k: 'Breastfeeding equipment', limit: 1000 },
   { k: 'Life insurance and EPF', limit: 7000 },
   { k: 'Education and medical insurance', limit: 4000 },
@@ -22,9 +22,9 @@ const MY: RGroup[] = [
   { k: 'SOCSO and EIS', limit: 350 },
   { k: 'Housing loan interest', limit: 7000, note: 'RM5,000 for homes above RM500,000' },
   { k: 'Disabled person equipment', limit: 6000 },
-  { k: 'EV charging and composting', limit: 2500, note: 'Also home CCTV and food waste grinders for 2026' },
-  { k: 'Donation', note: 'No fixed amount. Check the rule for approved donations' },
-  { k: 'Zakat', note: 'Counts as a rebate. Check the rule for the year' },
+  { k: 'EV charging and composting', limit: 2500, note: 'EV charging and food waste composting machine' },
+  { k: 'Donation', note: 'A deduction, not a relief. Approved gifts are limited to 10% of aggregate income' },
+  { k: 'Zakat', note: 'A rebate on the tax itself, not a relief' },
   { k: 'Other' },
 ];
 // Every other country: simple groups with no limit until the person sets their own.
@@ -62,24 +62,26 @@ export const docYear = (d: Doc): string => {
 const amt = (v: string | undefined) => { const n = parseFloat(String(v || '').replace(/,/g, '')); return isFinite(n) && n >= 0 ? n : NaN; };
 
 export type Line = { k: string; total: number; n: number; limit?: number; note?: string };
-export type Sum = { year: string; lines: Line[]; total: number; counted: number; noGroup: number; noAmount: number; otherCur: number; notQual: number };
+// unchecked: receipts not confirmed yet (not reviewed or needing a professional's view). They are listed, never added to the totals.
+export type Sum = { year: string; lines: Line[]; total: number; counted: number; noGroup: number; noAmount: number; otherCur: number; notQual: number; unchecked: number; uncheckedAmt: number };
 
 export function summarise(receipts: Doc[], year: string, limits: Record<string, number>): Sum {
   const groups = reliefGroups(); const cur = curCode();
-  const by: Record<string, Line> = {}; let counted = 0, noGroup = 0, noAmount = 0, otherCur = 0, notQual = 0, total = 0;
+  const by: Record<string, Line> = {}; let counted = 0, noGroup = 0, noAmount = 0, otherCur = 0, notQual = 0, total = 0, unchecked = 0, uncheckedAmt = 0;
   receipts.filter((d) => docYear(d) === year).forEach((d) => {
     const fx = d.fx || {};
     if (fx.elig === 'I checked, it does not qualify') { notQual++; return; }
     const a = amt(fx.amount); if (isNaN(a)) { noAmount++; return; }
     if (fx.cur && fx.cur !== cur) { otherCur++; return; }
     const g = normGroup(fx.relief || ''); if (!g) { noGroup++; return; }
+    if (fx.elig !== 'I checked, it qualifies') { unchecked++; uncheckedAmt += a; return; }
     const def = groups.find((x) => x.k === g);
     const l = by[g] || (by[g] = { k: g, total: 0, n: 0, limit: limits[g] != null ? limits[g] : def ? def.limit : undefined, note: def ? def.note : undefined });
     l.total += a; l.n++; counted++; total += a;
   });
   const order = groups.map((g) => g.k);
   const lines = Object.keys(by).map((k) => by[k]).sort((a, b) => (order.indexOf(a.k) < 0 ? 99 : order.indexOf(a.k)) - (order.indexOf(b.k) < 0 ? 99 : order.indexOf(b.k)));
-  return { year, lines, total, counted, noGroup, noAmount, otherCur, notQual };
+  return { year, lines, total, counted, noGroup, noAmount, otherCur, notQual, unchecked, uncheckedAmt };
 }
 
 // Reads a scanned receipt: shop name (first clear line), purchase date and total. Reading can be wrong, so the person checks it.

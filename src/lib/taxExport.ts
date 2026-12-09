@@ -21,6 +21,8 @@ function why(d: Doc): string {
   if (isNaN(amt(fx.amount))) return 'No amount';
   if (fx.cur && fx.cur !== curCode()) return 'Another currency (' + fx.cur + ')';
   if (!normGroup(fx.relief || '')) return 'No relief group';
+  if (fx.elig === 'Needs professional review') return 'Needs professional review';
+  if (fx.elig !== 'I checked, it qualifies') return 'Not reviewed yet';
   return '';
 }
 const sortD = (a: Doc, b: Doc) => ((a.fx || {}).pdate || '') < ((b.fx || {}).pdate || '') ? -1 : 1;
