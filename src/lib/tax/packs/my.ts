@@ -71,10 +71,11 @@ function year(id: string): TaxYear {
 // Section 7 of the Income Tax Act 1967: 182 days or more in the basis year is resident under 7(1)(a). The other routes need dates
 // and earlier years, so they are only flagged for review here.
 function decide(x: ResidencyInput): ResidencyResult {
+  const extra = x.dualResident || x.movedThisYear ? ' You said you moved, or that another country may treat you as its resident, so your status may need a closer look.' : '';
+  if (x.days == null) return { status: x.dualResident || x.movedThisYear ? 'review' : 'unknown', basis: '', note: x.dualResident || x.movedThisYear ? 'Your tax residency may require further review.' : 'Add the number of days you were in Malaysia.' };
+  if (x.days >= 182) return { status: 'resident', basis: 'Section 7(1)(a): 182 days or more in Malaysia in the basis year', note: 'Based on your answers. HASiL decides your status.' + extra };
   if (x.dualResident || x.movedThisYear) return { status: 'review', basis: '', note: 'Your tax residency may require further review.' };
-  if (x.days == null) return { status: 'unknown', basis: '', note: 'Add the number of days you were in Malaysia.' };
-  if (x.days >= 182) return { status: 'resident', basis: 'Section 7(1)(a): 182 days or more in Malaysia in the basis year', note: 'Based on your answers. HASiL decides your status.' };
-  if (x.linked182 || x.days90AndResident || x.residentAllOf3Prev) return { status: 'review', basis: 'Section 7(1)(b), (c) or (d) may apply', note: 'Your tax residency may require further review. These rules depend on dates in other years.' };
+  if (x.linked182 || x.days90AndResident || x.residentAllOf3Prev) return { status: 'review', basis: 'Section 7(1)(b), (c) or (d) may apply', note: 'Your tax residency may require further review. These rules depend on your past years, so check with HASiL.' };
   return { status: 'nonresident', basis: 'Fewer than 182 days and no linked period given', note: 'Likely non-resident on these answers. Your tax residency may require further review.' };
 }
 

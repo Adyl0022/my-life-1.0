@@ -93,7 +93,15 @@ export default function Habit() {
   // The slide starts only after the new tab is on screen, so the old tab does not vanish and the new one does not pop in late.
   // The tab bar moves at once. The heavy content is put on screen a moment later, so the bar never waits for it and the move stays smooth.
   const [view, setView] = useState(tab);
-  useEffect(() => { const id = setTimeout(() => setView(tab), 110); return () => clearTimeout(id); }, [tab]);
+  // Cross-fade: the old tab fades out first (90 ms), the new one is put on screen while it is invisible, then it fades in with the slide.
+  // So the screen never jumps from full colour to a dim copy, which looked like a blink.
+  const fade = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    fade.stopAnimation();
+    if (tab === view) { Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }).start(); return; }
+    Animated.timing(fade, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(({ finished }) => { if (finished) setView(tab); });
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (view === tab) Animated.timing(fade, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const slide = useTabSlide(tabOrder.indexOf(view));
   const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
   useEffect(() => {
@@ -261,6 +269,7 @@ export default function Habit() {
           </View>
           {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
 
+          <Animated.View style={{ opacity: fade }}>
           <Animated.View style={slide.style} {...slide.layer}>
           {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
           {view === 'today' && (<Cascade>
@@ -514,6 +523,7 @@ export default function Habit() {
           <WeightGoal h={h} setH={setH} />
           <DailyNeeds h={h} setH={setH} />
           </Cascade>)}
+          </Animated.View>
           </Animated.View>
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 14 }}>Your habits are saved on this phone and backed up to your account.</Text>
         </ScrollView>

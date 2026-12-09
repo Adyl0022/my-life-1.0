@@ -320,9 +320,9 @@ function Body({ s }: { s: MSum }) {
             <Card>
               <Mini t="WHAT THIS REPORT IS BASED ON" />
               {s.coverage.map((x, k) => (
-                <View key={x.l} style={{ flexDirection: 'row', gap: 12, paddingVertical: 7, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k ? 0 : 6 }}>
-                  <Text style={{ flex: 1, color: DIM, fontSize: 12 }}>{x.l}</Text>
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', textAlign: 'right', flexShrink: 1 }}>{x.v}</Text>
+                <View key={x.l} style={{ paddingVertical: 9, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k ? 0 : 6 }}>
+                  <Text style={{ color: DIM, fontSize: 12, lineHeight: 16 }}>{x.l}</Text>
+                  <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', lineHeight: 18, marginTop: 3 }}>{x.v}</Text>
                 </View>
               ))}
               {s.notes.map((x, k) => <Text key={k} style={{ color: SMALL, fontSize: 11, lineHeight: 15, marginTop: 6 }}>{x}</Text>)}
