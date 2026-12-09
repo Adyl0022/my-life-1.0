@@ -12,6 +12,7 @@ import { cs } from '../lib/region';
 import { reliefGroups, summarise, docYear, isMy, normGroup } from '../lib/taxRelief';
 import { taxPdf, taxCsv } from '../lib/taxExport';
 import { PlainWork } from './LiveWork';
+import { useRouter } from 'expo-router';
 import type { Doc } from '../lib/documents';
 
 const dim = 'rgba(255,255,255,.66)';
@@ -21,6 +22,7 @@ const SB = { marginTop: 8, padding: 12, borderRadius: 14, borderWidth: 1, border
 
 /** Relief summary for the Tax Records category: yearly totals of your receipts by relief group, against each limit. */
 export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: Doc) => void }) {
+  const router = useRouter();
   const [pick, setPick] = useState(''); const [photos, setPhotos] = useState(false); const [busy, setBusy] = useState(''); const [exMsg, setExMsg] = useState('');
   const [limits, setLimits] = useStored<Record<string, number>>('ml_relief_limits', {});
   const lim = limits || {};
@@ -90,6 +92,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
           {sum.noGroup ? note(sum.noGroup + (sum.noGroup === 1 ? ' receipt has' : ' receipts have') + ' no relief group yet, so it is not counted.', '#ffd593') : null}
           {sum.noAmount ? note(sum.noAmount + (sum.noAmount === 1 ? ' receipt has' : ' receipts have') + ' no amount, so it is not counted.', '#ffd593') : null}
           {sum.otherCur ? note(sum.otherCur + (sum.otherCur === 1 ? ' receipt is' : ' receipts are') + ' in another currency and is not counted.', '#ffd593') : null}
+          {sum.unchecked ? note(sum.unchecked + (sum.unchecked === 1 ? ' receipt' : ' receipts') + ' (' + money(sum.uncheckedAmt) + ') not reviewed yet, so not counted. Open it and set Eligibility to "I checked, it qualifies" once you have checked it.', '#ffd593') : null}
           {sum.notQual ? note(sum.notQual + (sum.notQual === 1 ? ' receipt is' : ' receipts are') + ' marked as not qualifying and is not counted.') : null}
         </View>
       ) : null}
@@ -112,14 +115,17 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
           <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The file lists the receipts counted, then the ones left out. Photos stay on this phone until you share the file. Keep your receipts safe, in case the tax office asks for them.</Text>
         </View>
       ) : null}
+      <Pressable onPress={() => router.push('/tax-centre' as any)} accessibilityLabel="Open Tax Centre" style={{ marginTop: 14 }}>
+        <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Open Tax Centre</Text></LinearGradient>
+      </Pressable>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
         <Pressable onPress={openEd} accessibilityLabel="Set my limits" style={{ flex: 1 }}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Set my limits</Text></View></Pressable>
         {year ? <Pressable onPress={() => setHow(!how)} accessibilityLabel="How it is worked out" style={{ flex: 1 }}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{how ? 'Hide steps' : 'How it works'}</Text></View></Pressable> : null}
       </View>
       {how && year ? (
         <View>
-          {([['Pick the receipts', 'Only receipts of ' + year + ' are used. The year is the tax year you typed, or the year of the purchase date.', sum.counted + sum.noGroup + sum.noAmount + sum.otherCur + sum.notQual + (sum.counted + sum.noGroup + sum.noAmount + sum.otherCur + sum.notQual === 1 ? ' receipt' : ' receipts')],
-            ['Leave out what cannot count', 'No group, no amount, another currency, or marked not qualifying.', (sum.noGroup + sum.noAmount + sum.otherCur + sum.notQual) + ' left out'],
+          {([['Pick the receipts', 'Only receipts of ' + year + ' are used. The year is the tax year you typed, or the year of the purchase date.', sum.counted + sum.noGroup + sum.noAmount + sum.otherCur + sum.notQual + sum.unchecked + (sum.counted + sum.noGroup + sum.noAmount + sum.otherCur + sum.notQual + sum.unchecked === 1 ? ' receipt' : ' receipts')],
+            ['Leave out what cannot count', 'No group, no amount, another currency, not reviewed yet, or marked not qualifying.', (sum.noGroup + sum.noAmount + sum.otherCur + sum.notQual + sum.unchecked) + ' left out'],
             ['Add each group', 'The amounts of one group are added together.', sum.lines.length + (sum.lines.length === 1 ? ' group' : ' groups')]] as const).map(([t, d, r], k) => (
             <View key={t} style={SB}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(142,168,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '800' }}>{k + 1}</Text></View><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{'Step ' + (k + 1) + ' · ' + t}</Text></View>
@@ -130,7 +136,7 @@ export function TaxRelief({ receipts, onOpen }: { receipts: Doc[]; onOpen?: (d: 
           <View style={{ ...SB, borderColor: '#5ee7b5', backgroundColor: 'rgba(94,231,181,.1)' }}><Text style={{ color: '#5ee7b5', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>RESULT</Text><Text style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 3 }}>{money(sum.total) + ' counted. Each group is then compared with its limit.'}</Text></View>
         </View>
       ) : null}
-      <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>{(isMy() ? 'Standard limits are for the 2026 tax year and can change each year, so you can edit them. ' : 'Set the limit of each group yourself. ') + 'This is only a record of your receipts. Check the official rules of the tax year before you claim. Nothing is sent online.'}</Text>
+      <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>{(isMy() ? 'Standard limits are from the HASiL YA 2025 table. YA 2026 is not confirmed yet, so check before you claim. ' : 'Set the limit of each group yourself. ') + 'This is only a record of your receipts. Check the official rules of the tax year before you claim. Nothing is sent online.'}</Text>
 
       {ed ? (
         <Sheet onClose={() => setEd(false)}>

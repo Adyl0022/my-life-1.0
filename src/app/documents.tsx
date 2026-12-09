@@ -21,7 +21,9 @@ import { tryForm } from '../lib/num';
 import { takePhoto, scanDocument, docFromGallery, SCAN_Q, type ScanQ } from '../lib/photo';
 import { askPaper, allowLockingPaper, usePaperLock } from '../lib/paperLock';
 import { EMPTY_FILES, live as liveFiles, bytesText, kindMeta, setTrashDays, type FileStore } from '../lib/files';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { packOf } from '../lib/tax/registry';
+import { regionCountry } from '../lib/region';
 import { LineIcon, type LineName } from '../components/LineIcon';
 import { Toggle } from '../components/Toggle';
 import { EqPills } from '../components/TabSlide';
@@ -412,6 +414,17 @@ function DocumentsInner() {
     return docs.filter((d) => catKeyOf(d) === catKey && (!tc || tf === 2 || ((kindOf(d, tc) === 'Receipt') === (tf === 0))) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
   }, [docs, catKey, q, tf, cats]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
+  // Tax Centre opens this screen with a record type ready: /documents?taxNew=Receipt&taxCc=MY&year=2025
+  const rp = useLocalSearchParams<{ taxNew?: string; taxCc?: string; year?: string; openDoc?: string }>(); const [rpDone, setRpDone] = useState('');
+  useEffect(() => { const id = parseInt(String(rp.openDoc || ''), 10); if (!id || rpDone === 'o' + id || !st || !st.docs.some((d) => d.id === id)) return; setRpDone('o' + id); openCat('tax', 'home'); openDet(id); }, [rp.openDoc, st]);
+  useEffect(() => {
+    const k = String(rp.taxNew || ''); const key = k + '|' + (rp.taxCc || '') + '|' + (rp.year || ''); if (!k || rpDone === key || !st) return;
+    const c = findCat(cats, 'tax'); if (!c.kinds.includes(k) && k !== 'Receipt') return;
+    setRpDone(key); openCat('tax', 'home'); const b = blank(c); const fx0: Record<string, string> = {};
+    if (rp.taxCc && String(rp.taxCc).toUpperCase() !== regionCountry().cc) fx0.taxCc = String(rp.taxCc).toUpperCase();
+    if (rp.year && /^\d{4}$/.test(String(rp.year))) fx0.year = String(rp.year);
+    setAuto(''); setF({ ...b, kind: c.kinds.includes(k) ? k : 'Receipt', fx: fx0 });
+  }, [rp.taxNew, rp.taxCc, rp.year, st]);
   const openEdit = (d: Doc, a: '' | 'scan' | 'upload' = '') => { const c = catFor(d); setAuto(a); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
   // Medical & Health papers are health details. Before the first one is saved on this phone, the person is told plainly that it goes to
   // their online copy like every other document, and saves it only if they agree. Nothing is stripped from sync (that would lose data
@@ -431,7 +444,8 @@ function DocumentsInner() {
     if (!f) return;
     const c = findCat(cats, f.cat);
     const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
-    if (c.key === 'tax' && fxv.pdate && !fxv.year) fxv.year = fxv.pdate.slice(0, 4);
+    // The tax year comes from that country's own year rule (Malaysia: the calendar year, as before; UK from 6 April; Australia from 1 July).
+    if (c.key === 'tax' && !fxv.year && (fxv.pdate || fxv.docDate)) { const y = packOf((fxv.taxCc || regionCountry().cc).toUpperCase()).yearOf(fxv.pdate || fxv.docDate); if (y) fxv.year = y; }
     const noExp = c.exp.mode === 'none' || f.noExp; const old = f.id ? docs.find((d) => d.id === f.id) : undefined; const now = Date.now();
     const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, logo: (f.fx.lmode === 'bank' || f.fx.lmode === 'both') && f.logo ? f.logo : undefined, nlogo: (f.fx.lmode === 'net' || f.fx.lmode === 'both') && f.nlogo ? f.nlogo : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];

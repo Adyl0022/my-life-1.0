@@ -14,6 +14,7 @@ import { Lab, chip } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { Toggle } from './Toggle';
 import { reliefOptions } from '../lib/taxRelief';
+import { taxCatOptions, incomeOptions } from '../lib/tax/options';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { ymd } from '../lib/documents';
@@ -45,7 +46,7 @@ export function OptDate({ value, onChange }: { value: string; onChange: (v: stri
 function Chips({ o, v, onPick, c = '#8ea8ff' }: { o: string[]; v: string; onPick: (x: string) => void; c?: string }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {o.map((x) => (<Pressable key={x} onPress={() => { tap(); onPick(v === x ? '' : x); }} accessibilityLabel={x}><View style={{ ...chip(v === x, c), paddingVertical: 8, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View></Pressable>))}
+      {o.map((x) => (<Pressable key={x} onPress={() => { tap(); onPick(v === x ? '' : x); }} accessibilityLabel={x} style={{ maxWidth: '100%' }}><View style={{ ...chip(v === x, c), paddingVertical: 8, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View></Pressable>))}
     </View>
   );
 }
@@ -96,7 +97,7 @@ export function CatFields({ cat, kind, fx, setFx, tried, preview, logos, setLogo
         {lab(f.l)}
         {f.t === 'd' ? <OptDate value={v} onChange={(x) => set(f.k, x)} />
           : f.t === 's' ? <Chips o={f.o || []} v={v} onPick={(x) => set(f.k, x)} />
-          : f.t === 'c' ? (<><Chips o={f.k === 'relief' ? reliefOptions() : f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
+          : f.t === 'c' ? (<><Chips o={f.k === 'relief' ? reliefOptions() : f.k === 'taxCat' ? taxCatOptions((fx && fx.taxCc) || '', (fx && (fx.year || (fx.pdate || '').slice(0, 4))) || '') : f.k === 'incCat' ? incomeOptions((fx && fx.taxCc) || '') : f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
           : f.t === 'l' ? <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} multiline maxLength={400} style={{ minHeight: 72, textAlignVertical: 'top' }} />
           : <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} maxLength={f.t === 't' ? 80 : 14} keyboardType={f.t === 'm' || f.t === 'n' ? 'decimal-pad' : undefined} />}
         {p ? err(p) : null}

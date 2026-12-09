@@ -91,7 +91,8 @@ export const CATS: Cat[] = [
     sections: [
       { h: 'TAX YEAR', fs: [T('year', 'Tax year', 'e.g. 2026')] },
       { h: 'INCOME', fs: [T('payer', 'Employer or payer', undefined, INC), T('tin', 'Tax identification number', undefined, TAXID), M('gross', 'Gross income', INC), M('pcb', 'Tax deducted', TAXID), D('docDate', 'Document date', INC)] },
-      { h: 'RECEIPT', fs: [T('merchant', 'Merchant name', undefined, ['Receipt']), T('receiptNo', 'Receipt number (optional)', undefined, ['Receipt']), D('pdate', 'Purchase date', ['Receipt']), M('amount', 'Amount', ['Receipt']), C('cur', 'Currency', CUR, ['Receipt']), C('relief', 'Relief or deduction group', [], ['Receipt']), S('elig', 'Eligibility', ['Not checked yet', 'I checked, it qualifies', 'I checked, it does not qualify'], ['Receipt'])] },
+      { h: 'RECEIPT', fs: [T('merchant', 'Merchant name', undefined, ['Receipt']), T('receiptNo', 'Receipt number (optional)', undefined, ['Receipt']), D('pdate', 'Purchase date', ['Receipt']), M('amount', 'Amount', ['Receipt']), C('cur', 'Currency', CUR, ['Receipt']), C('relief', 'Relief or deduction group', [], ['Receipt']), S('elig', 'Eligibility', ['Not checked yet', 'I checked, it qualifies', 'I checked, it does not qualify', 'Needs professional review'], ['Receipt']), C('taxCat', 'Exact tax category (optional, for Tax Centre)', [], ['Receipt'])] },
+      { h: 'COUNTRY AND CURRENCY (OPTIONAL)', fs: [C('incCat', 'Income type', [], INC), T('taxCc', 'Tax country (2 letters, e.g. MY)', 'Leave empty for your app country'), T('srcCc', 'Income from which country (2 letters)', 'e.g. SG', INC), T('fxRate', 'Exchange rate you used (1 unit = ? in your tax currency)', 'e.g. 3.45'), D('fxDate', 'Date of that rate'), T('fxSrc', 'Where the rate is from', 'e.g. Bank Negara Malaysia')] },
     ],
   },
   {
