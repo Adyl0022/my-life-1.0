@@ -10,6 +10,7 @@ import { useLicense } from '../lib/license';
 import { PRIVACY_URL } from '../lib/legal';
 import { loadConsent, setConsent, useConsent, hasOnlineCopy } from '../lib/consent';
 import { showAlert } from '../lib/dialog';
+import { FREEMIUM } from '../lib/edition';
 
 const ND = Platform.OS !== 'web';
 const TXT = '#eef0ff', DIM = '#aeb4e2', ACC = '#7b7cf5', TEAL = '#8fe9e2';
@@ -129,11 +130,11 @@ function Body() {
   );
 }
 
-/** Shown once, after sign-in and activation, until this account has answered. Nothing sensitive goes online before then. */
+/** Shown once, after sign-in (and activation on the GitHub edition; Play accounts have no licence row), until this account has answered. Nothing sensitive goes online before then. */
 export function SensitiveConsent() {
   const [sess] = useSession(); const lic = useLicense(); const st = useConsent();
   const [ready, setReady] = useState(false);
   useEffect(() => { loadConsent().then(() => setReady(true)); }, []);
-  if (!ready || !sess || lic.status !== 'active' || st !== 'unset') return null;
+  if (!ready || !sess || (!FREEMIUM && lic.status !== 'active') || st !== 'unset') return null;
   return <Body />;
 }
