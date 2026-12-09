@@ -1,4 +1,4 @@
-// Tax profiles: one per country the person files in. Saved on this phone under 'ml_tax_profiles' (no new server table).
+// Tax profiles: one per country the person files in. Saved on this phone under 'ml_tax_profiles' and kept in the account backup through SYNC_KEYS (no new server table).
 // Pure helpers, so they can be tested.
 import type { TaxProfile, TaxStore, ResidencyInput, CountryPack } from './types';
 

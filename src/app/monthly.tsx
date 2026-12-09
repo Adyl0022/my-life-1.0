@@ -12,10 +12,11 @@ import { Rise, FillBar } from '../components/Anim';
 import { EqPills } from '../components/TabSlide';
 import { TOP } from '../lib/layout';
 import { useMonths, useMonthSeen } from '../lib/useMonth';
-import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend, scoreTone } from '../lib/monthSummary';
+import { MSum, MSec, MRow, MTile, MCat, MDayCard, MWeek, MTrend, scoreTone } from '../lib/monthSummary';
 import { monthPdf } from '../lib/monthPdf';
 import { useName } from '../lib/store';
 import { PlainWork } from '../components/LiveWork';
+import { LineIcon } from '../components/LineIcon';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
@@ -179,8 +180,89 @@ const Money = ({ m, cats, spent }: { m: NonNullable<MSum['money']>; cats: MCat[]
   );
 };
 
+// The money numbers in their own box, apart from the spending categories above them. Built from the same rows as before (found by name), so the report data is unchanged.
+const MoneyNumbers = ({ rows }: { rows: MRow[] }) => {
+  const by = (f: (r: MRow) => boolean) => rows.find(f);
+  const income = by((r) => r.l === 'Income'); const spent = by((r) => r.l === 'Spent'); const bills = by((r) => r.l === 'Bills and loans paid');
+  const due = by((r) => r.l === 'Bills not marked paid' || r.l === 'Bills due so far, not marked paid'); const over = by((r) => r.l === 'Over income by'); const left = by((r) => r.l === 'Left over') || over;
+  const saved = by((r) => r.l === 'Put into savings goals'); const avg = by((r) => r.l === 'Average spending a day'); const big = by((r) => r.l === 'Biggest day');
+  const days = by((r) => r.l === 'Days with spending recorded'); const nos = by((r) => r.l === 'Days with no spending recorded'); const subs = by((r) => /^Active subscriptions/.test(r.l));
+  const used = [income, spent, bills, due, left, saved, avg, big, days, nos, subs]; const rest = rows.filter((r) => !used.includes(r));
+  const dm = days ? /(\d+) of (\d+)/.exec(days.v) : null; const bm = bills ? /^(.*?) · (\d+) of (\d+)$/.exec(bills.v) : null;
+  const sm = subs ? /^(\d+) · (.*?) a month$/.exec(subs.v) : null; const snote = subs ? (/\((.*)\)/.exec(subs.l) || [])[1] || 'as of today' : '';
+  const bg = big ? /^(.*?) · (.*)$/.exec(big.v) : null;
+  const tile = { flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' } as const;
+  const cap = (t: string, top = 20) => <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, marginTop: top }}>{t}</Text>;
+  const line = (k: string, first: boolean, l: string, v: string, sub?: string) => (
+    <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)', gap: 12 }}>
+      <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{l}</Text>{sub ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>{sub}</Text> : null}</View>
+      <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', textAlign: 'right' }}>{v}</Text>
+    </View>
+  );
+  const hasDays = !!(avg || big || days);
+  return (
+    <>
+      <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>MONEY AT A GLANCE</Text>
+      {left ? (
+        <View style={{ marginTop: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: over ? 'rgba(255,143,171,.4)' : 'rgba(94,231,181,.35)', backgroundColor: over ? 'rgba(255,143,171,.1)' : 'rgba(94,231,181,.12)' }}>
+          <Text style={{ color: DIM, fontSize: 12 }}>{left.l}</Text>
+          <Text style={{ color: over ? BAD : GOOD, fontSize: 30, fontWeight: '800', marginTop: 2 }}>{left.v}</Text>
+          <Text style={{ color: DIM, fontSize: 12, marginTop: 2 }}>{over ? 'Spending and bills were more than income' : 'after spending and bills'}</Text>
+        </View>
+      ) : null}
+      {income || spent ? (
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          {income ? <View style={tile}><Text style={{ color: DIM, fontSize: 12 }}>Income</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{income.v}</Text></View> : null}
+          {spent ? (
+            <View style={tile}><Text style={{ color: DIM, fontSize: 12 }}>Spent</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{spent.v}</Text>
+              {spent.d !== undefined && spent.d !== null && spent.d !== 0 ? <View style={{ alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: spent.good ? 'rgba(125,240,198,.16)' : 'rgba(255,143,171,.18)' }}><Text style={{ color: spent.good ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(spent.d > 0 ? '+' : '') + spent.d + '% vs last month'}</Text></View> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {bills ? (
+        <View style={{ ...tile, flex: 0, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}><Text style={{ color: DIM, fontSize: 12 }}>Bills and loans paid</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{bm ? bm[1] : bills.v}</Text></View>
+            {bm ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: '#a9bcff', fontSize: 11.5, fontWeight: '800' }}>{bm[2] + ' of ' + bm[3] + ' paid'}</Text></View> : null}
+          </View>
+          {bm && +bm[3] > 0 ? <View style={{ marginTop: 10 }}><FillBar p={Math.round((+bm[2] / +bm[3]) * 100)} color="#8ea8ff" dep={'bills' + bills.v} /></View> : null}
+          {due ? <Text style={{ color: '#ffd593', fontSize: 12, fontWeight: '700', marginTop: 8 }}>{due.l + ': ' + due.v}</Text> : null}
+        </View>
+      ) : null}
+      {saved ? <View style={{ ...tile, flex: 0, marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: DIM, fontSize: 12.5 }}>Put into savings goals</Text><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{saved.v}</Text></View> : null}
+      {hasDays ? cap('YOUR DAYS') : null}
+      {hasDays ? (
+        <View style={{ marginTop: 4 }}>
+          {avg ? line('avg', true, 'Average spending a day', avg.v) : null}
+          {big ? line('big', !avg, 'Biggest day', bg ? bg[2] : big.v, bg ? bg[1] : undefined) : null}
+          {days ? (
+            <View style={{ paddingVertical: 12, borderTopWidth: avg || big ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, flex: 1 }}>Days with spending recorded</Text><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{days.v}</Text></View>
+              {dm && +dm[2] > 0 ? <View style={{ marginTop: 10 }}><FillBar p={Math.round((+dm[1] / +dm[2]) * 100)} color="#ffc46b" dep={'days' + days.v} /></View> : null}
+              {nos ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 6 }}>{'No spending recorded on ' + nos.v + (nos.v === '1' ? ' day' : ' days')}</Text> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {subs ? cap('SUBSCRIPTIONS') : null}
+      {subs ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(183,148,255,.2)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="repeat" c="#b794ff" size={20} /></View>
+            <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{sm ? sm[1] + (sm[1] === '1' ? ' active subscription' : ' active subscriptions') : 'Active subscriptions'}</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>{snote}</Text></View>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{sm ? sm[2] : subs.v}</Text>{sm ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>a month</Text> : null}</View>
+        </View>
+      ) : null}
+      {rest.length ? <View style={{ marginTop: 14 }}>{rest.map((r, k) => line('x' + k, k === 0, r.l, r.v))}</View> : null}
+    </>
+  );
+};
+
 const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
   <>
+    {s.k === 'money' && s.rows.length ? <Card><MoneyNumbers rows={s.rows} /></Card> : null}
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -191,13 +273,13 @@ const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
       </View>
       {s.pct !== undefined && s.k !== 'money' ? <View style={{ marginTop: 9 }}><FillBar p={s.pct} color={s.c} dep={s.title + s.pct} /></View> : null}
       {s.k === 'money' && sum.money ? <Money m={sum.money} cats={sum.cats} spent={sum.money.spent} /> : null}
-      <View style={{ marginTop: s.k === 'money' ? 6 : 0 }}>
-      {s.rows.map((r, k) => {
+      <View style={{ marginTop: 0 }}>
+      {(s.k === 'money' ? [] : s.rows).map((r, k) => {
         // "Name (note)" is shown as the name with the note under it in smaller text, so a long label never wraps into three lines.
         const m = /^(.*?) \((.*)\)$/.exec(r.l); const name = m ? m[1] : r.l; const note = m ? m[2] : '';
         const hasD = r.d !== undefined && r.d !== null && r.d !== 0;
         return (
-        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 ? 8 : 0 }}>
           <View style={{ flex: 1, minWidth: 110 }}>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 17 }}>{name}</Text>
             {note ? <Text style={{ color: DIM, fontSize: 11, lineHeight: 15, opacity: 0.8 }}>{note}</Text> : null}
