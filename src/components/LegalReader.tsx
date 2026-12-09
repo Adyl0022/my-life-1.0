@@ -2,11 +2,12 @@ import React, { useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Modal, TextInput, Animated, Easing, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path, G } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { EqPills } from './TabSlide';
 import { StillBg } from './RecordHubUi';
+import { SearchField } from './Shine';
 import { LEGAL_META, Sec } from '../lib/legal';
 import { Cat, Glance, Icon } from '../lib/legalView';
 
@@ -17,7 +18,7 @@ const ICO: Record<Icon, string> = {
   phone: 'M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM11 18h2',
   heart: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
   spark: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM18.5 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z',
-  ban: 'M6 6l12 12M18 6L6 18',
+  ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
   trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 11v5.5M14 11v5.5',
   doc: 'M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20V3.5zM13.5 3.5V8H18M9.5 12h5M9.5 15.5h5',
   folder: 'M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-10z',
@@ -38,31 +39,6 @@ const Badge = ({ c, k, size = 40 }: { c: [string, string]; k: Icon; size?: numbe
     <Ico k={k} size={size * 0.5} />
   </LinearGradient>
 );
-
-// Fine geometric line art (a guilloche rosette), drawn once.
-function rosette(R: number, r: number, d: number, rot: number) {
-  let out = ''; const n = 160;
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * Math.PI * 2 * r;
-    const x = (R - r) * Math.cos(t) + d * Math.cos(((R - r) / r) * t + rot);
-    const y = (R - r) * Math.sin(t) - d * Math.sin(((R - r) / r) * t + rot);
-    out += (i ? 'L' : 'M') + (x * 0.9).toFixed(1) + ' ' + (y * 0.9).toFixed(1);
-  }
-  return out;
-}
-function Art() {
-  const paths = useMemo(() => Array.from({ length: 14 }, (_, i) => rosette(10, 3, 5.5 + (i % 4) * 0.5, (i * Math.PI) / 7)), []);
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
-      <Svg width={300} height={300} viewBox="-100 -100 200 200" style={{ position: 'absolute', right: -120, top: -90 }}>
-        <G fill="none" stroke="#9fd8ff" strokeOpacity={0.22} strokeWidth={0.5}>{paths.map((d, i) => <Path key={i} d={d} />)}</G>
-      </Svg>
-      <Svg width={260} height={260} viewBox="-100 -100 200 200" style={{ position: 'absolute', left: -120, bottom: 40 }}>
-        <G fill="none" stroke="#f1d79a" strokeOpacity={0.2} strokeWidth={0.5}>{paths.map((d, i) => <Path key={i} d={d} />)}</G>
-      </Svg>
-    </View>
-  );
-}
 
 const glass = { borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.08)' } as const;
 
@@ -115,7 +91,6 @@ export function LegalReader({ title, titleMs, subEn, subMs, en, ms, glance, cats
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent={Platform.OS === 'android'}>
       <View style={{ flex: 1, backgroundColor: '#0b1430' }}>
         <StillBg />
-        <Art />
         <SafeAreaView style={{ flex: 1 }}>
           <ScrollView ref={sc} contentContainerStyle={{ padding: 18, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
@@ -142,10 +117,8 @@ export function LegalReader({ title, titleMs, subEn, subMs, en, ms, glance, cats
               </View>
             </View>
 
-            <View style={{ ...glass, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, marginTop: 6, borderColor: needle ? 'rgba(143,233,226,.6)' : 'rgba(255,255,255,.2)' }}>
-              <Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" fill="none" stroke="rgba(255,255,255,.65)" strokeWidth={2} strokeLinecap="round" /></Svg>
-              <TextInput value={q} onChangeText={setQ} placeholder={bm ? 'Cari dalam dokumen' : 'Search the policy'} placeholderTextColor="rgba(255,255,255,.5)" style={{ flex: 1, color: W, fontSize: 15, paddingVertical: 13, paddingHorizontal: 10, outlineStyle: 'none' } as any} />
-              {q ? <Pressable onPress={() => setQ('')} buzz><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 18, paddingHorizontal: 6 }}>×</Text></Pressable> : null}
+            <View style={{ marginTop: 14, marginBottom: 6, marginHorizontal: 2 }}>
+              <SearchField big value={q} onChangeText={setQ} placeholder={bm ? 'Cari dalam dokumen' : 'Search the policy'} />
             </View>
 
             {needle ? (
