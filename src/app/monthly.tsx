@@ -12,12 +12,13 @@ import { Rise, FillBar } from '../components/Anim';
 import { EqPills } from '../components/TabSlide';
 import { TOP } from '../lib/layout';
 import { useMonths, useMonthSeen } from '../lib/useMonth';
-import { MSum, MSec, MTile, MCat, MDayCard, MWeek, MTrend, scoreTone } from '../lib/monthSummary';
+import { MSum, MSec, MRow, MTile, MCat, MDayCard, MWeek, MTrend, scoreTone } from '../lib/monthSummary';
 import { monthPdf } from '../lib/monthPdf';
 import { useName } from '../lib/store';
 import { usePro } from '../lib/pro';
 import { openPaywall, ProTag } from '../components/Paywall';
 import { PlainWork } from '../components/LiveWork';
+import { LineIcon } from '../components/LineIcon';
 
 const DIM = 'rgba(255,255,255,.72)';
 const GOOD = '#7df0c6', BAD = '#ff8fab';
@@ -59,7 +60,7 @@ const Part = ({ t, sub, children }: { t: string; sub: string; children: React.Re
 };
 const Bar = ({ l, left, p, c, over }: { l: string; left: string; p: number; c: string; over?: boolean }) => (
   <View style={{ marginTop: 11 }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, flex: 1 }} numberOfLines={1}>{l}</Text><Text style={{ color: over ? BAD : DIM, fontSize: 12 }}>{left}</Text></View>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, flex: 1 }} numberOfLines={1}>{l}</Text><Text style={{ color: over ? BAD : DIM, fontSize: 12, marginLeft: 10, maxWidth: '60%', textAlign: 'right' }} numberOfLines={1}>{left}</Text></View>
     <View style={{ marginTop: 5 }}><FillBar p={Math.min(100, p)} color={over ? BAD : c} dep={l + p + left} /></View>
   </View>
 );
@@ -100,10 +101,10 @@ const Ring = ({ score }: { score: number }) => {
   );
 };
 // One thin bar for every day of the month: tall = a busy day, a dot = nothing logged.
-const Strip = ({ daily }: { daily: number[] }) => (
+const Strip = ({ daily, spendOnly }: { daily: number[]; spendOnly: number[] }) => (
   <View>
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 44, gap: 2.5, marginTop: 16 }}>
-      {daily.map((x, i) => x > 0 ? <View key={i} style={{ flex: 1, height: Math.max(5, x * 0.44), borderRadius: 2, backgroundColor: x === 45 ? 'rgba(255,196,107,.7)' : '#8fe9e2' }} /> : <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }} />)}
+      {daily.map((x, i) => x >= 0 ? <View key={i} style={{ flex: 1, height: Math.max(5, x * 0.44), borderRadius: 2, backgroundColor: '#8fe9e2' }} /> : <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: spendOnly.indexOf(i + 1) >= 0 ? 'rgba(255,196,107,.75)' : 'rgba(255,255,255,.14)' }} />)}
     </View>
   </View>
 );
@@ -171,7 +172,7 @@ const Money = ({ m, cats, spent }: { m: NonNullable<MSum['money']>; cats: MCat[]
           <Mini t="WHERE THE MONEY WENT" />
           {cats.map((c) => (
             <View key={c.l} style={{ marginTop: 9 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5 }}>{c.l}</Text><Text style={{ color: DIM, fontSize: 12 }}>{c.v + ' · ' + c.p + '%'}</Text></View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, flex: 1 }} numberOfLines={1}>{c.l}</Text><Text style={{ color: DIM, fontSize: 12, marginLeft: 10 }}>{c.v + ' · ' + c.p + '%'}</Text></View>
               <View style={{ marginTop: 5 }}><FillBar p={c.p} color="#ffc46b" dep={c.l + c.p + spent} /></View>
             </View>
           ))}
@@ -181,8 +182,89 @@ const Money = ({ m, cats, spent }: { m: NonNullable<MSum['money']>; cats: MCat[]
   );
 };
 
+// The money numbers in their own box, apart from the spending categories above them. Built from the same rows as before (found by name), so the report data is unchanged.
+const MoneyNumbers = ({ rows }: { rows: MRow[] }) => {
+  const by = (f: (r: MRow) => boolean) => rows.find(f);
+  const income = by((r) => r.l === 'Income'); const spent = by((r) => r.l === 'Spent'); const bills = by((r) => r.l === 'Bills and loans paid');
+  const due = by((r) => r.l === 'Bills not marked paid' || r.l === 'Bills due so far, not marked paid'); const over = by((r) => r.l === 'Over income by'); const left = by((r) => r.l === 'Left over') || over;
+  const saved = by((r) => r.l === 'Put into savings goals'); const avg = by((r) => r.l === 'Average spending a day'); const big = by((r) => r.l === 'Biggest day');
+  const days = by((r) => r.l === 'Days with spending recorded'); const nos = by((r) => r.l === 'Days with no spending recorded'); const subs = by((r) => /^Active subscriptions/.test(r.l));
+  const used = [income, spent, bills, due, left, saved, avg, big, days, nos, subs]; const rest = rows.filter((r) => !used.includes(r));
+  const dm = days ? /(\d+) of (\d+)/.exec(days.v) : null; const bm = bills ? /^(.*?) · (\d+) of (\d+)$/.exec(bills.v) : null;
+  const sm = subs ? /^(\d+) · (.*?) a month$/.exec(subs.v) : null; const snote = subs ? (/\((.*)\)/.exec(subs.l) || [])[1] || 'as of today' : '';
+  const bg = big ? /^(.*?) · (.*)$/.exec(big.v) : null;
+  const tile = { flex: 1, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' } as const;
+  const cap = (t: string, top = 20) => <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2, marginTop: top }}>{t}</Text>;
+  const line = (k: string, first: boolean, l: string, v: string, sub?: string) => (
+    <View key={k} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)', gap: 12 }}>
+      <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{l}</Text>{sub ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>{sub}</Text> : null}</View>
+      <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', textAlign: 'right' }}>{v}</Text>
+    </View>
+  );
+  const hasDays = !!(avg || big || days);
+  return (
+    <>
+      <Text style={{ color: DIM, fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>MONEY AT A GLANCE</Text>
+      {left ? (
+        <View style={{ marginTop: 10, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: over ? 'rgba(255,143,171,.4)' : 'rgba(94,231,181,.35)', backgroundColor: over ? 'rgba(255,143,171,.1)' : 'rgba(94,231,181,.12)' }}>
+          <Text style={{ color: DIM, fontSize: 12 }}>{left.l}</Text>
+          <Text style={{ color: over ? BAD : GOOD, fontSize: 30, fontWeight: '800', marginTop: 2 }}>{left.v}</Text>
+          <Text style={{ color: DIM, fontSize: 12, marginTop: 2 }}>{over ? 'Spending and bills were more than income' : 'after spending and bills'}</Text>
+        </View>
+      ) : null}
+      {income || spent ? (
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          {income ? <View style={tile}><Text style={{ color: DIM, fontSize: 12 }}>Income</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{income.v}</Text></View> : null}
+          {spent ? (
+            <View style={tile}><Text style={{ color: DIM, fontSize: 12 }}>Spent</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{spent.v}</Text>
+              {spent.d !== undefined && spent.d !== null && spent.d !== 0 ? <View style={{ alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: spent.good ? 'rgba(125,240,198,.16)' : 'rgba(255,143,171,.18)' }}><Text style={{ color: spent.good ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(spent.d > 0 ? '+' : '') + spent.d + '% vs last month'}</Text></View> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {bills ? (
+        <View style={{ ...tile, flex: 0, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}><Text style={{ color: DIM, fontSize: 12 }}>Bills and loans paid</Text><Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 3 }}>{bm ? bm[1] : bills.v}</Text></View>
+            {bm ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(142,168,255,.2)' }}><Text style={{ color: '#a9bcff', fontSize: 11.5, fontWeight: '800' }}>{bm[2] + ' of ' + bm[3] + ' paid'}</Text></View> : null}
+          </View>
+          {bm && +bm[3] > 0 ? <View style={{ marginTop: 10 }}><FillBar p={Math.round((+bm[2] / +bm[3]) * 100)} color="#8ea8ff" dep={'bills' + bills.v} /></View> : null}
+          {due ? <Text style={{ color: '#ffd593', fontSize: 12, fontWeight: '700', marginTop: 8 }}>{due.l + ': ' + due.v}</Text> : null}
+        </View>
+      ) : null}
+      {saved ? <View style={{ ...tile, flex: 0, marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: DIM, fontSize: 12.5 }}>Put into savings goals</Text><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{saved.v}</Text></View> : null}
+      {hasDays ? cap('YOUR DAYS') : null}
+      {hasDays ? (
+        <View style={{ marginTop: 4 }}>
+          {avg ? line('avg', true, 'Average spending a day', avg.v) : null}
+          {big ? line('big', !avg, 'Biggest day', bg ? bg[2] : big.v, bg ? bg[1] : undefined) : null}
+          {days ? (
+            <View style={{ paddingVertical: 12, borderTopWidth: avg || big ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, flex: 1 }}>Days with spending recorded</Text><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{days.v}</Text></View>
+              {dm && +dm[2] > 0 ? <View style={{ marginTop: 10 }}><FillBar p={Math.round((+dm[1] / +dm[2]) * 100)} color="#ffc46b" dep={'days' + days.v} /></View> : null}
+              {nos ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 6 }}>{'No spending recorded on ' + nos.v + (nos.v === '1' ? ' day' : ' days')}</Text> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      {subs ? cap('SUBSCRIPTIONS') : null}
+      {subs ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+            <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(183,148,255,.2)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="repeat" c="#b794ff" size={20} /></View>
+            <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13 }}>{sm ? sm[1] + (sm[1] === '1' ? ' active subscription' : ' active subscriptions') : 'Active subscriptions'}</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>{snote}</Text></View>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{sm ? sm[2] : subs.v}</Text>{sm ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>a month</Text> : null}</View>
+        </View>
+      ) : null}
+      {rest.length ? <View style={{ marginTop: 14 }}>{rest.map((r, k) => line('x' + k, k === 0, r.l, r.v))}</View> : null}
+    </>
+  );
+};
+
 const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
   <>
+    {s.k === 'money' && s.rows.length ? <Card><MoneyNumbers rows={s.rows} /></Card> : null}
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -193,14 +275,23 @@ const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
       </View>
       {s.pct !== undefined && s.k !== 'money' ? <View style={{ marginTop: 9 }}><FillBar p={s.pct} color={s.c} dep={s.title + s.pct} /></View> : null}
       {s.k === 'money' && sum.money ? <Money m={sum.money} cats={sum.cats} spent={sum.money.spent} /> : null}
-      <View style={{ marginTop: s.k === 'money' ? 6 : 0 }}>
-      {s.rows.map((r, k) => (
-        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: k || s.k === 'money' ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 && s.k !== 'money' ? 8 : 0 }}>
-          <Text style={{ flex: 1, color: DIM, fontSize: 12.5 }}>{r.l}</Text>
-          <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{r.v}</Text>
-          {r.d !== undefined && r.d !== null && r.d !== 0 ? <Text style={{ minWidth: 50, textAlign: 'right', color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800' }}>{(r.d > 0 ? '+' : '') + r.d + '%'}</Text> : s.rows.some((x) => x.d !== undefined && x.d !== null && x.d !== 0) ? <View style={{ minWidth: 50 }} /> : null}
+      <View style={{ marginTop: 0 }}>
+      {(s.k === 'money' ? [] : s.rows).map((r, k) => {
+        // "Name (note)" is shown as the name with the note under it in smaller text, so a long label never wraps into three lines.
+        const m = /^(.*?) \((.*)\)$/.exec(r.l); const name = m ? m[1] : r.l; const note = m ? m[2] : '';
+        const hasD = r.d !== undefined && r.d !== null && r.d !== 0;
+        return (
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k === 0 ? 8 : 0 }}>
+          <View style={{ flex: 1, minWidth: 110 }}>
+            <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 17 }}>{name}</Text>
+            {note ? <Text style={{ color: DIM, fontSize: 11, lineHeight: 15, opacity: 0.8 }}>{note}</Text> : null}
+          </View>
+          <View style={{ alignItems: 'flex-end', maxWidth: '62%', flexShrink: 1 }}>
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'right' }}>{r.v}</Text>
+            {hasD ? <Text style={{ color: r.good ? GOOD : BAD, fontSize: 11.5, fontWeight: '800', marginTop: 1 }}>{((r.d as number) > 0 ? '+' : '') + r.d + '%'}</Text> : null}
+          </View>
         </View>
-      ))}
+        ); })}
       </View>
     </Card>
   </>
@@ -208,7 +299,7 @@ const Section = ({ s, sum }: { s: MSec; i?: number; sum: MSum }) => (
 
 // Four weeks side by side: how busy you were with habits, and what you spent.
 const Weeks = ({ w, rm }: { w: MWeek[]; rm: boolean }) => {
-  const mx = Math.max(1, ...w.map((x) => x.spent));
+  const per = (x: MWeek) => x.spent / Math.max(1, x.n || 7); const mx = Math.max(1, ...w.map(per));
   return (
     <View style={{ marginTop: 10 }}>
       <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -226,13 +317,13 @@ const Weeks = ({ w, rm }: { w: MWeek[]; rm: boolean }) => {
         <View style={{ marginTop: 12, flexDirection: 'row', gap: 10 }}>
           {w.map((x) => (
             <View key={x.l} style={{ flex: 1, alignItems: 'center' }}>
-              <View style={{ width: '100%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.1)' }}><View style={{ width: Math.round((x.spent / mx) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#ffc46b' }} /></View>
-              <Text style={{ color: DIM, fontSize: 10, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>{Math.round(x.spent).toLocaleString()}</Text>
+              <View style={{ width: '100%', height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.1)' }}><View style={{ width: Math.round((per(x) / mx) * 100) + '%', height: 5, borderRadius: 3, backgroundColor: '#ffc46b' }} /></View>
+              <Text style={{ color: DIM, fontSize: 10, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit>{Math.round(x.spent / Math.max(1, x.n || 7)).toLocaleString()}</Text>
             </View>
           ))}
         </View>
       ) : null}
-      <Text style={{ color: DIM, fontSize: 10.5, marginTop: 8 }}>{rm ? 'Bars: habit score a week. Amounts below: what you spent.' : 'Bars: habit score a week.'}</Text>
+      <Text style={{ color: DIM, fontSize: 10.5, marginTop: 8 }}>{rm ? 'Bars: health score of each block of days. Amounts below: spending recorded, on average a day.' : 'Bars: health score of each block of days.'}</Text>
     </View>
   );
 };
@@ -247,6 +338,7 @@ const Trend = ({ t }: { t: MTrend[] }) => (
           <View style={{ height: x.s === null ? 4 : Math.max(6, x.s * 0.6), borderRadius: 8, backgroundColor: i === 2 ? '#8fe9e2' : 'rgba(143,233,226,.4)' }} />
         </View>
         <Text style={{ color: DIM, fontSize: 11, marginTop: 5 }}>{x.l}</Text>
+        {x.s !== null && x.n ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, marginTop: 1 }}>{x.n + (x.n === 1 ? ' area' : ' areas')}</Text> : null}
       </View>
     ))}
   </View>
@@ -270,12 +362,16 @@ function Body({ s }: { s: MSum }) {
   let n = 1;
   const grade = s.score === null ? '' : s.score >= 80 ? 'A strong month' : s.score >= 60 ? 'A steady, solid month' : 'A building month';
   const diff = s.score !== null && s.prevScore !== null ? s.score - s.prevScore : null;
-  const health = s.sections.find((x) => x.k === 'health'), money = s.sections.find((x) => x.k === 'money'), others = s.sections.filter((x) => x.k !== 'health' && x.k !== 'money');
-  const moved = s.trend.length > 0 || s.weeks.length > 1;
-  const hl = s.awards.length > 0 || s.patterns.length > 0;
+  const sec = (k: MSec['k']) => s.sections.find((x) => x.k === k);
+  const health = sec('health'), money = sec('money'), accounts = sec('accounts'), tasks = sec('tasks'), habits = sec('habits');
+  const life = s.sections.filter((x) => x.k === 'faith' || x.k === 'vehicle' || x.k === 'documents' || x.k === 'tax');
+  const hasMoney = !!(money || accounts || s.budgets.length || s.debtList.length || s.savings.length);
+  const moved = s.trend.length > 0 || s.weeks.length > 1 || s.patterns.length > 0;
   const gc = s.goalCheck; const gDone = gc ? gc.items.filter((x) => x.done).length : 0;
+  const SMALL = 'rgba(255,255,255,.6)';
   return (
     <>
+      {/* 1. Summary */}
       <Rise i={0}>
         <Glass radius={28} style={{ marginTop: 16, padding: 18 }}>
           <LinearGradient colors={['rgba(124,156,255,.42)', 'rgba(183,148,255,.26)', 'rgba(94,231,223,.2)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
@@ -289,37 +385,105 @@ function Body({ s }: { s: MSum }) {
               <Text style={{ color: '#c4b8ff', fontSize: 27, fontWeight: '900', marginTop: 5 }}>{s.label}</Text>
             </View>
           </View>
-          <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 13, lineHeight: 18, marginTop: 12 }}>{s.partial ? 'A look at your month up to today.' : 'A look back at how your whole month went.'}</Text>
+          <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 13, lineHeight: 18, marginTop: 12 }}>{s.partial ? 'Up to ' + s.upto + ' ' + s.name.slice(0, 3) + ': ' + s.upto + ' of ' + s.daysIn + ' days. Numbers will change as the month goes on.' : 'A look back at your whole month, ' + s.daysIn + ' days.'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 12 }}>
             {s.score !== null ? <Ring score={s.score} /> : null}
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', lineHeight: 24 }}>{grade || s.headline}</Text>
+              <Mini t={s.partial ? 'MONTH SCORE SO FAR' : 'MONTH SCORE'} />
+              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', lineHeight: 24, marginTop: 3 }}>{s.score !== null ? grade : 'Not enough data yet'}</Text>
               {diff !== null && diff !== 0 ? (
                 <View style={{ alignSelf: 'flex-start', marginTop: 7, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 99, backgroundColor: diff > 0 ? 'rgba(125,240,198,.18)' : 'rgba(255,143,171,.18)' }}>
-                  <Text style={{ color: diff > 0 ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(diff > 0 ? '▲ ' : '▼ ') + Math.abs(diff) + (Math.abs(diff) === 1 ? ' point' : ' points') + ' vs ' + s.prevName}</Text>
+                  <Text style={{ color: diff > 0 ? GOOD : BAD, fontSize: 11, fontWeight: '800' }}>{(diff > 0 ? '▲ ' : '▼ ') + Math.abs(diff) + (Math.abs(diff) === 1 ? ' point' : ' points') + ' vs ' + s.cmpLabel}</Text>
                 </View>
               ) : null}
             </View>
           </View>
+          {s.parts.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+              {s.parts.map((x) => (
+                <View key={x.k} style={{ paddingVertical: 4, paddingHorizontal: 10, borderRadius: 99, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.18)' }}>
+                  <Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '700' }}>{x.l + ' ' + x.v}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {s.scoreNote ? <Text style={{ color: SMALL, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{s.scoreNote}</Text> : null}
           <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 13, lineHeight: 20, marginTop: 14 }}>{s.story}</Text>
-          {s.daily.length ? <Strip daily={s.daily} /> : null}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>1</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>Daily activity · logged on {s.logged} of {s.upto} days</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>{s.upto}</Text></View>
+          {s.coverage.length ? (
+            <Card>
+              <Mini t="WHAT THIS REPORT IS BASED ON" />
+              {s.coverage.map((x, k) => (
+                <View key={x.l} style={{ paddingVertical: 9, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k ? 0 : 6 }}>
+                  <Text style={{ color: DIM, fontSize: 12, lineHeight: 16 }}>{x.l}</Text>
+                  <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', lineHeight: 18, marginTop: 3 }}>{x.v}</Text>
+                </View>
+              ))}
+              {s.notes.map((x, k) => <Text key={k} style={{ color: SMALL, fontSize: 11, lineHeight: 15, marginTop: 6 }}>{x}</Text>)}
+            </Card>
+          ) : null}
+          {s.daily.length ? <Strip daily={s.daily} spendOnly={s.spendOnly} /> : null}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}><Text style={{ color: SMALL, fontSize: 10.5 }}>1</Text><Text style={{ color: SMALL, fontSize: 10.5 }}>Health score each day{s.spendOnly.length ? ' · amber: spending only' : ''}</Text><Text style={{ color: SMALL, fontSize: 10.5 }}>{s.upto}</Text></View>
         </Glass>
       </Rise>
 
-      {moved ? (
+      {/* 2. Achievements */}
+      <Rise i={n++}>
+        <Part t="What went well" sub={gc ? 'Your goals from ' + s.prevName + ', and what stood out in the data.' : 'What stood out in the data you logged.'}>
+          {gc ? (
+            <Card>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Mini t={'GOALS FROM ' + s.prevName.toUpperCase()} />
+                <Text style={{ color: gDone === gc.items.length ? GOOD : '#fff', fontSize: 12.5, fontWeight: '800' }}>{gDone + ' of ' + gc.items.length + (gc.final ? ' reached' : ' on track so far')}</Text>
+              </View>
+              {gc.items.map((g, k) => (
+                <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k ? 0 : 8 }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: g.done ? 'rgba(125,240,198,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: g.done ? GOOD : 'rgba(255,255,255,.2)' }}><Text style={{ color: g.done ? GOOD : DIM, fontSize: 12, fontWeight: '800' }}>{g.done ? '✓' : gc.final ? '✗' : '…'}</Text></View>
+                  <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 12.5, lineHeight: 17 }}>{g.text}</Text><Text style={{ color: g.done ? GOOD : DIM, fontSize: 11.5, marginTop: 2 }}>{(gc.final ? 'Result: ' : 'So far: ') + g.got}</Text></View>
+                </View>
+              ))}
+            </Card>
+          ) : null}
+          <Head t="Highlights" c={GOOD} /><Items items={s.wins} c={GOOD} ic="✓" />
+          {s.awards.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 14 }}>
+              {s.awards.map((a) => (
+                <View key={a.t} style={{ width: '48.5%', padding: 13, borderRadius: 20, backgroundColor: 'rgba(255,210,122,.1)', borderWidth: 1, borderColor: 'rgba(255,210,122,.28)' }}>
+                  <Text style={{ fontSize: 22 }}>{a.e}</Text>
+                  <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', marginTop: 6 }}>{a.t}</Text>
+                  <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2, lineHeight: 15 }}>{a.s}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </Part>
+      </Rise>
+
+      {/* 3. To improve */}
+      <Rise i={n++}>
+        <Part t="What to improve" sub="Only what the data you logged shows.">
+          <View style={{ marginTop: 14 }}><Items items={s.improve} c="#ffc46b" ic="!" /></View>
+        </Part>
+      </Rise>
+
+      {/* 4. Money */}
+      {hasMoney ? (
         <Rise i={n++}>
-          <Part t="How the month moved" sub="Week by week, and compared with the two months before.">
-            {s.weeks.length > 1 ? <Card><Mini t="WEEK BY WEEK" /><Weeks w={s.weeks} rm={!!s.money} /></Card> : null}
-            {s.trend.length ? <Card><Mini t="LIFE SCORE, LAST 3 MONTHS" /><Trend t={s.trend} /></Card> : null}
+          <Part t="Money" sub={'What came in and went out, bills paid and still to pay, and where you stood. Changes are against ' + s.cmpLabel + '.'}>
+            {money ? <Section s={money} sum={s} /> : null}
+            {s.budgets.length ? <Card><Mini t={s.partial ? 'SPENDING LIMITS' : 'SPENDING LIMITS (YOUR CURRENT LIMITS)'} />{s.budgets.map((b) => <Bar key={b.l} l={b.l} left={b.p > 100 ? 'Over by ' + Math.round(b.spent - b.limit).toLocaleString() : b.p + '% of ' + Math.round(b.limit).toLocaleString()} p={b.p} c="#ffc46b" over={b.p > 100} />)}</Card> : null}
+            {s.debtList.length ? <Card><Mini t="LOANS AND DEBTS" />{s.debtList.map((d) => <Bar key={d.l} l={d.l} left={d.p + '% paid · ' + Math.round(d.left).toLocaleString() + ' left'} p={d.p} c="#7c9cff" />)}</Card> : null}
+            {s.savings.length ? <Card><Mini t="SAVINGS GOALS" />{s.savings.map((g) => <Bar key={g.l} l={g.l} left={Math.round(g.saved).toLocaleString() + (g.target > 0 ? ' of ' + Math.round(g.target).toLocaleString() : '') + (g.added > 0 ? ' · +' + Math.round(g.added).toLocaleString() + ' this month' : '')} p={g.p} c={GOOD} />)}</Card> : null}
+            {accounts ? <Section s={accounts} sum={s} /> : null}
+            {accounts ? <Text style={{ color: SMALL, fontSize: 11, lineHeight: 15, marginTop: 8, marginHorizontal: 4 }}>Net position uses the same rule as Net worth in My Accounts: money in your accounts, less what you owe.</Text> : null}
           </Part>
         </Rise>
       ) : null}
 
+      {/* 5. Health */}
       {health ? (
         <Rise i={n++}>
-          <Part t="Body and habits" sub="Steps, water, sleep and mood, and how they compare with the month before.">
-            {s.tiles.length ? <View style={{ marginTop: 14 }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginBottom: 2 }}>Daily averages</Text><Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginBottom: 10 }}>What you usually did on a day this month.</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Each average uses only the days you logged an entry. Average mood is worked out from the moods you picked.</Text></View> : null}
+          <Part t="Health" sub={'Steps, water, sleep and mood on the days you logged. Changes are against ' + s.cmpLabel + '.'}>
+            {s.tiles.length ? <View style={{ marginTop: 14 }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginBottom: 2 }}>Daily averages</Text><Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginBottom: 10 }}>Each average uses only the days that measure was recorded. Days without it are not counted as zero.</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{s.tiles.map((t) => <Tile key={t.l} t={t} />)}</View></View> : null}
             <Section s={health} sum={s} />
             {s.best || s.worst ? (
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
@@ -331,68 +495,40 @@ function Body({ s }: { s: MSum }) {
         </Rise>
       ) : null}
 
-      {money ? (
+      {/* 6. Productivity */}
+      {tasks || habits ? (
         <Rise i={n++}>
-          <Part t="Money" sub="What came in, what went out, and how your limits, loans and savings stood.">
-            <Section s={money} sum={s} />
-            {s.budgets.length ? <Card><Mini t="SPENDING LIMITS" />{s.budgets.map((b) => <Bar key={b.l} l={b.l} left={b.p > 100 ? 'Over by ' + Math.round(b.spent - b.limit).toLocaleString() : b.p + '% of ' + Math.round(b.limit).toLocaleString()} p={b.p} c="#ffc46b" over={b.p > 100} />)}</Card> : null}
-            {s.debtList.length ? <Card><Mini t="LOANS AND DEBTS" />{s.debtList.map((d) => <Bar key={d.l} l={d.l} left={d.p + '% paid · ' + Math.round(d.left).toLocaleString() + ' left'} p={d.p} c="#7c9cff" />)}</Card> : null}
-            {s.savings.length ? <Card><Mini t="SAVINGS GOALS" />{s.savings.map((g) => <Bar key={g.l} l={g.l} left={Math.round(g.saved).toLocaleString() + (g.target > 0 ? ' of ' + Math.round(g.target).toLocaleString() : '') + (g.added > 0 ? ' · +' + Math.round(g.added).toLocaleString() + ' this month' : '')} p={g.p} c={GOOD} />)}</Card> : null}
+          <Part t="Productivity" sub="Planner tasks and events, and your own habits and workouts.">
+            {tasks ? <Section s={tasks} sum={s} /> : null}
+            {habits ? <Section s={habits} sum={s} /> : null}
           </Part>
         </Rise>
       ) : null}
 
-      {others.length ? (
+      {/* 7. Life records */}
+      {life.length ? (
         <Rise i={n++}>
-          <Part t={others.map((x) => x.title).join(', ').replace(/, ([^,]*)$/, ' and $1')} sub="Your other areas this month.">
-            {others.map((x) => <Section key={x.k} s={x} sum={s} />)}
+          <Part t="Life records" sub={life.map((x) => x.title).join(', ').replace(/, ([^,]*)$/, ' and $1') + '.'}>
+            {life.map((x) => <Section key={x.k} s={x} sum={s} />)}
           </Part>
         </Rise>
       ) : null}
 
-      {hl ? (
+      {/* 8. Trends */}
+      {moved ? (
         <Rise i={n++}>
-          <Part t="Highlights and patterns" sub="What stood out, and links between the things you logged.">
-            {s.awards.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 14 }}>
-                {s.awards.map((a) => (
-                  <View key={a.t} style={{ width: '48.5%', padding: 13, borderRadius: 20, backgroundColor: 'rgba(255,210,122,.1)', borderWidth: 1, borderColor: 'rgba(255,210,122,.28)' }}>
-                    <Text style={{ fontSize: 22 }}>{a.e}</Text>
-                    <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', marginTop: 6 }}>{a.t}</Text>
-                    <Text style={{ color: DIM, fontSize: 11.5, marginTop: 2, lineHeight: 15 }}>{a.s}</Text>
-                  </View>
-                ))}
-              </View>
-            ) : null}
+          <Part t="Trends" sub="Block by block through the month, the last three months, and links in what you logged.">
+            {s.weeks.length > 1 ? <Card><Mini t="BLOCKS OF 7 DAYS" /><Weeks w={s.weeks} rm={!!s.money} /></Card> : null}
+            {s.trend.length ? <Card><Mini t="MONTH SCORE, LAST 3 MONTHS" /><Trend t={s.trend} />{s.partial ? <Text style={{ color: SMALL, fontSize: 10.5, marginTop: 8 }}>{s.name.slice(0, 3) + ' is so far; the months before are complete.'}</Text> : null}</Card> : null}
             {s.patterns.length ? <><Head t="Patterns we found" c="#c3b0ff" /><Items items={s.patterns} c="#c3b0ff" ic="🔍" /><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, lineHeight: 15, marginTop: 8, marginHorizontal: 4 }}>These are links in what you logged. They do not prove a cause.</Text></> : null}
           </Part>
         </Rise>
       ) : null}
 
+      {/* 9. Advice and goals */}
       <Rise i={n++}>
-        <Part t="Review" sub={gc ? 'Did you reach your goals, what went well and what to improve.' : 'What went well and what to improve.'}>
-          {gc ? (
-            <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Mini t={'GOALS FROM ' + s.prevName.toUpperCase()} />
-                <Text style={{ color: gDone === gc.items.length ? GOOD : '#fff', fontSize: 12.5, fontWeight: '800' }}>{gDone + ' of ' + gc.items.length + (gc.final ? ' reached' : ' reached so far')}</Text>
-              </View>
-              {gc.items.map((g, k) => (
-                <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10, borderTopWidth: k ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)', marginTop: k ? 0 : 8 }}>
-                  <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: g.done ? 'rgba(125,240,198,.2)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: g.done ? GOOD : 'rgba(255,255,255,.2)' }}><Text style={{ color: g.done ? GOOD : DIM, fontSize: 12, fontWeight: '800' }}>{g.done ? '✓' : gc.final ? '✗' : '…'}</Text></View>
-                  <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 12.5, lineHeight: 17 }}>{g.text}</Text><Text style={{ color: g.done ? GOOD : DIM, fontSize: 11.5, marginTop: 2 }}>{(gc.final ? 'Result: ' : 'So far: ') + g.got}</Text></View>
-                </View>
-              ))}
-            </Card>
-          ) : null}
-          <Head t="What went well" c={GOOD} /><Items items={s.wins} c={GOOD} ic="✓" />
-          <Head t="What you can improve" c="#ffc46b" /><Items items={s.improve} c="#ffc46b" ic="!" />
-        </Part>
-      </Rise>
-
-      <Rise i={n++}>
-        <Part t={s.partial ? 'The rest of the month' : 'Next month'} sub="Simple advice, and goals that this report will check for you next time.">
-          <Head t="Tips and advice" c="#c3b0ff" /><Items items={s.advice} c="#c3b0ff" ic="💡" />
+        <Part t={s.partial ? 'The rest of the month' : 'Next month'} sub="Advice tied to what this report found, and goals the next report will check.">
+          {s.advice.length ? <><Head t="Tips and advice" c="#c3b0ff" /><Items items={s.advice} c="#c3b0ff" ic="💡" /></> : null}
           <Head t={s.partial ? 'Goals for the rest of the month' : 'Goals for next month'} c="#8fe9e2" /><Items items={s.focus} c="#8fe9e2" ic="box" />
         </Part>
       </Rise>

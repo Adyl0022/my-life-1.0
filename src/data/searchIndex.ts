@@ -402,11 +402,19 @@ export const SEARCH_INDEX: SearchItem[] = [
  },
  {
   "t": "Tax Records and tax relief",
-  "s": "Keep tax papers and receipts, and add up your relief by group",
+  "s": "Keep tax papers and receipts by tax year",
   "m": "Documents",
   "c": "#ffd593",
   "h": "Record.dc.html",
-  "k": "tax cukai relief pelepasan receipt resit limit had lhdn ea form ec form pcb income pendapatan year tahun 2026 income tax return withholding records export csv pdf"
+  "k": "tax cukai relief pelepasan receipt resit limit had lhdn ea form ec form pcb income pendapatan year tahun income tax return withholding records export csv pdf"
+ },
+ {
+  "t": "Tax Centre",
+  "s": "Your tax year, income, receipts and reports for each country",
+  "m": "Documents",
+  "c": "#ffd593",
+  "h": "TaxCentre.dc.html",
+  "k": "tax centre pusat cukai tax year tahun cukai taksiran year of assessment ya lhdn hasil income pendapatan receipt resit relief pelepasan rebate rebat deduction potongan zakat derma donation residency resident pemastautin bukan non-resident country negara profile profil exchange rate kadar tukaran foreign currency mata wang asing summary ringkasan pdf csv report laporan limit had unverified belum disemak duplicate berganda ea ec pcb"
  },
  {
   "t": "My ID & Cards",
@@ -630,7 +638,7 @@ export const SEARCH_INDEX: SearchItem[] = [
   "m": "System",
   "c": "#5ee7df",
   "h": "Insights.dc.html",
-  "k": "month bulan monthly bulanan report laporan review rumusan summary pdf so far setakat ini bills loans bil hutang score skor"
+  "k": "month bulan monthly bulanan report laporan review rumusan summary pdf so far setakat ini bills loans bil hutang score skor habits habit workout senaman tax relief cukai"
  },
  {
   "t": "Stats",

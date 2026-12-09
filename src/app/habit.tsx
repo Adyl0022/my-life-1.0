@@ -1,4 +1,3 @@
-import { useTabSlide } from '../components/TabSlide';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, ScrollView, Platform, Keyboard, TextInput, Animated, Easing } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -38,6 +37,7 @@ import { useRegion } from '../lib/region';
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from '../components/Toggle';
+import { Cascade } from '../components/Late';
 const T = '#5ee7df';
 // Slowly fades and slides in when shown, and slowly fades out (then frees its space) when hidden.
 function SoftShow({ show, children }: { show: boolean; children: React.ReactNode }) {
@@ -54,13 +54,13 @@ const Ttl = ({ t, k, nm }: { t: string; k?: string; nm?: boolean }) => <View sty
 const Step = ({ t, onPress, label }: { t: string; onPress: () => void; label: string }) => (
   <Pressable accessibilityLabel={label} onPress={onPress} style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 20, fontWeight: '700', marginTop: -2 }}>{t}</Text></Pressable>
 );
-const Art = () => (
+const Art = React.memo(() => ( // memo: the page re-renders on every tab change; this art never changes
   <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
     <Defs><Pattern id="hgrid" width="44" height="44" patternUnits="userSpaceOnUse"><Path d="M0 22q11-9 22 0t22 0" fill="none" stroke="#fff" strokeWidth=".9" opacity=".08" /></Pattern></Defs>
     <Rect width="390" height="844" fill="url(#hgrid)" />
     <G fill="none" stroke={T} strokeWidth="1.4" opacity=".22"><Path d="M0 760q48-30 97 0t97 0 97 0 99 0" /><Path d="M0 790q48-30 97 0t97 0 97 0 99 0" opacity=".6" /></G>
   </Svg>
-);
+));
 const Heart = () => (
   <Svg width={46} height={46} viewBox="0 0 46 46"><Path d="M23 40S6 30 6 18a8 8 0 0 1 17-4 8 8 0 0 1 17 4c0 12-17 22-17 22z" fill="rgba(255,255,255,.22)" stroke="#fff" strokeWidth="1.8" /><Polyline points="10,24 18,24 21,17 25,31 28,24 36,24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></Svg>
 );
@@ -92,8 +92,23 @@ export default function Habit() {
   // The slide starts only after the new tab is on screen, so the old tab does not vanish and the new one does not pop in late.
   // The tab bar moves at once. The heavy content is put on screen a moment later, so the bar never waits for it and the move stays smooth.
   const [view, setView] = useState(tab);
-  useEffect(() => { const id = setTimeout(() => setView(tab), 110); return () => clearTimeout(id); }, [tab]);
-  const slide = useTabSlide(tabOrder.indexOf(view));
+  // Smooth change: the old tab fades out and slides a little (90 ms). The new tab is built while it is invisible, and it only starts to fade in
+  // once the phone has finished building it (so a heavy tab such as Today or Patterns does not make the slide skip its first frames).
+  const fade = useRef(new Animated.Value(1)).current; const tx = useRef(new Animated.Value(0)).current; const dirR = useRef(1);
+  useEffect(() => {
+    fade.stopAnimation(); tx.stopAnimation();
+    if (tab === view) { Animated.parallel([Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }), Animated.timing(tx, { toValue: 0, duration: 140, useNativeDriver: true })]).start(); return; }
+    dirR.current = tabOrder.indexOf(tab) > tabOrder.indexOf(view) ? 1 : -1;
+    Animated.parallel([Animated.timing(fade, { toValue: 0, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(tx, { toValue: -dirR.current * 12, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true })]).start(({ finished }) => { if (finished) { tx.setValue(dirR.current * 20); setView(tab); } });
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (view !== tab) return; let alive = true;
+    // two frames after the new tab is on screen, so the fade starts only when the phone has finished building it
+    let r2 = 0; const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => { if (!alive) return; Animated.parallel([Animated.timing(fade, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }), Animated.timing(tx, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true })]).start(); }); });
+    return () => { alive = false; cancelAnimationFrame(r1); if (r2) cancelAnimationFrame(r2); };
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The 14 px side margin, given back as padding, keeps card shadows inside while the tab is drawn as one picture during the fade.
+  const slide = { style: { marginHorizontal: -14, paddingHorizontal: 14, opacity: fade, transform: [{ translateX: tx }] }, layer: { needsOffscreenAlphaCompositing: true } };
   const svRef = useRef<any>(null); const scrollY = useRef(0); const [kb, setKb] = useState(0);
   useEffect(() => {
     const sh = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -258,11 +273,11 @@ export default function Habit() {
               </Pressable>
             ))}
           </View>
-          {view === 'patterns' || view === 'progress' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : 'How you are doing, week by week'}</Text> : null}
+          <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>{view === 'patterns' ? 'What the app notices in your records' : view === 'today' ? 'Your goals, sleep, steps and mood for today' : view === 'progress' ? 'How you are doing, week by week' : 'Your weight, BMI and daily needs'}</Text>
 
-          <Animated.View style={slide}>
+          <Animated.View style={slide.style} {...slide.layer}>
           {view === 'patterns' && <PatternsTab h={h} setH={setH} onToday={() => goTab('today')} />}
-          {view === 'today' && (<>
+          {view === 'today' && (<Cascade>
           <Glass radius={24} style={{ marginTop: 12, padding: 14 }}>
             <Ttl k="goal" t="Goal Tracker" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 8 }}>
@@ -430,8 +445,8 @@ export default function Habit() {
             </>) : null}
           </Glass>
           {finOn ? <View style={{ marginTop: 12 }}><HealthSpend /></View> : null}
-          </>)}
-          {view === 'progress' && (<>
+          </Cascade>)}
+          {view === 'progress' && (<Cascade>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <View><Ttl k="streak" t="Habit Streak" /><Lbl t="Days reaching 70% of your goal" /></View>
@@ -491,8 +506,8 @@ export default function Habit() {
                 </View>); })}
             </View>
           </Glass>
-          </>)}
-          {view === 'body' && (<>
+          </Cascade>)}
+          {view === 'body' && (<Cascade>
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <Ttl k="weight" t="Weight & BMI" /><Lbl t={kg > 0 ? 'Your water goal follows your weight' : 'Add your weight to personalise your water goal'} />
             {kg > 0 && (
@@ -512,7 +527,7 @@ export default function Habit() {
           </Glass>
           <WeightGoal h={h} setH={setH} />
           <DailyNeeds h={h} setH={setH} />
-          </>)}
+          </Cascade>)}
           </Animated.View>
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, textAlign: 'center', marginTop: 14 }}>Your habits are saved on this phone and backed up to your account.</Text>
         </ScrollView>

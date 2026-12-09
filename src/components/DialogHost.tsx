@@ -9,16 +9,27 @@ import { PopCard } from './PopCard';
 // One nice confirmation box for the whole app: dark card, rounded, with the app's buttons (pink-gold, red for delete).
 export function DialogHost() {
   const [d, setD] = useState<DialogState | null>(null);
-  const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { onDialog((x) => { setD(x); if (x) { a.setValue(0); Animated.timing(a, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); } }); return () => onDialog(null); }, [a]);
+  const a = useRef(new Animated.Value(0)).current; const [fading, setFading] = useState(false);
+  const gen = useRef(0); const closing = useRef(false);
+  // Opens softly (the dim background and the box fade in, the box grows a touch) and closes the same way, quicker; nothing pops in or out.
+  useEffect(() => { onDialog((x) => { gen.current++; closing.current = false; setD(x); if (x) { a.setValue(0); setFading(true); Animated.timing(a, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setFading(false)); } }); return () => onDialog(null); }, [a]);
   if (!d) return null;
-  const close = (b?: DialogButton) => { setD(null); if (b && b.onPress) setTimeout(() => b.onPress!(), 30); };
-  const stack = d.buttons.length > 2; // three choices do not fit side by side, so they sit one under another (Cancel last)
+  // The chosen action runs once the box has gone, so a second box it may open never meets the first one.
+  const close = (b?: DialogButton) => {
+    if (closing.current) return; closing.current = true; const g = gen.current; setFading(true);
+    Animated.timing(a, { toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
+      if (gen.current !== g) return; closing.current = false; setFading(false); setD(null); if (b && b.onPress) b.onPress();
+    });
+  };
+  const stack = !!d.stack || d.buttons.length > 2; // three choices do not fit side by side, so they sit one under another (Cancel last)
   const cancel = d.buttons.find((b) => b.style === 'cancel');
   return (
     <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => close(cancel)}>
-      <Pressable onPress={() => close(cancel)} style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', alignItems: 'center', justifyContent: 'center', padding: 28 }}>
-        <Animated.View style={{ width: '100%', maxWidth: 380, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5,8,24,.72)', opacity: a }} />
+      <Pressable onPress={() => close(cancel)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
+        {/* While it fades in, the box is drawn as one picture and that picture fades. Otherwise Android fades each layer on its own and the
+            card's glow shows through the half-clear card as a dark box. The 24 px margin keeps the glow inside the picture. */}
+        <Animated.View needsOffscreenAlphaCompositing={fading} renderToHardwareTextureAndroid={fading} style={{ width: '100%', maxWidth: 380 + 48, padding: 24, margin: -24, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
           <Pressable fx={false} onPress={() => {}}><PopCard tone={d.buttons.some((b) => b.style === 'destructive') ? 'danger' : 'info'}>
             <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{d.title}</Text>
             {d.message ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, lineHeight: 21, marginTop: 8, textAlign: 'center' }}>{d.message}</Text> : null}

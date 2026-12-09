@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { LineIcon } from '../components/LineIcon';
 import { RecordPage, Intro } from '../components/RecordHubUi';
-import { Late, SkelPage } from '../components/Late';
+import { Late } from '../components/Late';
 import { CollectionCarousel } from '../components/CollectionCarousel';
 import { Tile } from '../components/ColUi';
 import { ColArt } from '../components/ColArt';
@@ -39,8 +39,11 @@ function Card({ icon, title, sub, c, wide, onPress }: { icon: ColIconName; title
 }
 
 export default function Collection() {
-  return <Late shell={<RecordPage title="Personal Collection" sub="Know what you own and what it is worth"><SkelPage /></RecordPage>}><CollectionInner /></Late>;
+  // The light copy has the same art and intro card as the page, so nothing near the title appears or changes when the page takes over.
+  return <Late shell={<RecordPage title="Personal Collection" sub="Know what you own and what it is worth" bg={<ColArt />}><ColIntro /></RecordPage>}><CollectionInner /></Late>;
 }
+
+const ColIntro = () => <Intro plain title="Your things" text="One home for your gadgets, lifestyle items, property and vehicles, with what each one is worth." colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />;
 
 function CollectionInner() {
   useRegion(); // follows the chosen currency
@@ -49,8 +52,8 @@ function CollectionInner() {
   const [st] = useStored<ColStore>('ml_collection', EMPTY_COL); const items = (st && st.items) || []; const nm = useName(); const [busy, setBusy] = React.useState(false); const pro = usePro();
   const pdf = async () => { if (busy) return; if (!pro) { openPaywall(); return; } Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setBusy(true); try { const ok = await itemsPdf(items, nm); if (!ok) showAlert('Could not share', 'The PDF was made, but this phone has no way to share it.'); } catch (e) { showAlert('Could not make the PDF', 'Please try again.'); } setBusy(false); };
   return (
-    <RecordPage title="Personal Collection" sub="Know what you own and what it is worth" bg={<ColArt />}>
-      <Intro plain title="Your things" text="One home for your gadgets, lifestyle items, property and vehicles, with what each one is worth." colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
+    <RecordPage title="Personal Collection" sub="Know what you own and what it is worth" bg={<ColArt />} lead={1}>
+      <ColIntro />
       <View style={{ gap: 12, marginTop: 14 }}>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <Card icon="gadget" title={CATS.gadget.title} sub={CATS.gadget.sub} c={ACC.gadget} onPress={() => go('/collection-items?c=gadget')} />

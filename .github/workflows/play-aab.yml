@@ -43,6 +43,8 @@ jobs:
           key: gradle-aab-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
           restore-keys: gradle-aab-${{ runner.os }}-
       - run: npm ci
+      - name: Check the build uses Supabase production
+        run: node scripts/check-supabase-target.js .github/workflows/play-aab.yml
       - name: Prepare signing key
         env:
           KS_B64: ${{ secrets.MYLIFE_KEYSTORE_BASE64 }}

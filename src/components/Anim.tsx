@@ -1,21 +1,30 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 
-// Plays 0 -> 1 every time the screen gets focus (and whenever `dep` changes).
-export function useReplay(dep: any = 0, delay = 0, dur = 700, native = true) {
+// Plays 0 -> 1 when the screen first shows, when you switch to its tab, and whenever `dep` changes; not when you come back from a page opened on top of it.
+export function useReplay(dep: any = 0, delay = 0, dur = 700, native = true, onMove?: (moving: boolean) => void) {
   const t = useRef(new Animated.Value(0)).current;
+  const nav = useNavigation(); const me = useRef(''); const covered = useRef(false); const lastDep = useRef<any>(undefined);
+  // Remembers why the screen lost focus: another page opened on top of it (it will come back exactly as it was), or you went to another tab.
+  const noteBlur = () => { try { const s: any = nav.getState(); covered.current = s.type !== 'tab' || s.routes[s.index].key === me.current; } catch (e) { covered.current = false; } };
   useFocusEffect(useCallback(() => {
+    const same = lastDep.current === dep; lastDep.current = dep;
+    try { const s: any = nav.getState(); me.current = s.routes[s.index].key; } catch (e) {}
+    // Back from a page that was on top: the content stays as it was, with no replay, so nothing blinks while that page slides away.
+    if (same && covered.current) { covered.current = false; t.setValue(1); onMove?.(false); return noteBlur; }
     t.setValue(0);
     const a = Animated.timing(t, { toValue: 1, duration: dur, delay: delay + 140, easing: Easing.out(Easing.cubic), useNativeDriver: native });
-    a.start();
-    return () => a.stop();
-  }, [dep]));
+    onMove?.(true); a.start(({ finished }) => { if (finished) onMove?.(false); });
+    return () => { a.stop(); onMove?.(false); noteBlur(); };
+  }, [dep])); // eslint-disable-line react-hooks/exhaustive-deps
   return t;
 }
 export function Rise({ i = 0, children, style }: { i?: number; children: React.ReactNode; style?: any }) {
-  const t = useReplay(0, i * 70, 560);
-  return <Animated.View style={[{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] }, style]}>{children}</Animated.View>;
+  const [moving, setMoving] = useState(false);
+  const t = useReplay(0, i * 70, 560, true, setMoving);
+  // Drawn as one picture while it fades, so a card's shadow never shows through it as a dark box on Android.
+  return <Animated.View needsOffscreenAlphaCompositing={moving} style={[{ opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) }] }, style]}>{children}</Animated.View>;
 }
 export function FillBar({ p, color, h = 6, delay = 0, dep = 0 }: { p: number; color: string; h?: number; delay?: number; dep?: any }) {
   const t = useReplay(dep, delay, 800);

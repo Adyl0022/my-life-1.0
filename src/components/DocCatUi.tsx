@@ -14,10 +14,14 @@ import { Lab, chip } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { Toggle } from './Toggle';
 import { reliefOptions } from '../lib/taxRelief';
+import { taxCatOptions, incomeOptions } from '../lib/tax/options';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { ymd } from '../lib/documents';
 import { photoSyncOn } from '../lib/sync';
+import { CardLogo } from './CardLogo';
+import { LogoPicker } from './LogoPicker';
+import { isLib } from '../lib/cardLogos';
 import { fieldProblem, fieldsFor, CUSTOM_ICONS, MAX_CUSTOM_FIELDS, HOME_DEFAULT, CATS, isCustomKey, SECTIONS, sectionOf, type Cat, type Field, type CustomCat, type CatStore } from '../lib/docCats';
 import * as Haptics from '../lib/haptics';
 
@@ -42,34 +46,43 @@ export function OptDate({ value, onChange }: { value: string; onChange: (v: stri
 function Chips({ o, v, onPick, c = '#8ea8ff' }: { o: string[]; v: string; onPick: (x: string) => void; c?: string }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {o.map((x) => (<Pressable key={x} onPress={() => { tap(); onPick(v === x ? '' : x); }} accessibilityLabel={x}><View style={{ ...chip(v === x, c), paddingVertical: 8, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View></Pressable>))}
+      {o.map((x) => (<Pressable key={x} onPress={() => { tap(); onPick(v === x ? '' : x); }} accessibilityLabel={x} style={{ maxWidth: '100%' }}><View style={{ ...chip(v === x, c), paddingVertical: 8, paddingHorizontal: 12 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{x}</Text></View></Pressable>))}
     </View>
   );
 }
 
-/** What shows at the top of a bank card: the bank name as text, the bank name with your own logo, or your own card network logo. */
+/** What shows on a bank card: the bank name as text, your own bank logo, your own card network logo, or both logos together. */
 function LogoPick({ fx, set, logos, setLogo }: { fx: Record<string, string>; set: (k: string, v: string) => void; logos: { logo: string; nlogo: string }; setLogo: (k: 'logo' | 'nlogo', v: string) => void }) {
-  const modes = ['Text only', 'Bank logo', 'Network logo']; const mode = fx.lmode === 'bank' ? 1 : fx.lmode === 'net' ? 2 : 0;
-  const key = mode === 1 ? 'logo' : 'nlogo'; const cur = mode === 1 ? logos.logo : logos.nlogo; const [msg, setMsg] = useState('');
-  const pick = async () => { setMsg(''); try { const u = await (await import('../lib/photo')).takePhoto(false, { square: true }); if (u) setLogo(key, u); } catch (e) { setMsg('Could not open the photo. Please try again.'); } };
+  const modes = ['Text only', 'Bank logo', 'Network', 'Both']; const mode = fx.lmode === 'bank' ? 1 : fx.lmode === 'net' ? 2 : fx.lmode === 'both' ? 3 : 0;
+  const [msg, setMsg] = useState(''); const [open, setOpen] = useState<'' | 'logo' | 'nlogo'>('');
+  const gallery = async (): Promise<string | null> => (await import('../lib/photo')).takePhoto(false, { square: true });
+  const one = (key: 'logo' | 'nlogo', title: string) => { const cur = key === 'logo' ? logos.logo : logos.nlogo; return (
+    <View key={key}>
+      {lab(title)}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {cur && isLib(cur) ? <CardLogo value={cur} size={56} /> : cur ? <Image source={{ uri: cur }} resizeMode="cover" style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.9)' }} /> : <View style={{ width: 56, height: 56, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(143,233,226,.7)' }} />}
+        <Pressable onPress={() => setOpen(key)} accessibilityLabel={(cur ? 'Change ' : 'Choose ') + (key === 'logo' ? 'bank logo' : 'network logo')}><View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', backgroundColor: 'rgba(143,233,226,.15)' }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{cur ? 'Change logo' : 'Choose logo'}</Text></View></Pressable>
+        {cur ? <Pressable onPress={() => confirmDelete('this logo', () => setLogo(key, ''), { title: 'Remove this logo?', yes: 'Remove' })} accessibilityLabel={key === 'logo' ? 'Remove bank logo' : 'Remove network logo'}><View style={{ padding: 10 }}><Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700' }}>Remove</Text></View></Pressable> : null}
+      </View>
+    </View>
+  ); };
   return (
     <View style={{ marginBottom: 12 }}>
       {lab('Top of the card')}
-      <EqPills tabs={modes} index={mode} onChange={(i) => set('lmode', i === 1 ? 'bank' : i === 2 ? 'net' : '')} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
+      <EqPills tabs={modes} index={mode} onChange={(i) => set('lmode', i === 1 ? 'bank' : i === 2 ? 'net' : i === 3 ? 'both' : '')} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
       {mode === 0 ? (<>
         {lab('Bank name style')}
         <Chips o={['Bold', 'Light', 'Capitals']} v={fx.lstyle || 'Bold'} onPick={(x) => set('lstyle', x === 'Bold' ? '' : x)} />
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>The bank name is the one you type in the Bank section below. Leave it empty to show the card name.</Text>
       </>) : (<>
-        {lab(mode === 1 ? 'Your bank logo' : 'Your card network logo')}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {cur ? <Image source={{ uri: cur }} resizeMode="cover" style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.9)' }} /> : <View style={{ width: 56, height: 56, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(143,233,226,.7)' }} />}
-          <Pressable onPress={pick} accessibilityLabel={cur ? 'Change logo' : 'Choose logo from photos'}><View style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', backgroundColor: 'rgba(143,233,226,.15)' }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>{cur ? 'Change logo' : 'Choose from Photos'}</Text></View></Pressable>
-          {cur ? <Pressable onPress={() => confirmDelete('this logo', () => setLogo(key, ''), { title: 'Remove this logo?', yes: 'Remove' })} accessibilityLabel="Remove logo"><View style={{ padding: 10 }}><Text style={{ color: '#ff9aa9', fontSize: 12.5, fontWeight: '700' }}>Remove</Text></View></Pressable> : null}
-        </View>
+        {mode === 3 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>The bank logo sits at the top next to the bank name, and the network logo at the bottom corner.</Text> : null}
+        {mode === 1 || mode === 3 ? one('logo', 'Your bank logo') : null}
+        {mode === 2 || mode === 3 ? one('nlogo', 'Your card network logo') : null}
         {msg ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 6 }}>{msg}</Text> : null}
-        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{photoSyncOn() ? 'The logo is saved to your account too, like your pictures. ' : 'THIS PHONE ONLY. The logo is not sent online. '}Use a logo you are allowed to use. My Life 1.0 does not supply bank or network logos.</Text>
+        <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Pick a built-in badge, or use your own picture from Photos. The badges are drawn by My Life 1.0 and are not official logos. Use a picture you are allowed to use.</Text>
       </>)}
+      <LogoPicker visible={!!open} kind={open === 'nlogo' ? 'nlogo' : 'logo'} current={open === 'nlogo' ? logos.nlogo : logos.logo} onClose={() => setOpen('')} onPick={(v) => { if (open) setLogo(open, v); }} onGallery={gallery}
+        galleryNote={(photoSyncOn() ? 'A picture from Photos is saved to your account too, like your pictures. ' : 'A picture from Photos stays on THIS PHONE ONLY. It is not sent online. ') + 'Use a picture you are allowed to use.'} />
     </View>
   );
 }
@@ -84,7 +97,7 @@ export function CatFields({ cat, kind, fx, setFx, tried, preview, logos, setLogo
         {lab(f.l)}
         {f.t === 'd' ? <OptDate value={v} onChange={(x) => set(f.k, x)} />
           : f.t === 's' ? <Chips o={f.o || []} v={v} onPick={(x) => set(f.k, x)} />
-          : f.t === 'c' ? (<><Chips o={f.k === 'relief' ? reliefOptions() : f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
+          : f.t === 'c' ? (<><Chips o={f.k === 'relief' ? reliefOptions() : f.k === 'taxCat' ? taxCatOptions((fx && fx.taxCc) || '', (fx && (fx.year || (fx.pdate || '').slice(0, 4))) || '') : f.k === 'incCat' ? incomeOptions((fx && fx.taxCc) || '') : f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
           : f.t === 'l' ? <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} multiline maxLength={400} style={{ minHeight: 72, textAlignVertical: 'top' }} />
           : <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} maxLength={f.t === 't' ? 80 : 14} keyboardType={f.t === 'm' || f.t === 'n' ? 'decimal-pad' : undefined} />}
         {p ? err(p) : null}

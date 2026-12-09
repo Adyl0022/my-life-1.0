@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import * as Notifications from 'expo-notifications';
+import { AppState } from 'react-native';
 import { LayoutAnimation } from 'react-native';
 import { AmountField } from './AmountField';
 import { View, Platform } from 'react-native';
@@ -93,6 +95,18 @@ export function Commitments({ income }: { income: number }) {
     save({ ...d, debts: list.map((y) => (y.id === x.id ? { ...y, paid: p } : y)) });
   };
   const setNotify = async (v: boolean) => { const nd = { ...d, notify: v }; save(nd); if (v) { const ok = await syncDebtAlerts(nd); setMsg(ok ? '' : 'Notifications are blocked. Allow them in your phone settings to get reminders.'); } };
+  // Android 12+: without "Alarms & reminders" allowed, due date reminders can arrive late. Checked again when you come back from the phone settings.
+  const [exact, setExact] = useState<boolean | null>(null); const [exMsg, setExMsg] = useState('');
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const check = () => { Notifications.getExactAlarmPermissionsAsync().then((r: any) => setExact(!!r.granted)).catch(() => setExact(null)); };
+    check(); const sub = AppState.addEventListener('change', (st) => { if (st === 'active') check(); });
+    return () => sub.remove();
+  }, []);
+  const askExact = async () => {
+    try { const r: any = await Notifications.requestExactAlarmPermissionsAsync(); setExact(!!r.granted); setExMsg(''); if (r.granted) syncDebtAlerts(d); else setExMsg('Not allowed yet. Turn on Alarms & reminders for My Life 1.0 in your phone settings.'); }
+    catch (e) { setExMsg('Could not open the setting. Open phone Settings, Apps, My Life 1.0, Alarms & reminders.'); }
+  };
 
   return (
     <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
@@ -275,6 +289,13 @@ export function Commitments({ income }: { income: number }) {
               ))}
             </View>
           ) : null}
+          {d.notify && exact === false ? (
+            <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,196,107,.45)', backgroundColor: 'rgba(255,196,107,.1)' }}>
+              <Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 11.5, lineHeight: 16 }}>Reminders may come late. Allow exact timing so they arrive right at 9 am.</Text>
+              <Pressable onPress={askExact} accessibilityLabel="Allow exact timing"><View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#ffc46b' }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Allow</Text></View></Pressable>
+            </View>
+          ) : null}
+          {d.notify && exact === false && exMsg ? <Text style={{ color: '#ffb3a0', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{exMsg}</Text> : null}
         </View>
       ) : null}
     </Glass>

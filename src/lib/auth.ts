@@ -66,6 +66,45 @@ export async function checkPassword(password: string): Promise<boolean> {
   try { const { error } = await supabase.auth.signInWithPassword({ email: em, password }); return !error; } catch (e) { return false; }
 }
 export async function signOut() { try { await supabase.auth.signOut(); } catch (e) {} cur = null; emit(); }
+// Removes every photo and file this account has in Storage (folder "<uid>/" in each bucket), page by page.
+// Returns false if any step fails, so the account is not deleted while files are still there.
+// Accounts without photo sync simply have nothing to list. `sb` can be swapped in tests.
+export const MY_BUCKETS = ['my-photos', 'my-files'];
+export async function removeMyFiles(uid: string, sb: any = supabase): Promise<boolean> {
+  if (!uid) return false;
+  const walk = async (bucket: string, dir: string, depth: number): Promise<boolean> => {
+    for (let round = 0; round < 500; round++) {
+      const { data, error } = await sb.storage.from(bucket).list(dir, { limit: 100, offset: 0 });
+      if (error) return false;
+      const items: any[] = data || [];
+      if (!items.length) return true;
+      const files = items.filter((f) => f.id !== null).map((f) => dir + '/' + f.name);
+      const dirs = items.filter((f) => f.id === null).map((f) => dir + '/' + f.name);
+      for (const d of dirs) { if (depth >= 3 || !(await walk(bucket, d, depth + 1))) return false; }   // folders go away once empty
+      if (files.length) {
+        const r = await sb.storage.from(bucket).remove(files);
+        if (r.error || !(r.data || []).length) return false;   // nothing removed: stop instead of looping
+      }
+    }
+    return false;   // still not empty after many rounds
+  };
+  try {
+    for (const b of MY_BUCKETS) { if (!(await walk(b, uid, 0))) return false; }
+    return true;
+  } catch (e) { return false; }
+}
 export async function deleteAccount(): Promise<R> {
-  try { const { error } = await supabase.rpc('delete_my_account'); if (error) return fail(error); await signOut(); return { ok: true }; } catch (e) { return fail(e); }
+  try {
+    const uid = cur?.user?.id || (await supabase.auth.getUser()).data.user?.id || '';
+    if (!uid) return { ok: false, err: 'Please sign in again, then try once more.' };
+    if (!(await removeMyFiles(uid))) return { ok: false, err: 'Could not remove your synced photos and files. Check your internet and try again.' };
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) {
+      // The account stays, but its cloud photos and files are gone: let them upload again on the next sync.
+      try { const S = await import('./sync'); await S.forgetPhotoUploads(); const F = await import('./filesSync'); await F.forgetFileUploads(); } catch (e) { /* ignore */ }
+      if (/files_left/.test(error.message || '')) return { ok: false, err: 'Some synced photos or files are still on the server. Please try again.' };
+      return fail(error);
+    }
+    await signOut(); return { ok: true };
+  } catch (e) { return fail(e); }
 }

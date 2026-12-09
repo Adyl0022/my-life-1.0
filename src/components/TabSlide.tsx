@@ -1,18 +1,26 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Animated, View, Pressable, Platform } from 'react-native';
+import { Animated, Easing, View, Pressable, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
 
 /** Slide and fade for the content under a tab bar. Give it the index of the current tab and wrap the content in `slide`. */
+// Use as <Animated.View style={slide.style} {...slide.layer}>. While the new tab fades in, Android fades it as one picture of the visible part of the
+// screen, so a card's shadow never shows through it as a dark box (the 14 px side margin, given back as padding, keeps shadows inside).
+// It is not kept as a full-size picture (renderToHardwareTexture): a long tab such as the 114 surahs made a picture too big to draw, so the tab
+// stayed blank while it faded and then appeared all at once. Nothing here re-renders the page when the fade starts or ends.
 export function useTabSlide(index: number) {
   const fx = useRef(new Animated.Value(1)).current; const prev = useRef(index); const dir = useRef(1);
   useLayoutEffect(() => {
     if (prev.current === index) return;
     dir.current = index > prev.current ? 1 : -1; prev.current = index;
-    fx.setValue(0); Animated.timing(fx, { toValue: 1, duration: 280, useNativeDriver: true }).start();
+    fx.setValue(0); Animated.timing(fx, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [index]);
-  return { opacity: fx, transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 38, 0] }) }] };
+  return {
+    // starts at 30 % so there is never an empty frame between the old tab and the new one
+    style: { marginHorizontal: -14, paddingHorizontal: 14, opacity: fx.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }), transform: [{ translateX: fx.interpolate({ inputRange: [0, 1], outputRange: [dir.current * 24, 0] }) }] },
+    layer: { needsOffscreenAlphaCompositing: true }, // used by Android only while the tab is fading (below full opacity)
+  };
 }
 
 /** A coloured pill that glides between equal-width tabs. Put `indicator` first inside the bar (padding 3) and spread `onLayout` on the bar. */

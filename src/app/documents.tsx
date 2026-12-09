@@ -15,12 +15,15 @@ import { SearchField } from '../components/Shine';
 import { Inp, DateField, TimeField, W } from '../components/Ui';
 import { PrivateNote, Sections, Lab, Tile } from '../components/ColUi';
 import { useStored } from '../lib/store';
-import { confirmDelete } from '../lib/dialog';
+import { confirmDelete, showAlert } from '../lib/dialog';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { tryForm } from '../lib/num';
 import { takePhoto, scanDocument, docFromGallery, SCAN_Q, type ScanQ } from '../lib/photo';
 import { askPaper, allowLockingPaper, usePaperLock } from '../lib/paperLock';
 import { EMPTY_FILES, live as liveFiles, bytesText, kindMeta, setTrashDays, type FileStore } from '../lib/files';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { packOf } from '../lib/tax/registry';
+import { regionCountry } from '../lib/region';
 import { LineIcon, type LineName } from '../components/LineIcon';
 import { Toggle } from '../components/Toggle';
 import { EqPills } from '../components/TabSlide';
@@ -36,7 +39,7 @@ import { CardWallet, CardHero } from '../components/CardWallet';
 import { walletKind } from '../lib/cardLook';
 import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
-import { Late, SkelPage, Reveal, Stage, SlowArt } from '../components/Late';
+import { Late, Reveal, Stage, SlowArt, useLateShown } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
@@ -44,6 +47,7 @@ import { HOME_DEFAULT } from '../lib/docCats';
 import { CatFields, fxProblem, CustomCatSheet, ManageSheet } from '../components/DocCatUi';
 import { DOC_TYPES, TABS, REMINDS, EMPTY_DOCS, DOCREM_DEFAULT, REM_DAYS, type DocRem, typeOf, statusOf, bySoon, validDate, readText, guessType, scanPhoto, ymd, type Doc, type DocStore, type DocTab, type Remind, type Read } from '../lib/documents';
 
+const MED_NOTICE = 'med_doc_notice_v1';
 const dim = 'rgba(255,255,255,.62)';
 // Eases a page in when it opens, so moving between categories is gentle.
 // The moving background art is heavy to draw, so it comes in after the page has opened and fades in. The page itself opens at once, without lag.
@@ -51,9 +55,12 @@ function LateArt({ children }: { children: React.ReactNode }) {
   return <SlowArt>{children}</SlowArt>;
 }
 function FadeIn({ children }: { children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
+  // On the page's first opening (still under its light copy) the cards have their own entrance, so this fade is only for tab changes later.
+  const go = useLateShown(); const opening = useRef(!go).current;
+  const v = useRef(new Animated.Value(opening ? 1 : 0)).current; const [moving, setMoving] = useState(!opening);
+  useEffect(() => { if (!go || opening) return; const a = Animated.timing(v, { toValue: 1, duration: 720, easing: Easing.out(Easing.cubic), useNativeDriver: true }); a.start(() => setMoving(false)); return () => a.stop(); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Drawn as one picture while it fades, so card shadows never show through as dark boxes on Android (the 14 px margin keeps them inside).
+  return <Animated.View needsOffscreenAlphaCompositing={moving} style={{ margin: -14, padding: 14, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
   const r = 20, C = 2 * Math.PI * r;
@@ -336,7 +343,19 @@ const SOON = { red: '#ff6b81', yel: '#ffd24a', blue: '#5ee7b5' }; // the same re
 
 // Opens in two steps so the screen slides in at once: soft placeholders first, the real content a moment later.
 export default function Documents() {
-  return <Late delay={650} fadeMs={900} shell={<RecordPage title="Documents" sub="Your Personal Document Vault"><SkelPage /></RecordPage>}><DocumentsInner /></Late>;
+  // The light copy shows the same + button (drawn only), so nothing pops in next to the title when the real page takes over.
+  const plusLook = <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient>;
+  // The search bar and the tab bar are drawn in the light copy too (look only), so they are there from the first frame instead of rising in under the title.
+  const frameLook = (
+    <View pointerEvents="none">
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+        <View style={{ flex: 1 }}><SearchField value="" onChangeText={() => {}} placeholder="Search documents…" /></View>
+        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="filter" c="#fff" size={22} /></View>
+      </View>
+      <View style={{ marginTop: 12 }}><EqPills tabs={['Home', 'AI Studio', 'Files', 'Settings']} index={0} onChange={() => {}} colors={['#7c9cff', '#b794ff']} fontSize={13} /></View>
+    </View>
+  );
+  return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault" right={plusLook} lead={1}>{frameLook}</RecordPage>}><DocumentsInner /></Late>;
 }
 
 function DocumentsInner() {
@@ -395,14 +414,40 @@ function DocumentsInner() {
     return docs.filter((d) => catKeyOf(d) === catKey && (!tc || tf === 2 || ((kindOf(d, tc) === 'Receipt') === (tf === 0))) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
   }, [docs, catKey, q, tf, cats]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
+  // Tax Centre opens this screen with a record type ready: /documents?taxNew=Receipt&taxCc=MY&year=2025
+  const rp = useLocalSearchParams<{ taxNew?: string; taxCc?: string; year?: string; openDoc?: string }>(); const [rpDone, setRpDone] = useState('');
+  useEffect(() => { const id = parseInt(String(rp.openDoc || ''), 10); if (!id || rpDone === 'o' + id || !st || !st.docs.some((d) => d.id === id)) return; setRpDone('o' + id); openCat('tax', 'home'); openDet(id); }, [rp.openDoc, st]);
+  useEffect(() => {
+    const k = String(rp.taxNew || ''); const key = k + '|' + (rp.taxCc || '') + '|' + (rp.year || ''); if (!k || rpDone === key || !st) return;
+    const c = findCat(cats, 'tax'); if (!c.kinds.includes(k) && k !== 'Receipt') return;
+    setRpDone(key); openCat('tax', 'home'); const b = blank(c); const fx0: Record<string, string> = {};
+    if (rp.taxCc && String(rp.taxCc).toUpperCase() !== regionCountry().cc) fx0.taxCc = String(rp.taxCc).toUpperCase();
+    if (rp.year && /^\d{4}$/.test(String(rp.year))) fx0.year = String(rp.year);
+    setAuto(''); setF({ ...b, kind: c.kinds.includes(k) ? k : 'Receipt', fx: fx0 });
+  }, [rp.taxNew, rp.taxCc, rp.year, st]);
   const openEdit = (d: Doc, a: '' | 'scan' | 'upload' = '') => { const c = catFor(d); setAuto(a); setF({ id: d.id, cat: c.key, kind: kindOf(d, c), fx: d.fx || {}, type: d.type, title: d.title, number: d.number || '', expiry: d.expiry || ymd(new Date(Date.now() + 365 * 86400000)), noExp: !d.expiry, remind: d.remind, lock: !!d.lock, photo: d.photo || '', photos: d.photos || [], logo: d.logo || '', nlogo: d.nlogo || '', note: d.note || '', country: d.country === 'other' ? 'other' : 'MY' }); };
+  // Medical & Health papers are health details. Before the first one is saved on this phone, the person is told plainly that it goes to
+  // their online copy like every other document, and saves it only if they agree. Nothing is stripped from sync (that would lose data
+  // on their other phones, because the newest copy of all documents wins).
   const save = () => {
+    if (!f) return;
+    if (findCat(cats, f.cat).key !== 'medical') { saveNow(); return; }
+    AsyncStorage.getItem(MED_NOTICE).then((v) => {
+      if (v === '1') { saveNow(); return; }
+      showAlert('Before you save a medical paper', 'Medical papers hold health details. Like your other documents, this paper is saved on this phone and, while you are signed in, in your online copy on our server (Supabase, in Singapore), so it comes back on your other phones.\n\nIf you do not want it online, go back and do not save it here.', [
+        { text: 'Go back', style: 'cancel' },
+        { text: 'I understand, save', onPress: () => { AsyncStorage.setItem(MED_NOTICE, '1').catch(() => {}); saveNow(); } },
+      ], { stack: true });
+    }).catch(() => saveNow());
+  };
+  const saveNow = () => {
     if (!f) return;
     const c = findCat(cats, f.cat);
     const fxv: Record<string, string> = {}; Object.keys(f.fx).forEach((k) => { const v = (f.fx[k] || '').trim(); if (v) fxv[k] = v; });
-    if (c.key === 'tax' && fxv.pdate && !fxv.year) fxv.year = fxv.pdate.slice(0, 4);
+    // The tax year comes from that country's own year rule (Malaysia: the calendar year, as before; UK from 6 April; Australia from 1 July).
+    if (c.key === 'tax' && !fxv.year && (fxv.pdate || fxv.docDate)) { const y = packOf((fxv.taxCc || regionCountry().cc).toUpperCase()).yearOf(fxv.pdate || fxv.docDate); if (y) fxv.year = y; }
     const noExp = c.exp.mode === 'none' || f.noExp; const old = f.id ? docs.find((d) => d.id === f.id) : undefined; const now = Date.now();
-    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, logo: f.fx.lmode === 'bank' && f.logo ? f.logo : undefined, nlogo: f.fx.lmode === 'net' && f.nlogo ? f.nlogo : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
+    const doc: Doc = { id: f.id || (st && st.next) || 1, type: f.type, cat: f.cat, kind: f.kind, fx: Object.keys(fxv).length ? fxv : undefined, title: f.title.trim(), number: f.number.trim() || undefined, expiry: noExp ? undefined : f.expiry, remind: noExp ? 'off' : f.remind, lock: f.lock || undefined, photo: f.photo || undefined, photos: f.photos.length ? f.photos : undefined, logo: (f.fx.lmode === 'bank' || f.fx.lmode === 'both') && f.logo ? f.logo : undefined, nlogo: (f.fx.lmode === 'net' || f.fx.lmode === 'both') && f.nlogo ? f.nlogo : undefined, note: f.note || undefined, country: f.country === 'other' ? 'other' : undefined, at: old && old.at ? old.at : now, up: now };
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
     if (f.ocr) setOtx({ ...(otx || {}), [String(doc.id)]: f.ocr });
@@ -542,7 +587,7 @@ function DocumentsInner() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} lead={inline ? 1 : 2} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -739,7 +784,7 @@ function DocumentsInner() {
   const now = Date.now(); const monthAgo = new Date(); monthAgo.setDate(1); monthAgo.setHours(0, 0, 0, 0);
   const addedMonth = docs.filter((d) => (d.at || 0) >= monthAgo.getTime()).length;
     return page('Your Personal Document Vault', (
-    <FadeIn key="home"><Stage><Reveal>
+    <FadeIn key="home"><Stage><Reveal lead={2}>
       {searchBar('Search documents…')}
       <View style={{ marginTop: 12 }}>{tabsBar}</View>
       {searching ? (

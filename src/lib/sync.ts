@@ -3,12 +3,14 @@ import { AppState } from 'react-native';
 import { supabase } from './supabase';
 import { getSession } from './auth';
 import { getText, applyRemote, clearMine, readPlain } from './store';
+import { syncLogo, restoreLogo } from './cardLogos';
+import { isSensitiveKey, sensitiveSyncAllowed, retryCloudDelete, reconcileConsent, SERVER_KEY as CONSENT_KEY } from './consent';
 
 // Data that follows the account. Lock/PIN, keys, caches and per-phone switches stay on the phone.
-export const SYNC_KEYS = ['ml_planner', 'ml_notes', 'ml_islamic', 'ml_tasbih', 'ml_puasa', 'ml_finance', 'ml_debts', 'ml_savings', 'ml_accounts', 'ml_record', 'ml_habit', 'ml_name', 'ml_budget', 'ml_mean', 'ml_region', 'ml_toggles', 'ml_prayer_alerts', 'ml_prayer_lead', 'ml_backup_rem', 'ml_commit_order', 'ml_size', 'ml_tips_off', 'ml_read', 'ml_read_z', 'ml_hidden', 'ml_morder', 'ml_dcard2', 'ml_memories', 'ml_dashpages', 'ml_documents', 'ml_doccats', 'ml_collection', 'ml_subs', 'ml_watch', 'ml_my_holidays', 'ml_hol_fix', 'ml_nw_hist', 'ml_relief_limits', 'ml_docrem', 'ml_files_recent', 'ml_files_set', 'ml_files_grid'];
-// Written details sync. Photos go online only for the accounts in PHOTO_OWNERS; for everyone else they never leave the phone (they would fill the cloud storage). Photos are cut out before saving to the cloud and a phone keeps its own photos when the cloud copy arrives.
+export const SYNC_KEYS = ['ml_planner', 'ml_notes', 'ml_islamic', 'ml_tasbih', 'ml_puasa', 'ml_finance', 'ml_debts', 'ml_savings', 'ml_accounts', 'ml_record', 'ml_habit', 'ml_name', 'ml_budget', 'ml_mean', 'ml_region', 'ml_toggles', 'ml_prayer_alerts', 'ml_prayer_lead', 'ml_backup_rem', 'ml_commit_order', 'ml_size', 'ml_tips_off', 'ml_read', 'ml_read_z', 'ml_hidden', 'ml_morder', 'ml_dcard2', 'ml_memories', 'ml_dashpages', 'ml_documents', 'ml_doccats', 'ml_collection', 'ml_subs', 'ml_watch', 'ml_my_holidays', 'ml_hol_fix', 'ml_nw_hist', 'ml_relief_limits', 'ml_tax_profiles', 'ml_docrem', 'ml_files_recent', 'ml_files_set', 'ml_files_grid'];
+// Written details sync. A built-in card logo badge (lib:<id>) is plain text and syncs; a picture from Photos is cut out like the other photos. Photos go online only for the accounts in PHOTO_OWNERS; for everyone else they never leave the phone (they would fill the cloud storage). Photos are cut out before saving to the cloud and a phone keeps its own photos when the cloud copy arrives.
 const NO_PHOTO_KEYS = ['ml_documents', 'ml_collection', 'ml_subs', 'ml_accounts', 'ml_watch'];
-const noPhotos = (v: any): any => Array.isArray(v) ? v.map(noPhotos) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'photo' || k === 'logo' || k === 'nlogo' ? '' : k === 'photos' ? [] : noPhotos(x)])) : v;
+const noPhotos = (v: any): any => Array.isArray(v) ? v.map(noPhotos) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'logo' || k === 'nlogo' ? syncLogo(x as any) : k === 'photo' ? '' : k === 'photos' ? [] : noPhotos(x)])) : v;
 async function keepMyPhotos(k: string, remote: any): Promise<any> {
   if (!NO_PHOTO_KEYS.includes(k) || !remote || typeof remote !== 'object') return remote;
   try {
@@ -16,7 +18,7 @@ async function keepMyPhotos(k: string, remote: any): Promise<any> {
     Object.keys(out).forEach((f) => {
       if (!Array.isArray(out[f]) || !Array.isArray(mine && mine[f])) return;
       const lg = new Map<any, any>(); mine[f].forEach((x: any) => { if (x && (x.logo || x.nlogo)) lg.set(x.id, { logo: x.logo, nlogo: x.nlogo }); }); const ph = new Map<any, string>(); const pgs = new Map<any, string[]>(); mine[f].forEach((x: any) => { if (x && x.photo) ph.set(x.id, x.photo); if (x && Array.isArray(x.photos) && x.photos.length) pgs.set(x.id, x.photos); });
-      out[f] = out[f].map((x: any) => { if (!x) return x; let y = x; if (lg.has(y.id) && !y.logo && !y.nlogo) y = { ...y, ...lg.get(y.id) }; if (!y.photo && ph.has(y.id)) y = { ...y, photo: ph.get(y.id) }; if ((!y.photos || !y.photos.length) && pgs.has(y.id)) y = { ...y, photos: pgs.get(y.id) }; return y; });
+      out[f] = out[f].map((x: any) => { if (!x) return x; let y = x; if (lg.has(y.id)) { const l = lg.get(y.id); const a = restoreLogo(y.logo, l.logo), b = restoreLogo(y.nlogo, l.nlogo); if (a !== (y.logo || '')) y = { ...y, logo: a }; if (b !== (y.nlogo || '')) y = { ...y, nlogo: b }; } if (!y.photo && ph.has(y.id)) y = { ...y, photo: ph.get(y.id) }; if ((!y.photos || !y.photos.length) && pgs.has(y.id)) y = { ...y, photos: pgs.get(y.id) }; return y; });
     });
     return out;
   } catch (e) { return remote; }
@@ -130,6 +132,7 @@ export async function markDirty(k: string) {
 async function pushKeys(uid: string, keys: string[]) {
   const m = await loadMeta(); const rows: any[] = [];
   for (const k of keys) {
+    if (isSensitiveKey(k) && !sensitiveSyncAllowed()) continue; // health and faith records go online only after a yes
     const t = await getText(k); if (t == null) continue;
     let v: any; try { v = JSON.parse(t); } catch (e) { continue; }
     if (NO_PHOTO_KEYS.includes(k)) v = photoSyncOn() ? await mapPhotos(v, (u) => upPhoto(uid, u)) : noPhotos(v);
@@ -152,6 +155,7 @@ export async function syncNow(): Promise<boolean> {
     const prev = await readPlain(UID);
     if (prev && prev !== uid) { await clearMine(false); meta = {}; fresh = true; dirty = new Set(); Object.keys(stamp).forEach((k) => delete stamp[k]); await saveMeta(); }
     await AsyncStorage.setItem(UID, uid);
+    try { await retryCloudDelete(); } catch (e) { /* tried again next time */ }
     // Show the name typed at sign-up at once, before the network round trip. A name saved in the cloud still wins on the first sync.
     if ((await getText('ml_name')) == null) {
       const nm0 = (s.user.user_metadata as any)?.name;
@@ -170,8 +174,13 @@ export async function syncNow(): Promise<boolean> {
       const nm = (s.user.user_metadata as any)?.name;
       if (typeof nm === 'string' && nm.trim()) await applyRemote('ml_name', nm.trim());
     }
+    // Follow a newer "no" given on another phone of this account, and save this phone's answer to the account.
+    try { const c = (data || []).find((r: any) => r.key === CONSENT_KEY); await reconcileConsent(uid, c ? c.value : null); } catch (e) { /* the next sync tries again */ }
     const toPush: string[] = [];
+    // A "no" (or no answer yet) to the health and faith question: those records are neither sent nor loaded.
+    const sens = sensitiveSyncAllowed();
     for (const k of SYNC_KEYS) {
+      if (!sens && isSensitiveKey(k)) continue;
       const r = remote.get(k); const lt = m[k] || 0;
       if (r && (r.t > lt || first)) { let nv = await keepMyPhotos(k, r.v); if (NO_PHOTO_KEYS.includes(k) && photoSyncOn()) nv = await mapPhotos(nv, downPhoto); await applyRemote(k, nv); m[k] = r.t; dirty.delete(k); }
       else if (r && lt > r.t) toPush.push(k);
@@ -201,6 +210,8 @@ export function startSync() {
 }
 export async function forgetSyncState() { meta = {}; fresh = true; dirty = new Set(); try { await AsyncStorage.multiRemove([META, UID]); } catch (e) {} }
 // Removes this account's saved copy from the cloud (used by "Reset all data").
+// Forgets which photos were uploaded, so they upload again (used when the cloud copies were removed).
+export async function forgetPhotoUploads() { upped = new Set(); try { await AsyncStorage.removeItem(UPKEY); } catch (e) {} }
 export async function wipeCloud(): Promise<boolean> {
   const s = getSession(); if (!s) return true;
   const { error } = await supabase.from('user_data').delete().eq('user_id', s.user.id);

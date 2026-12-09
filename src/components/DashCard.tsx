@@ -5,7 +5,7 @@ import { View, Animated, ScrollView, Platform } from 'react-native';
 import { Pressable } from './Press';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop, Rect, Polyline } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useIsFocused } from 'expo-router';
 import { Text } from './Txt';
 import { Glass } from './Glass';
 import { useStored } from '../lib/store';
@@ -143,9 +143,12 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
 
   nextRef.current = next;
   // Coming back from another page: the card must keep turning, and must never be left half faded.
-  useFocusEffect(React.useCallback(() => { last.current = 0; v.setValue(1); ty.setValue(0); }, [v, ty]));
+  // Back on Home: the card shown stays put for a full turn (5 s) before the next one, so nothing changes while you are just arriving.
+  useFocusEffect(React.useCallback(() => { last.current = Date.now() - 15000; v.setValue(1); ty.setValue(0); }, [v, ty]));
   // The card turns by itself every few seconds. It waits after a touch, and stays put while you are sleeping or typing something.
-  React.useEffect(() => { const i = setInterval(() => { if (busy.current || hold.current || Date.now() - last.current < 20000) return; nextRef.current(); }, 5000); return () => clearInterval(i); }, []);
+  // It only turns the page while Home is the screen in front, so it never redraws behind a module you are opening.
+  const front = useIsFocused(); const frontRef = React.useRef(front); frontRef.current = front;
+  React.useEffect(() => { const i = setInterval(() => { if (!frontRef.current || busy.current || hold.current || Date.now() - last.current < 20000) return; nextRef.current(); }, 5000); return () => clearInterval(i); }, []);
 
   const maxM = Math.max(...series.filter((x) => Number.isFinite(x)), 1);
   let body: React.ReactNode = null; let cur0: string | undefined; let hotC: string | undefined;
@@ -277,7 +280,7 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
   const logOpen = kind === 'log';
   const barOn = avail.length > 1 && !(kind === 'log' && cur0 === undefined && unw);
   const prog = React.useRef(new Animated.Value(0)).current;
-  React.useEffect(() => { prog.setValue(0); const a = Animated.timing(prog, { toValue: 1, duration: 5000, useNativeDriver: false }); a.start(); return () => a.stop(); }, [kind]);
+  React.useEffect(() => { prog.setValue(0); const a = Animated.timing(prog, { toValue: 1, duration: 5000, useNativeDriver: Platform.OS !== 'web' }); a.start(); return () => a.stop(); }, [kind]);
   return (
     <Pressable onTouchStart={() => { last.current = Date.now(); }} onPress={logOpen ? (cur0 === 'heart' || (cur0 === undefined && unw) ? undefined : next) : open} onLongPress={logOpen ? open : next} delayLongPress={450} style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <Glass style={{ minHeight: 100, justifyContent: 'center', borderRadius: 26, ...(hotC ? { borderColor: hotC + 'b3', borderWidth: 1.2, shadowColor: hotC, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } } : {}) }}>
@@ -287,7 +290,7 @@ export function DashCard({ mins, opens, series }: { mins: number; opens: number;
           <View style={{ position: 'absolute', left: 18, right: 18, bottom: 6, flexDirection: 'row', gap: 4 }}>
             {avail.map((k, i) => (
               <Pressable key={k} onPress={() => goTo(k)} hitSlop={{ top: 8, bottom: 8 }} accessibilityLabel={'Show page ' + (i + 1)} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.18)', overflow: 'hidden' }}>
-                {i === idx ? <Animated.View style={{ height: 3, backgroundColor: '#8fe9e2', width: prog.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /> : i < idx ? <View style={{ height: 3, backgroundColor: 'rgba(143,233,226,.45)' }} /> : null}
+                {i === idx ? <Animated.View style={{ height: 3, backgroundColor: '#8fe9e2', width: '100%', transformOrigin: 'left', transform: [{ scaleX: prog }] }} /> : i < idx ? <View style={{ height: 3, backgroundColor: 'rgba(143,233,226,.45)' }} /> : null}
               </Pressable>
             ))}
           </View>

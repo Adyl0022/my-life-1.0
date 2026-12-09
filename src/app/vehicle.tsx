@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Late, SkelPage, Reveal } from '../components/Late';
-import { RecordPage } from '../components/RecordHubUi';
+import { Late, Reveal } from '../components/Late';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, G, Path, Pattern, Rect } from 'react-native-svg';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -70,6 +69,34 @@ const TIPS_GEN = TIPS.map((t) => ({
 } as Record<string, string>)[t] || t);
 const STY: Record<string, [string, string, string]> = { warn: ['rgba(255,196,107,.16)', 'rgba(255,196,107,.4)', '#ffd593'], bad: ['rgba(255,143,171,.16)', 'rgba(255,143,171,.4)', '#ffb3c6'], good: ['rgba(94,231,181,.16)', 'rgba(94,231,181,.4)', '#7df0c6'], info: ['rgba(124,156,255,.18)', 'rgba(124,156,255,.45)', '#a9bcff'] };
 
+// The page frame (background, art and title). The light copy shown while the page opens uses this same frame, so when the real page takes over
+// nothing near the title changes (before, the copy was a different page style, so the art and the back button visibly swapped).
+function VehicleFrame({ scroll, children }: { scroll?: React.ReactNode; children?: React.ReactNode }) {
+  const router = useRouter();
+  const ins = useSafeAreaInsets(); // ready from the first frame (see RecordPage)
+  return (
+    <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
+      <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <Blob size={320} color="rgba(255,143,171,.38)" style={{ right: -100, top: -40 }} />
+      <Blob size={340} color="rgba(124,156,255,.32)" style={{ left: -120, bottom: 10 }} />
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><RecArt /></View>
+      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass flat radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>My Vehicle</Text>
+              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>Mileage, service and road tax</Text>
+            </View>
+          </View>
+          {scroll}
+        </ScrollView>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 const RecArt = () => (
   <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
     <Defs><Pattern id="rgrid" width="44" height="44" patternUnits="userSpaceOnUse"><Path d="M0 14h44M0 30h44" stroke="#fff" strokeWidth=".7" opacity=".07" /><Path d="M10 0v44" stroke="#ff8fab" strokeWidth=".7" opacity=".1" /></Pattern></Defs>
@@ -119,7 +146,7 @@ const Bars = ({ bars, height = 158, noteH = 13 }: { bars: Bar[]; height?: number
 };
 
 export default function Vehicle() {
-  return <Late shell={<RecordPage title="My Vehicle" sub="Mileage, service and road tax"><SkelPage /></RecordPage>}><Record /></Late>;
+  return <Late shell={<VehicleFrame />}><Record /></Late>;
 }
 
 function Record() {
@@ -245,20 +272,7 @@ function Record() {
   const Row = ({ children, last }: { children: React.ReactNode; last?: boolean }) => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: last ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' }}>{children}</View>;
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#1b0f26' }}>
-      <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <Blob size={320} color="rgba(255,143,171,.38)" style={{ right: -100, top: -40 }} />
-      <Blob size={340} color="rgba(124,156,255,.32)" style={{ left: -120, bottom: 10 }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><RecArt /></View>
-      <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass flat radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>My Vehicle</Text>
-              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>Mileage, service and road tax</Text>
-            </View>
-          </View>
+    <VehicleFrame scroll={
           <Reveal>
           {linkedItems.length ? (
             <Pressable onPress={() => router.push('/collection-items?c=vehicle' as any)} accessibilityLabel="Open Personal Collection" style={{ marginTop: 14 }}>
@@ -464,8 +478,7 @@ function Record() {
           <DocsCard d={d} upd={(fn) => upd(fn)} />
           <Locked on={!pro} mt={12} title="Export Report (PDF)"><ExportCard name={catName} d={d} latest={latest} /></Locked>
           </Reveal>
-        </ScrollView>
-
+    }>
         {quick ? (
           <Sheet onClose={() => setQuick(null)}>
             <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#25164a', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}>
@@ -486,7 +499,6 @@ function Record() {
             </View>
           </Sheet>
         ) : null}
-      </SafeAreaView>
-    </View>
+    </VehicleFrame>
   );
 }

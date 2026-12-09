@@ -34,7 +34,9 @@ import { syncNow, syncState, wipeCloud } from '../../lib/sync';
 import { FREEMIUM } from '../../lib/edition';
 import { AccountType } from '../../components/AccountType';
 import { GuideReplay } from '../../components/GuideReplay';
-import { PRIVACY, TERMS, COPYRIGHT, WHATS_NEW, LICENCES, HOWTO, FAQ, SUPPORT_EMAIL, SUPPORT_EMAIL2, PRIVACY_URL, Sec } from '../../lib/legal';
+import { LegalReader } from '../../components/LegalReader';
+import { PRIVACY_GLANCE, PRIVACY_CATS, TERMS_GLANCE, TERMS_CATS } from '../../lib/legalView';
+import { PRIVACY, TERMS, PRIVACY_MS, TERMS_MS, COPYRIGHT, WHATS_NEW, LICENCES, HOWTO, FAQ, SUPPORT_EMAIL, SUPPORT_EMAIL2, PRIVACY_URL, Sec } from '../../lib/legal';
 import { TOP } from '../../lib/layout';
 import { useLock, setPin, patchLock, disableLock, bioReady, AFTER } from '../../lib/lock';
 import { PinDialog } from '../../components/LockScreen';
@@ -42,6 +44,7 @@ import { useKb } from '../../lib/keyboard';
 import { storageInfo, clearTemp, fmtBytes, pickText, parseBackup, applyBackup, Backup } from '../../lib/storage';
 import { Toggle } from '../../components/Toggle';
 import { showAlert } from '../../lib/dialog';
+import { useConsent, consentDate, setConsent } from '../../lib/consent';
 import { micAllowed, voiceOk } from '../../lib/voice';
 
 const W = '#fff', DIM = 'rgba(255,255,255,.7)';
@@ -139,12 +142,15 @@ function Float({ children }: { children: React.ReactNode }) {
   return <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [4, -8] }) }] }}>{children}</Animated.View>;
 }
 
-function Doc({ title, secs, onClose }: { title: string; secs: Sec[]; onClose: () => void }) {
+// `ms` = the same text in Bahasa Melayu (Privacy Policy and Terms). When given, an English / Bahasa Melayu switch shows under the title.
+function Doc({ title, secs, onClose, ms, titleMs }: { title: string; secs: Sec[]; onClose: () => void; ms?: Sec[]; titleMs?: string }) {
+  const [lang, setLang] = useState(0); const show = ms && lang === 1 ? ms : secs;
   return (
     <Overlay onClose={onClose}>
       <PopCard tone="info" sym="i" style={{ maxHeight: '82%' }}>
-        <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 18 }}>{title}</Text>
-        <ScrollView>{secs.map((s) => s.h.indexOf('Version ') === 0 ? (
+        <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: ms ? 12 : 18 }}>{ms && lang === 1 && titleMs ? titleMs : title}</Text>
+        {ms ? <View style={{ marginBottom: 16 }}><EqPills tabs={['English', 'Bahasa Melayu']} index={lang} onChange={setLang} colors={GP} fontSize={12.5} /></View> : null}
+        <ScrollView key={lang}>{show.map((s) => s.h.indexOf('Version ') === 0 ? (
           <View key={s.h} style={{ marginTop: 6, marginBottom: 14, padding: 14, borderRadius: 18, borderWidth: 1.2, borderColor: 'rgba(143,233,226,.55)', backgroundColor: 'rgba(143,233,226,.1)' }}>
             <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{s.h}</Text>
             <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13.5, lineHeight: 20, marginTop: 4 }}>{s.p}</Text>
@@ -194,6 +200,11 @@ export default function Settings() {
   };
     const [bkRem, setBkRem] = useStored<boolean>('ml_backup_rem', false);
   const [bkLast] = useStored<number>('ml_backup_last', 0);
+  const consent = useConsent();
+  const flipConsent = () => {
+    if (consent === 'granted') showAlert('Turn off online copy?', 'The online copy of your health and faith records is deleted. Everything stays on this phone, and you can turn it on again later.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Turn off', style: 'destructive', onPress: () => { setConsent('declined'); } }]);
+    else setConsent('granted');
+  };
   const mail = (subj: string, body: string) => Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body)).catch(() => say('No email app found. Write to ' + SUPPORT_EMAIL + ' or ' + SUPPORT_EMAIL2));
   const info = 'App: My Life 1.0 (1.0.2, build 1)\nPhone: ' + Platform.OS + ' ' + String(Platform.Version) + '\n\n';
   // Android 12+: without "Alarms & reminders" allowed, reminders and prayer alerts can arrive a few minutes late.
@@ -326,9 +337,27 @@ export default function Settings() {
 
           {tab === 1 && (
             <View style={{ gap: 12, marginTop: 14 }}>
-              <Glass style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Dot c="rgba(94,231,181,.4)" />
-                <View style={{ flex: 1 }}><Ttl t="Saved on your phone, backed up online" /><Lbl t={sess ? 'Saved on this phone first, then backed up automatically to ' + (sess.user.email || 'your account') + '.' : 'Stored on this phone.'} /></View>
+              <Glass style={{ padding: 16 }}>
+                <Ttl t="Your account" />
+                <Lbl t={'Activated  ·  ' + (lic.expires ? 'until ' + new Date(lic.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'lifetime')} style={{ marginBottom: 4 }} />
+                <Lbl t={(sess?.user?.email || '') + (synced ? '  ·  Last synced ' + new Date(synced).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')} style={{ marginBottom: 10 }} />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Btn t={busy ? 'Syncing…' : 'Sync now'} kind="primary" onPress={doSync} />
+                  <Btn t="Change password" onPress={() => { setP1(''); setP2(''); setP3(''); setPwErr(''); setDlg('pw'); }} />
+                </View>
+                <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Send feedback" onPress={() => { setFbText(''); setFbMsg(''); setDlg('fb'); }} /></View>
+              </Glass>
+              <Glass style={{ padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Dot c="rgba(94,231,181,.4)" />
+                  <View style={{ flex: 1 }}><Ttl t="Saved on your phone, backed up online" /><Lbl t={sess ? 'Saved on this phone first, then backed up automatically to ' + (sess.user.email || 'your account') + '.' : 'Stored on this phone.'} /></View>
+                </View>
+                <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.12)', marginVertical: 14 }} />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <View style={{ flex: 1 }}><Ttl t="Sync health and faith data" /><Lbl t="Habits, sleep, workouts, prayer, fasting and Quran records. Off means they stay on this phone only." /></View>
+                  <Toggle on={consent === 'granted'} onPress={flipConsent} label="Sync health and faith data" />
+                </View>
+                {consent === 'granted' && consentDate() ? <Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '600', marginTop: 10 }}>{'You agreed on ' + new Date(consentDate()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</Text> : null}
               </Glass>
               <Glass style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
                 <Row k="pw" t="App lock" sub={lk.on ? 'On. Asks for ' + (lk.bio ? 'fingerprint or PIN' : 'your PIN') : 'Ask for a PIN or fingerprint to open the app'} last={!lk.on} onPress={() => setLkd(lk.on ? 'off' : 'set')} right={<Sw on={lk.on} />} />
@@ -344,16 +373,6 @@ export default function Settings() {
                     <View style={{ flexDirection: 'row', marginTop: 12 }}><Btn t="Change PIN" onPress={() => setLkd('chk')} /></View>
                   </View>
                 ) : null}
-              </Glass>
-              <Glass style={{ padding: 16 }}>
-                <Ttl t="Your account" />
-                <Lbl t={'Activated  ·  ' + (lic.expires ? 'until ' + new Date(lic.expires).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'lifetime')} style={{ marginBottom: 4 }} />
-                <Lbl t={(sess?.user?.email || '') + (synced ? '  ·  Last synced ' + new Date(synced).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')} style={{ marginBottom: 10 }} />
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Btn t={busy ? 'Syncing…' : 'Sync now'} kind="primary" onPress={doSync} />
-                  <Btn t="Change password" onPress={() => { setP1(''); setP2(''); setP3(''); setPwErr(''); setDlg('pw'); }} />
-                </View>
-                <View style={{ flexDirection: 'row', marginTop: 8 }}><Btn t="Send feedback" onPress={() => { setFbText(''); setFbMsg(''); setDlg('fb'); }} /></View>
               </Glass>
               <Glass style={{ paddingHorizontal: 16 }}>
                 <Row k="bk" t="Backup reminder" sub={(bkLast ? 'Last backup ' + new Date(bkLast).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'You have not saved a backup yet') + (bkRem ? '. Reminds every 30 days' : '')} last onPress={() => setBkRem(!bkRem)} right={<Sw on={!!bkRem} />} />
@@ -437,8 +456,8 @@ export default function Settings() {
         {lkd === 'off' && <PinDialog mode="verify" bio={lk.bio} onClose={() => setLkd('')} onOk={async () => { await disableLock(); setLkd(''); say('App lock is off'); }} />}
         {lkd === 'chk' && <PinDialog mode="verify" bio={lk.bio} onClose={() => setLkd('')} onOk={() => setLkd('change')} />}
         {lkd === 'change' && <PinDialog mode="new" onClose={() => setLkd('')} onOk={async (pin) => { await setPin(pin!, lk.bio); setLkd(''); say('PIN changed'); }} />}
-        {dlg === 'privacy' && <Doc title="Privacy Policy" secs={PRIVACY} onClose={close} />}
-        {dlg === 'terms' && <Doc title="Terms of Use" secs={TERMS} onClose={close} />}
+        {dlg === 'privacy' && <LegalReader title="Privacy Policy" titleMs="Dasar Privasi" subEn="How My Life 1.0 handles your data" subMs="Bagaimana My Life 1.0 mengendalikan data anda" en={PRIVACY} ms={PRIVACY_MS} glance={PRIVACY_GLANCE} cats={PRIVACY_CATS} onClose={close} />}
+        {dlg === 'terms' && <LegalReader title="Terms of Use" titleMs="Terma Penggunaan" subEn="The simple rules for using the app" subMs="Peraturan ringkas menggunakan app" en={TERMS} ms={TERMS_MS} glance={TERMS_GLANCE} cats={TERMS_CATS} onClose={close} />}
         {dlg === 'copy' && <Doc title="Copyright and licence" secs={COPYRIGHT} onClose={close} />}
         {dlg === 'new' && <Doc title="What's new in 1.0.2" secs={WHATS_NEW} onClose={close} />}
         {dlg === 'done' && (
@@ -531,7 +550,7 @@ export default function Settings() {
           <Overlay onClose={close}><PopCard tone="danger" pad={0} style={{ maxHeight: '100%' }}><ScrollView style={{ flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 22, paddingTop: 0 }}>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{isDel ? 'Delete your account?' : 'Reset all your data?'}</Text>
             <Text style={{ color: DIM, fontSize: 12.5, lineHeight: 19, marginTop: 8, textAlign: 'center' }}>{isDel ? 'This permanently deletes your account and everything in it: planner, notes, finance, records and habits, on all your devices. This cannot be undone. Export your data first if you want a copy.' : 'This erases ALL your data: planner, notes, finance, records and habits. Your account and login stay, and the saved copy online is erased too. This cannot be undone. Export your data first if you want a copy.'}</Text>
-            {isDel && fam ? <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,213,147,.12)', borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}><Text style={{ color: '#ffe0ad', fontSize: 12.5, lineHeight: 18 }}>{fam.role === 'owner' ? 'You are the owner of the family "' + fam.name + '" (' + fam.n + (fam.n === 1 ? ' member' : ' members') + '). Deleting your account also deletes that family for everyone: its members, tasks, activities and shopping list. To keep the family, close this and make another member the owner first (Daily Planner, Family, Members).' : 'You are in the family "' + fam.name + '". Deleting your account also removes you from it.'}</Text></View> : null}
+            {isDel && fam ? <View style={{ marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,213,147,.12)', borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}><Text style={{ color: '#ffe0ad', fontSize: 12.5, lineHeight: 18 }}>{fam.role === 'owner' ? (fam.n > 1 ? 'You are the owner of the family "' + fam.name + '" (' + fam.n + ' members). When you delete your account, the family passes to another parent or member, so the others keep it. To choose who, close this and make them the owner first (Daily Planner, Family, Members).' : 'You are the only member of the family "' + fam.name + '". Deleting your account also deletes the family.') : 'You are in the family "' + fam.name + '". Deleting your account also removes you from it.'}</Text></View> : null}
             <Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 12, marginBottom: 6 }}>{isDel ? 'Type DELETE to confirm' : 'Type RESET to confirm'}</Text>
             <Inp autoCapitalize="characters" value={typed} onChangeText={setTyped} />
             {isDel && (<><Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 10, marginBottom: 6 }}>Enter your password</Text><Inp secureTextEntry value={pwv} onChangeText={setPwv} /></>)}
