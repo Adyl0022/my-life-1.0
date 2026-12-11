@@ -34,6 +34,27 @@ export async function pageOne(pdfUri: string, width: number, outName: string): P
   await pdfRenderPage(noFile(pdfUri), 0, width, true, noFile(out));
   return { uri: out, pages };
 }
+let pseq = 0;
+/** A picture of page one of an existing PDF, handed over as the picture itself (base64) so the screen can never show an older one. The temporary file is removed at once. */
+export async function pictureOf(pdfUri: string, width: number, key: string): Promise<string> {
+  const FS: any = await import('expo-file-system/legacy'); let png = '';
+  try {
+    const r = await pageOne(pdfUri, width, key + '-' + Date.now().toString(36) + (pseq++).toString(36) + '.png'); png = r.uri;
+    return 'data:image/png;base64,' + (await FS.readAsStringAsync(png, { encoding: FS.EncodingType ? FS.EncodingType.Base64 : 'base64' }));
+  } finally { if (png) await FS.deleteAsync(png, { idempotent: true }).catch(() => {}); }
+}
+/** The picture of page one for the preview on screen. It is handed to the screen as the picture itself (base64) and not as a file address, so the phone has no address to
+ *  remember: it can never show an older picture. The PDF and picture files get names that were never used before and are removed at once. */
+export async function previewPage(html: string, size: { width: number; height: number }, key: string, width: number): Promise<{ uri: string; pages: number }> {
+  const FS: any = await import('expo-file-system/legacy');
+  const t = Date.now().toString(36) + (pseq++).toString(36);
+  const pdf = await makePdf(html, size, key + '-' + t + '.pdf'); let png = '';
+  try {
+    const r = await pageOne(pdf, width, key + '-' + t + '.png'); png = r.uri;
+    const b64: string = await FS.readAsStringAsync(png, { encoding: FS.EncodingType ? FS.EncodingType.Base64 : 'base64' });
+    return { uri: 'data:image/png;base64,' + b64, pages: r.pages };
+  } finally { await FS.deleteAsync(pdf, { idempotent: true }).catch(() => {}); if (png) await FS.deleteAsync(png, { idempotent: true }).catch(() => {}); }
+}
 export async function shareUri(uri: string, mime: string, title: string): Promise<boolean> {
   const Sh = await import('expo-sharing'); if (!(await Sh.isAvailableAsync())) return false;
   await holdAnim(); await Sh.shareAsync(uri, { mimeType: mime, dialogTitle: title, UTI: mime === 'application/pdf' ? 'com.adobe.pdf' : 'public.png' }); return true;
@@ -57,7 +78,7 @@ export async function keepPng(uri: string): Promise<string> {
 export async function cleanBizCache() {
   if (Platform.OS === 'web') return;
   try { const FS: any = await import('expo-file-system/legacy'); const d = FS.cacheDirectory || ''; const names: string[] = await FS.readDirectoryAsync(d);
-    for (const n of names) if (/my-life-export\.(pdf|png|zip|csv)$/.test(n) && /^(Receipt|Invoice|Quotation|Payslip|Payslips|Staff|Letter)-/.test(n) || /^stamp-source-/.test(n) || /^(bizdoc|payslip)-preview/.test(n)) await FS.deleteAsync(d + n, { idempotent: true }).catch(() => {});
+    for (const n of names) if (/my-life-export\.(pdf|png|zip|csv)$/.test(n) && /^(Receipt|Invoice|Quotation|Payslip|Payslips|Staff|Letter)-/.test(n) || /^stamp-source-/.test(n) || /^(bizdoc|payslip|letter|qr|cv|agreement)-preview/.test(n)) await FS.deleteAsync(d + n, { idempotent: true }).catch(() => {});
   } catch (e) { /* nothing to clean */ }
 }
 

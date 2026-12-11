@@ -26,7 +26,7 @@ const head = (title: string) => '<!DOCTYPE html><html><head><meta charset="utf-8
 // ---------------------------------------------------------------- clean
 function clean(c: Cv): string {
   const H = HEADS; const ink = '#1f1f1f'; const grey = '#6b6b6b'; const cts = contactsOf(c);
-  const sec = (title: string, inner: string, last = false) => '<div style="margin-top:5mm;' + (last ? '' : 'border-bottom:1px solid #9a9a9a;padding-bottom:4.4mm;') + '"><div style="font-size:13px;font-weight:800;letter-spacing:2.2px;text-transform:uppercase;color:' + ink + '">' + esc(title) + '</div>' + inner + '</div>';
+  const sec = (title: string, inner: string, last = false) => '<div style="margin-top:5mm;' + (last ? '' : 'border-bottom:1px solid #9a9a9a;padding-bottom:4.4mm;') + '"><div style="font-size:13px;font-weight:800;letter-spacing:2.2px;text-transform:uppercase;color:' + ink + ';break-after:avoid">' + esc(title) + '</div>' + inner + '</div>';
   const entry = (top: string, bold: string, body: string) => '<div style="margin-top:3mm;break-inside:avoid"><div style="color:' + grey + '">' + top + '</div><div style="font-weight:800;margin-top:.4mm">' + bold + '</div>' + body + '</div>';
   const jobs = jobsOf(c).map((j) => entry([j.org.trim() ? nl(j.org) : '', esc(spanOf(j.from, j.to))].filter(Boolean).join(' | ') + (j.place.trim() ? ' (' + nl(j.place) + ')' : ''), nl(j.role || j.org), bullets(linesOf(j.points)))).join('');
   const edu = eduOf(c).map((e) => entry([e.school.trim() ? nl(e.school) : '', esc(spanOf(e.from, e.to))].filter(Boolean).join(' | '), nl(e.course || e.school), e.note.trim() ? '<div style="margin-top:.6mm">' + nl(e.note) + '</div>' : '')).join('');
@@ -42,7 +42,7 @@ function clean(c: Cv): string {
   return head(BASE + 'body{font-size:11px;line-height:17px;color:' + ink + '}')
     + '<div style="text-align:center"><div style="font-size:31px;line-height:36px;font-weight:800;letter-spacing:3px;text-transform:uppercase">' + nl(c.name) + '</div>'
     + (c.headline.trim() ? '<div style="font-size:15px;letter-spacing:.8px;margin-top:1.4mm">' + nl(c.headline) + '</div>' : '') + '</div>'
-    + (cts.length ? '<div style="margin-top:4mm;padding-bottom:3.4mm;border-bottom:1px solid #9a9a9a;display:flex;justify-content:space-between;gap:4mm;font-size:10.5px;color:#3a3a3a">' + cts.map((x) => '<div style="display:flex;align-items:center;gap:1.6mm">' + ic(ICONS[x.k], ink, 12) + '<span>' + esc(x.t) + '</span></div>').join('') + '</div>' : '')
+    + (cts.length ? '<div style="margin-top:4mm;padding-bottom:3.4mm;border-bottom:1px solid #9a9a9a;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1.6mm 4mm;font-size:10.5px;color:#3a3a3a">' + cts.map((x) => '<div style="display:flex;align-items:center;gap:1.6mm;min-width:0' + (x.t.length <= 26 ? ';white-space:nowrap' : '') + '">' + ic(ICONS[x.k], ink, 12) + '<span style="overflow-wrap:anywhere">' + esc(x.t) + '</span></div>').join('') + '</div>' : '')
     + body + '</body></html>';
 }
 
@@ -56,7 +56,7 @@ function sidebar(c: Cv): string {
     + (listOf(c.langs).length ? sh(H.langs) + bullets(listOf(c.langs), 'font-size:10.5px') : '')
     + (linesOf(c.certs).length ? sh('Certificates') + bullets(linesOf(c.certs), 'font-size:10.5px') : '')
     + (c.refs.trim() ? sh('Reference') + '<div style="margin-top:2.4mm;font-size:10.5px;line-height:15px">' + nl(c.refs) + '</div>' : '');
-  const msec = (title: string, inner: string) => '<div style="position:relative;margin-top:7mm;margin-left:3mm;padding-left:8mm;border-left:1.2px solid ' + acc + '"><span style="position:absolute;left:-2.6mm;top:.4mm;width:4.8mm;height:4.8mm;border-radius:50%;background:' + acc + '"></span><div style="font-size:16px;font-weight:800;letter-spacing:2.2px;text-transform:uppercase;color:' + acc + ';border-bottom:1px solid ' + acc + ';padding-bottom:1.4mm;margin-left:0">' + esc(title) + '</div>' + inner + '</div>';
+  const msec = (title: string, inner: string) => '<div style="position:relative;margin-top:7mm;margin-left:3mm;padding-left:8mm;border-left:1.2px solid ' + acc + '"><span style="position:absolute;left:-2.6mm;top:.4mm;width:4.8mm;height:4.8mm;border-radius:50%;background:' + acc + '"></span><div style="font-size:16px;font-weight:800;letter-spacing:2.2px;text-transform:uppercase;color:' + acc + ';border-bottom:1px solid ' + acc + ';padding-bottom:1.4mm;margin-left:0;break-after:avoid">' + esc(title) + '</div>' + inner + '</div>';
   const dot = '<span style="position:absolute;left:-9.45mm;top:1.6mm;width:2.6mm;height:2.6mm;border-radius:50%;background:#fff;border:1.2px solid ' + acc + '"></span>';
   const row = (l: string, r: string) => '<div style="display:flex;justify-content:space-between;gap:4mm"><div style="flex:1">' + l + '</div><div style="white-space:nowrap;text-transform:uppercase;font-size:10px">' + r + '</div></div>';
   const jobs = jobsOf(c).map((j) => '<div style="position:relative;margin-top:4mm;break-inside:avoid">' + dot + row('<b style="font-size:12px">' + nl(j.org || j.role) + '</b>', esc(spanOf(j.from, j.to))) + (j.org.trim() && j.role.trim() ? '<div>' + nl(j.role) + (j.place.trim() ? ' <span style="color:#555">(' + nl(j.place) + ')</span>' : '') + '</div>' : '') + bullets(linesOf(j.points)) + '</div>').join('');
@@ -67,13 +67,17 @@ function sidebar(c: Cv): string {
     : '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;color:#fff;background:rgba(255,255,255,.16)">' + esc(initials) + '</div>';
   // @page margin is 0 here: the thead/tfoot rows give every page the same space at the top and bottom, and the grey column is fixed so it repeats on every page.
   const css = '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:0}html,body{margin:0;padding:0;background:#fff}body{font-family:Helvetica,Arial,sans-serif;color:#1f2433;font-size:11px;line-height:16.5px;position:relative}table{border-collapse:collapse}td{padding:0}';
+  // The coloured band grows with a long name or title (about 17 capitals fit across the name, 32 across the title).
+  const wrapN = (t: string, per: number) => t.split(/\r?\n/).reduce((n, l) => n + Math.max(1, Math.ceil(l.trim().length / per)), 0);
+  const textPx = wrapN(c.name || ' ', 17) * 35 + (c.headline.trim() ? 8 + wrapN(c.headline, 32) * 21 : 0);
+  const band = Math.max(50, Math.round(13 + textPx / 3.78 + 7));
   return head(css)
     + '<div style="position:fixed;left:0;top:0;bottom:0;width:72mm;background:#e6e6e8"></div>'
-    + '<div style="position:absolute;left:0;top:0;width:210mm;height:50mm;background:' + acc + '"></div>'
+    + '<div style="position:absolute;left:0;top:0;width:210mm;height:' + band + 'mm;background:' + acc + '"></div>'
     + '<div style="position:absolute;left:9mm;top:22mm;width:54mm;height:54mm;border-radius:50%;border:1.4mm solid #fff;overflow:hidden;background:' + acc + '">' + circle + '</div>'
     + '<div style="position:absolute;left:80mm;top:13mm;width:116mm;color:#fff"><div style="font-size:31px;line-height:35px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase">' + nl(c.name) + '</div>' + (c.headline.trim() ? '<div style="font-size:16px;letter-spacing:1.4px;text-transform:uppercase;margin-top:2mm;opacity:.95">' + nl(c.headline) + '</div>' : '') + '</div>'
     + '<div style="position:absolute;left:9mm;top:88mm;width:55mm">' + side + '</div>'
-    + '<table style="margin-left:80mm;width:116mm"><thead><tr><td style="height:12mm"></td></tr></thead><tfoot><tr><td style="height:12mm"></td></tr></tfoot><tbody><tr><td><div style="height:44mm"></div>' + main + '</td></tr></tbody></table>'
+    + '<table style="margin-left:80mm;width:116mm"><thead><tr><td style="height:12mm"></td></tr></thead><tfoot><tr><td style="height:12mm"></td></tr></tfoot><tbody><tr><td><div style="height:' + (band - 6) + 'mm"></div>' + main + '</td></tr></tbody></table>'
     + '</body></html>';
 }
 
@@ -81,7 +85,7 @@ function sidebar(c: Cv): string {
 // One column, left aligned, one font, standard headings, one rule under each heading: the layout recruiters and applicant tracking systems read best.
 function executive(c: Cv): string {
   const H = HEADS; const acc = safe(c.accent); const cts = contactsOf(c); const F = "Georgia,'Times New Roman',serif"; const ink = '#1c1c1c'; const mute = '#4d4d4d';
-  const sec = (title: string, inner: string) => '<div style="margin-top:6mm"><div style="font-size:11.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:' + acc + ';border-bottom:.8px solid ' + acc + ';padding-bottom:1.2mm">' + esc(title) + '</div>' + inner + '</div>';
+  const sec = (title: string, inner: string) => '<div style="margin-top:6mm"><div style="font-size:11.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:' + acc + ';border-bottom:.8px solid ' + acc + ';padding-bottom:1.2mm;break-after:avoid">' + esc(title) + '</div>' + inner + '</div>';
   const top = (l: string, r: string) => '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:5mm"><div style="flex:1;font-weight:700">' + l + '</div><div style="white-space:nowrap;color:' + mute + '">' + r + '</div></div>';
   const sub = (t: string) => (t ? '<div style="font-style:italic;color:' + mute + '">' + t + '</div>' : '');
   const jobs = jobsOf(c).map((j) => '<div style="margin-top:3.6mm;break-inside:avoid">' + top(nl(j.role || j.org), esc(spanOf(j.from, j.to))) + sub([j.org.trim() && j.role.trim() ? nl(j.org) : '', nl(j.place)].filter(Boolean).join(', ')) + bullets(linesOf(j.points)) + '</div>').join('');

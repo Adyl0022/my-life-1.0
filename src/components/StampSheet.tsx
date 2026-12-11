@@ -23,7 +23,7 @@ const Lab = ({ t }: { t: string }) => <Text style={{ color: '#8fe9e2', fontSize:
 
 export function StampSheet({ onClose, onStampPdf }: { onClose: () => void; onStampPdf?: (companyId: string) => void }) {
   const [raw, setRaw, co] = useCompany(); const prof = mergeProfile(raw);
-  const start = (): StampDef => (prof.stamp ? mergeStamp(prof.stamp) : { ...EMPTY_STAMP, top: prof.name.trim().slice(0, 40), bottom: prof.reg.trim() ? ('SSM ' + prof.reg.trim()).slice(0, 40) : '' });
+  const start = (): StampDef => (prof.stamp ? mergeStamp(prof.stamp) : { ...EMPTY_STAMP, top: prof.name.trim().slice(0, 40), bottom: prof.reg.trim() ? (/^[A-Za-z]{2,}/.test(prof.reg.trim()) ? prof.reg.trim() : 'SSM ' + prof.reg.trim()).slice(0, 40) : '' });
   const [d, setD] = useState<StampDef>(start()); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   React.useEffect(() => { setD(start()); setNote(''); }, [co.id]);
   const ref = useRef<any>(null); const web = Platform.OS === 'web';

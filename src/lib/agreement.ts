@@ -15,14 +15,14 @@ export const AG_KINDS: { k: AgKind; n: string; sub: string }[] = [
   { k: 'debt', n: 'Acknowledgment of debt', sub: 'Someone already owes money and agrees to pay it back' },
   { k: 'loan', n: 'Loan agreement', sub: 'Money is lent now and the other person agrees to pay it back' },
 ];
-export const AG_FORMATS: { k: AgFormat; n: string }[] = [{ k: 'my', n: 'Bahasa Melayu' }, { k: 'intl', n: 'English' }];
+export const AG_FORMATS: { k: AgFormat; n: string }[] = [{ k: 'intl', n: 'English' }, { k: 'my', n: 'Bahasa Melayu' }];
 export const kindOfAg = (k: string) => AG_KINDS.find((x) => x.k === k) || AG_KINDS[0];
 export const fmtOf = (f: string): AgFormat => (f === 'intl' ? 'intl' : 'my');
 const MS = (a: Agreement) => fmtOf(a.format) === 'my';
 
 export const EMPTY_PARTY: Party = { name: '', idNo: '', address: '', phone: '' };
 let seq = 0;
-export function newAgreement(kind: AgKind, format: AgFormat = 'my', from?: Partial<Agreement>): Agreement {
+export function newAgreement(kind: AgKind, format: AgFormat = 'intl', from?: Partial<Agreement>): Agreement {
   return { id: Date.now() + '-' + (seq++) + Math.random().toString(36).slice(2, 6), kind, format, date: todayText(), place: '', cur: 'RM', amount: '', reason: '', a: { ...EMPTY_PARTY }, b: { ...EMPTY_PARTY }, plan: 'lump', due: '', first: '', instalment: '', extra: '', wit1: '', wit2: '', made: Date.now(), ...(from || {}) };
 }
 export const copyAg = (a: Agreement): Agreement => ({ ...a, id: Date.now() + '-' + (seq++) + Math.random().toString(36).slice(2, 6), made: Date.now(), a: { ...a.a }, b: { ...a.b } });

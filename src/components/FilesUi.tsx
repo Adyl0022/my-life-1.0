@@ -128,7 +128,8 @@ export function ActionSheet({ head, sub, badge, actions, onClose }: { head: stri
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <Pressable onPress={onClose} accessibilityLabel="Close menu" style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.62)' }}><View style={{ flex: 1 }} /></Pressable>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 26, borderTopRightRadius: 26, overflow: 'hidden', borderWidth: 1, borderBottomWidth: 0, borderColor: 'rgba(255,255,255,.22)' }}>
-        <LinearGradient colors={['#1d1a52', '#13204a']} style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 26 }}>
+        <View style={{ paddingHorizontal: 18, paddingTop: 10, paddingBottom: 26, backgroundColor: '#1c2458' }}>
+          <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           <View style={{ alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', marginBottom: 12 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {badge}
@@ -146,7 +147,7 @@ export function ActionSheet({ head, sub, badge, actions, onClose }: { head: stri
               </Pressable>
             ))}
           </ScrollView>
-        </LinearGradient>
+        </View>
       </View>
     </Modal>
   );

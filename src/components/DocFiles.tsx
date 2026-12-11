@@ -257,7 +257,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     hap(true); for (const r of rs) await removeFromPhone(r);
     const ids = rs.map((r) => r.id); commit({ ...ref.current, files: ref.current.files.filter((f) => !ids.includes(f.id)) });
     const w = { ...wref.current }; ids.forEach((i) => { delete w[String(i)]; }); wref.current = w; setWords(w); setSel([]); setSelMode(false); setOpen(0);
-  }, { title: rs.length === 1 ? 'Delete this file for good?' : 'Delete ' + rs.length + ' files for good?', message: 'It is removed from this phone now. This cannot be undone.', yes: 'Delete for good' });
+  }, { title: rs.length === 1 ? 'Delete this file permanently?' : 'Delete ' + rs.length + ' files permanently?', message: rs.length === 1 ? 'It will be removed from this phone and cannot be recovered.' : 'They will be removed from this phone and cannot be recovered.', yes: 'Delete' });
   const restore = (rs: FileRec[]) => { hap(); upd(rs.map((r) => r.id), (r) => ({ ...r, del: undefined })); setSel([]); setSelMode(false); setOpen(0); };
 
   // ---- Writing a text file ----
@@ -402,7 +402,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       { k: 'open', t: 'Open', g: 'eye', onPress: () => { setPop(0); tap(r); } },
       { k: 'restore', t: 'Restore', g: 'clock', onPress: () => { setPop(0); restore([r]); } },
       { k: 'sel', t: 'Select more files', g: 'check', onPress: () => startSelect(r) },
-      { k: 'forever', t: 'Delete for good', g: 'trash', danger: true, onPress: () => { setPop(0); forever([r]); } },
+      { k: 'forever', t: 'Delete permanently', g: 'trash', danger: true, onPress: () => { setPop(0); forever([r]); } },
     ];
     return [
       { k: 'open', t: lockedIds(r).length ? 'Unlock and open' : 'Open', g: lockedIds(r).length ? 'lock' : 'eye', onPress: () => { setPop(0); tap(r); } },
@@ -497,9 +497,9 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
               <>
                 <Soft delay={180}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>BROWSE BY TYPE</Text><SeeAll t={'All files · ' + lib.length} onPress={() => go('all')} /></View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 10 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
                   {cats.map((x) => (
-                    <Pressable key={x.s} onPress={() => go(x.s)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ width: '31.6%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                    <Pressable key={x.s} onPress={() => go(x.s)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ width: gw, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                       <View style={{ height: 82, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', opacity: x.n ? 1 : 0.6 }}>
                         <GTile c={x.c} g={x.g} s={34} /><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{x.t}</Text>
                         <Text style={{ position: 'absolute', right: 8, top: 5, color: dim, fontSize: 10.5, fontWeight: '800' }}>{x.n || ''}</Text>
@@ -629,7 +629,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                     {view !== 3 ? <Btn flex label="Move" disabled={!sel.length} onPress={() => setMove(sel)} /> : null}
                     {view !== 3 ? <Btn flex label="Zip" disabled={!sel.length} onPress={() => startZip(selRecs, curFolder ? curFolder.name : sec.startsWith('m:') ? (modMeta(sec.slice(2)) || { n: 'Files' }).n : 'Files')} /> : null}
-                    <Btn flex danger label={view === 3 ? 'Delete for good' : 'Delete'} disabled={!sel.length} onPress={() => (view === 3 ? forever(selRecs) : trash(selRecs))} />
+                    <Btn flex danger label={view === 3 ? 'Delete permanently' : 'Delete'} disabled={!sel.length} onPress={() => (view === 3 ? forever(selRecs) : trash(selRecs))} />
                   </View>
                 </View>
               ) : null}
@@ -900,7 +900,7 @@ function Detail(p: {
   );
   const card = { borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14 } as const;
   const bar = deleted
-    ? [{ k: 'clock', label: 'Restore', onPress: p.onRestore }, { k: 'trash', label: 'Delete for good', onPress: p.onForever, danger: true }, { k: 'info', label: 'Details', onPress: () => setDet(true) }]
+    ? [{ k: 'clock', label: 'Restore', onPress: p.onRestore }, { k: 'trash', label: 'Delete permanently', onPress: p.onForever, danger: true }, { k: 'info', label: 'Details', onPress: () => setDet(true) }]
     : [{ k: 'share', label: 'Share', onPress: p.onShare }, canEdit(r) ? { k: 'pencil', label: 'Edit', onPress: p.onEdit } : { k: 'star', label: r.fav ? 'Favorited' : 'Favorite', onPress: p.onFav, on: !!r.fav }, { k: 'open', label: 'Open with', onPress: p.onOutside }, { k: 'info', label: 'Details', onPress: () => setDet(true) }];
   return (
     <Sheet round title={r.name} sub={kindMeta(r.kind).n + ' · ' + bytesText(r.size) + ' · ' + dateText(r.at)} onClose={p.onClose} footer={<ActionBar items={bar} />}>
@@ -940,7 +940,8 @@ function Detail(p: {
       {det ? (
         <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={close}>
           <Pressable onPress={close} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.6)', justifyContent: 'flex-end' }}>
-            <Pressable onPress={() => {}} style={{ maxHeight: '88%', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#1a1b4d', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.25)' }}>
+            <Pressable onPress={() => {}} style={{ maxHeight: '88%', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#1c2458', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.25)', overflow: 'hidden' }}>
+              <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
               <View style={{ alignItems: 'center', paddingTop: 10 }}><View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)' }} /></View>
               <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.12)' }}>

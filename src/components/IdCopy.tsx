@@ -12,7 +12,7 @@ import { confirmDelete } from '../lib/dialog';
 import { Act, box } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
 import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, type Mark } from '../lib/idCopy';
 import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
 import { CropScreen, type CropPic } from './CropScreen';
@@ -77,7 +77,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
     if (!have || issues.length) return; setBusy(true);
     try {
       const name = idFileName('.pdf'); const pdf = await makeIt(name);
-      if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else setShot((await pageOne(pdf, 700, 'idcopy-preview-' + Date.now() + '.png')).uri); }
+      if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else setShot(await pictureOf(pdf, 700, 'idcopy-preview')); }
       else if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
       else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');

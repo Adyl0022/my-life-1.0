@@ -515,9 +515,10 @@ function DocumentsInner() {
     const next = f.id ? docs.map((d) => (d.id === f.id ? doc : d)) : [doc, ...docs];
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
     if (f.ocr) setOtx({ ...(otx || {}), [String(doc.id)]: f.ocr });
+    // A record added from the Tax Centre goes straight back there, so the next step is in view. The form stays on screen while this page slides away,
+    // so the Documents home is not shown for a moment in between.
+    if (fromTax.current && c.key === 'tax' && !f.id) { fromTax.current = false; router.back(); return; }
     setTab(0); setAll(false); setExp(false); setCatKey(f.cat); setBack('home'); setF(null);
-    // A record added from the Tax Centre goes back there, so the next step is in view.
-    if (fromTax.current && c.key === 'tax' && !f.id) { fromTax.current = false; router.back(); }
   };
   const del = () => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); if (otx && otx[String(f.id)] != null) { const o = { ...otx }; delete o[String(f.id)]; setOtx(o); } setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
   const plus = (
@@ -633,7 +634,8 @@ function DocumentsInner() {
       {pickCat ? (
         <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => setPickCat(false)}>
           <Pressable onPress={() => setPickCat(false)} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.7)', justifyContent: 'flex-end' }}>
-            <View style={{ maxHeight: '75%', backgroundColor: '#24133a', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', padding: 18, paddingBottom: 30 }}>
+            <View style={{ maxHeight: '75%', backgroundColor: '#1c2458', borderTopLeftRadius: 26, borderTopRightRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', padding: 18, paddingBottom: 30, overflow: 'hidden' }}>
+              <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
               <Text style={{ color: W, fontSize: 18, fontWeight: '800', marginBottom: 4 }}>Save it in which category?</Text>
               <ScrollView>
                 {shown.map((c) => (

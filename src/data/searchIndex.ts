@@ -946,7 +946,7 @@ export const SEARCH_INDEX: SearchItem[] = [
  },
  {
   "t": "Letters",
-  "s": "Official letters in Bahasa Melayu or English from fixed templates",
+  "s": "Official letters in Bahasa Melayu or English, with a choice of Standard, Block or Semi-block template",
   "m": "Documents",
   "c": "#7a5af8",
   "h": "Record.dc.html",
@@ -994,11 +994,11 @@ export const SEARCH_INDEX: SearchItem[] = [
  },
  {
   "t": "Packs",
-  "s": "Group papers you send together and share them as one ZIP",
+  "s": "Group papers and phone files you send together and share them as one ZIP",
   "m": "Documents",
   "c": "#7c9cff",
   "h": "Record.dc.html",
-  "k": "packs pek group kumpul papers kertas zip share kongsi loan pack pinjaman send together hantar bersama documents"
+  "k": "packs pek group kumpul papers kertas zip share kongsi loan pack pinjaman send together hantar bersama documents phone storage fail telefon category kategori"
  },
  {
   "t": "Files manager",

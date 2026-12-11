@@ -282,8 +282,9 @@ function UnusedReliefs({ cats, used, C, year, more, onMore }: { cats: TaxCat[]; 
       <Note t={'These are in the official ' + year + ' list. You have no receipt saved for them. Some may not apply to you.'} />
       {shown.map((c) => (
         <View key={c.key} style={SB}>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{c.label}</Text>{c.limit != null ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{'up to ' + fm(c.limit, C)}</Text> : null}</View>
-          {c.note ? <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{c.note}</Text> : null}
+          <Text style={{ color: W, fontSize: 14, lineHeight: 19, fontWeight: '800' }}>{c.label}</Text>
+          {c.limit != null ? <View style={{ alignSelf: 'flex-start', marginTop: 7, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(143,233,226,.12)', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{'Up to ' + fm(c.limit, C)}</Text></View> : null}
+          {c.note ? <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 7 }}>{c.note}</Text> : null}
         </View>
       ))}
       {list.length > 6 ? <Btn t={more ? 'Show fewer' : 'Show all reliefs'} onPress={onMore} /> : null}

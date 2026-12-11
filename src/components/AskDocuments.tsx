@@ -6,6 +6,7 @@ import { View, Modal, Platform, Image, Animated, Easing, ScrollView, TextInput, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
+import { router } from 'expo-router';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { W, Sheet } from './Ui';
@@ -23,18 +24,19 @@ import { useReduceMotion } from './artMotion';
 import { showAlert } from '../lib/dialog';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, pickFiles, uriList, type FileStore, type FileRec } from '../lib/files';
-import { shareUri, pageOne, imageOk } from '../lib/bizDocOut';
+import { shareUri, pictureOf, imageOk } from '../lib/bizDocOut';
 import type { Doc } from '../lib/documents';
-import { readIntent, planIssue, ONLINE_STEPS, stepText, SUGGESTED, MAX_DOCS, type Step, type AskKind } from '../lib/askDocs';
+import { readIntent, planIssue, ONLINE_STEPS, stepText, IDEAS, MAX_DOCS, type Step, type AskKind } from '../lib/askDocs';
 import { srcFromFile, srcFromDoc, srcFromPicked, checkLocked, wordsOf, infoOf, runSteps, saveToFiles, answer, sizeText, StepError, type Src, type Out } from '../lib/askDocsRun';
 import { detectLang } from '../lib/docAi';
 import { runTranslate } from '../lib/translateCmd';
-import { onlineOn } from '../lib/onlineAi';
+import { onlineOn, useOnlineAi } from '../lib/onlineAi';
+import { smartReady, smartModelName, useSmartChat } from '../lib/llm';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
 const hap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-type Msg = { id: number; me?: boolean; text: string; refs?: { doc: string; snippet: string }[]; via?: string; note?: string; plan?: { steps: Step[]; also?: AskKind; q: string; online: boolean }; outs?: (Out & { shot?: string; saved?: boolean })[]; opts?: { label: string; say: string }[]; tool?: { k: string; name: string }; wait?: boolean; type?: boolean; at?: string };
+type Msg = { id: number; me?: boolean; assist?: boolean; model?: string; text: string; refs?: { doc: string; snippet: string }[]; via?: string; note?: string; plan?: { steps: Step[]; also?: AskKind; q: string; online: boolean }; outs?: (Out & { shot?: string; saved?: boolean })[]; opts?: { label: string; say: string }[]; tool?: { k: string; name: string }; wait?: boolean; type?: boolean; at?: string };
 const BADGE: Record<string, string> = { pdf: 'PDF', word: 'DOC', image: 'IMG', scan: 'IMG', text: 'TXT' };
 const badgeOf = (k: string) => BADGE[k] || 'FILE';
 const SUG_ICON = ['text', 'convert', 'wand', 'search', 'merge', 'image'];
@@ -55,10 +57,10 @@ function Avatar({ busy }: { busy?: boolean }) {
   );
 }
 /** A message slides up and fades in when it arrives. */
-function Enter({ me, children }: { me?: boolean; children: React.ReactNode }) {
+function Enter({ me, children, fill }: { me?: boolean; children: React.ReactNode; fill?: boolean }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
   useEffect(() => { if (calm) { v.setValue(1); return; } Animated.timing(v, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
-  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [me ? 18 : -18, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>{children}</Animated.View>;
+  return <Animated.View style={{ flex: fill ? 1 : undefined, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [me ? 18 : -18, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>{children}</Animated.View>;
 }
 function Dot({ i }: { i: number }) {
   const t = useRef(new Animated.Value(0)).current;
@@ -83,6 +85,13 @@ function Ico({ k, c = '#fff', s = 18 }: { k: string; c?: string; s?: number }) {
     search: <><Circle cx="11" cy="11" r="6" /><Path d="M16 16l4.5 4.5" /></>,
     merge: <><Path d="M5 4h6v6H5zM13 14h6v6h-6z" /><Path d="M11 7h2a2 2 0 012 2v5" /></>,
     image: <><Path d="M4 5h16v14H4z" /><Circle cx="9" cy="10" r="1.6" /><Path d="M4 17l5-5 4 4 3-3 4 4" /></>,
+    bulb: <><Path d="M9 18h6M10 21h4" /><Path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z" /></>,
+    list: <><Path d="M9 6h11M9 12h11M9 18h11" /><Path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></>,
+    calendar: <><Path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /><Path d="M8 14h2M12 14h2M8 17h2" /></>,
+    compare: <><Path d="M4 5h6v14H4zM14 5h6v14h-6z" /><Path d="M6.5 10h1M16.5 10h1M6.5 14h1M16.5 14h1" /></>,
+    shrink: <><Path d="M4 4l6 6M10 5v5H5M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5M20 20l-6-6M14 19v-5h5" /></>,
+    split: <><Path d="M12 4v16" /><Path d="M5 6h4v12H5zM15 6h4v12h-4z" /></>,
+    word: <><Path d="M7 3h7l4 4v14H7z" /><Path d="M9.5 12l1.2 5 1.3-4 1.3 4 1.2-5" /></>,
     send: <Path d="M12 19V5M6 11l6-6 6 6" />,
     plus: <Path d="M12 5v14M5 12h14" />,
     check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
@@ -94,7 +103,10 @@ const Tag = ({ t, c }: { t: string; c: string }) => <View style={{ alignSelf: 'f
 export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: () => void; docs: Doc[]; otx: Record<string, string>; files: FileRec[]; onTool: (k: string) => void }) {
   const [srcs, setSrcs] = useState<Src[]>([]); const [pick, setPick] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [prog, setProg] = useState('');
-  const [online, setOnline] = useState(false); const [fst, setFst] = useStored<FileStore>('ml_files', EMPTY_FILES);
+  useEffect(() => { try { if (smartReady()) { import('../lib/llm').then((m) => m.smartWarm()).catch(() => {}); } } catch (e) {} }, []);
+  useSmartChat(); const [aiOn] = useOnlineAi();
+  const [online, setOnline] = useState(false);
+  useEffect(() => { if (!aiOn && online) setOnline(false); }, [aiOn]); const [fst, setFst] = useStored<FileStore>('ml_files', EMPTY_FILES);
   const seq = useRef(1); const sc = useRef<any>(null); const ocrTried = useRef(false);
   const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   const add = (m: Omit<Msg, 'id'>) => { const id = seq.current++; setMsgs((x) => [...x, { at: clock(), ...m, id }]); return id; };
@@ -129,6 +141,17 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
         if (t.ok) en = t.text; else { ai('I could not translate that. Download the language in "Chat in your language" (My Life Assistant), or ask in English or Malay.'); setBusy(false); setProg(''); return; }
       }
       const it = readIntent(en);
+      const ms0 = lang === 'ms';
+      if (it.type === 'chat') {
+        const say: Record<string, [string, string]> = {
+          hello: ['Hi! I can read the papers you choose: summarise, explain, find a word, answer a question, compare, join, split, shrink or turn them into PDF or Word. Tap Add papers to begin.', 'Hai! Saya boleh baca dokumen yang anda pilih: ringkaskan, terangkan, cari perkataan, jawab soalan, banding, gabung, pecah, kecilkan atau tukar kepada PDF atau Word. Tekan Add papers untuk mula.'],
+          thanks: ['You are welcome! Ask me anything about your papers.', 'Sama-sama! Tanya apa-apa tentang dokumen anda.'],
+          who: ['I am the document helper inside My Life. I only work with the papers you choose, on this phone. For anything else, ask My Life Assistant on the Dashboard.', 'Saya pembantu dokumen dalam My Life. Saya hanya bekerja dengan dokumen yang anda pilih, di telefon ini. Untuk perkara lain, tanya My Life Assistant di Dashboard.'],
+          help: ['I can: summarise a paper, explain it in simple words, show the key details, find a word, answer questions like "when does it end?" or "how much is the deposit?", compare two papers, join or split PDFs, make a file smaller, copy the words out, or make a PDF or Word file. Add a paper, then tap an idea or type what you want.', 'Saya boleh: ringkaskan dokumen, terangkan dengan bahasa mudah, tunjuk butiran penting, cari perkataan, jawab soalan seperti "bila tamat?" atau "berapa deposit?", banding dua dokumen, gabung atau pecah PDF, kecilkan fail, salin tulisan, atau buat PDF atau Word. Tambah dokumen, kemudian tekan satu idea atau taip apa yang anda mahu.'],
+        };
+        ai(say[it.kind][ms0 ? 1 : 0], { via: 'chat' }); setBusy(false); setProg(''); return;
+      }
+      if (it.type === 'general' && !srcs.length) { ai(ms0 ? 'Soalan ini bukan tentang dokumen, jadi saya tak boleh jawab di sini. Untuk soalan umum seperti kesihatan, wang, solat atau jadual harian, tanya My Life Assistant di Dashboard.' : 'That is not about a paper, so I cannot answer it here. For general questions like health, money, prayer or your day, ask My Life Assistant on the Dashboard.', { assist: true, via: 'chat' }); setBusy(false); setProg(''); return; }
       const reply = async (t: string, extra: Partial<Msg> = {}) => { let x = t; if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') { const r = await runTranslate(t, 'en', lang); if (r.ok) x = r.text; } ai(x, extra); };
       if (it.type === 'unknown') await reply(lang === 'ms' ? 'Saya belum faham. Cuba contoh seperti: "ringkaskan dokumen ini", "gabungkan semua PDF", "buang halaman 2".' : 'I did not understand that. Try something like "summarise this document", "merge all the PDFs" or "remove page 2".');
       else if (it.type === 'clarify') ai(it.text, { opts: it.options });
@@ -142,9 +165,9 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
         if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang "Add papers").' : 'Choose the papers first (the "Add papers" button).');
         else {
           const tx = await texts(); setProg('Thinking…'); const wid = add({ text: '', wait: true, type: true });
-          const a = await answer(it.kind, en, tx, { lang: lang === 'ms' ? 'ms' : 'en', online: online && onlineOn(), onPart: (p) => patch(wid, { text: p }) });
+          const a = await answer(it.type === 'ask' ? it.kind : 'ask', en, tx, { lang: lang === 'ms' ? 'ms' : 'en', online: online && onlineOn(), onPart: (p) => patch(wid, { text: p }) });
           let t = a.text; if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') { const r = await runTranslate(t, 'en', lang); if (r.ok) t = r.text; }
-          patch(wid, { text: t, wait: false, type: a.via !== 'phone', refs: a.refs, via: a.via, note: a.note });
+          patch(wid, { text: t, wait: false, type: a.via !== 'phone', refs: a.refs, via: a.assist ? 'chat' : a.via, note: a.note, assist: a.assist, model: a.model });
           if (!tx.some((d) => d.text.trim()) && srcs.some((s) => s.fkind === 'pdf') && !ocrTried.current) { ocrTried.current = true; ai('This PDF has no words in it, so it may be a scan. Say "make it searchable" and I will read the words on this phone.'); }
         }
       }
@@ -161,7 +184,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
         let report = ''; if (steps.some((s) => s.act === 'report')) { const tx = await texts(); const a = await answer('summary', 'summary', tx, { lang: 'en', online: false }); report = a.text; }
         const outs = await runSteps(steps, srcs, setProg, report);
         const withShot: (Out & { shot?: string; saved?: boolean })[] = [];
-        for (const o of outs) { let shot: string | undefined; if (/\.pdf$/i.test(o.uri) && imageOk()) { try { shot = (await pageOne(o.uri, 520, 'ask-prev-' + Date.now() + '-' + withShot.length + '.png')).uri; } catch (e) { /* no preview */ } } withShot.push({ ...o, shot }); }
+        for (const o of outs) { let shot: string | undefined; if (/\.pdf$/i.test(o.uri) && imageOk()) { try { shot = await pictureOf(o.uri, 520, 'ask-prev-' + withShot.length); } catch (e) { /* no preview */ } } withShot.push({ ...o, shot }); }
         ai('Done. ' + (outs.length === 1 ? '' : outs.length + ' files made. ') + 'Your original papers are unchanged. Save a result in Files if you want to keep it.', { outs: withShot });
       } catch (e: any) { ai(e instanceof StepError ? e.msg : 'I could not finish this. Please try again, or use a smaller file.'); }
       setBusy(false); setProg('');
@@ -171,6 +194,10 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   };
   const share = async (o: Out) => { const mime = /\.pdf$/i.test(o.uri) ? 'application/pdf' : o.mime || '*/*'; if (!(await shareUri(o.uri, mime, o.name))) ai('Sharing is not available on this phone.'); };
   const keep = async (m: Msg, i: number) => { try { setFst(await saveToFiles(m.outs![i], fst || EMPTY_FILES)); patch(m.id, { outs: m.outs!.map((x, j) => (j === i ? { ...x, saved: true } : x)) }); } catch (e) { ai('Could not save in Files. Please try again.'); } };
+  const aiHelp = () => showAlert(smartReady() ? 'AI on this phone is on' : 'Turn on AI for smarter answers', smartReady()
+    ? smartModelName() + ' helps here, privately on this phone. To also use Online AI, open My Life Assistant, tap Language and AI, then AI, and turn on Online AI.'
+    : 'Right now answers use written rules on this phone, which always work. For smarter answers, open My Life Assistant, tap Language and AI, then AI, and either download Smart chat (works with no internet) or turn on Online AI. It then works here too.',
+    [{ text: 'Not now', style: 'cancel', onPress: () => {} }, { text: 'Open My Life Assistant', tone: 'violet', onPress: () => { onClose(); setTimeout(() => router.push('/assistant'), 250); } }]);
   const toggleOnline = (v: boolean) => {
     if (!v) { setOnline(false); return; }
     if (!onlineOn()) { ai('Online AI is off. Turn it on in the AI settings first.'); return; }
@@ -207,15 +234,16 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   const status = srcs.length ? srcs.length + (srcs.length === 1 ? ' paper in use' : ' papers in use') : 'Add a paper to begin';
   const pill = (on: boolean, t: string, f: () => void) => (
     <Pressable key={t} onPress={f}>{on
-      ? <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999 }}><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>{t}</Text></LinearGradient>
-      : <View style={{ paddingVertical: 6, paddingHorizontal: 10 }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, fontWeight: '600' }}>{t}</Text></View>}</Pressable>);
-  const card = (t: string, i: number) => (
-    <Enter key={t}><Pressable onPress={() => { hap(); send(t); }} accessibilityLabel={t} style={{ flex: 1 }}>
-      <Glass radius={20} style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 10, minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <LinearGradient colors={i % 2 ? ['#2dd4bf', '#7c9cff'] : ['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Ico k={SUG_ICON[i % SUG_ICON.length]} s={19} /></LinearGradient>
-        <Text numberOfLines={3} style={{ flex: 1, color: '#fff', fontSize: 13, fontWeight: '700', lineHeight: 17 }}>{t}</Text>
+      ? <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 6, paddingHorizontal: 9, borderRadius: 999 }}><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>{t}</Text></LinearGradient>
+      : <View style={{ paddingVertical: 6, paddingHorizontal: 9 }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, fontWeight: '600' }}>{t}</Text></View>}</Pressable>);
+  const card = (x: { t: string; say: string; icon: string }, i: number) => (
+    <Enter key={x.t} fill><Pressable onPress={() => { hap(); send(x.say); }} accessibilityLabel={x.t} style={{ flex: 1 }}>
+      <Glass radius={20} style={{ flex: 1, paddingVertical: 14, paddingHorizontal: 6, minHeight: 104, alignItems: 'center', justifyContent: 'center', gap: 9 }}>
+        <LinearGradient colors={i % 2 ? ['#2dd4bf', '#7c9cff'] : ['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Ico k={x.icon} s={22} /></LinearGradient>
+        <Text numberOfLines={2} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', lineHeight: 16, textAlign: 'center' }}>{x.t}</Text>
       </Glass>
     </Pressable></Enter>);
+  const rowOf = (a: number) => (<View key={a} style={{ flexDirection: 'row', gap: 10 }}>{IDEAS.slice(a, a + 3).map((x, j) => card(x, a + j))}</View>);
   const lastAi = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (!msgs[i].me) return msgs[i].id; return -1; })();
   return (
     <>
@@ -235,7 +263,8 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
               <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 }}>Ask Documents</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: srcs.length ? '#34d399' : '#ffd37e' }} /><Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 11 }} numberOfLines={1}>{status}</Text></View>
             </View>
-            {onlineOn() ? <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>{pill(!online, 'Phone', () => toggleOnline(false))}{pill(online, 'Online AI', () => toggleOnline(true))}</View> : null}
+            {onlineOn() ? <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>{pill(!online, 'Phone', () => toggleOnline(false))}{pill(online, 'Online AI', () => toggleOnline(true))}</View>
+              : <Pressable onPress={() => { hap(); aiHelp(); }} accessibilityLabel={smartReady() ? 'AI on this phone is on' : 'Turn on AI'}><View style={{ height: 34, paddingHorizontal: 12, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: smartReady() ? 'rgba(143,233,226,.16)' : 'rgba(183,148,255,.22)', borderWidth: 1, borderColor: smartReady() ? 'rgba(143,233,226,.5)' : 'rgba(183,148,255,.55)' }}><Ico k="wand" s={14} /><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{smartReady() ? 'AI on' : 'Turn on AI'}</Text></View></Pressable>}
             {started || srcs.length ? <Pressable onPress={clear} disabled={busy} accessibilityLabel="Start again"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View><Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5" {...stroke} /></Svg></View></Glass></Pressable> : null}
           </LinearGradient>
 
@@ -267,12 +296,12 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                   <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 15, marginTop: 6, textAlign: 'center' }}>Ask anything. Let your document assistant help you.</Text>
                 </View>
                 <View style={{ alignSelf: 'stretch', gap: 10 }}>
-                  {[0, 2].map((i) => (<View key={i} style={{ flexDirection: 'row', gap: 10 }}>{SUGGESTED.slice(i, i + 2).map((t, j) => card(t, i + j))}</View>))}
+                  {[0, 3].map(rowOf)}
                   <Pressable onPress={() => { hap(); setMore(!more); }} style={{ alignSelf: 'center', marginTop: 4, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={{ color: 'rgba(255,255,255,.88)', fontSize: 12.5, fontWeight: '700' }}>{more ? 'Show less' : 'More ideas'}</Text>
                     <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={more ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} {...stroke} strokeWidth={2.4} /></Svg>
                   </Pressable>
-                  {more ? (<View style={{ gap: 10 }}>{SUGGESTED.slice(4).map((t, j) => (<View key={t} style={{ flexDirection: 'row', gap: 10 }}>{card(t, 4 + j)}<View style={{ flex: 1 }} /></View>))}
+                  {more ? (<View style={{ gap: 10 }}>{[6, 9].map(rowOf)}
                     <ToolGuide what="Ask questions about your papers, or tell it what to do with them: summarise, explain, find, compare, join, split, shrink, turn into PDF or Word, or read the words. It uses the AI Studio tools on this phone. It only opens the papers you choose, and the chat is not saved." steps={['Tap Add papers and choose one or more.', 'Type what you want, or tap an idea.', 'For actions, check the plan and tap Do it.', 'Save a result in Files, or share it.']} />
                     <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, textAlign: 'center' }}>Everything is read and made on this phone. Only converting to Word, Excel or PowerPoint (Adobe) and Online AI send anything out, and only when you agree. Your originals are never changed. This chat is not saved.</Text></View>) : null}
                 </View>
@@ -297,7 +326,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                             : m.wait ? <ShimmerText text={m.text} /> : <Typed text={m.text} run={!!m.type} onTick={down} />}
                           {m.refs && m.refs.length ? <View style={{ marginTop: 10, gap: 6 }}><Text style={{ color: dim, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>FROM YOUR PAPERS</Text>{m.refs.slice(0, 3).map((r, i) => (
                             <View key={i} style={{ flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(45,212,191,.1)' }}><View style={{ width: 3, backgroundColor: '#2dd4bf' }} /><View style={{ flex: 1, padding: 9 }}><Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{r.doc}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, lineHeight: 17, marginTop: 1 }}>{r.snippet}</Text></View></View>))}</View> : null}
-                          {m.via ? <View style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: m.via === 'online' ? 'rgba(183,148,255,.18)' : 'rgba(143,233,226,.14)', borderWidth: 1, borderColor: m.via === 'online' ? 'rgba(183,148,255,.45)' : 'rgba(143,233,226,.4)' }}><Text style={{ fontSize: 11, fontWeight: '700', color: m.via === 'online' ? '#d9c8ff' : '#8fe9e2' }}>{(m.via === 'online' ? '☁ Online AI' : m.via === 'phone' ? '▣ AI on this phone' : '▣ Read from your papers')}</Text></View> : null}
+                          {m.via ? <View style={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: m.via === 'online' ? 'rgba(183,148,255,.18)' : 'rgba(143,233,226,.14)', borderWidth: 1, borderColor: m.via === 'online' ? 'rgba(183,148,255,.45)' : 'rgba(143,233,226,.4)' }}><Text style={{ fontSize: 11, fontWeight: '700', color: m.via === 'online' ? '#d9c8ff' : '#8fe9e2' }}>{(m.via === 'online' ? '☁ Online AI · free model' : m.via === 'phone' ? '▣ AI on this phone' + (m.model ? ' · ' + m.model : '') : m.via === 'chat' ? '▣ Built-in reply on this phone' : '▣ Written rules on this phone · from your papers')}</Text></View> : null}
                           {m.via ? <Text style={{ color: dim, fontSize: 11, lineHeight: 15, marginTop: 6 }}>It may be wrong. Check the paper for anything important.</Text> : null}
                           {m.note ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>{m.note}</Text> : null}
                           {m.plan ? (
@@ -311,6 +340,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                               </View>
                             </View>) : null}
                           {m.opts ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{m.opts.map((o) => (<Pressable key={o.label} onPress={() => { hap(); patch(m.id, { opts: undefined }); send(o.say); }} accessibilityLabel={o.label}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 }}><Text style={{ color: '#04201f', fontSize: 13, fontWeight: '800' }}>{o.label}</Text></LinearGradient></Pressable>))}</View> : null}
+                          {m.assist ? <Pressable onPress={() => { onClose(); setTimeout(() => router.push('/assistant'), 250); }} accessibilityLabel="Open My Life Assistant" style={{ marginTop: 10 }}><LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Open My Life Assistant</Text></LinearGradient></Pressable> : null}
                           {m.tool ? <Pressable onPress={() => { const k = m.tool!.k; patch(m.id, { tool: undefined }); onTool(k); }} style={{ marginTop: 10 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#06281c', fontSize: 13, fontWeight: '800' }}>{'Open ' + m.tool.name}</Text></LinearGradient></Pressable> : null}
                           {m.outs ? m.outs.map((o, i) => (
                             <View key={i} style={{ marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(0,0,0,.2)', padding: 10 }}>
@@ -338,7 +368,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
           <View ref={panel} collapsable={false} style={{ marginHorizontal: -20, paddingBottom: 16, paddingTop: 10, marginBottom: lift, backgroundColor: 'rgba(11,20,48,.94)' }}>
             {started ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0 }}>
-                {SUGGESTED.map((t) => (<Pressable key={t} onPress={() => { hap(); send(t); }}><Glass radius={16} style={{ paddingVertical: 9, paddingHorizontal: 14 }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{t}</Text></Glass></Pressable>))}
+                {IDEAS.map((x) => (<Pressable key={x.t} onPress={() => { hap(); send(x.say); }} accessibilityLabel={x.t}><Glass radius={16} style={{ paddingVertical: 9, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7 }}><Ico k={x.icon} s={15} /><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.t}</Text></Glass></Pressable>))}
               </ScrollView>) : null}
             <Glass radius={26} style={{ marginHorizontal: 20, marginTop: started ? 12 : 0, minHeight: 54, flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 18, paddingRight: 6, paddingVertical: 7, gap: 8 }}>
               <TextInput value={q} onChangeText={setQ} placeholder="Ask or tell me what to do…" placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, color: '#fff', fontSize: 15 }} />

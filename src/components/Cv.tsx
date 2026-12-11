@@ -13,7 +13,7 @@ import { dim, box, hap, Lab, Btn, Act } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
 import { renderCv } from '../lib/cvHtml';
 import { pickCvPhoto } from '../lib/cvPhoto';
 import { CV_ACCENTS, CV_DESIGNS, copyCv, cvFileName, cvIssues, cvSearch, designOf, newCv, newEdu, newJob, type Cv, type Edu, type Job } from '../lib/cv';
@@ -42,7 +42,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
       try {
         await new Promise((r) => setTimeout(r, 400)); if (dead || id !== tok.current) return;
         const h = renderCv(c); setHtml(h); if (web || !imageOk()) { setShot(''); return; }
-        const pdf = await makePdf(h, { width: 595, height: 842 }, 'cv-preview.pdf'); const r = await pageOne(pdf, 900, 'cv-preview-' + id + '.png'); if (!dead && id === tok.current) setShot(r.uri);
+        const r = await previewPage(h, { width: 595, height: 842 }, 'cv-preview', 900); if (!dead && id === tok.current) setShot(r.uri);
       } catch (e) { if (!dead) setShot(''); }
     })();
     return () => { dead = true; };

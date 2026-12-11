@@ -434,7 +434,7 @@ export function FilesCard({ onPress, sheen = 0 }: { onPress: () => void; sheen?:
               </GlassTile>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Files</Text>
-                <Text numberOfLines={1} style={{ color: 'rgba(225,245,250,.88)', fontSize: 12, marginTop: 3 }}>All your pictures and files</Text>
+                <Text numberOfLines={1} style={{ color: 'rgba(225,245,250,.88)', fontSize: 12, marginTop: 3, maxWidth: 130 }}>Pictures and files</Text>
               </View>
               <Chev />
             </View>

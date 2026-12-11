@@ -39,7 +39,7 @@ T('bila sewa ni tamat?', 'ask:ask'); T('how much is the deposit', 'ask:ask'); T(
 // create
 T('buat surat berhenti kerja', 'create:letters'); T('write a resignation letter', 'create:letters'); T('make my cv', 'create:cv'); T('nak buat resit', 'create:bizdocs'); T('buat perjanjian hutang', 'create:agreement'); T('create a payslip', 'create:payslip'); T('buat salinan ic', 'create:idcopy'); T('buat gambar pasport', 'create:passport'); T('make a qr code', 'create:qr');
 // unknown / empty
-T('', 'unknown'); T('hi', 'unknown'); T('???', 'unknown');
+T('', 'unknown'); T('hi', 'chat:hello'); T('???', 'unknown');
 // plan checks
 const pdf = (n) => ({ name: n, kind: 'pdf' }); const img = { name: 'a.jpg', kind: 'image' }; const word = { name: 'a.docx', kind: 'word' }; const txt = { name: 'a.txt', kind: 'text' };
 ok(A.planIssue([{ act: 'merge' }], [pdf('a')]).includes('two'), 'merge needs two'); ok(A.planIssue([{ act: 'merge' }], [pdf('a'), img, word]) === '', 'merge pdf, picture and word is fine');
@@ -49,6 +49,6 @@ ok(A.planIssue([{ act: 'compress' }], []).includes('Choose a paper'), 'no paper 
 ok(A.planIssue([{ act: 'text' }], [{ name: 'x', kind: 'image' }]) === '', 'text from a picture is fine');
 ok(A.topdfOk === undefined, 'no stray exports');
 ok(A.stepText({ act: 'extract', pages: '2-4' }) === 'Keep only pages 2-4' && A.stepText({ act: 'rotate', deg: 180 }).includes('upside down') && A.stepText({ act: 'split', every: 1 }).includes('every page'), 'step text');
-ok(A.ONLINE_STEPS([{ act: 'toword' }]) && !A.ONLINE_STEPS([{ act: 'merge' }]), 'online steps are known'); ok(A.SUGGESTED.length === 6, 'six suggested prompts');
+ok(A.ONLINE_STEPS([{ act: 'toword' }]) && !A.ONLINE_STEPS([{ act: 'merge' }]), 'online steps are known'); ok(A.SUGGESTED.length === 12, 'twelve suggested prompts');
 ok(A.norm('  Cantumkan!!  Ini… ') === 'cantumkan ini', 'norm', A.norm('  Cantumkan!!  Ini… '));
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

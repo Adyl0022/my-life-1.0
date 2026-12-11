@@ -14,7 +14,7 @@ import { EMPTY_QR, QR_KINDS, qrText, type QrForm } from '../lib/qrPayload';
 import { Act, box } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
 import { EMPTY_CARD, QR_ACCENTS, QR_CODE_COLORS, QR_DESIGNS, QR_SIZES, qrFileName, qrIssues, renderQrCard, sizeOf, type QrCard } from '../lib/qrCard';
 import * as Haptics from '../lib/haptics';
 
@@ -38,7 +38,7 @@ export function QrSheet({ onClose, onPutOnPdf }: { onClose: () => void; onPutOnP
       try {
         await new Promise((r) => setTimeout(r, 350)); if (dead || id !== tok.current) return;
         const h = renderQrCard(card, ready ? text : ''); setHtml(h); if (web || !ready) { setShot(''); return; } if (!imageOk()) { setShot(''); return; }
-        const pdf = await makePdf(h, { width: 595, height: 842 }, 'qr-preview.pdf'); const r = await pageOne(pdf, 700, 'qr-preview-' + id + '.png'); if (!dead && id === tok.current) setShot(r.uri);
+        const r = await previewPage(h, { width: 595, height: 842 }, 'qr-preview', 700); if (!dead && id === tok.current) setShot(r.uri);
       } catch (e) { if (!dead) setShot(''); }
     })();
     return () => { dead = true; };

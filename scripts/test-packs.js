@@ -42,4 +42,17 @@ ok(r.pictures === 5, 'five pictures', r.pictures);
 ok(r.warn.length === 2 && r.warn[0].text === 'Passport ends in 24 days' && r.warn[1].text === 'Old licence ended 3 days ago', 'warnings for papers ending soon or ended', r.warn);
 ok(P.packSend({ id: 1, name: 'x', docs: [], at: 0 }, docs).recs.length === 0, 'empty pack sends nothing');
 ok(P.packSend(visa, []).papers === 0, 'no papers at all does not crash');
+// ---- Files from the phone's storage ----
+const fl = [{ id: 11, name: 'Payslip.pdf', kind: 'pdf', mime: 'application/pdf', uri: 'f/11.pdf', size: 2000, at: 1, src: 'upload' }, { id: 12, name: 'Scan', kind: 'scan', mime: 'image/jpeg', uri: 'f/12a.jpg', pages: ['f/12a.jpg', 'f/12b.jpg'], size: 0, at: 2, src: 'scan' }, { id: 13, name: 'Gone.png', kind: 'image', mime: 'image/png', uri: 'f/13.png', size: 10, at: 3, src: 'upload', del: 5 }];
+let fs2 = P.addPack(P.EMPTY_PACKS, 'Loan', [1], Date.now(), [11, 12, 13, 11]);
+ok(fs2.packs[0].files.join() === '11,12,13', 'files kept once each', fs2.packs[0].files);
+ok(P.addPack(P.EMPTY_PACKS, 'x', [1]).packs[0].files === undefined, 'an old style pack has no files');
+ok(P.packFiles(fs2.packs[0], fl).map((f) => f.id).join() === '11,12', 'a deleted or missing file drops out');
+const rs = P.packSend(fs2.packs[0], docs, new Date(), fl);
+ok(rs.files === 2 && rs.recs.length === 3 && rs.pictures === 1 + 1 + 2, 'files go into the ZIP with the papers', { files: rs.files, recs: rs.recs.length, pictures: rs.pictures });
+ok(P.packSend(fs2.packs[0], docs).files === 0, 'no file list given means no files');
+fs2 = P.editPack(fs2, fs2.packs[0].id, { files: [12] }); ok(fs2.packs[0].files.join() === '12' && fs2.packs[0].docs.join() === '1', 'edit files only keeps the papers');
+fs2 = P.editPack(fs2, fs2.packs[0].id, { name: 'Loan 2' }); ok(fs2.packs[0].files.join() === '12', 'rename keeps the files');
+ok(P.packSend({ id: 3, name: 'f', docs: [], files: [11], at: 0 }, [], new Date(), fl).recs.length === 1, 'a pack of files only can be sent');
+
 console.log(pass + ' checks passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -9,6 +9,8 @@ export type Intent =
   | { type: 'ask'; kind: AskKind }
   | { type: 'create'; tool: string; name: string }
   | { type: 'clarify'; text: string; options: { label: string; say: string }[] }
+  | { type: 'chat'; kind: 'hello' | 'thanks' | 'help' | 'who' }
+  | { type: 'general' }
   | { type: 'unknown' };
 
 /** Lower case, no accents, no marks, one space between words, so "Cantumkan!!" and "cantumkan" are the same. */
@@ -16,13 +18,57 @@ export function norm(s: string): string {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘`´]/g, "'").replace(/[^\p{L}\p{N}\s\-–,&'.]/gu, ' ').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
 }
 const W = (list: string) => new RegExp('(?:^|[^a-z0-9])(?:' + list + ')(?![a-z0-9])');
+
+// ---- understanding people who type fast: typos, small talk, questions that are not about the papers ----
+const VOC = ('summarize summarise summary summaries explain explanation compare comparison difference different merge combine compress shrink convert extract rotate remove delete split search find document documents paper papers ' +
+  'translate simple simply details important information expiry expire expires amount total payment contact overview points rumus rumuskan ringkas ringkaskan ringkasan terangkan terangkanlah jelaskan bandingkan perbezaan gabung gabungkan ' +
+  'cantumkan kecilkan mampatkan tukarkan tukar cari carikan dokumen kertas maklumat tarikh jumlah bayaran hubungi dalam tentang halaman muka surat buang padam putar pusingkan pecahkan asingkan tolong').split(' ');
+const VSET = new Set(VOC);
+const lev = (a: string, b: string): number => { // edit distance where swapping two neighbouring letters counts as one slip
+  const m = a.length, n = b.length; const d: number[][] = []; for (let i = 0; i <= m; i++) { d[i] = []; for (let j = 0; j <= n; j++) d[i][j] = i === 0 ? j : j === 0 ? i : 0; }
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); }
+  return d[m][n];
+};
+/** Mends common typing slips before the words are read: "summmarize" and "sumarize" become "summarize". Only words close to a known word are changed. */
+export function fixTypos(q: string): string {
+  return String(q || '').replace(/[A-Za-z]{5,}/g, (tok) => {
+    const w = tok.toLowerCase(); if (VSET.has(w)) return tok;
+    const sq = w.replace(/(.)\1{2,}/g, '$1$1'); if (VSET.has(sq)) return sq;
+    const sq1 = sq.replace(/(.)\1+/g, '$1'); let best = ''; let bd = 9;
+    for (const v of VOC) {
+      if (v[0] !== w[0] || Math.abs(v.length - w.length) > 2) continue;
+      const d = Math.min(lev(w, v), lev(sq1, v.replace(/(.)\1+/g, '$1')));
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best && bd <= (w.length >= 8 ? 2 : 1) ? best : tok;
+  });
+}
+const FILLER = new Set(('find search look looking for locate show me tell about information info details detail in on at my the this that these those document documents paper papers pdf file files page pages please pls can could you would will i want to need how where is are there any some anything something what which ' +
+  'cari carikan carilah tunjuk tunjukkan bagi beritahu maklumat dalam pada di dokumen dokumen kertas fail saya aku tolong boleh nak mahu tak ada apa mana dekat kat ni itu ini yang untuk tentang pasal sebut').split(' '));
+/** What is left of a "find" sentence when the command words are taken out: "find information in my pdf" leaves nothing, "find the deposit" leaves "deposit". */
+export function cleanQuery(q: string): string {
+  return norm(q).replace(/[^a-z0-9À-ɏ ]/g, ' ').split(' ').filter((w) => w && !FILLER.has(w)).join(' ');
+}
+export const DOCWORDS = W('document|documents|dokumen|paper|papers|kertas|pdf|file|files|fail|page|pages|halaman|muka surat|letter|surat|agreement|perjanjian|contract|kontrak|receipt|resit|invoice|invois|bill|bil|statement|penyata|certificate|sijil|form|borang|policy|polisi|licence|license|lesen|scan|imbasan|attachment|lampiran|clause|klausa|tenancy|sewa');
+const GENERAL = W("health|healthy|kesihatan|sihat|sakit|ubat|medicine|doctor|doktor|symptom|simptom|diet|exercise|senaman|weather|cuaca|recipe|resepi|news|berita|football|bola|movie|filem|song|lagu|joke|lawak|bitcoin|crypto|stock|stocks|saham|gold price|harga emas|prayer time|waktu solat|solat|sleep|tidur|steps|langkah|mood|my tasks?|tugasan saya|my spending|belanja saya|budget|bajet|calendar|kalendar|schedule|jadual|capital of|ibu negara|who is|siapa itu|how are you|apa khabar|love|cinta|jodoh|lonely|sedih|sad|bored|bosan|tell me a story|cerita");
+export const looksGeneral = (q: string) => { const t = norm(fixTypos(q)); return GENERAL.test(t) && !DOCWORDS.test(t); };
+/** Greetings, thanks and "what can you do": answered without needing a paper. */
+export function chatKind(q: string): '' | 'hello' | 'thanks' | 'help' | 'who' {
+  const t = norm(q); if (!t || t.split(' ').length > 7) return '';
+  if (/^(?:hi|hello|hey|hai|helo|hye|salam|assalamualaikum|assalamu alaikum|selamat (?:pagi|petang|malam|tengahari|tengah hari))\b/.test(t)) return 'hello';
+  if (/\b(?:thanks|thank you|thx|tq|terima kasih|makasih|tengkiu)\b/.test(t)) return 'thanks';
+  if (/(?:who are you|siapa (?:awak|kau|kamu|anda)|awak siapa|kau siapa)/.test(t)) return 'who';
+  if (/(?:what can you do|what do you do|how (?:do|to) (?:i )?use|apa (?:awak|kau|boleh) (?:boleh )?buat|boleh buat apa|awak boleh buat apa|macam mana (?:nak )?guna|cara guna|^help$|^tolong$|bantuan)/.test(t)) return 'help';
+  return '';
+}
+
 // Words for each action. English, Malay, short forms, and some Indonesian that Malay speakers also write.
 const ACTS: { act: ActKind; re: RegExp }[] = [
   { act: 'merge', re: W("merge|merging|combine|combined|join|put together|stitch|gabung\\w*|cantum\\w*|satukan|satu kan|jadikan satu|jadi satu|bagi satu|sambung\\w*|campur\\w*|one file|single file|satu fail") },
   { act: 'split', re: W("split|splitting|separate|break up|divide|pecah\\w*|asing\\w*|belah\\w*|bahagi\\w*|berasingan|each page as|setiap muka surat|setiap halaman jadi|satu satu") },
   { act: 'remove', re: W("remove pages?|delete pages?|drop pages?|take out pages?|without pages?|buang\\s+(?:muka surat|halaman|ms|page)\\w*|padam\\s+(?:muka surat|halaman|ms|page)\\w*|hapus\\s+halaman|tanpa halaman|tanpa muka surat") },
   { act: 'extract', re: W("extract pages?|keep pages?|only pages?|just pages?|pick pages?|take pages?|get pages?|ambil\\s+(?:muka surat|halaman|ms|page)\\w*|ambik\\s+(?:muka surat|halaman|ms|page)\\w*|pilih\\s+(?:muka surat|halaman|ms|page)\\w*|(?:muka surat|halaman|ms|page)\\s*[\\d\\-, ]+\\s*(?:sahaja|je|saja|only)") },
-  { act: 'rotate', re: W("rotate|rotating|turn (?:it|the|this)|flip|putar\\w*|pusing\\w*|pusingkan|terbalik|senget|miring|landscape|potrait|portrait") },
+  { act: 'rotate', re: W("rotate|rotating|turn (?:it|the|this)(?! (?:in)?to\\b)|flip|putar\\w*|pusing\\w*|pusingkan|terbalik|senget|miring|landscape|potrait|portrait") },
   { act: 'compress', re: W("compress\\w*|shrink\\w*|smaller|reduce (?:the )?size|make it small|lighter|lower size|kecilkan\\w*|kecil kan|mampat\\w*|ringankan|kurangkan saiz|saiz kecil|besar sangat|terlalu besar|too big|too large|tak muat|upload limit") },
   { act: 'toword', re: W("to word|into word|as word|ke word|jadi word|jadikan word|docx|word file|fail word|dokumen word|pdf ke word|convert.*\\bword\\b") },
   { act: 'toexcel', re: W("to excel|into excel|as excel|ke excel|jadi excel|xlsx|spreadsheet|lembaran|jadual excel") },
@@ -70,8 +116,9 @@ function found(t: string): { act: ActKind; at: number }[] {
   return out.sort((x, y) => x.at - y.at);
 }
 /** Works out what the person wants from one sentence, in English, Malay or everyday short forms. */
-export function readIntent(q: string): Intent {
-  const t = norm(q); if (!t) return { type: 'unknown' };
+export function readIntent(q0: string): Intent {
+  const ck = chatKind(q0); if (ck) return { type: 'chat', kind: ck };
+  const q = fixTypos(q0); const t = norm(q); if (!t) return { type: 'unknown' };
   let hits = found(t);
   // "extract pages 2-4" (keep) is not "extract text"; a page number tells the two apart.
   const spec = pageSpec(q);
@@ -109,6 +156,7 @@ export function readIntent(q: string): Intent {
   if (wantReport) return { type: 'act', steps: [{ act: 'report' }], also: 'summary' };
   // making a new paper (letter, CV, receipt ...)
   if (MAKE.test(t)) { const c = CREATES.find((x) => x.re.test(t)); if (c) return { type: 'create', tool: c.tool, name: c.name }; }
+  if (!asks.length && looksGeneral(q)) return { type: 'general' };
   if (asks.length) { const order: AskKind[] = ['compare', 'details', 'summary', 'explain', 'find']; const k = order.find((x) => asks.includes(x)) as AskKind; return { type: 'ask', kind: k }; }
   // any other question about the paper
   if (/\?|^(?:what|when|where|who|why|how|which|is|are|do|does|did|can|will|siapa|apa|bila|bilakah|mana|kenapa|mengapa|berapa|bagaimana|macam mana|boleh|ada|adakah)\b/.test(t) || t.split(' ').length >= 3) return { type: 'ask', kind: 'ask' };
@@ -152,6 +200,21 @@ export const stepText = (s: Step): string => {
   return ACT_LABEL[s.act];
 };
 export const ONLINE_STEPS = (steps: Step[]) => steps.some((s) => NEED_PDF_ONLINE.includes(s.act));
-export const SUGGESTED = ['Summarise my document', 'Convert my file to PDF', 'Explain this document', 'Find information in my PDF', 'Merge multiple PDF files', 'Extract text from an image'];
+/** The ideas on the start screen and the bar above the message box. Each one does its own job. The first six are about understanding the paper, the next six are about making something from it. */
+export const IDEAS: { t: string; say: string; icon: string }[] = [
+  { t: 'Summarise', say: 'Summarise this document', icon: 'text' },
+  { t: 'Explain simply', say: 'Explain this document in simple words', icon: 'bulb' },
+  { t: 'Key details', say: 'Show the key details', icon: 'list' },
+  { t: 'Find a word', say: 'Find information in my paper', icon: 'search' },
+  { t: 'Dates and expiry', say: 'When does it end?', icon: 'calendar' },
+  { t: 'Compare', say: 'Compare these papers', icon: 'compare' },
+  { t: 'Make a PDF', say: 'Convert my file to PDF', icon: 'convert' },
+  { t: 'Join PDFs', say: 'Merge multiple PDF files', icon: 'merge' },
+  { t: 'Make it smaller', say: 'Make the file smaller', icon: 'shrink' },
+  { t: 'Copy the words', say: 'Extract text from my file', icon: 'image' },
+  { t: 'Split pages', say: 'Split every page into its own file', icon: 'split' },
+  { t: 'Make a Word file', say: 'Convert my file to Word', icon: 'word' },
+];
+export const SUGGESTED = IDEAS.map((x) => x.say);
 /** Short, friendly answer line for a plan, used in the chat. */
 export const planText = (steps: Step[]) => steps.map((s, i) => (i + 1) + '. ' + stepText(s)).join('\n');

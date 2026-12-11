@@ -9,7 +9,7 @@ import { W } from './Ui';
 import { EqPills } from './TabSlide';
 import { DragPad, type At } from './DragPlace';
 import { dim, hap } from './PaySlipUi';
-import { makePdf, pageOne, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, imageOk, previewPage } from '../lib/bizDocOut';
 import { stampDims, stampSvg, type StampDef } from '../lib/stamp';
 import { Image } from 'react-native';
 
@@ -29,7 +29,7 @@ function Placer({ at, w, onChange, plainHtml, name, aspect, sizes, wOf, node, wh
   const on = !!at;
   useEffect(() => {
     if (!on || web || !imageOk()) { setPlain(''); return; } let dead = false;
-    (async () => { try { const h = await plainHtml(); const pdf = await makePdf(h, { width: 595, height: 842 }, name + '-plain.pdf'); const r = await pageOne(pdf, 700, name + '-plain-' + Date.now() + '.png'); if (!dead) setPlain(r.uri); } catch (e) { if (!dead) setPlain(''); } })();
+    (async () => { try { const h = await plainHtml(); const r = await previewPage(h, { width: 595, height: 842 }, name + '-plain', 700); if (!dead) setPlain(r.uri); } catch (e) { if (!dead) setPlain(''); } })();
     return () => { dead = true; };
   }, [on]);
   if (!on) return (

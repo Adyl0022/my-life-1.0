@@ -30,7 +30,7 @@ import { StampPlacer, SignPlacer } from './StampPlacer';
 import { renderSlip } from '../lib/paySlipHtml';
 import { StaffSheet, BulkSheet, SummarySheet } from './PaySlipStaff';
 import { slipFromStaff, staffSorted, ytdOf, type Staff } from '../lib/paySlipStaff';
-import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, sizeFor } from '../lib/bizDocOut';
+import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, sizeFor, previewPage } from '../lib/bizDocOut';
 import { thisMonth, DEDUCTION_MORE, EARNING_PRESETS, SLIP_DESIGNS, designOf, calcSlip, newLine, newSlip, nextSlip, periodText, recentPeople, searchSlips, shiftMonth, slipFileName, slipIssues, lineCents, type PayLine, type PaySlip } from '../lib/paySlip';
 import * as Haptics from '../lib/haptics';
 
@@ -106,7 +106,7 @@ function SlipView({ slip, all, profile, onChange, onProfile, onEdit, onNext, onB
     (async () => {
       try {
         setBad(''); const h = await build(); if (dead || id !== tok.current) return; setHtml(h); if (web) return; if (!imageOk()) { setShot(''); return; }
-        const pdf = await makePdf(h, { width: 595, height: 842 }, 'payslip-preview.pdf'); const r = await pageOne(pdf, 900, 'payslip-preview-' + id + '.png'); if (!dead && id === tok.current) setShot(r.uri + '?v=' + id);
+        const r = await previewPage(h, { width: 595, height: 842 }, 'payslip-preview', 900); if (!dead && id === tok.current) setShot(r.uri);
       } catch (e) { if (!dead) setBad('Could not make the preview.'); }
     })();
     return () => { dead = true; };
