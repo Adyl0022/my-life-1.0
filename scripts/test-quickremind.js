@@ -1,0 +1,28 @@
+// Tests for reminders in Quick add (src/lib/quickParse.ts). Run: node scripts/test-quickremind.js
+const fs = require('fs'); const ts = require('typescript'); const path = require('path');
+const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'quickParse.ts'), 'utf8');
+const js = ts.transpileModule(src, { compilerOptions: { module: 'commonjs', target: 'es2019' } }).outputText;
+const m = { exports: {} }; new Function('module', 'exports', js)(m, m.exports);
+const { parseQuick } = m.exports;
+const T = '2026-12-11'; const now = new Date(2026, 11, 11, 10, 0);
+let pass = 0, fail = 0;
+const eq = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) pass++; else { fail++; console.log('FAIL', n, JSON.stringify(a), '!=', JSON.stringify(b)); } };
+const q = (t, fb = '') => parseQuick(t, T, fb, now);
+let r = q('Hantar laporan Jumaat 3pm ingatkan 1 jam sebelum');
+eq('my1', [r.name, r.due, r.time, r.remind, r.remNote], ['Hantar laporan', '2026-12-18', '15:00', 'h:1', undefined]);
+r = q('Bayar bil esok 9am remind 1 day before'); eq('en day', [r.name, r.due, r.time, r.remind], ['Bayar bil', '2026-12-12', '09:00', 'd:1']);
+r = q('Call mum tomorrow 3pm'); eq('none', [r.name, r.remind, r.remNote], ['Call mum', undefined, undefined]);
+r = q('Jumpa doktor Isnin remind 1 hour before'); eq('no time', [r.name, r.due, r.remind, r.remNote], ['Jumpa doktor', '2026-12-14', undefined, 'Add a time to use that reminder.']);
+r = q('Jumpa doktor Isnin remind 1 day before'); eq('day ok no time', [r.due, r.remind], ['2026-12-14', 'd:1']);
+r = q('Hantar esok 5pm remind 30 minutes before'); eq('min', [r.time, r.remind], ['17:00', 'm:30']);
+r = q('Hantar esok 5pm remind 1 week before'); eq('week', r.remind, 'd:7');
+r = q('Hantar esok 5pm peringatan 2 jam sebelum'); eq('bm', [r.name, r.remind], ['Hantar', 'h:2']);
+r = q('Hantar esok 5pm remind at the time'); eq('at time', r.remind, 'At the time');
+r = q('Hantar esok remind on the day'); eq('on day', r.remind, 'On the day');
+r = q('Hantar esok remind at the time'); eq('at time no clock', [r.remind, r.remNote], [undefined, 'Add a time to use that reminder.']);
+r = q('Hantar remind 1 day before'); eq('no day', [r.remind, r.remNote], [undefined, 'Add a day to use a reminder.']);
+r = q('Hantar remind 1 day before', T); eq('fallback day', r.remind, 'd:1');
+r = q('Hantar esok 5pm remind 500 hours before'); eq('cap', r.remind, 'h:72');
+r = q('Hantar esok 5pm remind me an hour before !'); eq('an hour + prio', [r.remind, r.prio, r.name], ['h:1', 'High', 'Hantar']);
+r = q('Remind mum tomorrow'); eq('word remind in name', [r.name, r.remind], ['Remind mum', undefined]);
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

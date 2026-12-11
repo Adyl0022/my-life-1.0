@@ -80,6 +80,10 @@ const CAT_WORDS: Record<string, RegExp> = {
 /** A second try at telling what a paper is, from its words, when the first guess found nothing. Returns the category and how many of its words matched. */
 export function kindByWords(text: string): { key: string; n: number } | null {
   const T = text.toUpperCase(); let best: { key: string; n: number } | null = null;
+  // A tax paper also lists EPF, SOCSO and PCB, which are pay words. Its own name decides, not the count of pay words.
+  if (/BORANG\s+(EA|BE|EC)\b|\bC\.?P\.?\s?8A\b|\bEA FORM\b|\bCP58\b|\bFORM 1040\b|\bP60\b/.test(T)) return { key: 'tax', n: 99 };
+  // A bill from a utility company also has an account number, so the bank words would win. The bill's own name decides.
+  if (/\bBIL\s+(ELEKTRIK|AIR|GAS|TELEFON|INTERNET)|UTILITY BILL|TENAGA NASIONAL|\bTNB\b|SYABAS|AIR SELANGOR/.test(T)) return { key: 'address', n: 99 };
   Object.keys(CAT_WORDS).forEach((k) => { const m = T.match(new RegExp(CAT_WORDS[k].source, 'g')); const n = m ? new Set(m).size : 0; if (n && (!best || n > best.n)) best = { key: k, n }; });
   return best;
 }

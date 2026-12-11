@@ -12,7 +12,7 @@ import type { CountryPack, TaxCat, TaxYear, Support } from './types';
 import { convert, byCurrency, type Conversion } from './currency';
 import { MY_LEGACY } from './packs/my';
 
-export type TaxDoc = { id: number; title: string; kind?: string; photo?: string; photos?: string[]; fx?: Record<string, string> };
+export type TaxDoc = { id: number; title: string; kind?: string; photo?: string; photos?: string[]; fx?: Record<string, string>; at?: number };
 export type RStatus = 'unreviewed' | 'confirmed' | 'ineligible' | 'review';
 export const STATUS_OF: Record<string, RStatus> = { '': 'unreviewed', 'Not checked yet': 'unreviewed', 'I checked, it qualifies': 'confirmed', 'I checked, it does not qualify': 'ineligible', 'Needs professional review': 'review' };
 export const STATUS_LABEL: Record<RStatus, string> = { unreviewed: 'Not reviewed', confirmed: 'Confirmed by you', ineligible: 'Not eligible', review: 'Needs professional review' };
@@ -26,7 +26,7 @@ export const ISSUE_LABEL: Record<Issue, string> = {
 };
 
 export type RRow = {
-  id: number; title: string; date: string; cat: string; catLabel: string; treatment: TaxCat['treatment'] | ''; status: RStatus;
+  id: number; title: string; ref: string; date: string; cat: string; catLabel: string; treatment: TaxCat['treatment'] | ''; status: RStatus;
   conv: Conversion | null; issues: Issue[]; counted: boolean; pending: boolean;
 };
 export type CatLine = { key: string; label: string; treatment: TaxCat['treatment']; limit?: number; parent?: string; group?: string; confirmed: number; allowed: number; pending: number; remaining?: number; n: number; note?: string };
@@ -46,6 +46,8 @@ export type Review = {
   hints: string[];
 };
 
+/** A real calendar day written YYYY-MM-DD. Anything else counts as no date, so a typo such as 2025-13-45 is never counted. */
+const validDay = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); if (!m) return false; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; };
 const num = (v?: string) => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) && n >= 0 ? n : NaN; };
 const norm = (s?: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -54,7 +56,12 @@ const proof = (d: TaxDoc) => !!((d.photos && d.photos.length) || d.photo);
 /** Which country a record belongs to. Records saved before the Tax Centre have no country and belong to `legacyCc`. */
 export const ccOf = (d: TaxDoc, legacyCc: string) => ((d.fx || {}).taxCc || legacyCc).toUpperCase();
 /** The tax year id of a record: the one saved on it, else the year its date falls in for that country. */
-export const yearIdOf = (d: TaxDoc, p: CountryPack) => { const fx = d.fx || {}; const y = (fx.year || '').trim(); if (/^\d{4}$/.test(y)) return y; return p.yearOf(fx.pdate || fx.docDate || ''); };
+export const yearIdOf = (d: TaxDoc, p: CountryPack) => {
+  const fx = d.fx || {}; const y = (fx.year || '').trim(); if (/^\d{4}$/.test(y)) return y;
+  const by = p.yearOf(fx.pdate || fx.docDate || ''); if (by) return by;
+  // No usable date: the record stays in the year it was saved, so it never disappears. It is listed as "No date" until the person adds one.
+  return d.at && isFinite(d.at) ? p.yearOf(new Date(d.at).toISOString().slice(0, 10)) : '';
+};
 /** The category of a receipt: its saved key, or for older Malaysian receipts the category its group name maps to. */
 export function catOf(d: TaxDoc, p: CountryPack, cats: TaxCat[]): { key: string; vague: boolean } {
   const fx = d.fx || {};
@@ -78,17 +85,17 @@ export function review(docs: TaxDoc[], p: CountryPack, yearId: string, legacyCc:
     const a = num(fx.amount); const date = fx.pdate || '';
     const c = catOf(d, p, cats); const cat = cats.find((x) => x.key === c.key);
     const status = STATUS_OF[fx.elig || ''] || 'unreviewed';
-    if (isNaN(a)) issues.push('no-amount'); if (!date) issues.push('no-date');
+    if (isNaN(a)) issues.push('no-amount'); if (!validDay(date)) issues.push('no-date');
     if (!c.key) issues.push(fx.relief ? 'not-in-rules' : 'no-category'); if (c.vague) issues.push('vague-category');
     const conv = isNaN(a) ? null : convert(a, fx.cur || cur, cur, fx);
     if (conv && conv.converted === null) issues.push('needs-rate');
     if (!proof(d)) issues.push('no-proof');
     const dk = [norm(fx.merchant || d.title), date, isNaN(a) ? '' : a.toFixed(2), norm(fx.receiptNo)].join('|');
     // A receipt marked not eligible never hides another copy of itself.
-    if (status !== 'ineligible' && !isNaN(a) && date) { if (seen[dk]) issues.push('duplicate'); else seen[dk] = true; }
+    if (status !== 'ineligible' && !isNaN(a) && validDay(date)) { if (seen[dk]) issues.push('duplicate'); else seen[dk] = true; }
     const blocking = issues.some((x) => x === 'no-amount' || x === 'no-date' || x === 'no-category' || x === 'not-in-rules' || x === 'duplicate' || x === 'needs-rate');
     const usable = rulesOn && !!cat && cat.basis === 'receipt' && !blocking;
-    return { id: d.id, title: fx.merchant || d.title || 'Receipt', date, cat: c.key, catLabel: cat ? cat.label : fx.relief || '', treatment: cat ? cat.treatment : '', status, conv, issues, counted: usable && status === 'confirmed', pending: usable && (status === 'unreviewed' || status === 'review') };
+    return { id: d.id, title: fx.merchant || d.title || 'Receipt', ref: fx.receiptNo || '', date, cat: c.key, catLabel: cat ? cat.label : fx.relief || '', treatment: cat ? cat.treatment : '', status, conv, issues, counted: usable && status === 'confirmed', pending: usable && (status === 'unreviewed' || status === 'review') };
   });
 
   // ----- Category lines with limits, sub-limits and combined limits -----

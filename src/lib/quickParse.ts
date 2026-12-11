@@ -1,7 +1,8 @@
 // Quick add reads a sentence and works out the task: its name, date, time and priority. It runs on the phone, no AI service.
 // Languages: English and Bahasa Melayu / Indonesia in full; Spanish, French, Arabic, Chinese, Tamil and Hindi for the main words.
+// A reminder can be added too: "remind 1 hour before", "ingatkan 1 hari sebelum", "remind at the time".
 // "Call the bank tomorrow at 3pm" and "Hantar laporan esok pukul 3 petang !" both work.
-export type Quick = { name: string; due: string; prio: string; time: string };
+export type Quick = { name: string; due: string; prio: string; time: string; remind?: string; remNote?: string };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const parseD = (s: string) => { const p = (s || '').split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
@@ -50,6 +51,19 @@ export function parseQuick(text: string, today: string, fallbackDue: string, now
   if (/!\s*$/.test(name.trim())) { prio = 'High'; name = name.trim().replace(/!+$/, '') + ' '; }
   if (cut(B(PRIO)) || cut(/紧急|很重要|重要|加急/)) prio = 'High';
 
+  // Reminder: "remind 1 hour before", "ingatkan 2 hari sebelum", "remind at the time", "remind on the day"
+  let remind = ''; let remWant = false;
+  const KEY = 'remind(?:\\s+me)?|reminder|ingatkan(?:\\s+saya)?|peringatan';
+  let rm = cut(B('(?:' + KEY + ')\\s+(?:(\\d{1,3}|an?|one|satu)\\s*)?(hours?|hrs?|h|minutes?|mins?|days?|weeks?|jam|minit|menit|hari|minggu)\\s+(?:before|sebelum)'));
+  if (rm) {
+    const n = !rm[2] || /^(an?|one|satu)$/i.test(rm[2]) ? 1 : +rm[2]; const u = rm[3].toLowerCase(); remWant = true;
+    if (/^(h|hrs?|hours?|jam)$/.test(u)) remind = 'h:' + Math.max(1, Math.min(72, n));
+    else if (/^(m|mins?|minutes?|minit|menit)$/.test(u)) remind = 'm:' + Math.max(1, Math.min(120, n));
+    else if (/^(weeks?|minggu)$/.test(u)) remind = 'd:' + Math.max(1, Math.min(30, n * 7));
+    else remind = 'd:' + Math.max(1, Math.min(30, n));
+  } else if (cut(B('(?:' + KEY + ')\\s+(?:at\\s+the\\s+time|on\\s+time|pada\\s+masa|tepat\\s+masa)'))) { remind = 'At the time'; remWant = true; }
+  else if (cut(B('(?:' + KEY + ')\\s+(?:on\\s+the\\s+day|pada\\s+hari)'))) { remind = 'On the day'; remWant = true; }
+
   // Time that is counted from now: "in 2 hours", "2 jam lagi"
   let m = cut(B('in\\s+(\\d{1,3})\\s*(hours?|hrs?|h|minutes?|mins?)')) || cut(B('(\\d{1,3})\\s*(jam|minit|menit)\\s+lagi')) || cut(B('dans\\s+(\\d{1,3})\\s*(heures?|minutes?)')) || cut(B('en\\s+(\\d{1,3})\\s*(horas?|minutos?)'));
   if (m) { const n = +m[2]; const hrs = /^(h|jam)/i.test(m[3]); const t = new Date(now.getTime() + n * (hrs ? 3600000 : 60000)); setT(t.getHours(), t.getMinutes()); due = fmtD(t); }
@@ -95,5 +109,10 @@ export function parseQuick(text: string, today: string, fallbackDue: string, now
   const clean = name.replace(/\s+/g, ' ').trim()
     .replace(/^(?:untuk|pada|on|by|at|for|para|pour|le|el)\s+/i, '')
     .replace(/\s+(?:on|by|at|for|due|pada|untuk|pukul|jam|di|pd|para|pour|le|el|à|a\s+las?)$/i, '').trim();
-  return { name: clean, due: due || (time ? today : fallbackDue), prio, time };
+  const finalDue = due || (time ? today : fallbackDue);
+  // A reminder by minutes or hours needs a time, and any reminder needs a day. Without them the task is added without it, and the note says why.
+  let remNote = '';
+  if (remWant && !finalDue) { remind = ''; remNote = 'Add a day to use a reminder.'; }
+  else if (remWant && !time && /^(m:|h:|At the time)/.test(remind)) { remind = ''; remNote = 'Add a time to use that reminder.'; }
+  return { name: clean, due: finalDue, prio, time, ...(remind ? { remind } : {}), ...(remNote ? { remNote } : {}) };
 }

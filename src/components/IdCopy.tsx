@@ -1,0 +1,125 @@
+// AI Studio > CREATE > ID copy. Front and back of an IC or card on one A4 page with a "for this use only" band. Nothing is saved or sent.
+import React, { useState } from 'react';
+import { View, Modal, Platform, Image } from 'react-native';
+import { Pressable } from './Press';
+import { Text } from './Txt';
+import { Inp, W } from './Ui';
+import { RecordPage } from './RecordHubUi';
+import { ToolGuide } from './ToolGuide';
+import { EqPills } from './TabSlide';
+import { Toggle } from './Toggle';
+import { confirmDelete } from '../lib/dialog';
+import { Act, box } from './PaySlipUi';
+import { useStored } from '../lib/store';
+import { EMPTY_FILES, type FileStore } from '../lib/files';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, type Mark } from '../lib/idCopy';
+import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
+import { CropScreen, type CropPic } from './CropScreen';
+import * as Haptics from '../lib/haptics';
+
+const dim = 'rgba(255,255,255,.62)';
+const hap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+const Lab = ({ t }: { t: string }) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1, marginTop: 14, marginBottom: 6 }}>{t}</Text>;
+type Pic = CropPic;
+
+/** One side of the card as it will be used: the cut part, with buttons to choose, take or crop again. */
+function Side({ label, pic, onPick, onCrop, onScan }: { label: string; pic: Pic | null; onPick: (cam: boolean) => void; onCrop: () => void; onScan: (() => void) | null }) {
+  const a = pic ? rectAspect(pic.r, pic.w, pic.h) : 1.586; let FW = 250, FH = Math.round(FW / a); if (FH > 220) { FH = 220; FW = Math.round(FH * a); }
+  const sc = pic ? FW / (pic.r.w * pic.w) : 1;
+  return (
+    <View style={{ ...box, padding: 14, alignItems: 'center', marginTop: 12 }}>
+      <Text style={{ color: W, fontSize: 13.5, fontWeight: '800', alignSelf: 'flex-start', marginBottom: 10 }}>{label}</Text>
+      <View style={{ width: pic ? FW : 250, height: pic ? FH : 120, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.1)', borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}>
+        {pic ? <Image source={{ uri: pic.uri }} style={{ position: 'absolute', width: pic.w * sc, height: pic.h * sc, left: -pic.r.x * pic.w * sc, top: -pic.r.y * pic.h * sc }} /> : <Text style={{ color: dim, fontSize: 12.5, textAlign: 'center', paddingHorizontal: 16 }}>No photo yet</Text>}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}><Act label={pic ? 'Choose another' : 'Choose a photo'} primary onPress={() => onPick(false)} busy={false} /><Act label="Take a photo" onPress={() => onPick(true)} busy={false} /></View>
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 10, width: '100%' }}>{onScan ? <Act label="Auto scanner" onPress={onScan} busy={false} /> : null}{pic ? <Act label="Crop again" onPress={onCrop} busy={false} /> : null}</View>
+    </View>
+  );
+}
+
+export function IdCopySheet({ onClose }: { onClose: () => void }) {
+  const [kind, setKind] = useState('ic'); const [sides, setSides] = useState(2); const [big, setBig] = useState(false);
+  const [pics, setPics] = useState<(Pic | null)[]>([null, null]); const [cropping, setCropping] = useState(-1);
+  const [mark, setMark] = useState<Mark>(DEFAULT_MARK); const [busy, setBusy] = useState(false); const [bad, setBad] = useState(''); const [note, setNote] = useState(''); const [shot, setShot] = useState('');
+  const [fst, setFst] = useStored<FileStore>('ml_files', EMPTY_FILES); const web = Platform.OS === 'web';
+  const K = kindOfId(kind); const n = K.sides === 1 ? 1 : sides; const slots = idSlots(kind, pics.slice(0, n).map((p) => (p ? rectAspect(p.r, p.w, p.h) : 0)), big); const issues = idIssues(mark);
+  const have = pics.slice(0, n).every((p) => !!p); const putM = (x: Partial<Mark>) => { setMark({ ...mark, ...x }); setShot(''); setNote(''); };
+  const pick = async (i: number, cam: boolean) => {
+    setBad(''); setNote('');
+    try {
+      const IP = await import('expo-image-picker');
+      if (cam) { const p = await IP.requestCameraPermissionsAsync(); if (!p.granted) { setBad('The camera is not allowed. Choose a photo from the gallery instead.'); return; } }
+      const r = cam ? await IP.launchCameraAsync({ allowsEditing: false, quality: 1 }) : await IP.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 });
+      if (r.canceled || !r.assets || !r.assets[0]) return; const a: any = r.assets[0];
+      if (!a.width || !a.height) { setBad('This picture could not be read. Try another one.'); return; }
+      const w = Number(a.width), h = Number(a.height); const p = pics.slice(); p[i] = { uri: String(a.uri), w, h, r: startRect(w, h, K.aspect) }; setPics(p); setShot(''); setCropping(i);
+    } catch (e) { setBad('Could not open the photo. Please try again.'); }
+  };
+  // The phone's automatic scanner finds the card, straightens it and crops it. The result is used whole, and can still be cut again.
+  const scan = async (i: number) => {
+    setBad(''); setNote('');
+    try {
+      const ph = await import('../lib/photo'); const uri = await ph.autoScan(false); if (!uri) return; const sz = await ph.picSize(uri); if (!sz) { setBad('This picture could not be read. Try another one.'); return; }
+      const p = pics.slice(); p[i] = { uri, w: sz.w, h: sz.h, r: { x: 0, y: 0, w: 1, h: 1 } }; setPics(p); setShot('');
+    } catch (e: any) { setBad(e && e.message === 'camera' ? 'The camera is not allowed. Choose a photo from the gallery instead.' : 'Could not open the scanner. Please try again.'); }
+  };
+  const cut = async (i: number): Promise<string> => {
+    const p = pics[i]; if (!p) return ''; const M = await import('expo-image-manipulator'); const c = rectPx(p.r, p.w, p.h);
+    const ctx = M.ImageManipulator.manipulate(p.uri).crop({ originX: c.x, originY: c.y, width: c.w, height: c.h }).resize({ width: Math.min(1600, c.w) });
+    const out: any = await (await ctx.renderAsync()).saveAsync({ format: M.SaveFormat.JPEG, compress: 0.9, base64: true }); return out && out.base64 ? 'data:image/jpeg;base64,' + out.base64 : '';
+  };
+  const makeIt = async (name: string) => { const imgs: string[] = []; for (let i = 0; i < n; i++) { const s = await cut(i); if (!s) throw new Error('cut'); imgs.push(s); } return makePdf(renderIdCopy(imgs, slots, mark), { width: 595, height: 842 }, name); };
+  const run = async (what: 'pdf' | 'img' | 'files' | 'show') => {
+    setNote(''); setBad('');
+    if (web) { setBad('Making files works in the Android app.'); return; }
+    if (!have || issues.length) return; setBusy(true);
+    try {
+      const name = idFileName('.pdf'); const pdf = await makeIt(name);
+      if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else setShot((await pageOne(pdf, 700, 'idcopy-preview-' + Date.now() + '.png')).uri); }
+      else if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
+      else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
+      else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+      else { const r = await pageOne(pdf, 1600, idFileName('.png')); if (!(await shareUri(r.uri, 'image/png', idFileName('.png')))) setBad('Sharing is not available on this phone.'); }
+    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    setBusy(false);
+  };
+  const reset = () => confirmDelete('', () => { setPics([null, null]); setMark(DEFAULT_MARK); setShot(''); setNote(''); setBad(''); setKind('ic'); setSides(2); setBig(false); }, { title: 'Start again?', message: 'The photos are removed from this screen. Your gallery is not changed.', yes: 'Clear' });
+  const dirty = pics.some((p) => !!p) || JSON.stringify(mark) !== JSON.stringify(DEFAULT_MARK);
+  const labels = K.sides === 2 ? ['Front', 'Back'] : [K.k === 'passport' ? 'Photo page' : 'Paper'];
+  return (
+    <>
+    <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <RecordPage title="ID copy" sub="Front and back on one page" onBack={onClose} still>
+        <ToolGuide what="Puts the front and back of your IC, licence or card on one A4 page, front on top and back below, with a band across each one saying what the copy is for. Good for banks, forms and landlords." steps={['Choose what you are copying.', 'For each side, choose a photo, take one with the camera, or tap Auto scanner. With your own photo, drag the corners of the crop box until only your card is inside.', 'Type the words for the band, for example FOR BANK ABC ONLY, and pick where it goes.', 'Tap Show the page to check it, then share the PDF or save it in Files.']} note="The photos stay on this phone. Nothing is saved unless you choose Save in Files. Take the photo flat, in good light, with all four corners showing." />
+        <Lab t="WHAT ARE YOU COPYING?" />
+        <View style={{ gap: 8 }}>{ID_KINDS.map((x) => (<Pressable key={x.k} onPress={() => { hap(); setKind(x.k); setShot(''); setNote(''); setPics([null, null]); }} accessibilityLabel={x.n} style={{ ...box, padding: 12, flexDirection: 'row', alignItems: 'center', borderColor: kind === x.k ? '#8fe9e2' : (box as any).borderColor }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700', width: 92 }}>{x.n}</Text><Text style={{ color: dim, fontSize: 12, flex: 1 }}>{x.sub}</Text></Pressable>))}</View>
+        {K.sides === 2 ? (<><Lab t="SIDES" /><EqPills tabs={['Front and back', 'Front only']} index={n === 2 ? 0 : 1} onChange={(i) => { hap(); setSides(i === 0 ? 2 : 1); setShot(''); }} colors={['#7c9cff', '#b794ff']} fontSize={13} /></>) : null}
+        {labels.slice(0, n).map((l, i) => (<Side key={kind + i} label={l} pic={pics[i]} onPick={(cam) => pick(i, cam)} onCrop={() => setCropping(i)} onScan={Platform.OS === 'android' ? () => scan(i) : null} />))}
+        <Lab t="SIZE ON THE PAGE" />
+        <EqPills tabs={['Real size', 'Bigger']} index={big ? 1 : 0} onChange={(i) => { hap(); setBig(i === 1); setShot(''); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
+        <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Real size is the same size as the card. Print at 100% (actual size), not "fit to page".</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}><Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>Band across each picture</Text><Toggle on={mark.on} onPress={() => { hap(); putM({ on: !mark.on }); }} label="Band across each picture" /></View>
+        {mark.on ? (<>
+          <Lab t="WORDS ON THE BAND" /><Inp value={mark.text} onChangeText={(v: string) => putM({ text: v })} placeholder="FOR PRIVATE USE ONLY" autoCapitalize="characters" accessibilityLabel="Words on the band" />
+          <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Say who it is for and why, for example FOR BANK ABC ONLY 11 DEC 2026. A copy with a clear purpose is harder to misuse.</Text>
+          <Lab t="WHERE" /><EqPills tabs={MARK_PLACES.map((x) => x.n)} index={Math.max(0, MARK_PLACES.findIndex((x) => x.k === mark.place))} onChange={(i) => { hap(); putM({ place: MARK_PLACES[i].k }); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
+          <Lab t="HOW STRONG" /><EqPills tabs={MARK_STRENGTH.map((x) => x.n)} index={Math.max(0, MARK_STRENGTH.findIndex((x) => x.v === mark.strength))} onChange={(i) => { hap(); putM({ strength: MARK_STRENGTH[i].v }); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
+          <Lab t="COLOUR" /><View style={{ flexDirection: 'row', gap: 12 }}>{MARK_COLORS.map((c) => (<Pressable key={c} onPress={() => { hap(); putM({ color: c }); }} accessibilityLabel={'Band colour ' + c} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: mark.color === c ? 3 : 1, borderColor: mark.color === c ? '#fff' : 'rgba(255,255,255,.4)' }} />))}</View>
+        </>) : null}
+        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : null}
+        {issues.length ? <Text style={{ color: '#ffd37e', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{issues.join(' ')}</Text> : null}
+        {bad ? <Text style={{ color: '#ff9b9b', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{bad}</Text> : null}
+        {note ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{note}</Text> : null}
+        {busy ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>Making your page. This takes a few seconds...</Text> : null}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Show the page" primary onPress={() => run('show')} busy={busy || !have || issues.length > 0} /><Act label="Share PDF" onPress={() => run('pdf')} busy={busy || !have || issues.length > 0} /></View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Share picture" onPress={() => run('img')} busy={busy || !have || issues.length > 0} /><Act label="Save in Files" onPress={() => run('files')} busy={busy || !have || issues.length > 0} /></View>
+        {dirty ? <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>The page is made on this phone. Send it only to people who need it, and keep the band on. A copy of an ID is not a replacement for the real card where the law asks to see the original.</Text>
+      </RecordPage>
+    </Modal>
+    {cropping >= 0 && pics[cropping] ? <CropScreen pic={pics[cropping] as Pic} onCancel={() => setCropping(-1)} onDone={(r) => { const p = pics.slice(); p[cropping] = { ...(p[cropping] as Pic), r }; setPics(p); setShot(''); setNote(''); setCropping(-1); }} /> : null}
+    </>
+  );
+}

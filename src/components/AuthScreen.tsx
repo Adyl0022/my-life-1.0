@@ -309,7 +309,7 @@ export function AuthScreen() {
     if (pw.length < 8) { setErr('Password must be at least 8 characters.'); return; }
     if (pw !== pw2) { setErr('The two passwords are not the same.'); return; }
     const r = await signUp(name, email, pw);
-    if (!r.ok) setErr(r.err); else if (r.confirm) { go('verify'); setInfo('We sent a 6-digit code to ' + email.trim() + '.'); }
+    if (!r.ok) setErr(r.err); else if (r.confirm) { go('verify'); setInfo('If this email is new, we sent a 6-digit code to ' + email.trim() + '. Already have an account? Tap Back and sign in.'); }
   });
   const doVerify = () => run(async () => {
     if (code.trim().length < 6) { setErr('Enter the code from your email.'); return; }

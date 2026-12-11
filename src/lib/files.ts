@@ -6,7 +6,9 @@ import type { Doc } from './documents';
 export type FKind = 'image' | 'scan' | 'pdf' | 'word' | 'sheet' | 'slide' | 'text' | 'zip' | 'other';
 export type FileRec = {
   id: number; name: string; kind: FKind; mime: string; uri: string; size: number; at: number;
-  pages?: string[]; q?: string; fav?: boolean; folder?: number; del?: number; src: 'scan' | 'upload' | 'doc' | 'ai';
+  pages?: string[]; q?: string; fav?: boolean; hid?: boolean; folder?: number; del?: number; src: 'scan' | 'upload' | 'doc' | 'ai';
+  /** Which module keeps this picture (see MODS). Only set for files the library found by itself. */
+  mod?: string;
 };
 export type Folder = { id: number; name: string; at: number };
 export type FileStore = { files: FileRec[]; folders: Folder[]; next: number; nextF: number; mig?: boolean };
@@ -66,7 +68,14 @@ export function viewHere(r: { kind: FKind; name: string }): 'image' | 'text' | '
 }
 
 /** A name the phone and every app accept: no slashes or other marks that break a file name. */
-export const cleanName = (n: string) => n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+/** A name for a file inside the app's own storage. The counter makes two files kept in the same millisecond never share one. */
+let uidSeq = 0;
+export const uid = () => Date.now() + '-' + (uidSeq++) + '-' + Math.floor(Math.random() * 1e4);
+/** A clean file name, at most 80 letters. A long name is cut in the middle of the name, so the extension (.pdf) stays. */
+export const cleanName = (n: string) => {
+  const c = n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim(); if (c.length <= 80) return c;
+  const m = /\.([A-Za-z0-9]{1,5})$/.exec(c); return m ? c.slice(0, 80 - m[0].length).trimEnd() + m[0] : c.slice(0, 80);
+};
 export const cleanFolder = (n: string) => n.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40);
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -77,8 +86,46 @@ export const live = (s: FileStore) => s.files.filter((f) => !f.del);
 export const trashed = (s: FileStore) => s.files.filter((f) => !!f.del).sort((a, b) => (b.del || 0) - (a.del || 0));
 export const daysLeftIn = (f: FileRec, now = Date.now()) => Math.max(0, Math.ceil((((f.del || now) + getTrashDays() * DAY) - now) / DAY));
 
+// ---- Pictures that other modules keep (My Vehicle, Personal Collection, My Accounts, Subscriptions, Watchlist) ----
+// Files only reads these. It never changes them and never copies the picture ("One File, One Storage").
+export type ModKey = 'docs' | 'tax' | 'vehicle' | 'collection' | 'accounts' | 'subs' | 'watch';
+export const MODS: { k: ModKey; n: string; c: string; icon: string }[] = [
+  { k: 'docs', n: 'My Documents', c: '#8ea8ff', icon: 'id' },
+  { k: 'tax', n: 'Tax Records', c: '#f59e0b', icon: 'tax' },
+  { k: 'vehicle', n: 'My Vehicle', c: '#10b981', icon: 'car' },
+  { k: 'collection', n: 'Personal Collection', c: '#a855f7', icon: 'coll' },
+  { k: 'accounts', n: 'My Accounts', c: '#ec4899', icon: 'bank' },
+  { k: 'subs', n: 'Subscriptions', c: '#14b8a6', icon: 'rep' },
+  { k: 'watch', n: 'Watchlist', c: '#f97316', icon: 'watch' },
+];
+export const modMeta = (k?: string) => MODS.find((m) => m.k === k);
+/** One picture that a module keeps: where it is, what it belongs to, and which module. */
+export type ModItem = { uri: string; title: string; mod: ModKey; at: number; sub?: string };
+export type ModStores = { record?: any; collection?: any; accounts?: any; subs?: any; watch?: any };
+const okUri = (u: any): u is string => typeof u === 'string' && !!u && u.indexOf('data:') !== 0;
+/** Every picture the other modules keep. Only reads the stores; skips anything that is not a file on the phone. */
+export function moduleItems(m: ModStores): ModItem[] {
+  const out: ModItem[] = [];
+  try {
+    const rec = m.record && m.record.data ? m.record.data : {};
+    Object.keys(rec).forEach((veh) => { ((rec[veh] && rec[veh].docs) || []).forEach((d: any) => { if (d && okUri(d.uri)) out.push({ uri: d.uri, title: String(d.title || 'Receipt'), mod: 'vehicle', at: Number(d.id) || 0, sub: veh }); }); });
+    ((m.collection && m.collection.items) || []).forEach((it: any) => {
+      const ps: string[] = it && it.photos && it.photos.length ? it.photos : it && it.photo ? [it.photo] : [];
+      ps.forEach((u, i) => { if (okUri(u)) out.push({ uri: u, title: String(it.name || 'Item') + (ps.length > 1 ? ' ' + (i + 1) : ''), mod: 'collection', at: Number(it.id) || 0, sub: String(it.cat || '') }); });
+    });
+    ((m.accounts && m.accounts.accs) || []).forEach((a: any) => { if (a && okUri(a.photo)) out.push({ uri: a.photo, title: String(a.name || 'Account'), mod: 'accounts', at: Number(a.id) || 0 }); });
+    ((m.subs && m.subs.subs) || []).forEach((x: any) => { if (x && okUri(x.photo)) out.push({ uri: x.photo, title: String(x.name || 'Subscription'), mod: 'subs', at: Number(x.id) || 0 }); });
+    ((m.watch && m.watch.items) || []).forEach((x: any) => { if (x && okUri(x.photo)) out.push({ uri: x.photo, title: String(x.title || 'Poster'), mod: 'watch', at: Number(x.id) || 0 }); });
+  } catch (e) { /* a store with an unexpected shape adds nothing */ }
+  return out;
+}
+/** Which module a paper of My Documents belongs to. */
+export const docMod = (d: Doc): ModKey => (d.cat === 'tax' ? 'tax' : 'docs');
+/** The modules (other than Documents papers) that keep this file. */
+export const usedByMods = (r: FileRec, items: ModItem[]): ModItem[] => items.filter((i) => i.uri === r.uri || (r.pages || []).includes(i.uri));
+
 // ---- Which papers use a file ----
-const uriList = (d: Doc): string[] => [d.photo, ...(d.photos || [])].filter((x): x is string => !!x && x.indexOf('data:') !== 0);
+export const uriList = (d: Doc): string[] => [d.photo, ...(d.photos || [])].filter((x): x is string => !!x && x.indexOf('data:') !== 0);
 export const usedBy = (r: FileRec, docs: Doc[]): Doc[] => docs.filter((d) => uriList(d).includes(r.uri));
 /** Points every paper that used one file at another file. Used when a duplicate is removed. */
 export function repoint(docs: Doc[], from: string, to: string): Doc[] {
@@ -93,7 +140,7 @@ export function repoint(docs: Doc[], from: string, to: string): Doc[] {
 export async function sizeOf(u: string): Promise<number> { try { const FS = await import('expo-file-system/legacy'); const i: any = await FS.getInfoAsync(u); return Number(i && i.size) || 0; } catch (e) { return 0; } }
 
 /** Makes sure every picture that a paper keeps, and every old scan, is in the library once. Nothing is copied: the library points at the same file. */
-export async function syncLibrary(s: FileStore, docs: Doc[], scans: ScanLike[]): Promise<{ store: FileStore; changed: boolean }> {
+export async function syncLibrary(s: FileStore, docs: Doc[], scans: ScanLike[], mods: ModItem[] = []): Promise<{ store: FileStore; changed: boolean }> {
   let store = s; let changed = false;
   const known = new Set<string>(); s.files.forEach((f) => { known.add(f.uri); (f.pages || []).forEach((p) => known.add(p)); });
   const add: FileRec[] = []; let next = s.next;
@@ -102,9 +149,17 @@ export async function syncLibrary(s: FileStore, docs: Doc[], scans: ScanLike[]):
     for (let i = 0; i < us.length; i++) {
       const u = us[i]; if (known.has(u)) continue; known.add(u);
       const ext = extOf(u.split('?')[0]) || 'jpg';
-      add.push({ id: next++, name: cleanName((d.title || 'Paper') + (us.length > 1 ? ' ' + (i + 1) : '')) + '.' + ext, kind: 'image', mime: mimeOf('x.' + ext, 'image/jpeg'), uri: u, size: Platform.OS === 'web' ? 0 : await sizeOf(u), at: d.at || Date.now(), src: 'doc' });
+      add.push({ id: next++, name: cleanName((d.title || 'Paper') + (us.length > 1 ? ' ' + (i + 1) : '')) + '.' + ext, kind: 'image', mime: mimeOf('x.' + ext, 'image/jpeg'), uri: u, size: Platform.OS === 'web' ? 0 : await sizeOf(u), at: d.at || Date.now(), src: 'doc', mod: docMod(d) });
     }
   }
+  for (const it of mods) {
+    if (known.has(it.uri)) continue; known.add(it.uri);
+    const ext = extOf(it.uri.split('?')[0]) || 'jpg';
+    add.push({ id: next++, name: cleanName(it.title || 'Picture') + '.' + ext, kind: 'image', mime: mimeOf('x.' + ext, 'image/jpeg'), uri: it.uri, size: Platform.OS === 'web' ? 0 : await sizeOf(it.uri), at: it.at > 1e11 ? it.at : Date.now(), src: 'doc', mod: it.mod });
+  }
+  // Name the module on records the library already had (older records have no tag). Nothing else is touched.
+  const tag = new Map<string, ModKey>(); docs.forEach((d) => uriList(d).forEach((u) => { if (!tag.has(u)) tag.set(u, docMod(d)); })); mods.forEach((it) => { if (!tag.has(it.uri)) tag.set(it.uri, it.mod); });
+  if (s.files.some((f) => !f.mod && f.src === 'doc' && tag.has(f.uri))) { store = { ...store, files: store.files.map((f) => (!f.mod && f.src === 'doc' && tag.has(f.uri) ? { ...f, mod: tag.get(f.uri) } : f)) }; changed = true; }
   if (!s.mig) {
     for (const sc of scans) {
       if (!sc.pages || !sc.pages.length || known.has(sc.pages[0])) continue;
@@ -119,8 +174,8 @@ export async function syncLibrary(s: FileStore, docs: Doc[], scans: ScanLike[]):
 }
 
 /** Files that stayed in Recently Deleted for more than 30 days are gone for good. Returns the ones to remove from the phone. */
-export function expired(s: FileStore, docs: Doc[], now = Date.now()): FileRec[] {
-  return s.files.filter((f) => f.del && now - f.del > getTrashDays() * DAY && usedBy(f, docs).length === 0);
+export function expired(s: FileStore, docs: Doc[], now = Date.now(), mods: ModItem[] = []): FileRec[] {
+  return s.files.filter((f) => f.del && now - f.del > getTrashDays() * DAY && usedBy(f, docs).length === 0 && usedByMods(f, mods).length === 0);
 }
 
 // ---- Looking at the list ----
@@ -154,7 +209,7 @@ export function usage(files: FileRec[]): Usage {
 }
 
 // ---- On the phone: choosing, keeping, removing, saving and opening ----
-const dir = async () => { const FS = await import('expo-file-system/legacy'); const d = (FS.documentDirectory || '') + 'files/'; await FS.makeDirectoryAsync(d, { intermediates: true }).catch(() => {}); return { FS, d }; };
+export const dir = async () => { const FS = await import('expo-file-system/legacy'); const d = (FS.documentDirectory || '') + 'files/'; await FS.makeDirectoryAsync(d, { intermediates: true }).catch(() => {}); return { FS, d }; };
 export type Picked = { uri: string; name: string; size: number; mime: string };
 export async function pickFiles(): Promise<Picked[]> {
   const DP = await import('expo-document-picker');
@@ -167,7 +222,7 @@ export async function keepFile(p: Picked, id: number): Promise<FileRec> {
   if (Platform.OS === 'web') throw new Error('web');
   const { FS, d } = await dir();
   const name = cleanName(p.name) || 'File';
-  const to = d + Date.now() + '-' + Math.floor(Math.random() * 1e4) + (extOf(name) ? '.' + extOf(name) : '');
+  const to = d + uid() + (extOf(name) ? '.' + extOf(name) : '');
   await FS.copyAsync({ from: p.uri, to });
   const info: any = await FS.getInfoAsync(to);
   if (!info || !info.exists) throw new Error('keep');
@@ -177,14 +232,14 @@ export async function keepFile(p: Picked, id: number): Promise<FileRec> {
 /** An independent copy of a file, when the person asks for "Make a copy". */
 export async function copyFile(r: FileRec, id: number, name: string): Promise<FileRec> {
   const { FS, d } = await dir();
-  const to = d + Date.now() + '-' + Math.floor(Math.random() * 1e4) + (extOf(r.name) ? '.' + extOf(r.name) : '');
+  const to = d + uid() + (extOf(r.name) ? '.' + extOf(r.name) : '');
   if (r.pages && r.pages.length) {
     const pages: string[] = [];
-    for (let i = 0; i < r.pages.length; i++) { const t = d + Date.now() + '-' + i + '-' + Math.floor(Math.random() * 1e4) + '.jpg'; await FS.copyAsync({ from: r.pages[i], to: t }); pages.push(t); }
-    return { ...r, id, name, uri: pages[0], pages, at: Date.now(), fav: false, del: undefined, src: 'upload' };
+    for (let i = 0; i < r.pages.length; i++) { const t = d + uid() + '.jpg'; await FS.copyAsync({ from: r.pages[i], to: t }); pages.push(t); }
+    return { ...r, id, name, uri: pages[0], pages, at: Date.now(), fav: false, hid: false, mod: undefined, del: undefined, src: 'upload' };
   }
   await FS.copyAsync({ from: r.uri, to });
-  return { ...r, id, name, uri: to, at: Date.now(), fav: false, del: undefined, src: 'upload' };
+  return { ...r, id, name, uri: to, at: Date.now(), fav: false, hid: false, mod: undefined, del: undefined, src: 'upload' };
 }
 export async function removeFromPhone(r: FileRec) {
   if (Platform.OS === 'web') return;
@@ -339,7 +394,7 @@ export async function writeText(uri: string, text: string): Promise<number> {
 }
 export async function newTextFile(name: string, text: string, id: number): Promise<FileRec> {
   if (Platform.OS === 'web') throw new Error('web');
-  const { d } = await dir(); const nm = textName(name); const uri = d + Date.now() + '-' + Math.floor(Math.random() * 1e4) + '.' + extOf(nm);
+  const { d } = await dir(); const nm = textName(name); const uri = d + uid() + '.' + extOf(nm);
   const size = await writeText(uri, text);
   return { id, name: nm, kind: kindOf(nm), mime: mimeOf(nm), uri, size, at: Date.now(), src: 'upload' };
 }

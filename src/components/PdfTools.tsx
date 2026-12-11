@@ -32,6 +32,11 @@ import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
 import { CropPad, type Margins } from './CropPad';
 import { clearBackground } from '../lib/sigImage';
+import { stampToPng, stampPngOk } from '../lib/stampPng';
+import { qrToPng } from '../lib/qrPng';
+import { useCompany } from '../lib/useCompany';
+import { useMySign } from '../lib/mySign';
+import { stampReady, mergeStamp } from '../lib/stamp';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -77,7 +82,7 @@ export function Btn({ label, onPress, primary = true, disabled }: { label: strin
   );
 }
 /** Small labels that show a tool can use Adobe online or the AI model. */
-export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], summary: ['AI'], translate: ['AI'], ask: ['AI'], details: ['AI'], compare: ['AI'] };
+export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], askdocs: ['AI', 'Adobe'], summary: ['AI'], translate: ['AI'], ask: ['AI'], details: ['AI'], compare: ['AI'] };
 export function ToolTags({ tags }: { tags?: ('Adobe' | 'AI')[] }) {
   if (!tags || !tags.length) return null;
   return (
@@ -149,7 +154,7 @@ export function Pick({ icon, title, sub, onPress, disabled }: { icon: string; ti
 const num = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && +v >= lo && +v <= hi;
 
 /** AI Studio, part 4: PDF tools made on the phone. */
-export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void; start?: string }) {
+export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void; start?: string; stampCo?: string; qr?: { text: string; color: string } }) {
   const [tool, setTool] = useState(start || ''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
   const [files, setFiles] = useState<PdfPick[]>([]); const [file, setFile] = useState<PdfPick | null>(null); const [n, setN] = useState(0);
   const [rng, setRng] = useState(''); const [err, setErr] = useState('');
@@ -164,6 +169,19 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [tText, setTText] = useState(''); const [tSize, setTSize] = useState(14); const [tPage, setTPage] = useState('1'); const [tAt, setTAt] = useState<At>({ x: 0.3, y: 0.45 }); const [ord, setOrd] = useState<number[]>([]);
   const ctr = (a: At, fw: number, fh: number) => ({ x: a.x + fw / 2, y: a.y + fh / 2 });
   const [showPad, setShowPad] = useState(false); const [sigBusy, setSigBusy] = useState(false);
+  // The company stamps and signatures saved in My Life, so they can be put on a PDF without drawing or photographing them again.
+  const [, , cos] = useCompany(); const mySign = useMySign();
+  const myStamps = cos.list.map((c) => ({ id: c.id, name: c.name, def: cos.profileOf(c.id).stamp })).filter((x) => stampReady(x.def));
+  const sigOf = (): string => mySign.sign;
+  const useStamp = async (id: string) => {
+    const x = myStamps.find((y) => y.id === id); if (!x) return;
+    if (!stampPngOk()) { setMsg('Putting your stamp on a PDF needs the Android app.'); return; }
+    reset(); setSigBusy(true); try { setSig(await stampToPng(mergeStamp(x.def))); } catch (e) { setMsg('Could not make the stamp picture. Please try again.'); } setSigBusy(false);
+  };
+  const useSaved = () => { const u = sigOf(); if (u) { reset(); setSig(u); } };
+  const autoDone = React.useRef(false); const qrDone = React.useRef(false);
+  React.useEffect(() => { if (qr && qr.text && start === 'sign' && !qrDone.current) { qrDone.current = true; if (!stampPngOk()) { setMsg('Putting a QR code on a PDF needs the Android app.'); return; } setSigBusy(true); qrToPng(qr.text, qr.color).then((u) => { if (u) { reset(); setSig(u); } else setMsg('This QR code is too long. Make it shorter.'); }).catch(() => setMsg('Could not make the QR picture. Please try again.')).then(() => setSigBusy(false)); } }, [qr && qr.text]);
+  React.useEffect(() => { if (stampCo && start === 'sign' && !autoDone.current && cos.ready && myStamps.some((y) => y.id === stampCo)) { autoDone.current = true; useStamp(stampCo); } }, [stampCo, cos.ready, myStamps.length]);
   const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
   const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp | 'drag'>('drag'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
@@ -234,7 +252,6 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   if (!tool) {
     body = (
       <>
-        {web ? <Notice title="PDF tools are not available" text="This device cannot make PDF files." /> : null}
         <TagLegend />
         {GROUPS.map((g) => (
           <View key={g}>
@@ -434,6 +451,9 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
               }} />
               <View style={{ height: 8 }} />
               <Pick icon="photo" title="Sign with your finger" sub="Draw your signature in a box. It is made into a see-through picture." disabled={!!busy || sigBusy} onPress={() => { reset(); setShowPad(true); }} />
+              {myStamps.length || sigOf() ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, marginBottom: 2 }}>SAVED IN MY LIFE</Text> : null}
+              {myStamps.map((x) => (<View key={x.id} style={{ marginTop: 8 }}><Pick icon="certificate" title={myStamps.length > 1 ? 'Stamp: ' + (x.name || 'My company') : 'My company stamp'} sub="From Company stamp. You can drag it anywhere on the page." disabled={!!busy || sigBusy} onPress={() => useStamp(x.id)} /></View>))}
+              {sigOf() ? <View style={{ marginTop: 8 }}><Pick icon="agreement" title="My saved signature" sub="The signature you drew in Receipts, Pay slip or Letters." disabled={!!busy || sigBusy} onPress={useSaved} /></View> : null}
               {sig ? <View style={{ marginTop: 12 }}><SafeImage source={{ uri: sig }} style={{ width: 160, height: 84, borderRadius: 10, backgroundColor: '#f4f5fb' }} resizeMode="contain" /><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 6 }}>This is how it looks. The light box is only here so you can see it. On the PDF there is no box.</Text></View> : null}
               {showPad ? <SignPad onClose={() => setShowPad(false)} onDone={(u) => { setSig(u); setShowPad(false); }} /> : null}
             </Step>

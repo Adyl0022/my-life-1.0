@@ -1,0 +1,376 @@
+// AI Studio > Ask Documents. One chat about the papers the person chose: ask questions, or tell it what to do with them (join, split, shrink, convert, read the words...).
+// It uses the real tools of AI Studio (on this phone first). It only opens the papers chosen here, shows its plan before it does anything, and never changes or deletes the originals.
+// The chat is not saved: closing this screen removes it.
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Modal, Platform, Image, Animated, Easing, ScrollView, TextInput, Keyboard } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Circle } from 'react-native-svg';
+import { Pressable } from './Press';
+import { Text } from './Txt';
+import { W, Sheet } from './Ui';
+import { Glass } from './Glass';
+import { Blob } from './Bg';
+import { ShimmerText } from './LiveFx';
+import { TOP } from '../lib/layout';
+import { ToolGuide } from './ToolGuide';
+import { Toggle } from './Toggle';
+import { Act, box } from './PaySlipUi';
+import { PopCard } from './PopCard';
+import { SheetHead, FormScroll, BigBtn } from './TaskSheet';
+import { AskDocsHero } from './AskDocsHero';
+import { useReduceMotion } from './artMotion';
+import { showAlert } from '../lib/dialog';
+import { useStored } from '../lib/store';
+import { EMPTY_FILES, pickFiles, uriList, type FileStore, type FileRec } from '../lib/files';
+import { shareUri, pageOne, imageOk } from '../lib/bizDocOut';
+import type { Doc } from '../lib/documents';
+import { readIntent, planIssue, ONLINE_STEPS, stepText, SUGGESTED, MAX_DOCS, type Step, type AskKind } from '../lib/askDocs';
+import { srcFromFile, srcFromDoc, srcFromPicked, checkLocked, wordsOf, infoOf, runSteps, saveToFiles, answer, sizeText, StepError, type Src, type Out } from '../lib/askDocsRun';
+import { detectLang } from '../lib/docAi';
+import { runTranslate } from '../lib/translateCmd';
+import { onlineOn } from '../lib/onlineAi';
+import * as Haptics from '../lib/haptics';
+
+const dim = 'rgba(255,255,255,.62)';
+const hap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+type Msg = { id: number; me?: boolean; text: string; refs?: { doc: string; snippet: string }[]; via?: string; note?: string; plan?: { steps: Step[]; also?: AskKind; q: string; online: boolean }; outs?: (Out & { shot?: string; saved?: boolean })[]; opts?: { label: string; say: string }[]; tool?: { k: string; name: string }; wait?: boolean; type?: boolean; at?: string };
+const BADGE: Record<string, string> = { pdf: 'PDF', word: 'DOC', image: 'IMG', scan: 'IMG', text: 'TXT' };
+const badgeOf = (k: string) => BADGE[k] || 'FILE';
+const SUG_ICON = ['text', 'convert', 'wand', 'search', 'merge', 'image'];
+
+const STARS: [number, number, number, number][] = Array.from({ length: 34 }, (_, i) => [(i * 37 + 11) % 100, (i * 53 + 7) % 96, 0.6 + ((i * 7) % 6) / 10, 0.25 + ((i * 11) % 6) / 10]);
+const stroke = { stroke: '#fff', strokeWidth: 2, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+// ---- small pieces of the chat look ----
+/** The little picture beside every answer. It breathes while the assistant is working. */
+function Avatar({ busy }: { busy?: boolean }) {
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
+  useEffect(() => { if (calm || !busy) { v.setValue(0); return; } const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.sin), useNativeDriver: true })])); a.start(); return () => a.stop(); }, [busy, calm]);
+  return (
+    <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) }] }}>
+      <LinearGradient colors={['#2dd4bf', '#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,.35)' }}>
+        <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Path d="M7 3h7l4 4v14H7z" /><Path d="M10 12h5M10 16h5" /></Svg>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+/** A message slides up and fades in when it arrives. */
+function Enter({ me, children }: { me?: boolean; children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
+  useEffect(() => { if (calm) { v.setValue(1); return; } Animated.timing(v, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [me ? 18 : -18, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>{children}</Animated.View>;
+}
+function Dot({ i }: { i: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.delay(i * 150), Animated.timing(t, { toValue: 1, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(t, { toValue: 0, duration: 300, easing: Easing.in(Easing.quad), useNativeDriver: true }), Animated.delay((2 - i) * 150 + 200)])); l.start(); return () => l.stop(); }, []);
+  return <Animated.View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#8fe9e2', opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }} />;
+}
+/** The answer writes itself out, a few letters at a time. Old messages show at once. */
+function Typed({ text, run, onTick }: { text: string; run: boolean; onTick: () => void }) {
+  const calm = useReduceMotion(); const [n, setN] = useState(run && !calm ? 0 : text.length);
+  useEffect(() => {
+    if (!run || calm) { setN(text.length); return; }
+    if (n >= text.length) return;
+    const t = setTimeout(() => { setN((x) => Math.min(text.length, x + 3)); onTick(); }, 16); return () => clearTimeout(t);
+  }, [n, text, run, calm]);
+  return <Text selectable style={{ color: W, fontSize: 14.5, lineHeight: 22 }}>{text.slice(0, n)}</Text>;
+}
+function Ico({ k, c = '#fff', s = 18 }: { k: string; c?: string; s?: number }) {
+  const P: Record<string, React.ReactNode> = {
+    text: <><Path d="M7 3h7l4 4v14H7z" /><Path d="M10 12h5M10 16h5" /></>,
+    convert: <><Path d="M4 9a8 8 0 0113-3l3 3M20 15a8 8 0 01-13 3l-3-3" /><Path d="M20 4v5h-5M4 20v-5h5" /></>,
+    wand: <><Path d="M5 19L17 7" /><Path d="M15 5l4 4M19 3v3M17.5 4.5h3M7 4v2M6 5h2" /></>,
+    search: <><Circle cx="11" cy="11" r="6" /><Path d="M16 16l4.5 4.5" /></>,
+    merge: <><Path d="M5 4h6v6H5zM13 14h6v6h-6z" /><Path d="M11 7h2a2 2 0 012 2v5" /></>,
+    image: <><Path d="M4 5h16v14H4z" /><Circle cx="9" cy="10" r="1.6" /><Path d="M4 17l5-5 4 4 3-3 4 4" /></>,
+    send: <Path d="M12 19V5M6 11l6-6 6 6" />,
+    plus: <Path d="M12 5v14M5 12h14" />,
+    check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
+  };
+  return <Svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={2.3} strokeLinecap="round" strokeLinejoin="round">{P[k]}</Svg>;
+}
+const Tag = ({ t, c }: { t: string; c: string }) => <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, height: 22, borderRadius: 11, backgroundColor: c + '26', borderWidth: 1, borderColor: c + '88', justifyContent: 'center' }}><Text style={{ color: c, fontSize: 11, fontWeight: '800' }}>{t}</Text></View>;
+
+export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: () => void; docs: Doc[]; otx: Record<string, string>; files: FileRec[]; onTool: (k: string) => void }) {
+  const [srcs, setSrcs] = useState<Src[]>([]); const [pick, setPick] = useState(false);
+  const [msgs, setMsgs] = useState<Msg[]>([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [prog, setProg] = useState('');
+  const [online, setOnline] = useState(false); const [fst, setFst] = useStored<FileStore>('ml_files', EMPTY_FILES);
+  const seq = useRef(1); const sc = useRef<any>(null); const ocrTried = useRef(false);
+  const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const add = (m: Omit<Msg, 'id'>) => { const id = seq.current++; setMsgs((x) => [...x, { at: clock(), ...m, id }]); return id; };
+  const patch = (id: number, p: Partial<Msg>) => setMsgs((x) => x.map((m) => (m.id === id ? { ...m, ...p } : m)));
+  const ai = (text: string, extra: Partial<Msg> = {}) => add({ text, type: true, ...extra });
+
+  // ---- choosing the papers ----
+  const addSrc = async (s: Src) => {
+    if (srcs.length >= MAX_DOCS) { ai('You can use up to ' + MAX_DOCS + ' papers at a time. Remove one first.'); return; }
+    if (srcs.some((x) => x.id === s.id)) return;
+    const c = await checkLocked(s); setSrcs((x) => [...x, c]);
+  };
+  const drop = (id: string) => { hap(); setSrcs((x) => x.filter((s) => s.id !== id)); };
+  const upload = async () => {
+    try { const p = await pickFiles(); for (const f of p) await addSrc(await srcFromPicked(f)); } catch (e) { ai('Could not open that file. Please try again.'); }
+  };
+
+  // ---- the words of the papers ----
+  const texts = async () => {
+    const out: { name: string; text: string }[] = []; let i = 0;
+    for (const s of srcs) { setProg('Reading ' + s.name + ' (' + (++i) + ' of ' + srcs.length + ')…'); let t = ''; try { t = await wordsOf(s); } catch (e) { t = ''; } out.push({ name: s.name, text: t }); }
+    return out;
+  };
+
+  // ---- the person sends a line ----
+  const send = async (line?: string) => {
+    const text = (line ?? q).trim(); if (!text || busy) return; hap(); setQ(''); add({ me: true, text }); setBusy(true);
+    try {
+      let lang = detectLang(text); let en = text;
+      if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') {
+        setProg('Translating your words on this phone…'); const t = await runTranslate(text, lang, 'en');
+        if (t.ok) en = t.text; else { ai('I could not translate that. Download the language in "Chat in your language" (My Life Assistant), or ask in English or Malay.'); setBusy(false); setProg(''); return; }
+      }
+      const it = readIntent(en);
+      const reply = async (t: string, extra: Partial<Msg> = {}) => { let x = t; if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') { const r = await runTranslate(t, 'en', lang); if (r.ok) x = r.text; } ai(x, extra); };
+      if (it.type === 'unknown') await reply(lang === 'ms' ? 'Saya belum faham. Cuba contoh seperti: "ringkaskan dokumen ini", "gabungkan semua PDF", "buang halaman 2".' : 'I did not understand that. Try something like "summarise this document", "merge all the PDFs" or "remove page 2".');
+      else if (it.type === 'clarify') ai(it.text, { opts: it.options });
+      else if (it.type === 'create') ai(lang === 'ms' ? 'Untuk itu ada alat khas: ' + it.name + '. Buka sekarang?' : 'There is a tool for that: ' + it.name + '. Open it now?', { tool: { k: it.tool, name: it.name } });
+      else if (it.type === 'act') {
+        const iss = planIssue(it.steps, srcs.map(infoOf));
+        if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang "Add papers").' : 'Choose the papers first (the "Add papers" button).');
+        else if (iss) await reply(iss);
+        else ai(lang === 'ms' ? 'Ini yang saya akan buat. Semak dulu, kemudian tekan Do it.' : 'Here is what I will do. Check it, then tap Do it.', { plan: { steps: it.steps, also: it.also, q: en, online: ONLINE_STEPS(it.steps) } });
+      } else {
+        if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang "Add papers").' : 'Choose the papers first (the "Add papers" button).');
+        else {
+          const tx = await texts(); setProg('Thinking…'); const wid = add({ text: '', wait: true, type: true });
+          const a = await answer(it.kind, en, tx, { lang: lang === 'ms' ? 'ms' : 'en', online: online && onlineOn(), onPart: (p) => patch(wid, { text: p }) });
+          let t = a.text; if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') { const r = await runTranslate(t, 'en', lang); if (r.ok) t = r.text; }
+          patch(wid, { text: t, wait: false, type: a.via !== 'phone', refs: a.refs, via: a.via, note: a.note });
+          if (!tx.some((d) => d.text.trim()) && srcs.some((s) => s.fkind === 'pdf') && !ocrTried.current) { ocrTried.current = true; ai('This PDF has no words in it, so it may be a scan. Say "make it searchable" and I will read the words on this phone.'); }
+        }
+      }
+    } catch (e) { ai('Something went wrong. Please try again.'); }
+    setBusy(false); setProg('');
+  };
+
+  // ---- doing a plan ----
+  const doPlan = async (m: Msg) => {
+    if (!m.plan || busy) return; const steps = m.plan.steps;
+    const go = async () => {
+      patch(m.id, { plan: undefined }); setBusy(true);
+      try {
+        let report = ''; if (steps.some((s) => s.act === 'report')) { const tx = await texts(); const a = await answer('summary', 'summary', tx, { lang: 'en', online: false }); report = a.text; }
+        const outs = await runSteps(steps, srcs, setProg, report);
+        const withShot: (Out & { shot?: string; saved?: boolean })[] = [];
+        for (const o of outs) { let shot: string | undefined; if (/\.pdf$/i.test(o.uri) && imageOk()) { try { shot = (await pageOne(o.uri, 520, 'ask-prev-' + Date.now() + '-' + withShot.length + '.png')).uri; } catch (e) { /* no preview */ } } withShot.push({ ...o, shot }); }
+        ai('Done. ' + (outs.length === 1 ? '' : outs.length + ' files made. ') + 'Your original papers are unchanged. Save a result in Files if you want to keep it.', { outs: withShot });
+      } catch (e: any) { ai(e instanceof StepError ? e.msg : 'I could not finish this. Please try again, or use a smaller file.'); }
+      setBusy(false); setProg('');
+    };
+    if (ONLINE_STEPS(steps)) showAlert('Send to online converter?', 'The PDF is sent to Adobe to be converted and is not kept after. Only do this for papers you are happy to send. You need to be signed in.', [{ text: 'Cancel', style: 'cancel', onPress: () => {} }, { text: 'Send and convert', onPress: go }]);
+    else go();
+  };
+  const share = async (o: Out) => { const mime = /\.pdf$/i.test(o.uri) ? 'application/pdf' : o.mime || '*/*'; if (!(await shareUri(o.uri, mime, o.name))) ai('Sharing is not available on this phone.'); };
+  const keep = async (m: Msg, i: number) => { try { setFst(await saveToFiles(m.outs![i], fst || EMPTY_FILES)); patch(m.id, { outs: m.outs!.map((x, j) => (j === i ? { ...x, saved: true } : x)) }); } catch (e) { ai('Could not save in Files. Please try again.'); } };
+  const toggleOnline = (v: boolean) => {
+    if (!v) { setOnline(false); return; }
+    if (!onlineOn()) { ai('Online AI is off. Turn it on in the AI settings first.'); return; }
+    showAlert('Use Online AI in this chat?', 'Only the few lines of your papers that match your question are sent to the online AI, and only when the AI on this phone cannot answer. Do not use it for papers you want kept private.', [{ text: 'Cancel', style: 'cancel', onPress: () => {} }, { text: 'Use Online AI', onPress: () => setOnline(true) }]);
+  };
+  const clear = () => showAlert('Start again?', 'The chat and the chosen papers are removed from this screen. Your files are not touched.', [{ text: 'Cancel', style: 'cancel', onPress: () => {} }, { text: 'Start again', tone: 'violet', onPress: () => { setMsgs([]); setSrcs([]); setQ(''); setOnline(false); ocrTried.current = false; } }]);
+
+  const used = new Set(srcs.map((s) => s.id));
+  const docList = docs.filter((d) => uriList(d).length);
+  const started = msgs.length > 0; const [more, setMore] = useState(false);
+  const scr = useRef<any>(null); const down = () => setTimeout(() => scr.current?.scrollToEnd?.({ animated: true }), 90);
+  useEffect(() => { down(); }, [msgs.length, busy]);
+  // The input bar rises above the keyboard, the same way it does in My Life Assistant.
+  const panel = useRef<any>(null); const [lift, setLift] = useState(0); const kb = useRef(0); const kbOpen = useRef(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const set = (n: number) => { kb.current = n; setLift(n); };
+    const fit = (top: number, h: number) => { if (panel.current && panel.current.measureInWindow) panel.current.measureInWindow((_x: number, y: number, _w: number, ph: number) => set(Math.max(0, Math.round(y + ph + (kb.current || 0) - top)))); else set(h); };
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', (e: any) => { const top = e.endCoordinates.screenY, h = e.endCoordinates.height; fit(top, h); setTimeout(() => { if (kbOpen.current) fit(top, h); }, 120); kbOpen.current = true; }),
+      Keyboard.addListener('keyboardDidHide', () => { kbOpen.current = false; set(0); }),
+    ];
+    return () => subs.forEach((x) => x.remove());
+  }, []);
+  const tog = (s: Src) => { hap(); if (used.has(s.id)) setSrcs((x) => x.filter((y) => y.id !== s.id)); else addSrc(s); };
+  const Row = ({ s }: { s: Src }) => { const on = used.has(s.id); return (
+    <Pressable onPress={() => tog(s)} accessibilityLabel={(on ? 'Remove ' : 'Add ') + s.name}>
+      <View style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, marginTop: 8, borderRadius: 16, borderWidth: 1, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)', backgroundColor: on ? 'rgba(45,212,191,.16)' : 'rgba(255,255,255,.07)' }}>
+        <View style={{ width: 38, height: 30, borderRadius: 9, backgroundColor: 'rgba(124,156,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10, fontWeight: '800' }}>{badgeOf(s.fkind)}</Text></View>
+        <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 14, fontWeight: '700' }}>{s.name}</Text>
+        <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.4)', backgroundColor: on ? '#2dd4bf' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Ico k="check" c="#0b2b33" s={14} /> : null}</View>
+      </View>
+    </Pressable>); };
+  const status = srcs.length ? srcs.length + (srcs.length === 1 ? ' paper in use' : ' papers in use') : 'Add a paper to begin';
+  const pill = (on: boolean, t: string, f: () => void) => (
+    <Pressable key={t} onPress={f}>{on
+      ? <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999 }}><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>{t}</Text></LinearGradient>
+      : <View style={{ paddingVertical: 6, paddingHorizontal: 10 }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, fontWeight: '600' }}>{t}</Text></View>}</Pressable>);
+  const card = (t: string, i: number) => (
+    <Enter key={t}><Pressable onPress={() => { hap(); send(t); }} accessibilityLabel={t} style={{ flex: 1 }}>
+      <Glass radius={20} style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 10, minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <LinearGradient colors={i % 2 ? ['#2dd4bf', '#7c9cff'] : ['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Ico k={SUG_ICON[i % SUG_ICON.length]} s={19} /></LinearGradient>
+        <Text numberOfLines={3} style={{ flex: 1, color: '#fff', fontSize: 13, fontWeight: '700', lineHeight: 17 }}>{t}</Text>
+      </Glass>
+    </Pressable></Enter>);
+  const lastAi = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (!msgs[i].me) return msgs[i].id; return -1; })();
+  return (
+    <>
+    <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, backgroundColor: '#0b1430' }}>
+        <LinearGradient colors={['#0b1430', '#13234a', '#0b3546']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+        <Blob size={320} color="rgba(45,212,191,.22)" style={{ right: -100, top: -40 }} />
+        <Blob size={340} color="rgba(124,156,255,.28)" style={{ left: -120, bottom: 80 }} />
+        <Svg pointerEvents="none" width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0 }}>
+          {STARS.map((t, i) => <Circle key={i} cx={t[0] + '%'} cy={t[1] + '%'} r={t[2]} fill="#fff" opacity={t[3] * 0.8} />)}
+        </Svg>
+        <SafeAreaView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 + TOP }}>
+          {/* header: the same as My Life Assistant */}
+          <LinearGradient colors={['rgba(11,20,48,0)', 'rgba(11,20,48,.96)', 'rgba(11,20,48,.96)']} locations={[0, 0.4, 1]} style={{ marginHorizontal: -20, marginTop: -28, paddingTop: 28, paddingHorizontal: 20, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.08)' }}>
+            <Pressable onPress={onClose} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View><Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M15 5l-7 7 7 7" {...stroke} /></Svg></View></Glass></Pressable>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: -0.3 }}>Ask Documents</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: srcs.length ? '#34d399' : '#ffd37e' }} /><Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 11 }} numberOfLines={1}>{status}</Text></View>
+            </View>
+            {onlineOn() ? <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>{pill(!online, 'Phone', () => toggleOnline(false))}{pill(online, 'Online AI', () => toggleOnline(true))}</View> : null}
+            {started || srcs.length ? <Pressable onPress={clear} disabled={busy} accessibilityLabel="Start again"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View><Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5" {...stroke} /></Svg></View></Glass></Pressable> : null}
+          </LinearGradient>
+
+          {/* papers in use: the one thing added to the Assistant's layout */}
+          <View style={{ marginTop: 12 }}>
+            <Glass radius={20} style={{ paddingVertical: 8, paddingLeft: 12, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                {srcs.length ? (
+                  <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Manage papers in use" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ flexDirection: 'row' }}>{srcs.slice(0, 3).map((s, i) => (<View key={s.id} style={{ marginLeft: i ? -10 : 0, height: 30, minWidth: 40, paddingHorizontal: 6, borderRadius: 10, backgroundColor: s.locked ? '#a8832e' : '#4a5fb8', borderWidth: 2, borderColor: '#1a2658', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 9.5, fontWeight: '800' }}>{badgeOf(s.fkind)}</Text></View>))}</View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{srcs.length === 1 ? srcs[0].name : srcs.length + ' papers in use'}</Text>
+                      <Text numberOfLines={1} style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{srcs.length === 1 ? 'Tap to change' : srcs.map((s) => s.name).join(', ')}</Text>
+                    </View>
+                  </Pressable>
+                ) : <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5 }}>Papers in use: none yet</Text>}
+              </View>
+              <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Add papers"><LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ico k="plus" c="#0b2b33" s={15} /><Text style={{ color: '#0b2b33', fontSize: 13, fontWeight: '800' }}>{srcs.length ? 'Add' : 'Add papers'}</Text></LinearGradient></Pressable>
+            </Glass>
+            {srcs.some((s) => s.locked) ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginTop: 6, marginLeft: 6 }}>A locked paper cannot be read. Unlock it first.</Text> : null}
+          </View>
+
+          <ScrollView ref={scr} style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 16, paddingTop: 12, flexGrow: started ? 0 : 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {!started && (
+              <View style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingBottom: 8 }}>
+                  <AskDocsHero busy={busy} />
+                  <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>Ask Documents</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 15, marginTop: 6, textAlign: 'center' }}>Ask anything. Let your document assistant help you.</Text>
+                </View>
+                <View style={{ alignSelf: 'stretch', gap: 10 }}>
+                  {[0, 2].map((i) => (<View key={i} style={{ flexDirection: 'row', gap: 10 }}>{SUGGESTED.slice(i, i + 2).map((t, j) => card(t, i + j))}</View>))}
+                  <Pressable onPress={() => { hap(); setMore(!more); }} style={{ alignSelf: 'center', marginTop: 4, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={{ color: 'rgba(255,255,255,.88)', fontSize: 12.5, fontWeight: '700' }}>{more ? 'Show less' : 'More ideas'}</Text>
+                    <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={more ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} {...stroke} strokeWidth={2.4} /></Svg>
+                  </Pressable>
+                  {more ? (<View style={{ gap: 10 }}>{SUGGESTED.slice(4).map((t, j) => (<View key={t} style={{ flexDirection: 'row', gap: 10 }}>{card(t, 4 + j)}<View style={{ flex: 1 }} /></View>))}
+                    <ToolGuide what="Ask questions about your papers, or tell it what to do with them: summarise, explain, find, compare, join, split, shrink, turn into PDF or Word, or read the words. It uses the AI Studio tools on this phone. It only opens the papers you choose, and the chat is not saved." steps={['Tap Add papers and choose one or more.', 'Type what you want, or tap an idea.', 'For actions, check the plan and tap Do it.', 'Save a result in Files, or share it.']} />
+                    <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, textAlign: 'center' }}>Everything is read and made on this phone. Only converting to Word, Excel or PowerPoint (Adobe) and Online AI send anything out, and only when you agree. Your originals are never changed. This chat is not saved.</Text></View>) : null}
+                </View>
+              </View>
+            )}
+
+            {msgs.map((m) => {
+              const isAi = !m.me; const typing = !!m.wait && !m.text;
+              return (
+                <Enter key={m.id} me={m.me}>
+                  <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', justifyContent: m.me ? 'flex-end' : 'flex-start' }}>
+                    {isAi ? <Avatar busy={typing || (busy && m.id === lastAi)} /> : null}
+                    <View style={{ maxWidth: '84%', flexShrink: 1, alignItems: m.me ? 'flex-end' : 'flex-start' }}>
+                      {m.me ? (
+                        <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 13, paddingHorizontal: 16, borderRadius: 20, borderBottomRightRadius: 6 }}>
+                          <Text selectable style={{ color: '#fff', fontSize: 14.5, lineHeight: 22 }}>{m.text}</Text>
+                          <Text style={{ fontSize: 10, color: 'rgba(255,255,255,.6)', marginTop: 6, textAlign: 'right' }}>{m.at}</Text>
+                        </LinearGradient>
+                      ) : (
+                        <Glass radius={20} style={{ paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6, minWidth: typing ? 70 : 0 }}>
+                          {typing ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', height: 22 }}><Dot i={0} /><Dot i={1} /><Dot i={2} /></View>
+                            : m.wait ? <ShimmerText text={m.text} /> : <Typed text={m.text} run={!!m.type} onTick={down} />}
+                          {m.refs && m.refs.length ? <View style={{ marginTop: 10, gap: 6 }}><Text style={{ color: dim, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>FROM YOUR PAPERS</Text>{m.refs.slice(0, 3).map((r, i) => (
+                            <View key={i} style={{ flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(45,212,191,.1)' }}><View style={{ width: 3, backgroundColor: '#2dd4bf' }} /><View style={{ flex: 1, padding: 9 }}><Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{r.doc}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, lineHeight: 17, marginTop: 1 }}>{r.snippet}</Text></View></View>))}</View> : null}
+                          {m.via ? <View style={{ alignSelf: 'flex-start', marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: m.via === 'online' ? 'rgba(183,148,255,.18)' : 'rgba(143,233,226,.14)', borderWidth: 1, borderColor: m.via === 'online' ? 'rgba(183,148,255,.45)' : 'rgba(143,233,226,.4)' }}><Text style={{ fontSize: 11, fontWeight: '700', color: m.via === 'online' ? '#d9c8ff' : '#8fe9e2' }}>{(m.via === 'online' ? '☁ Online AI' : m.via === 'phone' ? '▣ AI on this phone' : '▣ Read from your papers')}</Text></View> : null}
+                          {m.via ? <Text style={{ color: dim, fontSize: 11, lineHeight: 15, marginTop: 6 }}>It may be wrong. Check the paper for anything important.</Text> : null}
+                          {m.note ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>{m.note}</Text> : null}
+                          {m.plan ? (
+                            <View style={{ marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(45,212,191,.08)', padding: 12 }}>
+                              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1, marginBottom: 2 }}>THE PLAN</Text>
+                              {m.plan.steps.map((st, i) => (<View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 8 }}><View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#2dd4bf', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0b2b33', fontSize: 12, fontWeight: '900' }}>{i + 1}</Text></View><Text style={{ flex: 1, color: W, fontSize: 14, lineHeight: 20 }}>{stepText(st)}</Text></View>))}
+                              <Text style={{ color: m.plan.online ? '#ffd37e' : dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{m.plan.online ? 'This sends the PDF to Adobe. You will be asked first.' : 'Done on this phone. Your originals are not changed.'}</Text>
+                              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                                <Pressable onPress={() => { hap(); patch(m.id, { plan: undefined }); ai('Tell me what to change, for example another page range.'); }} disabled={busy} style={{ flex: 1 }}><View style={{ height: 38, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Change</Text></View></Pressable>
+                                <Pressable onPress={() => doPlan(m)} disabled={busy} style={{ flex: 1.4, opacity: busy ? 0.5 : 1 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#06281c', fontSize: 13, fontWeight: '800' }}>Do it</Text></LinearGradient></Pressable>
+                              </View>
+                            </View>) : null}
+                          {m.opts ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{m.opts.map((o) => (<Pressable key={o.label} onPress={() => { hap(); patch(m.id, { opts: undefined }); send(o.say); }} accessibilityLabel={o.label}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 }}><Text style={{ color: '#04201f', fontSize: 13, fontWeight: '800' }}>{o.label}</Text></LinearGradient></Pressable>))}</View> : null}
+                          {m.tool ? <Pressable onPress={() => { const k = m.tool!.k; patch(m.id, { tool: undefined }); onTool(k); }} style={{ marginTop: 10 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#06281c', fontSize: 13, fontWeight: '800' }}>{'Open ' + m.tool.name}</Text></LinearGradient></Pressable> : null}
+                          {m.outs ? m.outs.map((o, i) => (
+                            <View key={i} style={{ marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(0,0,0,.2)', padding: 10 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                                <LinearGradient colors={['#ff8a5c', '#e0662b']} style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 10.5, fontWeight: '900' }}>{/\.(jpe?g|png)$/i.test(o.uri) ? 'IMG' : /\.txt$/i.test(o.uri) ? 'TXT' : /\.(docx|xlsx|pptx)$/i.test(o.uri) ? 'FILE' : 'PDF'}</Text></LinearGradient>
+                                <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{o.name}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{o.label}{o.pages ? ' · ' + o.pages + (o.pages === 1 ? ' page' : ' pages') : ''} · {sizeText(o.bytes)}</Text></View>
+                              </View>
+                              {o.note ? <Text style={{ color: '#8fe9e2', fontSize: 12, marginTop: 8, lineHeight: 17 }}>{o.note}</Text> : null}
+                              {o.shot ? <Image source={{ uri: o.shot }} style={{ width: '100%', aspectRatio: 0.72, backgroundColor: '#fff', borderRadius: 10, marginTop: 10 }} resizeMode="contain" /> : null}
+                              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                                <Pressable onPress={() => share(o)} disabled={busy} style={{ flex: 1 }}><View style={{ height: 38, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Share</Text></View></Pressable>
+                                <Pressable onPress={() => keep(m, i)} disabled={busy || !!o.saved} style={{ flex: 1.4, opacity: o.saved ? 0.6 : 1 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#06281c', fontSize: 13, fontWeight: '800' }}>{o.saved ? 'Saved in Files' : 'Save in Files'}</Text></LinearGradient></Pressable>
+                              </View>
+                            </View>)) : null}
+                          {!typing ? <Text style={{ fontSize: 10, color: 'rgba(255,255,255,.55)', marginTop: 6, textAlign: 'right' }}>{m.at}</Text> : null}
+                        </Glass>)}
+                    </View>
+                  </View>
+                </Enter>);
+            })}
+            {busy && prog && msgs.length ? <Enter><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 40 }}><Text style={{ color: dim, fontSize: 12.5, flexShrink: 1 }}>{prog}</Text></View></Enter> : null}
+          </ScrollView>
+
+          {/* the input bar: the same as My Life Assistant */}
+          <View ref={panel} collapsable={false} style={{ marginHorizontal: -20, paddingBottom: 16, paddingTop: 10, marginBottom: lift, backgroundColor: 'rgba(11,20,48,.94)' }}>
+            {started ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0 }}>
+                {SUGGESTED.map((t) => (<Pressable key={t} onPress={() => { hap(); send(t); }}><Glass radius={16} style={{ paddingVertical: 9, paddingHorizontal: 14 }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{t}</Text></Glass></Pressable>))}
+              </ScrollView>) : null}
+            <Glass radius={26} style={{ marginHorizontal: 20, marginTop: started ? 12 : 0, minHeight: 54, flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 18, paddingRight: 6, paddingVertical: 7, gap: 8 }}>
+              <TextInput value={q} onChangeText={setQ} placeholder="Ask or tell me what to do…" placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, color: '#fff', fontSize: 15 }} />
+              <Pressable onPress={() => send()} disabled={busy || !q.trim()} accessibilityLabel="Send" style={{ opacity: busy || !q.trim() ? 0.5 : 1 }}>
+                <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h14M13 6l6 6-6 6" {...stroke} /></Svg></LinearGradient>
+              </Pressable>
+            </Glass>
+          </View>
+        </SafeAreaView>
+      </View>
+    </Modal>
+    {pick ? (
+      <Sheet onClose={() => setPick(false)}>
+        <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+          <SheetHead kind="add" title="Add papers" onClose={() => setPick(false)} />
+          <FormScroll>
+            <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}>Choose up to {MAX_DOCS}. Only the papers you tick are opened.</Text>
+            {srcs.some((x) => x.from === 'upload') ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginLeft: 4 }}>Uploaded for this chat</Text> : null}
+            {srcs.filter((x) => x.from === 'upload').map((x) => <Row key={x.id} s={x} />)}
+            {docList.length ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginLeft: 4 }}>My Documents</Text> : null}
+            {docList.map((d) => { const s = srcFromDoc(d, otx[String(d.id)] || ''); return <Row key={s.id} s={s} />; })}
+            {files.length ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginLeft: 4 }}>Files</Text> : null}
+            {files.map((r) => { const s = srcFromFile(r); return <Row key={s.id} s={s} />; })}
+            {!docList.length && !files.length ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 14 }}>Nothing saved yet. Upload a file from your phone below.</Text> : null}
+            <Pressable onPress={() => { hap(); upload(); }} accessibilityLabel="Upload from phone" style={{ marginTop: 14 }}>
+              <View style={{ height: 48, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(143,233,226,.7)', backgroundColor: 'rgba(45,212,191,.1)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Ico k="plus" c="#8fe9e2" s={16} /><Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>Upload from phone</Text></View>
+            </Pressable>
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>An uploaded paper is only used in this chat. It is not saved in My Documents or Files.</Text>
+          </FormScroll>
+          <BigBtn t={srcs.length ? 'Done (' + srcs.length + ')' : 'Done'} onPress={() => setPick(false)} />
+        </PopCard>
+      </Sheet>) : null}
+    </>
+  );
+}

@@ -1,0 +1,153 @@
+// Ask Documents: runs the chosen steps with the AI Studio tools that already exist (nothing here is a copy or a pretend version of them),
+// and answers questions about the papers the person chose. Only the papers chosen in this chat are ever opened.
+import { Platform } from 'react-native';
+import type { Doc } from './documents';
+import { uriList, kindOf, mimeOf, wordsOfFile, readableFile, keepFile, viewHere, type FileRec, type FileStore, type FKind } from './files';
+import * as P from './pdfTools';
+import { askText, summarize, keyDetails, findAll, diffText, detectLang } from './docAi';
+import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
+import type { Step, AskKind, SrcInfo, SrcKind } from './askDocs';
+
+export type Src = { id: string; name: string; fkind: FKind; uri: string; pages?: string[]; size: number; from: 'doc' | 'files' | 'upload'; words?: string; locked?: boolean };
+export const kindOfSrc = (s: Src): SrcKind => (s.fkind === 'pdf' ? 'pdf' : s.fkind === 'image' || s.fkind === 'scan' ? 'image' : s.fkind === 'word' || /\.docx$/i.test(s.name) ? 'word' : s.fkind === 'text' ? 'text' : 'other');
+export const infoOf = (s: Src): SrcInfo => ({ name: s.name, kind: kindOfSrc(s), locked: s.locked, size: s.size });
+
+export const srcFromFile = (r: FileRec): Src => ({ id: 'f' + r.id, name: r.name, fkind: r.kind, uri: r.uri, pages: r.pages, size: r.size, from: 'files' });
+export const srcFromDoc = (d: Doc, words: string): Src => { const u = uriList(d); return { id: 'd' + d.id, name: d.title || 'Document', fkind: 'image', uri: u[0] || '', pages: u, size: 0, from: 'doc', words }; };
+export async function srcFromPicked(p: { uri: string; name: string; size: number; mime: string }): Promise<Src> {
+  const k = kindOf(p.name); return { id: 'u' + Date.now() + Math.floor(Math.random() * 1000), name: p.name, fkind: k, uri: p.uri, size: p.size, from: 'upload' };
+}
+/** Marks a PDF as locked, so the plan can say so before anything runs. */
+export async function checkLocked(s: Src): Promise<Src> {
+  if (s.fkind !== 'pdf' || s.size > 25 * 1048576) return s;
+  try { return { ...s, locked: await P.isLockedB64(await P.readB64(s.uri)) }; } catch (e) { return s; }
+}
+const rec = (s: Src): FileRec => ({ id: 0, name: s.name, kind: s.fkind, mime: mimeOf(s.name), uri: s.uri, size: s.size, at: Date.now(), pages: s.pages, src: 'upload' });
+/** The words of a paper, read on the phone. Papers from My Documents already have their words. */
+export async function wordsOf(s: Src): Promise<string> { if (s.words != null && s.words !== '') return s.words; return wordsOfFile(rec(s)); }
+
+// ---- Getting a paper ready as a PDF ----
+async function toPdf(s: Src): Promise<{ b64: string; pages: number }> {
+  const k = kindOfSrc(s);
+  if (k === 'pdf') { const b64 = await P.readB64(s.uri); return { b64, pages: await P.pageCountB64(b64) }; }
+  if (k === 'word') { const { docxToPdfB64 } = await import('./docxPdf'); const b64 = await P.readB64(s.uri); const r = await docxToPdfB64(P.b64ToU8(b64)); return { b64: r.b64, pages: r.pages }; }
+  if (k === 'image') return P.picturesToPdf(s.pages && s.pages.length ? s.pages : [s.uri], 'medium');
+  throw new Error('kind');
+}
+export type Out = P.PdfOut & { name: string; note?: string };
+const stamp = () => { const d = new Date(); const z = (n: number) => String(n).padStart(2, '0'); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()); };
+let seq = 0;
+async function savePdfNamed(b64: string, pages: number, label: string): Promise<Out> {
+  if (Platform.OS === 'web') throw new Error('web');
+  const FS: any = await import('expo-file-system/legacy'); const name = 'Ask-documents-my-life-export-' + stamp() + '-' + (++seq) + '.pdf'; const uri = (FS.cacheDirectory || '') + name;
+  await FS.writeAsStringAsync(uri, b64, { encoding: 'base64' as any }); const i: any = await FS.getInfoAsync(uri);
+  return { uri, pages, bytes: Number(i && i.size) || Math.round((b64.length * 3) / 4), label, name };
+}
+const kb = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+export const sizeText = kb;
+export class StepError extends Error { constructor(public msg: string) { super(msg); } }
+
+export type Progress = (text: string) => void;
+/** Runs the steps in order. Joins first, then shapes pages, shrinks, and converts last (the order is already set by readIntent). Never changes or deletes the chosen papers. */
+export async function runSteps(steps: Step[], srcs: Src[], say: Progress, summaryText = ''): Promise<Out[]> {
+  if (Platform.OS === 'web') throw new StepError('Making files works in the Android app.');
+  const acts = steps.map((s) => s.act);
+  // steps that read the words or send a PDF out do not need the papers turned into PDF first, except to make one PDF
+  let docs: { name: string; b64: string; pages: number; before: number }[] = [];
+  const needPdf = steps.some((s) => !['text', 'report'].includes(s.act));
+  if (needPdf) { let i = 0; for (const s of srcs) { say('Getting ' + s.name + ' ready (' + (++i) + ' of ' + srcs.length + ')…'); try { const r = await toPdf(s); docs.push({ name: s.name, b64: r.b64, pages: r.pages, before: s.size || Math.round((r.b64.length * 3) / 4) }); } catch (e) { throw new StepError(s.name + ' could not be read. It may be damaged or too big.'); } } }
+  const outs: Out[] = [];
+  for (const st of steps) {
+    if (st.act === 'merge') { say('Joining ' + docs.length + ' papers…'); const m = await P.mergeB64(docs.map((d) => d.b64)); docs = [{ name: 'Joined', b64: m.b64, pages: m.pages, before: docs.reduce((a, d) => a + d.before, 0) }]; }
+    else if (st.act === 'ocr') { const next = []; for (const d of docs) { say('Reading the words on ' + d.name + '…'); const { ocrOnPhone } = await import('./pdfOcr'); const o = await ocrOnPhone(d.b64, (a, b) => say('Reading page ' + a + ' of ' + b + '…')); const b64 = await P.readB64(o.uri); next.push({ ...d, b64, pages: o.pages }); } docs = next; }
+    else if (st.act === 'remove' || st.act === 'extract') {
+      const next = []; for (const d of docs) { const r = P.parseRanges(st.pages || '', d.pages); if (typeof r === 'string') throw new StepError(d.name + ': ' + r); say((st.act === 'remove' ? 'Removing' : 'Keeping') + ' pages ' + st.pages + '…'); const keep = st.act === 'remove' ? P.keepPages(r, d.pages) : r; if (!keep.length) throw new StepError('That would leave no pages.'); const x = await P.extractB64(d.b64, keep); next.push({ ...d, b64: x.b64, pages: x.pages }); } docs = next; }
+    else if (st.act === 'rotate') { const next = []; for (const d of docs) { say('Turning the pages…'); const x = await P.rotateB64(d.b64, st.deg || 90, 'all'); next.push({ ...d, b64: x.b64, pages: x.pages }); } docs = next; }
+    else if (st.act === 'split') {
+      const next: typeof docs = []; for (const d of docs) { say('Splitting ' + d.name + '…'); const g = st.every ? P.groupsEvery(d.pages, st.every) : P.groupsFromText(st.pages || '', d.pages); if (typeof g === 'string') throw new StepError(d.name + ': ' + g);
+        if (g.length > 40) throw new StepError('That would make more than 40 files. Choose bigger parts.'); const parts = await P.splitB64(d.b64, g); parts.forEach((p, i) => next.push({ name: d.name + ' part ' + (i + 1), b64: p.b64, pages: p.pages, before: d.before })); } docs = next; }
+    else if (st.act === 'compress') { const next = []; for (const d of docs) { say('Making ' + d.name + ' smaller…'); const x = await P.tidyB64(d.b64); next.push({ ...d, b64: x.b64, pages: x.pages }); } docs = next; }
+    else if (st.act === 'topics') {
+      for (const d of docs) { say('Making pictures of ' + d.name + '…'); const f: any = await import('expo-file-system/legacy'); const tmp = (f.cacheDirectory || '') + 'ask-pics-in.pdf'; await f.writeAsStringAsync(tmp, d.b64, { encoding: 'base64' as any }); const { picturesOnPhone, picturesOnPhoneOk } = await import('./pdfPictures'); if (!picturesOnPhoneOk()) throw new StepError('Making pictures of pages needs a newer build of the app.'); const o = await picturesOnPhone(tmp, 'jpeg', (a, b) => say('Page ' + a + ' of ' + b + '…')); outs.push({ ...o, name: d.name }); }
+      return outs; }
+    else if (st.act === 'toword' || st.act === 'toexcel' || st.act === 'toppt') {
+      const to = st.act === 'toword' ? 'docx' : st.act === 'toexcel' ? 'xlsx' : 'pptx';
+      for (const d of docs) { if (d.before > P.MAX_CONVERT_MB * 1048576) throw new StepError(d.name + ' is bigger than ' + P.MAX_CONVERT_MB + ' MB, which is the most the online converter takes.'); say('Converting ' + d.name + ' online…'); try { const o = await P.convertOnline(d.b64, to); outs.push({ ...o, name: d.name }); } catch (e: any) { throw new StepError(convertWhy(String(e && e.message))); } }
+      return outs; }
+    else if (st.act === 'text') {
+      for (const s of srcs) { say('Reading the words of ' + s.name + '…'); const t = await wordsOf(s); if (!t.trim()) throw new StepError('No words were found in ' + s.name + '. Try "make it searchable" for a scanned PDF, or a clearer photo.'); const o = await P.saveText(s.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), t, 'txt'); outs.push({ ...o, name: s.name, note: t.split(/\s+/).length + ' words' }); }
+      return outs; }
+    else if (st.act === 'report') { say('Making the PDF…'); const o = await P.wordsToPdf('Ask Documents', summaryText || 'Nothing to show.'); outs.push({ ...o, name: 'Answer' }); return outs; }
+    // 'topdf' is the PDF itself and needs no change
+  }
+  for (const d of docs) { const o = await savePdfNamed(d.b64, d.pages, acts.includes('compress') ? 'PDF, smaller' : 'PDF'); outs.push({ ...o, name: d.name, note: acts.includes('compress') ? 'Was ' + kb(d.before) + ', now ' + kb(o.bytes) + (o.bytes >= d.before * 0.95 ? '. A scanned PDF may not get much smaller this way.' : '.') : undefined }); }
+  return outs;
+}
+export function convertWhy(m: string): string {
+  const x: Record<string, string> = { login: 'Sign in first to use the online converter.', user_limit: 'Your daily limit for the online converter is used up. Try again tomorrow.', global_limit: 'The online converter is busy today. Try again tomorrow.', big: 'This file is too big for the online converter.', notpdf: 'The online converter said this is not a PDF.', offline: 'Could not reach the online converter. Check your internet.', web: 'Making files works in the Android app.' };
+  return x[m] || 'The online converter could not finish. Please try again.';
+}
+/** Keeps a result in Files as a new file. Nothing that is already there is replaced. */
+export async function saveToFiles(o: Out, store: FileStore): Promise<FileStore> {
+  const ext = (/\.[A-Za-z0-9]{1,5}$/.exec(o.uri) || ['.pdf'])[0]; const name = (o.uri.split('/').pop() || 'Ask-documents-my-life-export' + ext);
+  const FS: any = await import('expo-file-system/legacy'); const i: any = await FS.getInfoAsync(o.uri);
+  const r: FileRec = { ...(await keepFile({ uri: o.uri, name, size: Number(i && i.size) || o.bytes, mime: o.mime || mimeOf(name) }, store.next)), src: 'ai' };
+  return { ...store, files: [r, ...store.files], next: store.next + 1 };
+}
+
+// ---- Questions ----
+export type Answer = { text: string; refs: { doc: string; snippet: string }[]; via: 'rules' | 'phone' | 'online'; note?: string };
+const TOP = 3;
+const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+function context(texts: { name: string; text: string }[], q: string, kind: AskKind, max: number): { ctx: string; refs: { doc: string; snippet: string }[] } {
+  const refs: { doc: string; snippet: string }[] = []; let ctx = '';
+  for (const t of texts) {
+    const body = kind === 'summary' || kind === 'explain' ? summarize(t.text, 8).join('\n') || t.text.slice(0, 1200) : askText(t.text, q).map((p) => p.text).join('\n') || summarize(t.text, 4).join('\n');
+    const add = 'DOCUMENT "' + t.name + '":\n' + clip(body, Math.floor(max / Math.max(1, texts.length))) + '\n'; ctx += add;
+    for (const p of askText(t.text, q).slice(0, TOP)) refs.push({ doc: t.name, snippet: clip(p.text, 160) });
+  }
+  return { ctx: clip(ctx, max), refs };
+}
+const cantRead = (ms: boolean) => (ms ? 'Tiada tulisan yang boleh dibaca. Jika ia imbasan, cuba "jadikan boleh dicari" atau gambar yang lebih jelas.' : 'No words could be read. If it is a scan, try "make it searchable" or a clearer photo.');
+/** Answers with written rules first (always works, offline). The AI on the phone, or Online AI if the person turned it on and agreed, only rewrites it in simpler words. */
+export async function answer(kind: AskKind, q: string, docs: { name: string; text: string }[], opts: { lang: string; online: boolean; onPart?: (t: string) => void }): Promise<Answer> {
+  const ms = opts.lang === 'ms'; const have = docs.filter((d) => d.text.trim());
+  if (!have.length) return { text: cantRead(ms), refs: [], via: 'rules' };
+  if (kind === 'compare') {
+    if (have.length < 2) return { text: ms ? 'Pilih dua dokumen untuk dibanding.' : 'Choose two papers to compare.', refs: [], via: 'rules' };
+    const d = diffText(have[0].text, have[1].text);
+    return { text: (ms ? 'Sama: ' + d.pct + '%.' : d.pct + '% is the same.') + (d.onlyA.length ? '\n\n' + (ms ? 'Hanya dalam ' : 'Only in ') + have[0].name + ':\n• ' + d.onlyA.slice(0, 5).map((x) => clip(x, 110)).join('\n• ') : '') + (d.onlyB.length ? '\n\n' + (ms ? 'Hanya dalam ' : 'Only in ') + have[1].name + ':\n• ' + d.onlyB.slice(0, 5).map((x) => clip(x, 110)).join('\n• ') : ''), refs: [], via: 'rules' };
+  }
+  if (kind === 'details') {
+    const lines = have.map((d) => { const k = keyDetails(d.text); return (have.length > 1 ? d.name + ':\n' : '') + (k.length ? k.map((x) => '• ' + x.label + ': ' + x.value).join('\n') : (ms ? 'Tiada tarikh, jumlah atau hubungan ditemui.' : 'No dates, amounts or contacts were found.')); });
+    return { text: lines.join('\n\n'), refs: [], via: 'rules' };
+  }
+  if (kind === 'find') {
+    const out = have.map((d) => { const f = findAll(d.text, q); return (have.length > 1 ? d.name + ': ' : '') + (f.total ? (ms ? 'Ditemui ' : 'Found ') + f.total + (ms ? ' tempat. ' : f.total === 1 ? ' place. ' : ' places. ') + f.lines.slice(0, 3).map((l) => (ms ? 'Baris ' : 'Line ') + l.no + ': ' + clip(l.text, 120)).join('\n') : (ms ? 'Tidak ditemui.' : 'Not found.')); });
+    const refs = have.flatMap((d) => askText(d.text, q).slice(0, 2).map((p) => ({ doc: d.name, snippet: clip(p.text, 160) })));
+    return { text: out.join('\n\n'), refs, via: 'rules' };
+  }
+  const { ctx, refs } = context(have, q, kind, 2800);
+  const rules = kind === 'summary' || kind === 'explain'
+    ? have.map((d) => (have.length > 1 ? d.name + ':\n' : '') + (summarize(d.text, kind === 'summary' ? 5 : 4).map((x) => '• ' + x).join('\n') || clip(d.text, 300))).join('\n\n')
+    : (refs.length ? (ms ? 'Tempat paling hampir dalam dokumen:\n' : 'The closest places in the paper:\n') + refs.map((r) => '• ' + r.snippet).join('\n') : (ms ? 'Tiada jawapan ditemui dalam dokumen ini. Cuba kata kunci lain.' : 'No answer was found in this paper. Try other key words.'));
+  // 1. the AI on the phone (free, private)
+  try {
+    const { smartReady, smartAsk } = await import('./llm');
+    if (smartReady() && (refs.length || kind === 'summary' || kind === 'explain')) {
+      const ask = (kind === 'summary' ? (ms ? 'Ringkaskan dokumen ini dengan beberapa perkara penting.' : 'Summarise this document in a few key points.') : kind === 'explain' ? (ms ? 'Terangkan dokumen ini dalam bahasa yang senang.' : 'Explain this document in simple words.') : q) + (ms ? ' Jawab hanya daripada teks dokumen. Jika tiada jawapan dalam teks, katakan begitu.' : ' Answer only from the document text. If the answer is not in the text, say so.');
+      const t = await smartAsk(ask, opts.lang, [], opts.onPart, false, ctx);
+      if (t && t.trim()) return { text: t.trim(), refs, via: 'phone' };
+    }
+  } catch (e) { /* fall through */ }
+  // 2. Online AI, only if the person turned it on and agreed to send these words
+  if (opts.online && onlineOn()) {
+    const prompt = (ms ? 'Jawab hanya daripada teks dokumen di bawah. Jika tiada, katakan begitu.\n\n' : 'Answer only from the document text below. If the answer is not there, say so.\n\n') + ctx + '\n\n' + (kind === 'summary' ? (ms ? 'Ringkaskan.' : 'Summarise it.') : kind === 'explain' ? (ms ? 'Terangkan dalam bahasa yang senang.' : 'Explain it in simple words.') : q);
+    const r = await onlineAsk(clip(prompt, 3900), opts.lang);
+    if ('text' in r) return { text: r.text, refs, via: 'online' };
+    const n = onlineNote(r.why, opts.lang); return { text: rules, refs, via: 'rules', note: n || undefined };
+  }
+  return { text: rules, refs, via: 'rules' };
+}
+export const langOf = (q: string) => detectLang(q);
+export { readableFile, viewHere };

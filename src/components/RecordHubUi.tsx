@@ -86,15 +86,15 @@ function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: 
 // A bright dash that runs along one circuit line of the My Vehicle card.
 // It can only be drawn on the JS side, so it runs only while My Record is the page in front: opening Documents stops it at once,
 // and the page you open gets the phone's full attention.
-function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
+function Run({ d, len, dur, delay, color = '#fff1dc', gap = 2.2 }: { d: string; len: number; dur: number; delay: number; color?: string; gap?: number }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion(); const front = useIsFocused();
   useEffect(() => {
     if (calm || !front) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * gap)]));
     const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
   }, [calm, front]);
   if (calm) return null;
-  return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
+  return <AnimPath d={d} stroke={color} strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
 }
 function Spin({ dur, children, style }: { dur: number; children: React.ReactNode; style?: any }) {
   const v = useCycle(dur, 0, false);
@@ -117,7 +117,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: fade }}>{children}</Animated.View> : null;
 }
 
-export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead }: { lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead, noHead }: { noHead?: boolean; lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   // The phone's top and bottom gaps are read from the app's own measurements (ready from the first frame). The native SafeAreaView measured them
   // only after its first frame on Android, so a page that had just opened was drawn one frame too high (the flash above the title, top left).
@@ -137,14 +137,14 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       </Gate>
       <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
         <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {noHead ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>{sub}</Text>
             </View>
             {right}
-          </View>
+          </View>}
           {onBack ? <View style={{ height: 18 }} /> : null}
           <Reveal cascade={cascade} lead={lead}>{children}</Reveal>
         </KbScroll>
@@ -387,5 +387,60 @@ export function TipStrip({ text }: { text: string }) {
         <Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 2, lineHeight: 17 }}>{text}</Text>
       </View>
     </View>
+  );
+}
+
+const AnimRect = Animated.createAnimatedComponent(Rect);
+/** The chip fills with a soft glow each time the light reaches it. Drawn inside the same picture as the chip, so it never leaves its lines. Same rhythm as Run. */
+function ChipPulse({ run, delay, gap }: { run: number; delay: number; gap: number }) {
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion(); const front = useIsFocused();
+  useEffect(() => {
+    if (calm || !front) return;
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.delay(run * (1 + gap) - 2100)]));
+    const t = setTimeout(() => a.start(), delay + run * 0.9); return () => { clearTimeout(t); a.stop(); v.setValue(0); };
+  }, [calm, front]);
+  if (calm) return null;
+  return <AnimRect x={238} y={30} width={42} height={34} rx={6} fill="#d6fbf8" fillOpacity={v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) as any} />;
+}
+
+/** The door to Files: same size as My Vehicle. Traces run across the whole card into a small chip. A light travels along them and the chip glows when it arrives. */
+export function FilesCard({ onPress, sheen = 0 }: { onPress: () => void; sheen?: number }) {
+  const ice = '#d6fbf8';
+  const TRACES = ['M0 16H70l8 8H150', 'M0 26H56l8 -8H190l10 10H238', 'M0 66H60l8 8H130', 'M0 78H90l8 -8H200l10 -10H238', 'M0 8H120l8 8H210', 'M0 86H150l8 -8H260', 'M280 38H320l8 -8H350', 'M280 47H350', 'M280 56H320l8 8H350', 'M268 20V31', 'M268 74V63'];
+  const NODES: [number, number][] = [[150, 24], [238, 28], [238, 60], [130, 74], [210, 16], [260, 78], [350, 30], [350, 47], [350, 64], [268, 20], [268, 74]];
+  return (
+    <Pressable onPress={onPress} accessibilityLabel="Open Files" style={({ pressed }) => ({ marginTop: 12, marginBottom: 2, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <View style={{ borderRadius: 28, shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.26, shadowRadius: 8, elevation: 5 }}>
+        <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
+          <LinearGradient colors={['#3a8196', '#2d5a9c', '#2c2a78']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 94, paddingHorizontal: 16, justifyContent: 'center' }}>
+            <Sheen delay={sheen} />
+            <LinearGradient colors={['rgba(255,255,255,.1)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44 }} />
+            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.12)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 }} />
+            <Svg width="100%" height="100%" viewBox="0 0 350 94" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+              <Defs>
+                <SvgGrad id="fc" x1="0" y1="0" x2="350" y2="0" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={ice} stopOpacity={0.16} /><Stop offset="0.35" stopColor={ice} stopOpacity={0.12} /><Stop offset="0.7" stopColor={ice} stopOpacity={0.55} /><Stop offset="1" stopColor={ice} stopOpacity={0.7} /></SvgGrad>
+              </Defs>
+              <G stroke="url(#fc)" strokeWidth={1.2} fill="none">{TRACES.map((d, i) => <Path key={i} d={d} />)}</G>
+              <G fill="url(#fc)">{NODES.map((n, i) => <Circle key={i} cx={n[0]} cy={n[1]} r={2.4} />)}</G>
+              <Rect x={238} y={30} width={42} height={34} rx={6} fill="rgba(214,251,248,.1)" stroke={ice} strokeOpacity={0.7} strokeWidth={1.3} />
+              <Rect x={249} y={39} width={20} height={16} rx={3} fill="none" stroke={ice} strokeOpacity={0.6} strokeWidth={1} />
+              {[0, 1, 2].map((k) => <G key={k} stroke={ice} strokeOpacity={0.7} strokeWidth={1}><Line x1={246 + k * 13} y1={30} x2={246 + k * 13} y2={26} /><Line x1={246 + k * 13} y1={64} x2={246 + k * 13} y2={68} /></G>)}
+              <Run d={TRACES[1]} len={270} dur={3400} delay={700} color={ice} gap={1.3} /><Run d={TRACES[3]} len={270} dur={3400} delay={700} color={ice} gap={1.3} />
+              <ChipPulse run={3400} delay={700} gap={1.3} />
+            </Svg>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, zIndex: 2, elevation: 2 }}>
+              <GlassTile size={46} radius={16} rim="rgba(214,251,248,.55)">
+                <Svg width={26} height={26} viewBox="0 0 24 24"><Path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.2H18.5A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" fill="#ffd24a" /></Svg>
+              </GlassTile>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Files</Text>
+                <Text numberOfLines={1} style={{ color: 'rgba(225,245,250,.88)', fontSize: 12, marginTop: 3 }}>All your pictures and files</Text>
+              </View>
+              <Chev />
+            </View>
+          </LinearGradient>
+        </View>
+      </View>
+    </Pressable>
   );
 }

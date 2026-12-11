@@ -45,7 +45,8 @@ jobs:
             echo "MYLIFE_KEY_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
             echo "Using the permanent release key."
           else
-            echo "No signing secrets found, using the default debug key."
+            echo "::error::The signing secrets are missing, so this build stops. An APK signed with the debug key would not update the installed app."
+            exit 1
           fi
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install
