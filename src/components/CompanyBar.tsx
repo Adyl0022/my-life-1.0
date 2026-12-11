@@ -1,4 +1,5 @@
 // The company chosen at the top of Receipts & Invoices, Pay slip and Company stamp, and the screen to switch, add or remove a company.
+import { DelBtn } from './PaySlipUi';
 import React, { useState } from 'react';
 import { View, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -61,7 +62,7 @@ function CompanySheet({ co, onClose }: { co: CoApi; onClose: () => void }) {
                 <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.4)', alignItems: 'center', justifyContent: 'center' }}>{on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#8ea8ff' }} /> : null}</View>
                 <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{c.name}</Text><Text numberOfLines={2} style={{ color: dim, fontSize: 12, marginTop: 3, lineHeight: 17 }}>{counts(c.id)}</Text></View>
               </Pressable>
-              {co.list.length > 1 ? <Pressable onPress={() => { hap(); remove(c.id, c.name); }} accessibilityLabel={'Remove ' + c.name} style={{ height: 38, justifyContent: 'center', marginTop: 6 }}><Text style={{ color: '#ffb4b4', fontSize: 13, fontWeight: '700' }}>Remove this company</Text></Pressable> : null}
+              {co.list.length > 1 ? <DelBtn label="Remove this company" onPress={() => remove(c.id, c.name)} /> : null}
             </View>
           );
         })}

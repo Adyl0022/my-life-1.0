@@ -122,8 +122,15 @@ export function DocPacks({ docs }: { docs: Doc[] }) {
 
   // ---- Share popup, shared by the list and the pack page ----
   const popup = sp && sd ? (
-    <CardPop title={'Share ' + sp.name} g="app" onClose={() => { if (!busy) setSend(0); }}>
-      <Text style={{ color: W, fontSize: 13.5, lineHeight: 19, marginTop: 12 }}>{sd.recs.length ? countText(sd.recs.length - sd.files, sd.files) + ' go into one ZIP.' : 'There is nothing to send yet.'}</Text>
+    <CardPop title={'Share ' + sp.name} g="zip" onClose={() => { if (!busy) setSend(0); }}>
+      <Text style={{ ...LAB, marginTop: 14 }}>GOES INTO ONE ZIP</Text>
+      {sd.recs.length ? (
+        <View style={{ marginTop: 8, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', gap: 4 }}>
+          {sd.recs.slice(0, 6).map((r, i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, flex: 1 }}>{r.name}</Text>{r.pages && r.pages.length > 1 ? <Text style={{ color: dim, fontSize: 12.5 }}>{r.pages.length + ' pictures'}</Text> : null}</View>)}
+          {sd.recs.length > 6 ? <Text style={{ color: dim, fontSize: 12 }}>{'and ' + (sd.recs.length - 6) + ' more'}</Text> : null}
+        </View>
+      ) : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 8 }}>There is nothing to send yet.</Text>}
+      {sd.recs.length ? <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 8 }}>{countText(sd.recs.length - sd.files, sd.files) + ' in total.'}</Text> : null}
       {sd.locked.length ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{(sd.locked.length === 1 ? '1 locked paper was' : sd.locked.length + ' locked papers were') + ' left out: ' + sd.locked.map((d) => d.title).join(', ') + '. A locked paper is never put in a ZIP.'}</Text> : null}
       {sd.noPic.length ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{(sd.noPic.length === 1 ? '1 paper has' : sd.noPic.length + ' papers have') + ' no picture, so there is nothing to send for: ' + sd.noPic.map((d) => d.title).join(', ') + '.'}</Text> : null}
       {sd.warn.map((w) => <Text key={w.id} style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{w.text + '. Check it before you send it.'}</Text>)}

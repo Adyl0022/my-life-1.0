@@ -28,9 +28,9 @@ ok(kind('hi') === 'chat:hello' && kind('Assalamualaikum') === 'chat:hello' && ki
 ['kesihatan saya macam mana', 'how is my health', 'what is the weather today', 'bagi resepi nasi goreng', 'waktu solat hari ini', 'berapa belanja saya hari ini'].forEach((q) => ok(kind(q) === 'general', 'general: ' + q, kind(q)));
 ['ringkaskan laporan kesihatan ini', 'summarise this health report', 'cari ubat dalam dokumen ini', 'what is the rent in the agreement'].forEach((q) => ok(kind(q) !== 'general', 'not general: ' + q, kind(q)));
 // ideas all do something different
-ok(A.IDEAS.length === 12, '12 ideas', A.IDEAS.length);
+ok(A.IDEAS.length === 21, '21 ideas', A.IDEAS.length);
 const ik = A.IDEAS.map((x) => kind(x.say)); console.log('ideas ->', ik.join(' | '));
-ok(new Set(ik).size === 12, 'every idea is a different function', ik);
+ok(new Set(ik).size === 18 && ik.filter((k) => k === 'ask:ask').length === 4, 'every idea is a different function (the four quick answers share the question path)', ik);
 ok(!ik.some((k) => k === 'unknown' || k === 'general'), 'every idea is understood', ik);
 // find query cleaning
 ok(A.cleanQuery('Find information in my PDF') === '' && A.cleanQuery('find the deposit') === 'deposit' && A.cleanQuery('cari tarikh tamat dalam dokumen ni') === 'tarikh tamat', 'cleanQuery', [A.cleanQuery('Find information in my PDF'), A.cleanQuery('find the deposit'), A.cleanQuery('cari tarikh tamat dalam dokumen ni')]);

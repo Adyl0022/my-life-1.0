@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { PopCard } from '../components/PopCard';
 import { Late, Reveal } from '../components/Late';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -478,7 +479,7 @@ function Record() {
     }>
         {quick ? (
           <Sheet onClose={() => setQuick(null)}>
-            <View style={{ padding: 18, borderRadius: 26, backgroundColor: '#25164a', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}>
+            <PopCard tone="info" badge={false} pad={18}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ color: W, fontSize: 17, fontWeight: '800' }}>Quick add</Text><Del onPress={() => setQuick(null)} /></View>
               <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)', marginTop: 12 }}>
                 {([['odo', 'Odometer reading'], ['exp', 'Spending']] as const).map(([k, l]) => (
@@ -493,7 +494,7 @@ function Record() {
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><DateField value={quick.date} onChange={(v) => setQuick({ ...quick, date: v })} style={{ flex: 1 }} /><Inp style={{ flex: 1 }} keyboardType="decimal-pad" value={quick.amt} onChangeText={(v: string) => setQuick({ ...quick, amt: v })} placeholder={cu()} /></View>
               </>)}
               <Pressable onPress={saveQuick} style={{ marginTop: 16, opacity: qOk ? 1 : 0.5 }}><LinearGradient colors={PG} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{quick.type === 'exp' ? 'Add spending' : 'Add reading'}</Text></LinearGradient></Pressable>
-            </View>
+            </PopCard>
           </Sheet>
         ) : null}
     </VehicleFrame>

@@ -3,6 +3,7 @@ import { AmountField } from '../components/AmountField';
 import { cu, useRegion } from '../lib/region';
 import { View, Animated, Linking, Share } from 'react-native';
 import { Pressable } from '../components/Press';
+import { HoldMenu, holdBuzz } from '../components/HoldMenu';
 import * as Haptics from '../lib/haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
@@ -93,6 +94,7 @@ export default function Screen() {
   const [st, setSt] = useStored<ColStore>('ml_collection', EMPTY_COL);
   const all = (st && st.loans) || [];
   const [tab, setTab] = useState<'lent' | 'borrowed' | 'done'>('lent'); const [q, setQ] = useState(''); const [f, setF] = useState<Form | null>(null); const [det, setDet] = useState(0);
+  const [held, setHeld] = useState(0);
   const idx = TABS.findIndex((x) => x[0] === tab); const slide = useTabSlide(idx); const pill = useTabPill(idx, 3, g);
   const shown = all.filter((l) => (tab === 'done' ? l.done : !l.done && l.dir === tab));
   const list = useMemo(() => { const n = q.trim().toLowerCase(); return shown.filter((l) => !n || (l.who + ' ' + l.title + ' ' + l.note).toLowerCase().includes(n)).sort((a, b) => (a.done ? (b.doneAt || '').localeCompare(a.doneAt || '') : (a.due || '9999').localeCompare(b.due || '9999'))); }, [all, tab, q]);
@@ -107,7 +109,8 @@ export default function Screen() {
     else setSt({ ...st, loans: [...all, { ...l, id: st.next }], next: st.next + 1 });
     setF(null);
   };
-  const del = () => { if (!f || !f.id) return; confirmDelete('this record', () => { setSt({ ...st, loans: all.filter((x) => x.id !== f.id) }); setF(null); setDet(0); }, { title: 'Delete this record?', message: 'It will be removed from this phone. This cannot be undone.' }); };
+  const delOf = (f: any) => { if (!f || !f.id) return; confirmDelete('this record', () => { setSt({ ...st, loans: all.filter((x) => x.id !== f.id) }); setF(null); setDet(0); }, { title: 'Delete this record?', message: 'It will be removed from this phone. This cannot be undone.' }); };
+  const del = () => delOf(f);
   const mark = (l: Loan, done: boolean) => { setSt({ ...st, loans: all.map((x) => (x.id === l.id ? { ...x, done, doneAt: done ? today() : '' } : x)) }); setDet(0); };
   const plus = <Pressable onPress={openNew} accessibilityLabel="Add record"><LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 28, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>;
   const cur = all.find((x) => x.id === det);
@@ -125,7 +128,7 @@ export default function Screen() {
       <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder="Search names and things" /></View>
       {tab === 'lent' ? <Sums a={['OWED TO YOU', rm(sumMoney('lent'))]} b={['THINGS OUT', String(things('lent'))]} /> : tab === 'borrowed' ? <Sums a={['YOU OWE', rm(sumMoney('borrowed'))]} b={['THINGS YOU HAVE', String(things('borrowed'))]} /> : <Sums a={['RETURNED', String(all.filter((l) => l.done).length)]} />}
       <Animated.View style={slide.style} {...slide.layer}>
-        {list.length ? list.map((l) => { const d = dueOf(l); return <ItemRow key={l.id} a11y={'Open ' + what(l)} tile={<Tile icon={l.what === 'money' ? 'cash' : 'tool'} c={l.what === 'money' ? ACC.loans : ACC.lifestyle} />} label={(l.what === 'money' ? 'MONEY' : 'THING') + (tab === 'done' ? (l.dir === 'lent' ? ' · LENT' : ' · BORROWED') : '')} title={what(l)} sub={sub(l)} status={d.txt} statusCol={d.col} hot={d.hot} onPress={() => setDet(l.id)} />; })
+        {list.length ? list.map((l) => { const d = dueOf(l); return <ItemRow key={l.id} a11y={'Open ' + what(l)} tile={<Tile icon={l.what === 'money' ? 'cash' : 'tool'} c={l.what === 'money' ? ACC.loans : ACC.lifestyle} />} label={(l.what === 'money' ? 'MONEY' : 'THING') + (tab === 'done' ? (l.dir === 'lent' ? ' · LENT' : ' · BORROWED') : '')} title={what(l)} sub={sub(l)} status={d.txt} statusCol={d.col} hot={d.hot} onPress={() => setDet(l.id)} onHold={() => { holdBuzz(); setHeld(l.id); }} />; })
           : <Empty e={q.trim() ? 'search' : 'swap'} t={q.trim() ? 'Nothing found' : tab === 'done' ? 'Nothing returned yet' : 'Nothing here yet'} s={q.trim() ? 'Try another word.' : tab === 'done' ? 'Things you mark as returned appear here.' : 'Tap + to add money or a thing you ' + (tab === 'lent' ? 'lent.' : 'borrowed.')} />}
       </Animated.View>
       {cur && !f ? (
@@ -175,6 +178,7 @@ export default function Screen() {
         const a = pn(pay.a); const np = [...(cur.pays || []), { d: pay.d, a }]; const left = Math.max(0, num(cur.amount) - np.reduce((t, p) => t + p.a, 0));
         setSt({ ...st, loans: all.map((x) => (x.id === cur.id ? { ...x, pays: np, done: left <= 0 ? true : x.done, doneAt: left <= 0 ? today() : x.doneAt } : x)) }); setPay(null);
       }} /> : null}
+      {held && all.find((y) => y.id === held) ? (() => { const x = all.find((y) => y.id === held)!; return <HoldMenu head={String(what(x))} sub={String(sub(x))} what="this record" onOpen={() => { setDet(x.id); }} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
       {f ? <Sheet f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </RecordPage>
   );

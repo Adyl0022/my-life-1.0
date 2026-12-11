@@ -4,6 +4,7 @@ import { View, Modal, Image, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { Pressable } from './Press';
+import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';
 import { Inp, W, DateField } from './Ui';
 import { RecordPage } from './RecordHubUi';
@@ -34,7 +35,7 @@ import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, clea
 import { thisMonth, DEDUCTION_MORE, EARNING_PRESETS, SLIP_DESIGNS, designOf, calcSlip, newLine, newSlip, nextSlip, periodText, recentPeople, searchSlips, shiftMonth, slipFileName, slipIssues, lineCents, type PayLine, type PaySlip } from '../lib/paySlip';
 import * as Haptics from '../lib/haptics';
 
-import { dim, box, hap, Lab, Btn, Act, Chip, Lines } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, Chip, Lines, DelBtn } from './PaySlipUi';
 
 function SlipForm({ slip, isNew, profile, onSave, onDelete, onBack }: { slip: PaySlip; isNew: boolean; profile: BizProfile; onSave: (s: PaySlip) => void; onDelete: () => void; onBack: () => void }) {
   const [s, setS] = useState<PaySlip>(slip); const [tried, setTried] = useState(false); const [orig] = useState(JSON.stringify(slip)); const cur = profile.cur.trim();
@@ -86,7 +87,7 @@ function SlipForm({ slip, isNew, profile, onSave, onDelete, onBack }: { slip: Pa
         {tried && issues.length ? <Notice kind="error" title="Please check" text={issues.join(' ')} /> : null}
         <Btn label={isNew ? 'Make pay slip' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...s, empName: s.empName.trim() }); }} />
         {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setS(slip); setTried(false); }, { title: 'Undo my changes?', message: 'This pay slip goes back to how it was when you opened it.', yes: 'Undo' }); }} accessibilityLabel="Undo my changes" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Undo my changes</Text></Pressable> : null}
-        {!isNew ? <Pressable onPress={() => { hap(); confirmDelete('this pay slip', onDelete); }} accessibilityLabel="Delete this pay slip" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13.5, fontWeight: '700' }}>Delete this pay slip</Text></Pressable> : null}
+        {!isNew ? <DelBtn label="Delete this pay slip" onPress={() => { confirmDelete('this pay slip', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>This is a record you make yourself. It is not payroll software and it does not work out tax, EPF, SOCSO or EIS for you.</Text>
       </RecordPage>
     </Modal>
@@ -174,6 +175,7 @@ export function PaySlipsSheet({ onClose }: { onClose: () => void }) {
   const [raw, setRaw, co] = useCompany(); const saved = mergeProfile(raw); const ms = useMySign(); const eff: BizProfile = { ...saved, cur: saved.cur.trim() || cs().trim(), sign: ms.sign };
   const [all, setAll] = useStored<PaySlip[]>('ml_payslips', []); const every = (Array.isArray(all) ? all : []).filter((x) => x && x.id); const list = ofCompany(every, co.id).sort((a, b) => b.month.localeCompare(a.month) || b.made - a.made);
   const [staffRaw, setStaffRaw] = useStored<Staff[]>('ml_staff', []); const staffAll = (Array.isArray(staffRaw) ? staffRaw : []).filter((x) => x && x.id); const staff = ofCompany(staffAll, co.id).filter((x) => x.name); const setStaff = (n: Staff[]) => setStaffRaw(putCompany(staffAll, co.id, n)); const [screen, setScreen] = useState<'' | 'staff' | 'bulk' | 'summary'>('');
+  const [held, setHeld] = useState('');
   const [form, setForm] = useState<{ s: PaySlip; isNew: boolean } | null>(null); const [viewId, setViewId] = useState(''); const [q, setQ] = useState(''); const [edit, setEdit] = useState(false);
   const [msg2, setMsg2] = useState(''); const [emp, setEmp] = useState({ name: saved.name, reg: saved.reg, address: saved.address, phone: saved.phone }); const [msg, setMsg] = useState('');
   useEffect(() => { cleanBizCache(); }, []);
@@ -225,7 +227,7 @@ export function PaySlipsSheet({ onClose }: { onClose: () => void }) {
               {list.length > 4 ? <View style={{ marginTop: 10 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or month" /></View> : null}
               {list.length > 0 && mine.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
               {list.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>The pay slips you make are kept here, on this phone only.</Text> : mine.map((x) => (
-                <Pressable key={x.id} onPress={() => { hap(); setViewId(x.id); }} accessibilityLabel={x.empName + ' ' + periodText(x.month)} style={{ marginTop: 10 }}>
+                <Pressable key={x.id} onPress={() => { hap(); setViewId(x.id); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={x.empName + ' ' + periodText(x.month)} style={{ marginTop: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
                     <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{x.empName}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{periodText(x.month) + (x.payDate ? '  •  paid ' + niceDate(x.payDate) : '')}</Text></View>
                     <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{money(calcSlip(x).net, cur)}</Text>
@@ -241,6 +243,7 @@ export function PaySlipsSheet({ onClose }: { onClose: () => void }) {
       {screen === 'bulk' ? <BulkSheet staff={staff} slips={list} cur={cur} onMade={bulkDone} onClose={() => setScreen('')} /> : null}
       {screen === 'summary' ? <SummarySheet slips={list} profile={eff} onClose={() => setScreen('')} /> : null}
       {viewId && list.find((y) => y.id === viewId) && !form ? <SlipView key={viewId} slip={list.find((y) => y.id === viewId)!} all={list} profile={eff} onChange={upsert} onProfile={(p) => ms.set(p.sign)} onEdit={() => setForm({ s: list.find((y) => y.id === viewId)!, isNew: false })} onNext={() => setForm({ s: nextSlip(list.find((y) => y.id === viewId)!), isNew: true })} onBack={() => setViewId('')} /> : null}
+      {held && list.find((y) => y.id === held) ? (() => { const x = list.find((y) => y.id === held)!; return <HoldMenu head={x.empName} sub={periodText(x.month)} what="this pay slip" onOpen={() => { setViewId(x.id); }} onDelete={() => { setAll(putCompany(every, co.id, list.filter((y) => y.id !== x.id))); }} onClose={() => setHeld('')} />; })() : null}
       {form ? <SlipForm key={form.s.id} slip={form.s} isNew={form.isNew} profile={eff} onSave={(s) => { upsert(s); setForm(null); setViewId(s.id); }} onDelete={() => { setAll(putCompany(every, co.id, list.filter((y) => y.id !== form.s.id))); setForm(null); setViewId(''); }} onBack={() => setForm(null)} /> : null}
     </Modal>
   );

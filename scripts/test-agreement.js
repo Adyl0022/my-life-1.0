@@ -32,7 +32,7 @@ const h = H.renderAgreement(mk('debt', 'my', { place: 'Shah Alam', wit1: 'Siti',
 ok(h.includes('AKUAN HUTANG') && h.includes('ALI BIN ABU') && h.includes('TAN MEI') && h.includes('di Shah Alam') && h.includes('Saksi 1: SITI') && h.includes('Saksi 2') && h.includes('Pemiutang') && h.includes('Penghutang'), 'malay page');
 ok(e.includes('LOAN AGREEMENT') && e.includes('Witnessed by:') && e.includes('Lender') && e.includes('Borrower') && !e.includes('Pemiutang'), 'english page');
 ok(H.renderAgreement(mk('debt', 'my', { a: { name: '<b>x</b>', idNo: '', address: '', phone: '' } })).includes('&lt;B&gt;X&lt;/B&gt;'), 'names are escaped');
-ok((h.match(/border-bottom:1px solid #000/g) || []).length === 4, 'two signature lines and two witness lines');
+ok((h.match(/height:0.3mm;background:#000/g) || []).length === 4, 'two signature lines and two witness lines');
 // copy / search / names
 const c1 = mk('debt', 'my'); const c2 = A.copyAg(c1); ok(c2.id !== c1.id && c2.a !== c1.a && c2.a.name === c1.a.name, 'copy is independent');
 ok(A.agSearch([c1], 'tan').length === 1 && A.agSearch([c1], 'zzz').length === 0 && A.agSearch([c1], '').length === 1, 'search');

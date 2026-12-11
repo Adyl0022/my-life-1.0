@@ -75,7 +75,6 @@ export function AskDocsCard({ onPress }: { onPress: () => void }) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Ask Documents</Text>
-              <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(201,179,255,.8)', backgroundColor: 'rgba(183,148,255,.3)' }}><Text style={{ color: '#e6dbff', fontSize: 10, fontWeight: '800' }}>AI</Text></View>
             </View>
             <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Ask anything. Let your document assistant help you.</Text>
             <LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ alignSelf: 'flex-start', marginTop: 12, height: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center' }}><Text style={{ color: '#0b2b33', fontSize: 14, fontWeight: '800' }}>Start chat</Text></LinearGradient>

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
+import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';
 import { Inp, W, DateField } from './Ui';
 import { RecordPage } from './RecordHubUi';
@@ -11,7 +12,7 @@ import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { Notice } from './PdfIcons';
 import { AmountField } from './AmountField';
-import { dim, box, hap, Lab, Btn, Act } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, DelBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
@@ -119,7 +120,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy} /></View>
         <View style={{ marginTop: 12 }}><Btn label={isNew ? 'Keep this agreement' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...a, a: { ...a.a, name: a.a.name.trim() }, b: { ...a.b, name: a.b.name.trim() } }); }} /></View>
         {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setA(item); setTried(false); setNote(''); setBad(''); }, { title: 'Start again?', message: 'This agreement goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
-        {!isNew ? <Pressable onPress={() => { hap(); confirmDelete('this agreement', onDelete); }} accessibilityLabel="Delete this agreement" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13.5, fontWeight: '700' }}>Delete this agreement</Text></Pressable> : null}
+        {!isNew ? <DelBtn label="Delete this agreement" onPress={() => { confirmDelete('this agreement', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>This is a plain template, not legal advice. Read every point before you sign, and keep one signed copy each. Some agreements need stamp duty or a lawyer. If the amount is big, ask a lawyer or the stamp office (LHDN).</Text>
       </RecordPage>
     </Modal>
@@ -128,6 +129,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
 
 export function AgreementsSheet({ onClose }: { onClose: () => void }) {
   const [all, setAll] = useStored<Agreement[]>('ml_agreements', []); const list = (Array.isArray(all) ? all : []).filter((x) => x && x.id && x.kind).sort((x, y) => y.made - x.made);
+  const [held, setHeld] = useState('');
   const [q, setQ] = useState(''); const [form, setForm] = useState<{ a: Agreement; isNew: boolean } | null>(null); const found = agSearch(list, q);
   const upsert = (a: Agreement) => { const rest = list.filter((x) => x.id !== a.id); setAll([{ ...a, made: Date.now() }, ...rest]); };
   const start = (k: AgKind) => setForm({ a: newAgreement(k, 'intl'), isNew: true });
@@ -151,7 +153,7 @@ export function AgreementsSheet({ onClose }: { onClose: () => void }) {
           {list.length > 4 ? <View style={{ marginTop: 10 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or kind" /></View> : null}
           {list.length > 0 && found.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
           {list.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>The agreements you keep are saved here, on this phone only.</Text> : found.map((x) => (
-            <Pressable key={x.id} onPress={() => { hap(); setForm({ a: x, isNew: false }); }} accessibilityLabel={labels(x).title + ' ' + x.b.name} style={{ marginTop: 10 }}>
+            <Pressable key={x.id} onPress={() => { hap(); setForm({ a: x, isNew: false }); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={labels(x).title + ' ' + x.b.name} style={{ marginTop: 10 }}>
               <View style={{ padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
                 <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{kindOfAg(x.kind).n + '  •  ' + x.a.name + ' / ' + x.b.name}</Text>
                 <Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{dateText(x.date, fmtOf(x.format) === 'my' ? 'ms' : 'en') + '  •  ' + toMoney(Math.round((parseFloat(x.amount) || 0) * 100), x.cur)}</Text>
@@ -162,6 +164,7 @@ export function AgreementsSheet({ onClose }: { onClose: () => void }) {
         </View>
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Agreements, including IC numbers and addresses if you type them, stay on this phone only. They are not synced or sent anywhere. Reset all data and Delete account remove them.</Text>
       </RecordPage>
+      {held && list.find((y) => y.id === held) ? (() => { const x = list.find((y) => y.id === held)!; return <HoldMenu head={labels(x).title} sub={x.b.name || 'Agreement'} what="this agreement" onOpen={() => { setForm({ a: x, isNew: false }); }} onDelete={() => { setAll(list.filter((y) => y.id !== x.id)); }} onClose={() => setHeld('')} />; })() : null}
       {form ? <Editor key={form.a.id} item={form.a} isNew={form.isNew} onSave={(a) => { upsert(a); setForm(null); }} onDelete={() => { setAll(list.filter((x) => x.id !== form!.a.id)); setForm(null); }} onBack={() => setForm(null)} /> : null}
     </Modal>
   );

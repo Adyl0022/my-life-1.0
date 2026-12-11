@@ -6,7 +6,7 @@ import type { Doc } from './documents';
 export type FKind = 'image' | 'scan' | 'pdf' | 'word' | 'sheet' | 'slide' | 'text' | 'zip' | 'other';
 export type FileRec = {
   id: number; name: string; kind: FKind; mime: string; uri: string; size: number; at: number;
-  pages?: string[]; q?: string; fav?: boolean; hid?: boolean; folder?: number; del?: number; src: 'scan' | 'upload' | 'doc' | 'ai';
+  pages?: string[]; q?: string; fav?: boolean; hid?: boolean; lock?: boolean; folder?: number; del?: number; src: 'scan' | 'upload' | 'doc' | 'ai';
   /** Which module keeps this picture (see MODS). Only set for files the library found by itself. */
   mod?: string;
 };

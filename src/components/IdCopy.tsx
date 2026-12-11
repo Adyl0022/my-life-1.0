@@ -16,6 +16,8 @@ import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../
 import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, type Mark } from '../lib/idCopy';
 import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
 import { CropScreen, type CropPic } from './CropScreen';
+import { turnPic } from '../lib/cropTurn';
+import { autoTrim } from '../lib/edgeTrim';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -54,7 +56,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
       const r = cam ? await IP.launchCameraAsync({ allowsEditing: false, quality: 1 }) : await IP.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1 });
       if (r.canceled || !r.assets || !r.assets[0]) return; const a: any = r.assets[0];
       if (!a.width || !a.height) { setBad('This picture could not be read. Try another one.'); return; }
-      const w = Number(a.width), h = Number(a.height); const p = pics.slice(); p[i] = { uri: String(a.uri), w, h, r: startRect(w, h, K.aspect) }; setPics(p); setShot(''); setCropping(i);
+      const w = Number(a.width), h = Number(a.height); const found = await autoTrim(String(a.uri), w, h); const p = pics.slice(); p[i] = { uri: String(a.uri), w, h, r: found || startRect(w, h, K.aspect) }; setPics(p); setShot(''); setCropping(i);
     } catch (e) { setBad('Could not open the photo. Please try again.'); }
   };
   // The phone's automatic scanner finds the card, straightens it and crops it. The result is used whole, and can still be cut again.
@@ -119,7 +121,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>The page is made on this phone. Send it only to people who need it, and keep the band on. A copy of an ID is not a replacement for the real card where the law asks to see the original.</Text>
       </RecordPage>
     </Modal>
-    {cropping >= 0 && pics[cropping] ? <CropScreen pic={pics[cropping] as Pic} onCancel={() => setCropping(-1)} onDone={(r) => { const p = pics.slice(); p[cropping] = { ...(p[cropping] as Pic), r }; setPics(p); setShot(''); setNote(''); setCropping(-1); }} /> : null}
+    {cropping >= 0 && pics[cropping] ? <CropScreen pic={pics[cropping] as Pic} onCancel={() => setCropping(-1)} onDone={async (r, turn) => { const i = cropping; setCropping(-1); let np = { ...(pics[i] as Pic), r }; if (turn) { try { const t = await turnPic(np.uri, np.w, np.h, turn); np = { ...np, uri: t.uri, w: t.w, h: t.h }; } catch (e) { setBad('Could not turn the photo. Please try again.'); return; } } const p = pics.slice(); p[i] = np; setPics(p); setShot(''); setNote(''); }} /> : null}
     </>
   );
 }

@@ -322,17 +322,20 @@ function NextStep({ n, title, text, a, b }: { n: number; title: string; text: st
   return (
     <View style={{ ...BOX, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }} accessibilityLabel={'Next step ' + n + ' of 6: ' + title}>
       <Cap t={'NEXT STEP · ' + n + ' OF 6'} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-        {STEPS.map((l, k) => { const i = k + 1; const done = i < n; const cur = i === n; return (
-          <React.Fragment key={l}>
-            {k ? <View style={{ flex: 1, height: 2, backgroundColor: i <= n ? '#5ee7b5' : 'rgba(255,255,255,.2)' }} /> : null}
-            <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: done || cur ? 0 : 1.5, borderColor: 'rgba(255,255,255,.3)', backgroundColor: done ? '#5ee7b5' : cur ? '#9b9bff' : 'transparent' }}>
-              <Text style={{ color: done ? '#0a0f2c' : cur ? W : 'rgba(255,255,255,.6)', fontSize: 11, fontWeight: '800' }}>{done ? '✓' : String(i)}</Text>
+      <View style={{ flexDirection: 'row', marginTop: 12 }}>
+        {STEPS.map((l, k) => { const i = k + 1; const done = i < n; const cur = i === n; const G = '#5ee7b5', GR = 'rgba(255,255,255,.2)'; return (
+          <View key={l} style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ alignSelf: 'stretch', height: 22, alignItems: 'center', justifyContent: 'center' }}>
+              {k ? <View style={{ position: 'absolute', left: 0, right: '50%', marginRight: 11, height: 2, backgroundColor: i <= n ? G : GR }} /> : null}
+              {k < STEPS.length - 1 ? <View style={{ position: 'absolute', left: '50%', right: 0, marginLeft: 11, height: 2, backgroundColor: i + 1 <= n ? G : GR }} /> : null}
+              <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: done || cur ? 0 : 1.5, borderColor: 'rgba(255,255,255,.3)', backgroundColor: done ? G : cur ? '#9b9bff' : 'transparent' }}>
+                <Text style={{ color: done ? '#0a0f2c' : cur ? W : 'rgba(255,255,255,.6)', fontSize: 11, fontWeight: '800' }}>{done ? '✓' : String(i)}</Text>
+              </View>
             </View>
-          </React.Fragment>
+            <Text numberOfLines={1} style={{ color: cur ? W : 'rgba(255,255,255,.6)', fontSize: 9.5, marginTop: 5, textAlign: 'center' }}>{l}</Text>
+          </View>
         ); })}
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}>{STEPS.map((l) => <Text key={l} style={{ color: 'rgba(255,255,255,.6)', fontSize: 9.5 }}>{l}</Text>)}</View>
       <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 12 }}>{title}</Text>
       <Note t={text} />
       {a ? <Btn t={a.t} main onPress={a.on} /> : null}

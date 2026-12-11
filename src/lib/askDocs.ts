@@ -200,8 +200,8 @@ export const stepText = (s: Step): string => {
   return ACT_LABEL[s.act];
 };
 export const ONLINE_STEPS = (steps: Step[]) => steps.some((s) => NEED_PDF_ONLINE.includes(s.act));
-/** The ideas on the start screen and the bar above the message box. Each one does its own job. The first six are about understanding the paper, the next six are about making something from it. */
-export const IDEAS: { t: string; say: string; icon: string }[] = [
+/** The ideas on the start screen and the bar above the message box. Each one does its own job. The first six are about understanding the paper, then come the ones that make something from it, then quick answers and page tools. An idea with fill puts its words in the message box for you to finish, instead of sending. */
+export const IDEAS: { t: string; say: string; icon: string; fill?: string }[] = [
   { t: 'Summarise', say: 'Summarise this document', icon: 'text' },
   { t: 'Explain simply', say: 'Explain this document in simple words', icon: 'bulb' },
   { t: 'Key details', say: 'Show the key details', icon: 'list' },
@@ -214,6 +214,15 @@ export const IDEAS: { t: string; say: string; icon: string }[] = [
   { t: 'Copy the words', say: 'Extract text from my file', icon: 'image' },
   { t: 'Split pages', say: 'Split every page into its own file', icon: 'split' },
   { t: 'Make a Word file', say: 'Convert my file to Word', icon: 'word' },
+  { t: 'Amounts', say: 'How much is the total amount?', icon: 'money' },
+  { t: 'Who to call', say: 'Who can I call about this?', icon: 'phone' },
+  { t: 'What paper is this', say: 'What kind of paper is this?', icon: 'info' },
+  { t: 'Make an Excel file', say: 'Convert my file to Excel', icon: 'table' },
+  { t: 'Make a PowerPoint', say: 'Convert my file to PowerPoint', icon: 'slides' },
+  { t: 'Make pictures', say: 'Turn my file into pictures', icon: 'image' },
+  { t: 'Rotate pages', say: 'Rotate the pages', icon: 'rotate' },
+  { t: 'Summary as PDF', say: 'Make a summary PDF', icon: 'text' },
+  { t: 'Remove pages', say: 'Remove pages', icon: 'remove', fill: 'Remove pages ' },
 ];
 export const SUGGESTED = IDEAS.map((x) => x.say);
 /** Short, friendly answer line for a plan, used in the chat. */

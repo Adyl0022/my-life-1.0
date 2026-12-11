@@ -1,4 +1,5 @@
 // The form for one receipt, invoice or quotation. Fields left empty are simply not printed on the document.
+import { DelBtn } from './PaySlipUi';
 import React, { useState } from 'react';
 import { View, Modal } from 'react-native';
 import { RecordPage } from './RecordHubUi';
@@ -153,7 +154,7 @@ export function BizDocForm({ doc, isNew, profile, others, all, onSave, onBack, o
         <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{'Save ' + meta.n.toLowerCase()}</Text></LinearGradient>
       </Pressable>
       {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setD(doc); setTried(false); }, { title: isNew ? 'Start again?' : 'Undo your changes?', message: isNew ? 'Everything you typed will be cleared.' : 'This document goes back to how it was when you opened it.', yes: isNew ? 'Clear' : 'Undo' }); }} accessibilityLabel={isNew ? 'Clear everything' : 'Undo my changes'} style={{ marginTop: 10, height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{isNew ? 'Clear everything' : 'Undo my changes'}</Text></Pressable> : null}
-      {!isNew && onDelete ? <Pressable onPress={() => { hap(); confirmDelete('this ' + meta.n.toLowerCase(), onDelete); }} accessibilityLabel="Delete" style={{ marginTop: 10, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 14, fontWeight: '800' }}>Delete</Text></Pressable> : null}
+      {!isNew && onDelete ? <DelBtn label="Delete" onPress={() => { confirmDelete('this ' + meta.n.toLowerCase(), onDelete); }} /> : null}
       <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Saved on this phone only. Not synced or uploaded.</Text>
     </>
     </RecordPage>

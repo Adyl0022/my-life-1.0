@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
+import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';
 import { Inp, W, DateField } from './Ui';
 import { RecordPage } from './RecordHubUi';
@@ -12,7 +13,7 @@ import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { SignPad } from './SignPad';
 import { Notice } from './PdfIcons';
-import { dim, box, hap, Lab, Btn, Act } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, DelBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { useMySign } from '../lib/mySign';
 import { confirmDelete } from '../lib/dialog';
@@ -24,7 +25,7 @@ import { useCompany } from '../lib/useCompany';
 import { stampReady, stampUri, stampDims, mergeStamp } from '../lib/stamp';
 import { StampPlacer, SignPlacer } from './StampPlacer';
 import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, previewPage } from '../lib/bizDocOut';
-import { FORMATS, GROUPS, KINDS, LAYOUTS, layoutOf, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
+import { FORMATS, GROUPS, KINDS, layoutsFor, layoutOf, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
 
 type Me = { name: string; idNo: string; address: string; phone: string; email: string; sign: string };
 const EMPTY_ME: Me = { name: '', idNo: '', address: '', phone: '', email: '', sign: '' };
@@ -102,7 +103,7 @@ function LetterForm({ letter, isNew, me, onSave, onDelete, onBack }: { letter: L
         {tried && issues.length ? <Notice kind="error" title="Please check" text={issues.join(' ')} /> : null}
         <Btn label={isNew ? 'Make letter' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...l, name: l.name.trim() }); }} />
         {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setL(letter); setTried(false); }, { title: 'Start again?', message: 'This letter goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
-        {!isNew ? <Pressable onPress={() => { hap(); confirmDelete('this letter', onDelete); }} accessibilityLabel="Delete this letter" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13.5, fontWeight: '700' }}>Delete this letter</Text></Pressable> : null}
+        {!isNew ? <DelBtn label="Delete this letter" onPress={() => { confirmDelete('this letter', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>This is a letter you write yourself from a template. It is not legal advice, and it does not quote any law. Read it before you send it.</Text>
       </RecordPage>
     </Modal>
@@ -142,6 +143,7 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
+  const lays = layoutsFor(letter.format); const lk = lays.some((x) => x.k === layoutOf(letter.layout)) ? layoutOf(letter.layout) : 'std';
   return (
     <Modal animationType="slide" onRequestClose={onBack} statusBarTranslucent>
       <RecordPage title={kindOf(letter.kind).n} sub={dateText(letter.date, langOf(letter)) + '  •  ' + (formatOf(letter.format) === 'my' ? 'Bahasa Melayu' : 'English')} onBack={onBack} still>
@@ -153,8 +155,8 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
         </View>
         <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Template</Text>
-          <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>{LAYOUTS.find((x) => x.k === layoutOf(letter.layout))!.sub + '. The words stay the same.'}</Text>
-          <View style={{ marginTop: 12 }}><EqPills tabs={LAYOUTS.map((x) => x.n)} index={LAYOUTS.findIndex((x) => x.k === layoutOf(letter.layout))} onChange={(i: number) => { hap(); put({ layout: LAYOUTS[i].k }); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
+          <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>{(lays.find((x) => x.k === lk) || lays[0]).sub + '. The words stay the same.'}</Text>
+          <View style={{ marginTop: 12 }}><EqPills tabs={lays.map((x) => x.n)} index={Math.max(0, lays.findIndex((x) => x.k === lk))} onChange={(i: number) => { hap(); put({ layout: lays[i].k }); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
         </View>
         {stamps.length ? <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Company stamp</Text>
@@ -193,6 +195,7 @@ export function LettersSheet({ onClose }: { onClose: () => void }) {
   const [me, setMeRaw] = useStored<Me>('ml_letterme', EMPTY_ME); const ms = useMySign(); const mine = { ...EMPTY_ME, ...(me && typeof me === 'object' ? me : {}), sign: ms.sign };
   // The signature is the one shared signature. What is saved with the sender details keeps its old value, and is not deleted.
   const setMe = (m: Me) => { if (m.sign !== ms.sign) ms.set(m.sign); setMeRaw({ ...m, sign: (me && typeof me === 'object' && me.sign) || '' }); };
+  const [held, setHeld] = useState('');
   const [form, setForm] = useState<{ l: Letter; isNew: boolean } | null>(null); const [viewId, setViewId] = useState(''); const [q, setQ] = useState('');
   useEffect(() => { cleanBizCache(); }, []);
   const found = searchLetters(list, q);
@@ -218,7 +221,7 @@ export function LettersSheet({ onClose }: { onClose: () => void }) {
           {list.length > 4 ? <View style={{ marginTop: 10 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by kind, name or company" /></View> : null}
           {list.length > 0 && found.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
           {list.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>The letters you make are kept here, on this phone only.</Text> : found.map((x) => (
-            <Pressable key={x.id} onPress={() => { hap(); setViewId(x.id); }} accessibilityLabel={kindOf(x.kind).n + ' ' + dateText(x.date, langOf(x))} style={{ marginTop: 10 }}>
+            <Pressable key={x.id} onPress={() => { hap(); setViewId(x.id); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={kindOf(x.kind).n + ' ' + dateText(x.date, langOf(x))} style={{ marginTop: 10 }}>
               <View style={{ padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
                 <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{kindOf(x.kind).n + (x.toOrg.trim() || x.toName.trim() ? '  •  ' + (x.toOrg.trim() || x.toName.trim()) : '')}</Text>
                 <Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{dateText(x.date, langOf(x)) + '  •  ' + (formatOf(x.format) === 'my' ? 'Bahasa Melayu' : 'English')}</Text>
@@ -229,6 +232,7 @@ export function LettersSheet({ onClose }: { onClose: () => void }) {
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Letters, including your IC number and address if you type them, stay on this phone only. They are not synced or sent anywhere. Reset all data and Delete account remove them.</Text>
       </RecordPage>
       {viewId && list.find((y) => y.id === viewId) && !form ? <LetterView key={viewId} letter={list.find((y) => y.id === viewId)!} me={mine} onChange={upsert} onMe={setMe} onEdit={() => setForm({ l: list.find((y) => y.id === viewId)!, isNew: false })} onCopy={() => setForm({ l: copyLetter(list.find((y) => y.id === viewId)!), isNew: true })} onBack={() => setViewId('')} /> : null}
+      {held && list.find((y) => y.id === held) ? (() => { const x = list.find((y) => y.id === held)!; return <HoldMenu head={kindOf(x.kind).n + (x.toOrg.trim() || x.toName.trim() ? '  •  ' + (x.toOrg.trim() || x.toName.trim()) : '')} sub={dateText(x.date, langOf(x))} what="this letter" onOpen={() => { setViewId(x.id); }} onDelete={() => { setAll(list.filter((y) => y.id !== x.id)); }} onClose={() => setHeld('')} />; })() : null}
       {form ? <LetterForm key={form.l.id} letter={form.l} isNew={form.isNew} me={mine} onSave={(l) => { upsert(l); setMe({ ...mine, name: l.name, idNo: l.idNo, address: l.address, phone: l.phone, email: l.email }); setForm(null); setViewId(l.id); }} onDelete={() => { setAll(list.filter((y) => y.id !== form.l.id)); setForm(null); setViewId(''); }} onBack={() => setForm(null)} /> : null}
     </Modal>
   );

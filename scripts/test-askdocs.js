@@ -49,6 +49,12 @@ ok(A.planIssue([{ act: 'compress' }], []).includes('Choose a paper'), 'no paper 
 ok(A.planIssue([{ act: 'text' }], [{ name: 'x', kind: 'image' }]) === '', 'text from a picture is fine');
 ok(A.topdfOk === undefined, 'no stray exports');
 ok(A.stepText({ act: 'extract', pages: '2-4' }) === 'Keep only pages 2-4' && A.stepText({ act: 'rotate', deg: 180 }).includes('upside down') && A.stepText({ act: 'split', every: 1 }).includes('every page'), 'step text');
-ok(A.ONLINE_STEPS([{ act: 'toword' }]) && !A.ONLINE_STEPS([{ act: 'merge' }]), 'online steps are known'); ok(A.SUGGESTED.length === 12, 'twelve suggested prompts');
+ok(A.ONLINE_STEPS([{ act: 'toword' }]) && !A.ONLINE_STEPS([{ act: 'merge' }]), 'online steps are known'); ok(A.SUGGESTED.length === 21, 'twenty-one suggested prompts');
 ok(A.norm('  Cantumkan!!  Ini… ') === 'cantumkan ini', 'norm', A.norm('  Cantumkan!!  Ini… '));
+
+// every idea button does what its name says
+{ const want = { 'Amounts': 'ask:ask', 'Who to call': 'ask:ask', 'What paper is this': 'ask:ask', 'Make an Excel file': 'toexcel', 'Make a PowerPoint': 'toppt', 'Make pictures': 'topics', 'Rotate pages': 'rotate', 'Summary as PDF': 'report', 'Summarise': 'ask:summary', 'Make a PDF': 'topdf', 'Join PDFs': 'merge', 'Make it smaller': 'compress', 'Make a Word file': 'toword' };
+  Object.keys(want).forEach((t) => { const x = A.IDEAS.find((i) => i.t === t); ok(!!x, 'idea exists: ' + t); if (x) T(x.say, want[t]); });
+  const rm = A.IDEAS.find((i) => i.t === 'Remove pages'); ok(rm && rm.fill === 'Remove pages ', 'Remove pages is a fill idea'); T('Remove pages 2', 'remove'); T('Remove pages 2-3', 'remove');
+  ok(new Set(A.IDEAS.map((i) => i.t)).size === A.IDEAS.length, 'idea names are unique'); ok(A.IDEAS.length % 3 === 0, 'ideas fill whole rows of three'); }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

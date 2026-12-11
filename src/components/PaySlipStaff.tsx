@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform } from 'react-native';
 import { Pressable } from './Press';
+import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
@@ -10,7 +11,7 @@ import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { Toggle } from './Toggle';
 import { Notice } from './PdfIcons';
-import { dim, box, hap, Lab, Btn, Act, Lines } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, Lines, DelBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore, type FileRec } from '../lib/files';
@@ -52,10 +53,8 @@ function StaffForm({ staff, isNew, cur, onSave, onDelete, onBack }: { staff: Sta
             <View style={{ flex: 1 }}><Lab t="POSITION" /><Inp value={s.position} onChangeText={(v: string) => put({ position: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Position" /></View>
           </View>
           <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={s.idNo} onChangeText={(v: string) => put({ idNo: v.slice(0, 20) })} placeholder="Printed on the slip if you type it" accessibilityLabel="IC or passport number" />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" /></View>
-            <View style={{ flex: 1.2 }}><Lab t="ACCOUNT NO. (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 24) })} placeholder="Account number" keyboardType="number-pad" accessibilityLabel="Bank account number" /></View>
-          </View>
+            <Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" />
+            <Lab t="ACCOUNT NUMBER (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 24) })} placeholder="Account number" keyboardType="number-pad" accessibilityLabel="Bank account number" />
           <Lab t="DEPARTMENT" /><Inp value={s.dept} onChangeText={(v: string) => put({ dept: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Department" />
           <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example EPF or tax number" accessibilityLabel="Other number" />
           <Lab t="PAID BY" /><Inp value={s.method} onChangeText={(v: string) => put({ method: v.slice(0, 30) })} placeholder="Bank transfer" accessibilityLabel="Paid by" />
@@ -66,7 +65,7 @@ function StaffForm({ staff, isNew, cur, onSave, onDelete, onBack }: { staff: Sta
         {tried && issues.length ? <Notice kind="error" title="Please check" text={issues.join(' ')} /> : null}
         <Btn label={isNew ? 'Add to my staff list' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...s, name: s.name.trim() }); }} />
         {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setS(staff); setTried(false); }, { title: 'Undo my changes?', message: 'This person goes back to how they were when you opened them.', yes: 'Undo' }); }} accessibilityLabel="Undo my changes" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Undo my changes</Text></Pressable> : null}
-        {!isNew ? <Pressable onPress={() => { hap(); confirmDelete('this person', onDelete, { title: 'Remove from the staff list?', message: 'Pay slips you already made for this person stay. Only the saved details are removed.', yes: 'Remove' }); }} accessibilityLabel="Remove from the staff list" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13.5, fontWeight: '700' }}>Remove from the staff list</Text></Pressable> : null}
+        {!isNew ? <DelBtn label="Remove from the staff list" onPress={() => { confirmDelete('this person', onDelete, { title: 'Remove from the staff list?', message: 'Pay slips you already made for this person stay. Only the saved details are removed.', yes: 'Remove' }); }} /> : null}
       </RecordPage>
     </Modal>
   );
@@ -83,6 +82,7 @@ async function readPicked(): Promise<{ text: string; name: string } | null> {
 }
 
 export function StaffSheet({ staff, setStaff, slips, cur, onClose }: { staff: Staff[]; setStaff: (s: Staff[]) => void; slips: PaySlip[]; cur: string; onClose: () => void }) {
+  const [held, setHeld] = useState('');
   const [form, setForm] = useState<{ s: Staff; isNew: boolean } | null>(null); const [q, setQ] = useState(''); const [imp, setImp] = useState<CsvResult | null>(null); const [msg, setMsg] = useState(''); const [bad, setBad] = useState(''); const [busy, setBusy] = useState(false);
   const list = staffSorted(staff); const mine = searchStaff(list, q);
   const fromSlips = (() => { const out: Staff[] = []; [...slips].sort((a, b) => b.made - a.made).forEach((s) => { const c = staffFromSlip(s); if (c.name && !staff.some((x) => samePerson(x, c)) && !out.some((x) => samePerson(x, c))) out.push(c); }); return out; })();
@@ -126,7 +126,7 @@ export function StaffSheet({ staff, setStaff, slips, cur, onClose }: { staff: St
           {list.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>No one yet. The columns of the CSV file are: {STAFF_CSV_HEADER}.</Text> : null}
           {list.length > 0 && mine.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
           {mine.map((x) => (
-            <Pressable key={x.id} onPress={() => { hap(); setForm({ s: x, isNew: false }); }} accessibilityLabel={x.name} style={{ marginTop: 10 }}>
+            <Pressable key={x.id} onPress={() => { hap(); setForm({ s: x, isNew: false }); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={x.name} style={{ marginTop: 10 }}>
               <View style={rowBox}>
                 <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{x.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{[x.empId, x.position, x.dept].filter(Boolean).join('  •  ') || 'No other details'}</Text></View>
                 <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{sal(x) ? money(sal(x), cur) : ''}</Text>
@@ -135,6 +135,7 @@ export function StaffSheet({ staff, setStaff, slips, cur, onClose }: { staff: St
           ))}
         </View>
       </RecordPage>
+      {held && staff.find((y) => y.id === held) ? (() => { const x = staff.find((y) => y.id === held)!; return <HoldMenu head={x.name} sub={x.position || 'Staff'} what="this person" onOpen={() => { setForm({ s: x, isNew: false }); }} onDelete={() => { setStaff(staff.filter((y) => y.id !== x.id)); }} onClose={() => setHeld('')} />; })() : null}
       {form ? <StaffForm key={form.s.id} staff={form.s} isNew={form.isNew} cur={cur} onSave={(s) => { setStaff([s, ...staff.filter((y) => y.id !== s.id)]); setForm(null); }} onDelete={() => { setStaff(staff.filter((y) => y.id !== form.s.id)); setForm(null); }} onBack={() => setForm(null)} /> : null}
     </Modal>
   );

@@ -15,6 +15,12 @@ export const dim = 'rgba(255,255,255,.62)';
 export const box = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', marginTop: 12 } as const;
 export const hap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 export const Lab = ({ t }: { t: string }) => <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1, marginTop: 14, marginBottom: 6 }}>{t}</Text>;
+/** Delete / remove button: the same shape as Save changes, in the red of the delete popup. */
+export const DelBtn = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <Pressable onPress={() => { hap(); onPress(); }} accessibilityLabel={label} style={({ pressed }) => ({ marginTop: 12, opacity: pressed ? 0.72 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <View style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,107,129,.2)', borderWidth: 1, borderColor: 'rgba(255,120,140,.5)' }}><Text style={{ color: '#ffb3bf', fontSize: 16, fontWeight: '800' }}>{label}</Text></View>
+  </Pressable>
+);
 export const Btn = ({ label, onPress, primary = true, disabled }: { label: string; onPress: () => void; primary?: boolean; disabled?: boolean }) => (
   <Pressable onPress={() => { hap(); onPress(); }} disabled={disabled} accessibilityLabel={label} style={{ marginTop: 12, opacity: disabled ? 0.45 : 1 }}>
     {primary ? <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{label}</Text></LinearGradient>
