@@ -47,9 +47,12 @@ const stroke = { stroke: '#fff', strokeWidth: 2, fill: 'none', strokeLinecap: 'r
 /** The little picture beside every answer. It breathes while the assistant is working. */
 function Avatar({ busy }: { busy?: boolean }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
-  useEffect(() => { if (calm || !busy) { v.setValue(0); return; } const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.sin), useNativeDriver: true })])); a.start(); return () => a.stop(); }, [busy, calm]);
+  useEffect(() => {
+    if (calm || !busy) { Animated.timing(v, { toValue: 0, duration: 400, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(); return; }
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true })])); a.start(); return () => a.stop();
+  }, [busy, calm]);
   return (
-    <Animated.View style={{ transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.14] }) }] }}>
+    <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
       <LinearGradient colors={['#2dd4bf', '#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(255,255,255,.35)' }}>
         <Svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round"><Path d="M7 3h7l4 4v14H7z" /><Path d="M10 12h5M10 16h5" /></Svg>
       </LinearGradient>
@@ -74,12 +77,14 @@ function Dot({ i }: { i: number }) {
   return <Animated.View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#8fe9e2', opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) }] }} />;
 }
 /** The answer writes itself out, a few letters at a time. Old messages show at once. */
-function Typed({ text, run, onTick }: { text: string; run: boolean; onTick: () => void }) {
+function Typed({ text, run, onTick, onWrite }: { text: string; run: boolean; onTick: () => void; onWrite?: (b: boolean) => void }) {
   const calm = useReduceMotion(); const [n, setN] = useState(run && !calm ? 0 : text.length);
+  const step = 1 + Math.floor(text.length / 500); // a long answer writes a little faster, so nobody waits too long
   useEffect(() => {
     if (!run || calm) { setN(text.length); return; }
-    if (n >= text.length) return;
-    const t = setTimeout(() => { setN((x) => Math.min(text.length, x + 3)); onTick(); }, 16); return () => clearTimeout(t);
+    if (n >= text.length) { onWrite && onWrite(false); return; }
+    onWrite && onWrite(true);
+    const t = setTimeout(() => { setN((x) => Math.min(text.length, x + step)); onTick(); }, 30); return () => clearTimeout(t);
   }, [n, text, run, calm]);
   return <Text selectable style={{ color: W, fontSize: 14.5, lineHeight: 22 }}>{text.slice(0, n)}</Text>;
 }
@@ -153,7 +158,9 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
         setProg('Translating your words on this phone…'); const t = await runTranslate(text, lang, 'en');
         if (t.ok) en = t.text; else { ai('I could not translate that. Download the language in "Chat in your language" (My Life Assistant), or ask in English or Malay.'); setBusy(false); setProg(''); return; }
       }
-      const it = readIntent(en);
+      let it = readIntent(en);
+      // One or two words that mean nothing else are a word to look for in the papers (for example after "What do you want to find?").
+      if (it.type === 'unknown' && srcs.length && en.split(/\s+/).length <= 3 && en.length <= 32) it = { type: 'ask', kind: 'find' } as any;
       const ms0 = lang === 'ms';
       if (it.type === 'chat') {
         const say: Record<string, [string, string]> = {
@@ -222,19 +229,23 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   const docList = docs.filter((d) => uriList(d).length);
   const started = msgs.length > 0; const [more, setMore] = useState(false);
   const inp = useRef<any>(null); const [focus, setFocus] = useState(false);
+  const [wr, setWr] = useState<Record<string, boolean>>({}); // answers that are still writing themselves out
   const scr = useRef<any>(null); const down = () => setTimeout(() => scr.current?.scrollToEnd?.({ animated: true }), 90);
   useEffect(() => { down(); }, [msgs.length, busy]);
   // The input bar rises above the keyboard, the same way it does in My Life Assistant.
-  const panel = useRef<any>(null); const [lift, setLift] = useState(0); const kb = useRef(0); const kbOpen = useRef(false);
+  const panel = useRef<any>(null); const liftV = useRef(new Animated.Value(0)).current; const cur = useRef(0); const kbOpen = useRef(false);
+  // The bar glides to its place (it never jumps), and it starts going down the moment the box loses focus, not when the keyboard has finished leaving.
+  const glide = (n: number, ms: number) => { liftV.stopAnimation(); if (ms <= 0) liftV.setValue(n); else Animated.timing(liftV, { toValue: n, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); };
+  const dropBar = () => { if (cur.current > 0 || kbOpen.current) { kbOpen.current = false; glide(0, 170); } };
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const set = (n: number) => { kb.current = n; setLift(n); };
-    const fit = (top: number, h: number) => { if (panel.current && panel.current.measureInWindow) panel.current.measureInWindow((_x: number, y: number, _w: number, ph: number) => set(Math.max(0, Math.round(y + ph + (kb.current || 0) - top)))); else set(h); };
+    const id = liftV.addListener(({ value }) => { cur.current = value; });
+    const fit = (top: number, h: number) => { if (panel.current && panel.current.measureInWindow) panel.current.measureInWindow((_x: number, y: number, _w: number, ph: number) => glide(Math.max(0, Math.round(y + ph + cur.current - top)), 140)); else glide(h, 140); };
     const subs = [
-      Keyboard.addListener('keyboardDidShow', (e: any) => { const top = e.endCoordinates.screenY, h = e.endCoordinates.height; fit(top, h); setTimeout(() => { if (kbOpen.current) fit(top, h); }, 120); kbOpen.current = true; }),
-      Keyboard.addListener('keyboardDidHide', () => { kbOpen.current = false; set(0); }),
+      Keyboard.addListener('keyboardDidShow', (e: any) => { const top = e.endCoordinates.screenY, h = e.endCoordinates.height; kbOpen.current = true; fit(top, h); setTimeout(() => { if (kbOpen.current) fit(top, h); }, 120); }),
+      Keyboard.addListener('keyboardDidHide', () => { kbOpen.current = false; glide(0, 120); }),
     ];
-    return () => subs.forEach((x) => x.remove());
+    return () => { subs.forEach((x) => x.remove()); liftV.removeListener(id); };
   }, []);
   const tog = (s: Src) => { hap(); if (used.has(s.id)) setSrcs((x) => x.filter((y) => y.id !== s.id)); else addSrc(s); };
   const Row = ({ s }: { s: Src }) => { const on = used.has(s.id); return (
@@ -309,7 +320,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
               return (
                 <Enter key={m.id} me={m.me}>
                   <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', justifyContent: m.me ? 'flex-end' : 'flex-start' }}>
-                    {isAi ? <Avatar busy={typing || (busy && m.id === lastAi)} /> : null}
+                    {isAi ? <Avatar busy={typing || (busy && m.id === lastAi) || !!wr[m.id]} /> : null}
                     <View style={{ maxWidth: '84%', flexShrink: 1, alignItems: m.me ? 'flex-end' : 'flex-start' }}>
                       {m.me ? (
                         <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 13, paddingHorizontal: 16, borderRadius: 20, borderBottomRightRadius: 6 }}>
@@ -319,7 +330,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                       ) : (
                         <Glass radius={20} style={{ paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6, minWidth: typing ? 70 : 0 }}>
                           {typing ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', height: 22 }}><Dot i={0} /><Dot i={1} /><Dot i={2} /></View>
-                            : m.wait ? <ShimmerText text={m.text} /> : <Typed text={m.text} run={!!m.type} onTick={down} />}
+                            : m.wait ? <ShimmerText text={m.text} /> : <Typed text={m.text} run={!!m.type} onTick={down} onWrite={(b) => setWr((o) => (!!o[m.id] === b ? o : { ...o, [m.id]: b }))} />}
                           {m.refs && m.refs.length ? <View style={{ marginTop: 10, gap: 6 }}><Text style={{ color: dim, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>FROM YOUR PAPERS</Text>{m.refs.slice(0, 3).map((r, i) => (
                             <View key={i} style={{ flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(45,212,191,.1)' }}><View style={{ width: 3, backgroundColor: '#2dd4bf' }} /><View style={{ flex: 1, padding: 9 }}><Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{r.doc}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, lineHeight: 17, marginTop: 1 }}>{r.snippet}</Text></View></View>))}</View> : null}
                           {m.via ? <View style={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: m.via === 'online' ? 'rgba(183,148,255,.18)' : 'rgba(143,233,226,.14)', borderWidth: 1, borderColor: m.via === 'online' ? 'rgba(183,148,255,.45)' : 'rgba(143,233,226,.4)' }}><Text style={{ fontSize: 11, fontWeight: '700', color: m.via === 'online' ? '#d9c8ff' : '#8fe9e2' }}>{(m.via === 'online' ? '☁ Online AI · free model' : m.via === 'phone' ? '▣ AI on this phone' + (m.model ? ' · ' + m.model : '') : m.via === 'chat' ? '▣ Built-in reply on this phone' : '▣ Written rules on this phone · from your papers')}</Text></View> : null}
@@ -361,7 +372,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
           </ScrollView>
 
           {/* the input bar: the papers in use and the + button live inside the message box, so nothing sits on top of the chat */}
-          <View ref={panel} collapsable={false} style={{ marginHorizontal: -20, paddingBottom: 16, paddingTop: 10, marginBottom: lift, backgroundColor: 'rgba(11,20,48,.94)' }}>
+          <Animated.View ref={panel} collapsable={false} style={{ marginHorizontal: -20, paddingBottom: 16, paddingTop: 10, marginBottom: liftV, backgroundColor: 'rgba(11,20,48,.94)' }}>
             {focus ? (
               <SoftFade>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0 }}>
@@ -382,19 +393,31 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                     </View>
                   ))}
                 </ScrollView>) : null}
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-                <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Add papers">
-                  {srcs.length
-                    ? <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}><Ico k="plus" c="#fff" s={18} /></View>
-                    : <LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Ico k="plus" c="#0b2b33" s={18} /></LinearGradient>}
-                </Pressable>
-                <TextInput ref={inp} value={q} onChangeText={setQ} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={srcs.length ? 'Ask or tell me what to do…' : 'Tap + to add a paper, then ask…'} placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, color: '#fff', fontSize: 15 }} />
-                <Pressable onPress={() => send()} disabled={busy || !q.trim()} accessibilityLabel="Send" style={{ opacity: busy || !q.trim() ? 0.5 : 1 }}>
-                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h14M13 6l6 6-6 6" {...stroke} /></Svg></LinearGradient>
-                </Pressable>
-              </View>
+              {(() => {
+                const stacked = focus || srcs.length > 0 || q.length > 0; // like the Claude app: one row at rest, then the words on top and the buttons underneath
+                const plus = (
+                  <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Add papers">
+                    {srcs.length
+                      ? <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}><Ico k="plus" c="#fff" s={18} /></View>
+                      : <LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Ico k="plus" c="#0b2b33" s={18} /></LinearGradient>}
+                  </Pressable>);
+                const sendB = (
+                  <Pressable onPress={() => send()} disabled={busy || !q.trim()} accessibilityLabel="Send" style={{ opacity: busy || !q.trim() ? 0.5 : 1 }}>
+                    <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h14M13 6l6 6-6 6" {...stroke} /></Svg></LinearGradient>
+                  </Pressable>);
+                return (
+                  <>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      {stacked ? null : plus}
+                      <TextInput ref={inp} value={q} onChangeText={setQ} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); dropBar(); }} placeholder={srcs.length ? 'Ask or tell me what to do…' : 'Tap + to add a paper, then ask…'} placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, paddingHorizontal: stacked ? 8 : 0, color: '#fff', fontSize: 15 }} />
+                      {stacked ? null : sendB}
+                    </View>
+                    {stacked ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>{plus}{sendB}</View> : null}
+                  </>
+                );
+              })()}
             </Glass>
-          </View>
+          </Animated.View>
         </SafeAreaView>
       </View>
     </Modal>

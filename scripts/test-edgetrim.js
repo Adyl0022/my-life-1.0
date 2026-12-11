@@ -25,6 +25,11 @@ p = E.readPng(png(96, 72, () => table)); ok(E.findContent(p) === null, 'a plain 
 p = E.readPng(png(96, 72, card(1, 1, 95, 71))); r = E.findContent(p); ok(r === null || (r.w > 0.95 && r.h > 0.95), 'a card that fills the picture is not cut smaller', r);
 // a light card on a dark table
 p = E.readPng(png(96, 72, (x, y) => (x >= 30 && x < 70 && y >= 10 && y < 60 ? [240, 240, 235] : [30, 30, 40]))); r = E.findContent(p); ok(r && Math.abs(r.x - 30 / 96) < 0.03 && Math.abs(r.w - 40 / 96) < 0.04, 'finds a light card on a dark table', r);
+// a black card on a dark, patchy carpet (blotches all over, but the card is one solid block)
+{ const rnd = (x, y) => { const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return n - Math.floor(n); };
+  const carpet = (x, y) => { const b = Math.floor(x / 4) * 7 + Math.floor(y / 4) * 13; const v = 50 + ((Math.sin(b) * 43758.5453) % 1 + 1) % 1 * 70 + rnd(x, y) * 20; return [v, v - 4, v - 8]; };
+  const q = E.readPng(png(72, 96, (x, y) => (x >= 10 && x < 62 && y >= 36 && y < 68 ? [22, 24, 20] : carpet(x, y)))); const f = E.findContent(q);
+  ok(f && Math.abs(f.x - 10 / 72) < 0.06 && Math.abs(f.y - 36 / 96) < 0.06 && Math.abs(f.w - 52 / 72) < 0.1 && Math.abs(f.h - 32 / 96) < 0.1, 'finds a black card on a patchy carpet', f); }
 // quarter turns of a box
 const b = { x: 0.1, y: 0.2, w: 0.5, h: 0.3 }; let t = E.turnRect(b, 1); ok(Math.abs(t.x - 0.5) < 1e-9 && Math.abs(t.y - 0.1) < 1e-9 && Math.abs(t.w - 0.3) < 1e-9 && Math.abs(t.h - 0.5) < 1e-9, 'one quarter turn', t);
 t = E.turnRect(b, 4); ok(Math.abs(t.x - b.x) < 1e-9 && Math.abs(t.w - b.w) < 1e-9, 'four quarter turns come back'); t = E.turnRect(b, -1); const t3 = E.turnRect(b, 3); ok(Math.abs(t.x - t3.x) < 1e-9, 'a left turn is three right turns');

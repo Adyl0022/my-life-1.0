@@ -54,13 +54,13 @@ function StaffForm({ staff, isNew, cur, onSave, onDelete, onBack }: { staff: Sta
           </View>
           <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={s.idNo} onChangeText={(v: string) => put({ idNo: v.slice(0, 20) })} placeholder="Printed on the slip if you type it" accessibilityLabel="IC or passport number" />
             <Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" />
-            <Lab t="ACCOUNT NUMBER (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 24) })} placeholder="Account number" keyboardType="number-pad" accessibilityLabel="Bank account number" />
+            <Lab t="ACCOUNT NUMBER (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 34) })} placeholder="Account number or IBAN" autoCapitalize="characters" accessibilityLabel="Bank account number" />
           <Lab t="DEPARTMENT" /><Inp value={s.dept} onChangeText={(v: string) => put({ dept: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Department" />
           <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example EPF or tax number" accessibilityLabel="Other number" />
           <Lab t="PAID BY" /><Inp value={s.method} onChangeText={(v: string) => put({ method: v.slice(0, 30) })} placeholder="Bank transfer" accessibilityLabel="Paid by" />
         </View>
         <Lines title="Usual earnings" hint="Used when you make a slip for this person. You can change any slip afterwards." lines={s.earnings} gross={gross} cur={cur} pctOk={false} more={EARNING_PRESETS} onChange={(l) => put({ earnings: l })} />
-        <Lines title="Usual deductions" hint="Type the amounts you were given, or a percent of the total earnings. This app has no built-in rates." lines={s.deductions} gross={gross} cur={cur} pctOk more={DEDUCTION_MORE} onChange={(l) => put({ deductions: l })} />
+        <Lines title="Usual deductions" hint="Type the amounts you were given, or a percent of the total earnings. Rates differ by country and by person, so check the staff pay slip or your country's rules. This app has no built-in rates." lines={s.deductions} gross={gross} cur={cur} pctOk more={DEDUCTION_MORE} onChange={(l) => put({ deductions: l })} />
         <Lines title="Usual employer contributions" hint="Optional. Lines with no amount are left off the slip." lines={s.employer} gross={gross} cur={cur} pctOk more={[]} onChange={(l) => put({ employer: l })} />
         {tried && issues.length ? <Notice kind="error" title="Please check" text={issues.join(' ')} /> : null}
         <Btn label={isNew ? 'Add to my staff list' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...s, name: s.name.trim() }); }} />

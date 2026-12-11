@@ -1,5 +1,5 @@
 // AI Studio > CREATE > ID copy. Front and back of an IC or card on one A4 page with a "for this use only" band. Nothing is saved or sent.
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform, Image } from 'react-native';
 import { Pressable } from './Press';
 import { Text } from './Txt';
@@ -9,10 +9,10 @@ import { ToolGuide } from './ToolGuide';
 import { EqPills } from './TabSlide';
 import { Toggle } from './Toggle';
 import { confirmDelete } from '../lib/dialog';
-import { Act, box } from './PaySlipUi';
+import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, previewPage, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
 import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, type Mark } from '../lib/idCopy';
 import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
 import { CropScreen, type CropPic } from './CropScreen';
@@ -72,15 +72,29 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
     const ctx = M.ImageManipulator.manipulate(p.uri).crop({ originX: c.x, originY: c.y, width: c.w, height: c.h }).resize({ width: Math.min(1600, c.w) });
     const out: any = await (await ctx.renderAsync()).saveAsync({ format: M.SaveFormat.JPEG, compress: 0.9, base64: true }); return out && out.base64 ? 'data:image/jpeg;base64,' + out.base64 : '';
   };
-  const makeIt = async (name: string) => { const imgs: string[] = []; for (let i = 0; i < n; i++) { const s = await cut(i); if (!s) throw new Error('cut'); imgs.push(s); } return makePdf(renderIdCopy(imgs, slots, mark), { width: 595, height: 842 }, name); };
-  const run = async (what: 'pdf' | 'img' | 'files' | 'show') => {
+  const htmlIt = async () => { const imgs: string[] = []; for (let i = 0; i < n; i++) { const s = await cut(i); if (!s) throw new Error('cut'); imgs.push(s); } return renderIdCopy(imgs, slots, mark); };
+  const makeIt = async (name: string) => makePdf(await htmlIt(), { width: 595, height: 842 }, name);
+  // The page is shown by itself as soon as every side has a photo, and it is made again when anything changes. There is no button to press for it.
+  const tok = useRef(0); const [making, setMaking] = useState(false);
+  const sig = JSON.stringify([kind, n, big, mark, pics.slice(0, n).map((p) => (p ? [p.uri, p.r] : null))]);
+  useEffect(() => {
+    const id = ++tok.current; let dead = false; setShot('');
+    if (web || !have || issues.length || !imageOk()) { setMaking(false); return () => { dead = true; }; }
+    setMaking(true);
+    (async () => {
+      try { await new Promise((r) => setTimeout(r, 500)); if (dead || id !== tok.current) return; const r = await previewPage(await htmlIt(), { width: 595, height: 842 }, 'idcopy-preview', 900); if (!dead && id === tok.current) setShot(r.uri); }
+      catch (e) { if (!dead && id === tok.current) setShot(''); }
+      if (!dead && id === tok.current) setMaking(false);
+    })();
+    return () => { dead = true; };
+  }, [sig]);
+  const run = async (what: 'pdf' | 'img' | 'files') => {
     setNote(''); setBad('');
     if (web) { setBad('Making files works in the Android app.'); return; }
     if (!have || issues.length) return; setBusy(true);
     try {
       const name = idFileName('.pdf'); const pdf = await makeIt(name);
-      if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else setShot(await pictureOf(pdf, 700, 'idcopy-preview')); }
-      else if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
+      if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
       else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
       else { const r = await pageOne(pdf, 1600, idFileName('.png')); if (!(await shareUri(r.uri, 'image/png', idFileName('.png')))) setBad('Sharing is not available on this phone.'); }
@@ -94,7 +108,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
     <>
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <RecordPage title="ID copy" sub="Front and back on one page" onBack={onClose} still>
-        <ToolGuide what="Puts the front and back of your IC, licence or card on one A4 page, front on top and back below, with a band across each one saying what the copy is for. Good for banks, forms and landlords." steps={['Choose what you are copying.', 'For each side, choose a photo, take one with the camera, or tap Auto scanner. With your own photo, drag the corners of the crop box until only your card is inside.', 'Type the words for the band, for example FOR BANK ABC ONLY, and pick where it goes.', 'Tap Show the page to check it, then share the PDF or save it in Files.']} note="The photos stay on this phone. Nothing is saved unless you choose Save in Files. Take the photo flat, in good light, with all four corners showing." />
+        <ToolGuide what="Puts the front and back of your IC, licence or card on one A4 page, front on top and back below, with a band across each one saying what the copy is for. Good for banks, forms and landlords." steps={['Choose what you are copying.', 'For each side, choose a photo, take one with the camera, or tap Auto scanner. With your own photo, drag the corners of the crop box until only your card is inside.', 'Type the words for the band, for example FOR BANK ABC ONLY, and pick where it goes.', 'The page appears by itself once every side has a photo. Check it, then share the PDF or save it in Files.']} note="The photos stay on this phone. Nothing is saved unless you choose Save in Files. Take the photo flat, in good light, with all four corners showing." />
         <Lab t="WHAT ARE YOU COPYING?" />
         <View style={{ gap: 8 }}>{ID_KINDS.map((x) => (<Pressable key={x.k} onPress={() => { hap(); setKind(x.k); setShot(''); setNote(''); setPics([null, null]); }} accessibilityLabel={x.n} style={{ ...box, padding: 12, flexDirection: 'row', alignItems: 'center', borderColor: kind === x.k ? '#8fe9e2' : (box as any).borderColor }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700', width: 92 }}>{x.n}</Text><Text style={{ color: dim, fontSize: 12, flex: 1 }}>{x.sub}</Text></Pressable>))}</View>
         {K.sides === 2 ? (<><Lab t="SIDES" /><EqPills tabs={['Front and back', 'Front only']} index={n === 2 ? 0 : 1} onChange={(i) => { hap(); setSides(i === 0 ? 2 : 1); setShot(''); }} colors={['#7c9cff', '#b794ff']} fontSize={13} /></>) : null}
@@ -110,14 +124,14 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
           <Lab t="HOW STRONG" /><EqPills tabs={MARK_STRENGTH.map((x) => x.n)} index={Math.max(0, MARK_STRENGTH.findIndex((x) => x.v === mark.strength))} onChange={(i) => { hap(); putM({ strength: MARK_STRENGTH[i].v }); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
           <Lab t="COLOUR" /><View style={{ flexDirection: 'row', gap: 12 }}>{MARK_COLORS.map((c) => (<Pressable key={c} onPress={() => { hap(); putM({ color: c }); }} accessibilityLabel={'Band colour ' + c} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: mark.color === c ? 3 : 1, borderColor: mark.color === c ? '#fff' : 'rgba(255,255,255,.4)' }} />))}</View>
         </>) : null}
-        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : null}
+        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : making ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>Making the preview...</Text> : null}
         {issues.length ? <Text style={{ color: '#ffd37e', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{issues.join(' ')}</Text> : null}
         {bad ? <Text style={{ color: '#ff9b9b', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{bad}</Text> : null}
         {note ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{note}</Text> : null}
         {busy ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>Making your page. This takes a few seconds...</Text> : null}
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Show the page" primary onPress={() => run('show')} busy={busy || !have || issues.length > 0} /><Act label="Share PDF" onPress={() => run('pdf')} busy={busy || !have || issues.length > 0} /></View>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Share picture" onPress={() => run('img')} busy={busy || !have || issues.length > 0} /><Act label="Save in Files" onPress={() => run('files')} busy={busy || !have || issues.length > 0} /></View>
-        {dirty ? <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Share PDF" primary onPress={() => run('pdf')} busy={busy || !have || issues.length > 0} /><Act label="Share picture" onPress={() => run('img')} busy={busy || !have || issues.length > 0} /></View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy || !have || issues.length > 0} /></View>
+        {dirty ? <AgainBtn onPress={reset} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>The page is made on this phone. Send it only to people who need it, and keep the band on. A copy of an ID is not a replacement for the real card where the law asks to see the original.</Text>
       </RecordPage>
     </Modal>

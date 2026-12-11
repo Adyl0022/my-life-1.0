@@ -1,5 +1,5 @@
 // The form for one receipt, invoice or quotation. Fields left empty are simply not printed on the document.
-import { DelBtn } from './PaySlipUi';
+import { DelBtn, AddBtn } from './PaySlipUi';
 import React, { useState } from 'react';
 import { View, Modal } from 'react-native';
 import { RecordPage } from './RecordHubUi';
@@ -96,9 +96,7 @@ export function BizDocForm({ doc, isNew, profile, others, all, onSave, onBack, o
             {lineCents(it) > 0 ? <Text style={{ color: dim, fontSize: 12.5, fontWeight: '700', textAlign: 'right', marginTop: 6 }}>{'Amount ' + money(lineNet(it), cur)}</Text> : null}
           </View>
         ))}
-        <Pressable onPress={() => { hap(); setD({ ...d, items: [...d.items, newItem()] }); }} accessibilityLabel="Add item" style={{ marginTop: 14 }}>
-          <View style={{ height: 44, borderRadius: 15, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Add item</Text></View>
-        </Pressable>
+        <AddBtn label="Add item" onPress={() => setD({ ...d, items: [...d.items, newItem()] })} />
       </View>
       <View style={box}>
         <Head t="Discount and tax" s="Leave empty if they do not apply." />

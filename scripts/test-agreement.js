@@ -22,11 +22,19 @@ ok(A.instalments(mk('loan', 'my', { instalment: '500' })).last === 50000 && A.in
 // text
 for (const kind of ['debt', 'loan']) for (const fm of ['my', 'intl']) for (const plan of ['lump', 'monthly']) {
   const a = mk(kind, fm, { plan, first: '2027-01-11', instalment: '400', reason: 'a car repair', extra: 'Line one.\n\nLine two.' }); const c = A.clausesOf(a); const t = c.join('|');
-  ok(c.length === 7 && c[5] === 'Line one.' && c[6] === 'Line two.' && t.includes('1,500.00') && t.includes('RM'), kind + fm + plan + ' clauses');
+  ok(c.length === 8 && c[6] === 'Line one.' && c[7] === 'Line two.' && t.includes('1,500.00') && t.includes('RM'), kind + fm + plan + ' clauses');
   ok(plan === 'lump' ? t.includes(fm === 'my' ? '1 Mac 2027' : '1 March 2027') : t.includes('4') && t.includes('300.00'), kind + fm + plan + ' repayment');
   ok(/faedah/i.test(t) === (fm === 'my') && /interest/.test(t) === (fm === 'intl'), kind + fm + ' no interest in the right language');
   ok(t.includes(fm === 'my' ? 'bagi a car repair' : 'for a car repair'), kind + fm + ' reason'); }
 ok(A.clausesOf(mk('debt', 'my', { reason: '' }))[0].indexOf(' bagi ') === -1, 'no reason, no filler');
+// the person's own wording replaces the written paragraphs, paragraph by paragraph
+{ const b = mk('debt', 'intl', { extra: '' }); const own = A.baseClauses(b).slice(0, 3).concat(['My own paragraph.', '  ']);
+  const w = mk('debt', 'intl', { extra: '', cl: own }); const c = A.clausesOf(w);
+  ok(c.length === 4 && c[3] === 'My own paragraph.' && A.clausesOf(b).length === 6, 'own wording replaces the paragraphs; blanks are left out');
+  ok(A.copyAg(w).cl !== w.cl && A.copyAg(w).cl.length === 5, 'copy keeps own wording as a separate list');
+  ok(H.renderAgreement(w).includes('My own paragraph.') && !H.renderAgreement(w).includes('is not a waiver'), 'the page uses the own wording'); }
+ok(/acknowledges and confirms/.test(A.clausesOf(mk('debt', 'intl'))[0]) && /undertakes to pay/.test(A.clausesOf(mk('debt', 'intl'))[1]) && /written notice/.test(A.clausesOf(mk('debt', 'intl'))[4]), 'formal debt wording');
+ok(/mengakui dan mengesahkan/.test(A.clausesOf(mk('debt', 'my'))[0]) && /notis bertulis/.test(A.clausesOf(mk('debt', 'my'))[4]), 'formal Malay debt wording');
 // html
 const h = H.renderAgreement(mk('debt', 'my', { place: 'Shah Alam', wit1: 'Siti', extra: '' })); const e = H.renderAgreement(mk('loan', 'intl'));
 ok(h.includes('AKUAN HUTANG') && h.includes('ALI BIN ABU') && h.includes('TAN MEI') && h.includes('di Shah Alam') && h.includes('Saksi 1: SITI') && h.includes('Saksi 2') && h.includes('Pemiutang') && h.includes('Penghutang'), 'malay page');

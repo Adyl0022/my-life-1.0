@@ -15,6 +15,7 @@ import { Sky } from './AuthScreen';
 import { W } from './Ui';
 import { TOP } from '../lib/layout';
 import { useReduceMotion } from './artMotion';
+import { FilesLive, FilesPackets, FolderLive, ChevLive, useFilesClock } from './FilesLive';
 
 
 // Slow, quiet motion for the My Record screens.
@@ -52,24 +53,6 @@ function Sheen({ delay = 0 }: { delay?: number }) {
   );
 }
 
-// Documents: a thin light line goes down the card like a scanner, then rests.
-function ScanBeam() {
-  const [h, setH] = useState(0); const calm = useReduceMotion();
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (calm) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(9000)]));
-    const t = setTimeout(() => a.start(), 6000); return () => { clearTimeout(t); a.stop(); };
-  }, [calm]);
-  return (
-    <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
-      {h > 0 ? <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 26, opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-26, h] }) }] }}>
-        <LinearGradient colors={['rgba(190,235,255,0)', 'rgba(190,235,255,.2)']} style={{ flex: 1 }} />
-        <View style={{ height: 1.5, backgroundColor: 'rgba(225,248,255,.8)' }} />
-      </Animated.View> : null}
-    </View>
-  );
-}
 // Personal Collection: a few tiny stars that fade in and out one after another.
 function Twinkles() {
   const spots: [number, number, number, number][] = [[0.22, 0.2, 0, 4200], [0.7, 0.3, 2500, 4800], [0.4, 0.62, 5000, 4400]];
@@ -309,14 +292,14 @@ export function PicCard({ e, title, sub, colors, pat, onPress, sheen = 0 }: { sh
 }
 
 // Documents and Personal Collection sit side by side, so each one is a tall half-width card.
-export function HalfCard({ e, title, sub, colors, pat, onPress, sheen = 0, live }: { e: string; title: string; sub: string; colors: [string, string]; pat: 'dots' | 'lines' | 'rings' | 'grid'; onPress: () => void; sheen?: number; live?: 'scan' | 'stars' }) {
+export function HalfCard({ e, title, sub, colors, pat, onPress, sheen = 0, live }: { e: string; title: string; sub: string; colors: [string, string]; pat: 'dots' | 'lines' | 'rings' | 'grid'; onPress: () => void; sheen?: number; live?: 'stars' }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <View style={{ borderRadius: 26, shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.26, shadowRadius: 8, elevation: 5 }}>
         <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
           <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 160, padding: 14, justifyContent: 'space-between' }}>
             <Sheen delay={sheen} />
-            {live === 'scan' ? <ScanBeam /> : live === 'stars' ? <Twinkles /> : null}
+            {live === 'stars' ? <Twinkles /> : null}
             <LinearGradient colors={['rgba(255,255,255,.1)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44 }} />
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.12)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 }} />
             <Pat kind={pat} />
@@ -390,22 +373,9 @@ export function TipStrip({ text }: { text: string }) {
   );
 }
 
-const AnimRect = Animated.createAnimatedComponent(Rect);
-/** The chip fills with a soft glow each time the light reaches it. Drawn inside the same picture as the chip, so it never leaves its lines. Same rhythm as Run. */
-function ChipPulse({ run, delay, gap }: { run: number; delay: number; gap: number }) {
-  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion(); const front = useIsFocused();
-  useEffect(() => {
-    if (calm || !front) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.delay(run * (1 + gap) - 1920)]));
-    const t = setTimeout(() => a.start(), delay + run * 0.74 - 260); return () => { clearTimeout(t); a.stop(); v.setValue(0); };
-  }, [calm, front]);
-  if (calm) return null;
-  return <AnimRect x={238} y={30} width={42} height={34} rx={6} fill="#d6fbf8" fillOpacity={v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.4] }) as any} />;
-}
-
 /** The door to Files: same size as My Vehicle. Traces run across the whole card into a small chip. A light travels along them and the chip glows when it arrives. */
 export function FilesCard({ onPress, sheen = 0 }: { onPress: () => void; sheen?: number }) {
-  const ice = '#d6fbf8';
+  const ice = '#d6fbf8'; const clock = useFilesClock();
   const TRACES = ['M0 16H70l8 8H150', 'M0 26H56l8 -8H190l10 10H238', 'M0 66H60l8 8H130', 'M0 78H90l8 -8H200l10 -10H238', 'M0 8H120l8 8H210', 'M0 86H150l8 -8H260', 'M280 38H320l8 -8H350', 'M280 47H350', 'M280 56H320l8 8H350', 'M268 20V31', 'M268 74V63'];
   const NODES: [number, number][] = [[150, 24], [238, 28], [238, 60], [130, 74], [210, 16], [260, 78], [350, 30], [350, 47], [350, 64], [268, 20], [268, 74]];
   return (
@@ -413,7 +383,6 @@ export function FilesCard({ onPress, sheen = 0 }: { onPress: () => void; sheen?:
       <View style={{ borderRadius: 28, shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.26, shadowRadius: 8, elevation: 5 }}>
         <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
           <LinearGradient colors={['#3a8196', '#2d5a9c', '#2c2a78']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 94, paddingHorizontal: 16, justifyContent: 'center' }}>
-            <Sheen delay={sheen} />
             <LinearGradient colors={['rgba(255,255,255,.1)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44 }} />
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.12)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 }} />
             <Svg width="100%" height="100%" viewBox="0 0 350 94" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
@@ -425,18 +394,18 @@ export function FilesCard({ onPress, sheen = 0 }: { onPress: () => void; sheen?:
               <Rect x={238} y={30} width={42} height={34} rx={6} fill="rgba(214,251,248,.1)" stroke={ice} strokeOpacity={0.7} strokeWidth={1.3} />
               <Rect x={249} y={39} width={20} height={16} rx={3} fill="none" stroke={ice} strokeOpacity={0.6} strokeWidth={1} />
               {[0, 1, 2].map((k) => <G key={k} stroke={ice} strokeOpacity={0.7} strokeWidth={1}><Line x1={246 + k * 13} y1={30} x2={246 + k * 13} y2={26} /><Line x1={246 + k * 13} y1={64} x2={246 + k * 13} y2={68} /></G>)}
-              <Run d={TRACES[1]} len={270} dur={3400} delay={700} color={ice} gap={1.3} /><Run d={TRACES[3]} len={270} dur={3400} delay={700} color={ice} gap={1.3} />
-              <ChipPulse run={3400} delay={700} gap={1.3} />
+              {clock ? <FilesLive t={clock} /> : null}
             </Svg>
+            {clock ? <FilesPackets t={clock} /> : null}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, zIndex: 2, elevation: 2 }}>
               <GlassTile size={46} radius={16} rim="rgba(214,251,248,.55)">
-                <Svg width={26} height={26} viewBox="0 0 24 24"><Path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.2H18.5A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" fill="#ffd24a" /></Svg>
+                <FolderLive t={clock} />
               </GlassTile>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Files</Text>
                 <Text numberOfLines={1} style={{ color: 'rgba(225,245,250,.88)', fontSize: 12, marginTop: 3, maxWidth: 130 }}>Pictures and files</Text>
               </View>
-              <Chev />
+              <ChevLive t={clock}><Chev /></ChevLive>
             </View>
           </LinearGradient>
         </View>

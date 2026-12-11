@@ -32,6 +32,20 @@ export const Act = ({ label, onPress, busy, primary }: { label: string; onPress:
     <View style={{ height: 48, borderRadius: 16, borderWidth: 1, borderColor: primary ? '#8ea8ff' : 'rgba(255,255,255,.25)', backgroundColor: primary ? 'rgba(142,168,255,.32)' : 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>
   </Pressable>
 );
+/** The "Add another ..." button: full width, teal outline, with a plus, set apart from the fields above it. Used wherever a form can grow by one more block. */
+export const AddBtn = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <Pressable onPress={() => { hap(); onPress(); }} accessibilityLabel={label} style={({ pressed }) => ({ marginTop: 20, marginBottom: 6, opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+    <View style={{ height: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1.5, borderColor: 'rgba(143,233,226,.7)', backgroundColor: 'rgba(45,212,191,.12)' }}>
+      <Text style={{ color: '#8fe9e2', fontSize: 22, fontWeight: '500', lineHeight: 24 }}>+</Text><Text style={{ color: '#8fe9e2', fontSize: 15, fontWeight: '800' }}>{label}</Text>
+    </View>
+  </Pressable>
+);
+/** The "Start again" button at the bottom of a form: a teal capsule so it is easy to see. */
+export const AgainBtn = ({ onPress }: { onPress: () => void }) => (
+  <Pressable onPress={() => { hap(); onPress(); }} accessibilityLabel="Start again" style={({ pressed }) => ({ marginTop: 12, opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+    <View style={{ height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(143,233,226,.7)', backgroundColor: 'rgba(45,212,191,.12)' }}><Text style={{ color: '#8fe9e2', fontSize: 15, fontWeight: '800' }}>Start again</Text></View>
+  </Pressable>
+);
 export const Chip = ({ t, onPress }: { t: string; onPress: () => void }) => (
   <Pressable onPress={() => { hap(); onPress(); }} accessibilityLabel={t} style={{ marginRight: 8, marginTop: 8 }}><View style={{ paddingHorizontal: 12, height: 34, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{t}</Text></View></Pressable>
 );
@@ -54,8 +68,8 @@ export function Lines({ title, hint, lines, gross, cur, pctOk, more, onChange }:
           <Pressable onPress={() => { hap(); confirmDelete('this line', () => onChange(lines.filter((x) => x.id !== l.id)), { title: 'Remove this line?', message: 'The name and amount are removed from this pay slip.', yes: 'Remove' }); }} accessibilityLabel="Remove this line" style={{ height: 38, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13, fontWeight: '700' }}>Remove this line</Text></Pressable>
         </View>
       ))}
+      <AddBtn label="Add a line" onPress={() => onChange([...lines, newLine('')])} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        <Chip t="+ Add a line" onPress={() => onChange([...lines, newLine('')])} />
         {left.map((x) => <Chip key={x} t={'+ ' + x} onPress={() => onChange([...lines, newLine(x)])} />)}
       </View>
     </View>

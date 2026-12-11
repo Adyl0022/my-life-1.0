@@ -12,14 +12,14 @@ import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { Notice } from './PdfIcons';
 import { AmountField } from './AmountField';
-import { dim, box, hap, Lab, Btn, Act, DelBtn } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, DelBtn, AddBtn, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
 import { dateText } from '../lib/letter';
 import { renderAgreement } from '../lib/agreementHtml';
-import { AG_FORMATS, AG_KINDS, agFileName, agIssues, agSearch, copyAg, fmtOf, instalments, kindOfAg, labels, newAgreement, type AgKind, type Agreement, type Party } from '../lib/agreement';
+import { AG_FORMATS, AG_KINDS, agFileName, agIssues, agSearch, baseClauses, copyAg, fmtOf, instalments, kindOfAg, labels, newAgreement, type AgKind, type Agreement, type Party } from '../lib/agreement';
 
 const toMoney = (c: number, cur: string) => (cur.trim() ? cur.trim() + ' ' : '') + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -100,10 +100,26 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
           <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>No interest is added. Lending money with interest may need a licence, so this template does not do it.</Text>
         </View>
         <View style={box}>
-          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Witnesses and extra words</Text>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Witnesses</Text>
           <Lab t="WITNESS 1 (OPTIONAL)" /><Inp value={a.wit1} onChangeText={(v: string) => put({ wit1: v.slice(0, 80) })} placeholder="Name. Leave empty to sign by hand" autoCapitalize="words" accessibilityLabel="Witness 1" />
           <Lab t="WITNESS 2 (OPTIONAL)" /><Inp value={a.wit2} onChangeText={(v: string) => put({ wit2: v.slice(0, 80) })} placeholder="Name. Leave empty to sign by hand" autoCapitalize="words" accessibilityLabel="Witness 2" />
-          <Lab t="YOUR OWN EXTRA TERMS (OPTIONAL)" /><Inp value={a.extra} onChangeText={(v: string) => put({ extra: v.slice(0, 1200) })} placeholder="One term on each line. Each line becomes a numbered point." multiline accessibilityLabel="Extra terms" />
+        </View>
+        <View style={box}>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Wording</Text>
+          <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Each numbered paragraph has its own box. Change any word, add a paragraph of your own, or remove one.</Text>
+          {(a.cl || baseClauses(a)).map((c, i, all) => (
+            <View key={i}>
+              <Lab t={'PARAGRAPH ' + (i + 1)} />
+              <Inp value={c} onChangeText={(v: string) => put({ cl: all.map((x, j) => (j === i ? v.slice(0, 700) : x)) })} multiline accessibilityLabel={'Paragraph ' + (i + 1)} />
+              <Pressable onPress={() => { hap(); confirmDelete('this paragraph', () => put({ cl: all.filter((_, j) => j !== i) })); }} accessibilityLabel={'Remove paragraph ' + (i + 1)} style={{ height: 36, justifyContent: 'center' }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '800' }}>Remove this paragraph</Text></Pressable>
+            </View>
+          ))}
+          <AddBtn label="Add a paragraph" onPress={() => put({ cl: [...(a.cl || baseClauses(a)), ''] })} />
+          {a.cl ? (
+            <>
+              <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 10 }}>This is your own wording. If you change the amount, dates or names above, these paragraphs will not change by themselves.</Text>
+              <Pressable onPress={() => { hap(); confirmDelete('', () => put({ cl: undefined }), { title: 'Write the paragraphs again?', message: 'Your own wording is removed and the paragraphs are written again from the boxes above.', yes: 'Write again' }); }} accessibilityLabel="Write the paragraphs again" style={{ height: 40, justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '800' }}>Write the paragraphs again from the boxes above</Text></Pressable>
+            </>) : null}
         </View>
         <View style={{ ...box, padding: 10, alignItems: 'center' }}>
           <View style={{ width: '100%', aspectRatio: 210 / 297, borderRadius: 8, overflow: 'hidden', backgroundColor: '#fff' }}>
@@ -119,7 +135,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Share PDF" primary onPress={() => run('pdf')} busy={busy} /><Act label="Share picture" onPress={() => run('img')} busy={busy} /></View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy} /></View>
         <View style={{ marginTop: 12 }}><Btn label={isNew ? 'Keep this agreement' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...a, a: { ...a.a, name: a.a.name.trim() }, b: { ...a.b, name: a.b.name.trim() } }); }} /></View>
-        {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setA(item); setTried(false); setNote(''); setBad(''); }, { title: 'Start again?', message: 'This agreement goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        {dirty ? <AgainBtn onPress={() => confirmDelete('', () => { setA(item); setTried(false); setNote(''); setBad(''); }, { title: 'Start again?', message: 'This agreement goes back to how it was when you opened it.', yes: 'Start again' })} /> : null}
         {!isNew ? <DelBtn label="Delete this agreement" onPress={() => { confirmDelete('this agreement', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>This is a plain template, not legal advice. Read every point before you sign, and keep one signed copy each. Some agreements need stamp duty or a lawyer. If the amount is big, ask a lawyer or the stamp office (LHDN).</Text>
       </RecordPage>
