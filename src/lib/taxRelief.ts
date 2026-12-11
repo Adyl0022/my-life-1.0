@@ -57,7 +57,8 @@ export const docYear = (d: Doc): string => {
   if (/^\d{4}$/.test(y)) return y;
   if (fx.pdate && /^\d{4}/.test(fx.pdate)) return fx.pdate.slice(0, 4);
   if (fx.docDate && /^\d{4}/.test(fx.docDate)) return fx.docDate.slice(0, 4);
-  return '';
+  // No usable date: it stays in the year it was saved, so it never disappears from the list or the exports.
+  return d.at && isFinite(d.at) ? new Date(d.at).toISOString().slice(0, 4) : '';
 };
 const amt = (v: string | undefined) => { const n = parseFloat(String(v || '').replace(/,/g, '')); return isFinite(n) && n >= 0 ? n : NaN; };
 

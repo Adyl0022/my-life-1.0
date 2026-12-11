@@ -55,8 +55,8 @@ export function useStorageUsed(docs: Doc[]): string {
   return txt;
 }
 
-const ITEMS: { k: string; n: string; ic: string }[] = [{ k: 'home', n: 'Home', ic: 'house' }, { k: 'ai', n: 'AI Studio', ic: 'spark' }, { k: 'files', n: 'Files', ic: 'other' }, { k: 'settings', n: 'Settings', ic: 'tool' }];
-/** Home, AI Studio, Files and Settings: a floating pane of frosted glass. A lighter glass pill slides to the one you tap. */
+const ITEMS: { k: string; n: string; ic: string }[] = [{ k: 'home', n: 'Home', ic: 'house' }, { k: 'ai', n: 'AI Studio', ic: 'spark' }, { k: 'packs', n: 'Packs', ic: 'other' }, { k: 'settings', n: 'Settings', ic: 'tool' }];
+/** Home, AI Studio, Packs and Settings: a floating pane of frosted glass. A lighter glass pill slides to the one you tap. */
 export function DocNav({ tab, setTab }: { tab: number; setTab: (i: number) => void }) {
   const ins = useSafeAreaInsets(); const [w, setW] = useState(0); const pos = useRef(new Animated.Value(tab)).current;
   const stretch = useRef(new Animated.Value(0)).current;
