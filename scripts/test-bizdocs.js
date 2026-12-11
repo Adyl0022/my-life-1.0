@@ -49,7 +49,7 @@ const H = require(path.join(LIB, 'bizDocHtml.ts'));
 const full = B.mergeProfile({ name: 'Kedai <Ahmad> & Co', taxName: 'SST', taxNo: 'W10', cur: 'RM', bank: 'Maybank', accNo: '5123', address: '12 Jalan', phone: '012', email: 'a@b.my', reg: 'SSM 1' });
 const bare = B.mergeProfile({ name: 'Solo' });
 const base = (k, p, o) => Object.assign(B.newDoc(k, p), { custName: 'Bob', items: [{ id: '1', desc: 'Cake <b>x</b>', qty: '2', unit: 'pcs', price: '10' }] }, o || {});
-const opt = (design, more) => Object.assign({ design, accent: '#4f46e5', pics: {}, notEInvoice: false, useSign: false }, more || {});
+const opt = (design, more) => Object.assign({ design, accent: '#4f46e5', pics: {}, useSign: false }, more || {});
 for (const des of ['classic', 'modern', 'minimal', 'slip']) {
   const h = H.renderDoc(base('receipt', full), full, opt(des));
   ok(h.indexOf('<b>x</b>') < 0 && h.indexOf('&lt;b&gt;x&lt;/b&gt;') > 0 && h.indexOf('Kedai &lt;Ahmad&gt; &amp; Co') > 0, des + ': text from the user cannot break the page');
@@ -57,7 +57,7 @@ for (const des of ['classic', 'modern', 'minimal', 'slip']) {
 }
 const hb = H.renderDoc(base('invoice', bare), bare, opt('classic'));
 ok(!/FROM/.test(hb) && !/PAY TO/.test(hb) && !/<img/.test(hb), 'empty address, bank and pictures print nothing');
-ok(!/e-Invoice/.test(hb) && /e-Invoice/.test(H.renderDoc(base('invoice', bare), bare, opt('classic', { notEInvoice: true }))), 'MyInvois note only when asked');
+ok(!/e-Invoice|MyInvois/.test(hb + H.renderDoc(base('receipt', bare), bare, opt('slip')) + H.renderDoc(base('quote', bare), bare, opt('modern'))), 'no MyInvois line on any design');
 ok(H.titleOf(base('invoice', full, { taxRate: '6' }), full) === 'TAX INVOICE' && H.titleOf(base('invoice', full), full) === 'INVOICE' && H.titleOf(base('quote', full, { taxRate: '6' }), full) === 'QUOTATION', 'titles');
 ok(!/Received by/.test(H.renderDoc(base('receipt', full), full, opt('classic'))) && /Accepted by/.test(H.renderDoc(base('quote', full), full, opt('classic'))) && /Received by/.test(H.renderDoc(base('invoice', full), full, opt('classic'))), 'signature blocks per type');
 ok(/<img src="data:image\/png;base64,AAA"/.test(H.renderDoc(base('invoice', full), full, opt('modern', { pics: { sign: 'data:image/png;base64,AAA' }, useSign: true }))) && !/base64,AAA/.test(H.renderDoc(base('invoice', full), full, opt('modern', { pics: { sign: 'data:image/png;base64,AAA' }, useSign: false }))), 'signature only when switched on');

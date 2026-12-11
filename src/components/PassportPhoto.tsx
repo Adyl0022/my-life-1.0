@@ -8,7 +8,7 @@ import { RecordPage } from './RecordHubUi';
 import { ToolGuide } from './ToolGuide';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
-import { Act, box } from './PaySlipUi';
+import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
@@ -149,7 +149,7 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Share PDF" primary onPress={() => run('pdf')} busy={busy || !pic || lay.max < 1} /><Act label="Share picture" onPress={() => run('img')} busy={busy || !pic || lay.max < 1} /></View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy || !pic || lay.max < 1} /><Act label="Show the sheet" onPress={() => run('show')} busy={busy || !pic || lay.max < 1} /></View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Share one photo" onPress={() => run('one')} busy={busy || !pic} /></View>
-        {pic ? <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        {pic ? <AgainBtn onPress={reset} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>The photo is cut on this phone. Nothing is saved unless you choose Save in Files, and nothing is sent anywhere. Offices can refuse photos that are edited, filtered or have shadows.</Text>
       </RecordPage>
     </Modal>

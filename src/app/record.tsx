@@ -19,7 +19,7 @@ export default function RecordHub() {
   return (
     <RecordPage cascade title="My Record" sub="Everything you keep, in one place" bg={<RecordBg />}>
       <View style={{ flexDirection: 'row', gap: 12, marginTop: 26 }}>
-        <HalfCard e="📄" title="Documents" sub="Passport and cards" colors={['rgba(142,168,255,.62)', 'rgba(90,100,220,.4)']} pat="dots" sheen={0} live="scan" onPress={() => router.push('/documents' as any)} />
+        <HalfCard e="📄" title="Documents" sub="Passport and cards" colors={['rgba(142,168,255,.62)', 'rgba(90,100,220,.4)']} pat="dots" sheen={0} onPress={() => router.push('/documents' as any)} />
         <HalfCard e="🗂️" title="Personal Collection" sub="Gadgets, lifestyle and more" colors={['rgba(183,148,255,.6)', 'rgba(94,231,223,.32)']} pat="grid" sheen={2400} live="stars" onPress={() => router.push('/collection' as any)} />
       </View>
       <FilesCard sheen={1800} onPress={() => router.push('/files' as any)} />

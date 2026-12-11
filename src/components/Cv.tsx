@@ -10,13 +10,14 @@ import { EqPills } from './TabSlide';
 import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { Notice } from './PdfIcons';
-import { dim, box, hap, Lab, Btn, Act, DelBtn } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, DelBtn, AddBtn, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
 import { renderCv } from '../lib/cvHtml';
-import { pickCvPhoto } from '../lib/cvPhoto';
+import { pickCvPhoto, finishCvPhoto } from '../lib/cvPhoto';
+import { CropScreen, type CropPic } from './CropScreen';
 import { CV_ACCENTS, CV_DESIGNS, copyCv, cvFileName, cvIssues, cvSearch, designOf, newCv, newEdu, newJob, type Cv, type Edu, type Job } from '../lib/cv';
 
 
@@ -62,8 +63,11 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
-  const pickPhoto = async () => { try { const u = await pickCvPhoto(); if (u) put({ photo: u }); } catch (e) { setBad('Could not use that photo. Please try another one.'); } };
+  const [crop, setCrop] = useState<CropPic | null>(null);
+  const pickPhoto = async () => { try { const u = await pickCvPhoto(); if (typeof u === 'string') put({ photo: u }); else if (u) setCrop(u); } catch (e) { setBad('Could not use that photo. Please try another one.'); } };
+  const savePhoto = async (pic: CropPic, r: any, turn: number) => { setCrop(null); try { const u = await finishCvPhoto(pic, r, turn); if (u) put({ photo: u }); else setBad('Could not use that photo. Please try another one.'); } catch (e) { setBad('Could not use that photo. Please try another one.'); } };
   return (
+    <>
     <Modal animationType="slide" onRequestClose={leave} statusBarTranslucent>
       <RecordPage title={isNew ? 'New CV' : 'Edit CV'} sub={c.name.trim() || 'Resume'} onBack={leave} still>
         <Sec t="Design">
@@ -84,7 +88,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
                 {c.photo ? <Mini label="Remove photo" danger onPress={() => confirmDelete('this photo', () => put({ photo: '' }))} /> : null}
               </View>
             </View>
-            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>It is cut to fit the round frame by itself (the upper part is kept, where the face is) and kept inside this CV on your phone. Without a photo, your initials are shown.</Text>
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>After you choose a photo you can move the square, turn or straighten it, then tap Save photo. It is kept inside this CV on your phone. Without a photo, your initials are shown.</Text>
           </>) : null}
           <Lab t="FULL NAME" /><Inp value={c.name} onChangeText={(v: string) => put({ name: v.slice(0, 70) })} placeholder="Your name" autoCapitalize="words" accessibilityLabel="Name" />
           <Lab t="JOB TITLE OR WHAT YOU DO (OPTIONAL)" /><Inp value={c.headline} onChangeText={(v: string) => put({ headline: v.slice(0, 80) })} placeholder="For example: Accounts Executive" accessibilityLabel="Job title" />
@@ -115,7 +119,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
               </View>
             </View>
           ))}
-          {c.jobs.length < 8 ? <Mini label="Add another job" onPress={() => put({ jobs: [...c.jobs, newJob()] })} /> : null}
+          {c.jobs.length < 8 ? <AddBtn label="Add another job" onPress={() => put({ jobs: [...c.jobs, newJob()] })} /> : null}
         </Sec>
         <Sec t="Education">
           {c.edu.map((e, i) => (
@@ -135,7 +139,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
               </View>
             </View>
           ))}
-          {c.edu.length < 6 ? <Mini label="Add another school" onPress={() => put({ edu: [...c.edu, newEdu()] })} /> : null}
+          {c.edu.length < 6 ? <AddBtn label="Add another school" onPress={() => put({ edu: [...c.edu, newEdu()] })} /> : null}
         </Sec>
         <Sec t="Skills, languages and more" sub="Skills and languages: type them with commas or one on each line. They are printed as a plain list.">
           <Lab t="SKILLS (OPTIONAL)" /><Inp value={c.skills} onChangeText={(v: string) => put({ skills: v.slice(0, 500) })} placeholder="Excel, Typing, Customer service" multiline accessibilityLabel="Skills" />
@@ -157,12 +161,14 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Share PDF" primary onPress={() => run('pdf')} busy={busy} /><Act label="Share picture" onPress={() => run('img')} busy={busy} /></View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy} /></View>
         <View style={{ marginTop: 12 }}><Btn label={isNew ? 'Keep this CV' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...c, name: c.name.trim() }); }} /></View>
-        {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setC(item); setTried(false); setNote(''); setBad(''); }, { title: 'Start again?', message: 'This CV goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        {dirty ? <AgainBtn onPress={() => confirmDelete('', () => { setC(item); setTried(false); setNote(''); setBad(''); }, { title: 'Start again?', message: 'This CV goes back to how it was when you opened it.', yes: 'Start again' })} /> : null}
         {!isNew ? <DelBtn label="Delete this CV" onPress={() => { confirmDelete('this CV', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Only what you type is printed. Read it once more before you send it. Many employers read a short CV best, one page if you can.</Text>
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Your CVs, including the phone, e-mail, address and photo you type or choose, stay on this phone only. They are not synced or sent anywhere. Reset all data and Delete account remove them.</Text>
       </RecordPage>
     </Modal>
+    {crop ? <CropScreen square pic={crop} onCancel={() => setCrop(null)} onDone={(r, turn) => savePhoto(crop, r, turn)} /> : null}
+    </>
   );
 }
 

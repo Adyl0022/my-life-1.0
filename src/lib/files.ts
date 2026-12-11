@@ -280,6 +280,10 @@ export async function saveToPhone(r: FileRec): Promise<'ok' | 'cancel' | 'share'
 export async function shareFile(r: FileRec): Promise<boolean> {
   try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return false; await SH.shareAsync(r.uri, { mimeType: r.mime, dialogTitle: r.name }); return true; } catch (e) { return false; }
 }
+/** Like shareFile, but says why when the share sheet could not open (empty text means it opened). */
+export async function shareFileWhy(r: FileRec): Promise<string> {
+  try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return 'Sharing is not available on this phone.'; await SH.shareAsync(r.uri, { mimeType: r.mime, dialogTitle: r.name }); return ''; } catch (e: any) { return 'Could not open the share sheet' + (e && e.message ? ' (' + String(e.message).slice(0, 80) + ')' : '') + '. Try Save to my phone.'; }
+}
 /** Opens the file with another app on the phone. */
 export async function openOutside(r: FileRec): Promise<boolean> {
   if (Platform.OS === 'web') return false;

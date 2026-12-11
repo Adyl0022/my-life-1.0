@@ -86,6 +86,7 @@ export function FileGlyph({ kind, s = 26, color = '#fff' }: { kind: string; s?: 
         : kind === 'copy' ? <><Rect x="8.5" y="8.5" width="11" height="11" rx="2.2" {...p} /><Path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" {...p} /></>
         : kind === 'plus' ? <Path d="M12 5v14M5 12h14" {...p} strokeWidth={2.2} />
         : kind === 'app' ? <><Path d="M12 4.5l7 3.8v7.4l-7 3.8-7-3.8V8.3z" {...p} /><Path d="M5 8.3l7 3.9 7-3.9M12 12.2v7.3" {...p} /></>
+        : kind === 'pack' ? <><Path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h8A1.5 1.5 0 0 1 19 5.5v9a1.5 1.5 0 0 1-1.5 1.5H16" {...p} /><Rect x="5" y="8" width="11" height="12" rx="2" {...p} /><Path d="M8 12.5h5M8 16h3" {...p} /></>
         : kind === 'clip' ? <Path d="M15.5 8.5l-5.7 5.7a2 2 0 0 0 2.8 2.8l6-6a3.5 3.5 0 0 0-5-5l-6 6a5 5 0 0 0 7 7" {...p} />
         : kind === 'clean' ? <Path d="M12 5l1.5 4 4 1.5-4 1.5L12 16l-1.5-4-4-1.5 4-1.5z" {...p} />
         : kind === 'id' ? <><Rect x="3.5" y="6.5" width="17" height="11" rx="2.2" {...p} /><Circle cx="9" cy="12" r="1.7" {...p} /><Path d="M13 10.5h4.5M13 13.5h3.5" {...p} /></>

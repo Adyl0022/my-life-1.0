@@ -53,10 +53,8 @@ function SlipForm({ slip, isNew, profile, onSave, onDelete, onBack }: { slip: Pa
             <View style={{ flex: 1 }}><Lab t="POSITION" /><Inp value={s.position} onChangeText={(v: string) => put({ position: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Position" /></View>
           </View>
           <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={s.idNo} onChangeText={(v: string) => put({ idNo: v.slice(0, 20) })} placeholder="Printed on the slip if you type it" accessibilityLabel="IC or passport number" />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" /></View>
-            <View style={{ flex: 1.2 }}><Lab t="ACCOUNT NO. (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 24) })} placeholder="Account number" keyboardType="number-pad" accessibilityLabel="Bank account number" /></View>
-          </View>
+          <Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" />
+          <Lab t="BANK ACCOUNT (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 34) })} placeholder="Account number or IBAN" autoCapitalize="characters" accessibilityLabel="Bank account number" />
           <Lab t="DEPARTMENT" /><Inp value={s.dept} onChangeText={(v: string) => put({ dept: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Department" />
           <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example EPF or tax number" accessibilityLabel="Other number" />
         </View>
@@ -73,8 +71,8 @@ function SlipForm({ slip, isNew, profile, onSave, onDelete, onBack }: { slip: Pa
           </View>
         </View>
         <Lines title="Earnings" hint="Basic salary and anything added to it. Type each amount yourself." lines={s.earnings} gross={t.gross} cur={cur} pctOk={false} more={EARNING_PRESETS} onChange={(l) => put({ earnings: l })} />
-        <Lines title="Deductions" hint="Taken from the salary. Type the amounts you were given, or a percent of the total earnings. This app has no built-in rates." lines={s.deductions} gross={t.gross} cur={cur} pctOk more={DEDUCTION_MORE} onChange={(l) => put({ deductions: l })} />
-        <Lines title="Employer contributions" hint="Optional. Paid by the company on top of the salary. Lines with no amount are left off the slip." lines={s.employer} gross={t.gross} cur={cur} pctOk more={[]} onChange={(l) => put({ employer: l })} />
+        <Lines title="Deductions" hint="Taken from the salary. Type the amounts you were given, or a percent of the total earnings. Rates differ by country and by person, so check your own pay slip or your country's rules. This app has no built-in rates." lines={s.deductions} gross={t.gross} cur={cur} pctOk more={DEDUCTION_MORE} onChange={(l) => put({ deductions: l })} />
+        <Lines title="Employer contributions" hint="Optional. Paid by the company on top of the salary. Rates differ by country, so use the amounts from your own records. Lines with no amount are left off the slip." lines={s.employer} gross={t.gross} cur={cur} pctOk more={[]} onChange={(l) => put({ employer: l })} />
         <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Notes</Text>
           <View style={{ marginTop: 8 }}><Inp value={s.notes} onChangeText={(v: string) => put({ notes: v.slice(0, 300) })} placeholder="Optional, for example overtime hours" multiline accessibilityLabel="Notes" /></View>

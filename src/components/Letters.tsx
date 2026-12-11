@@ -102,7 +102,7 @@ function LetterForm({ letter, isNew, me, onSave, onDelete, onBack }: { letter: L
         </View>
         {tried && issues.length ? <Notice kind="error" title="Please check" text={issues.join(' ')} /> : null}
         <Btn label={isNew ? 'Make letter' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...l, name: l.name.trim() }); }} />
-        {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setL(letter); setTried(false); }, { title: 'Start again?', message: 'This letter goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setL(letter); setTried(false); }, { title: 'Start again?', message: 'This letter goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again"><View style={{ height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(143,233,226,.7)', backgroundColor: 'rgba(45,212,191,.12)' }}><Text style={{ color: '#8fe9e2', fontSize: 15, fontWeight: '800' }}>Start again</Text></View></Pressable> : null}
         {!isNew ? <DelBtn label="Delete this letter" onPress={() => { confirmDelete('this letter', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>This is a letter you write yourself from a template. It is not legal advice, and it does not quote any law. Read it before you send it.</Text>
       </RecordPage>

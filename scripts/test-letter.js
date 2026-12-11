@@ -83,7 +83,14 @@ ok(Lt.formatOf('intl') === 'intl' && Lt.formatOf('x') === 'my' && Lt.formatOf() 
 // html
 const h = LH.renderLetter(mk('resign', 'en', facts.resign), { useSign: false });
 ok(h.includes('Siti Aminah') && h.includes('11 December 2026') && h.includes('Encik Tan') && h.includes('HR Manager') && h.includes('ABC Sdn Bhd') && h.includes('Dear Encik Tan,') && h.includes('RESIGNATION FROM THE POSITION OF SALES EXECUTIVE') && h.includes('Yours sincerely,') && h.includes('IC / Passport No.: 900101-01-1234'), 'formal html');
-ok(h.includes('Times New Roman') && !h.includes('Rujukan') && !h.includes('Kepada') && h.includes('Yours sincerely,') && !h.includes('text-align:justify'), 'international is full block, serif, English only');
+const SGN = 'data:image/png;base64,SIGN';
+const hb2 = LH.renderLetter(mk('resign', 'en', facts.resign, { layout: 'block' }), { useSign: false });
+ok(h.includes('Times New Roman') && !h.includes('Rujukan') && !h.includes('Kepada') && h.includes('Yours sincerely,') && !hb2.includes('text-align:justify'), 'international block is full block, serif, English only');
+ok(h.includes('>1.</div>') && h.includes('Date: ') && !h.includes('Tarikh') && !h.includes('Sekian'), 'English Standard has numbered paragraphs like the Malay one');
+ok(Lt.layoutsFor('intl').map((x) => x.k).join() === 'std,block,semi', 'English offers all three layouts');
+const hs = LH.renderLetter(mk('resign', 'en', facts.resign), { useSign: true, sign: SGN });
+ok(/width:55mm;border-bottom:1px solid #000/.test(hs) && !/width:55mm;border-bottom/.test(h), 'a short line under the signature only when a signature is used');
+for (const lo of ['std', 'block', 'semi']) for (const lg of ['en', 'ms']) ok(/width:55mm;border-bottom/.test(LH.renderLetter(mk('resign', lg, facts.resign, { layout: lo }), { useSign: true, sign: SGN })), 'signature line in ' + lg + ' ' + lo);
 const hm = LH.renderLetter(mk('resign', 'ms', facts.resign, { ref: 'HR/2026/1', encl: 'Surat sokongan', cc: 'Jabatan Kewangan' }), { useSign: false });
 ok(hm.includes('Rujukan Kami : HR/2026/1') && hm.includes('Tarikh : 11 Disember 2026') && hm.includes('Tuan/Puan,') && hm.includes('Sekian, terima kasih.') && hm.includes('Yang benar,') && hm.includes('>1.<') && hm.includes('>2.<') && hm.includes('Lampiran:') && hm.includes('Salinan kepada:') && hm.includes('11 Disember 2026') && hm.includes('No. K/P atau Pasport:'), 'surat rasmi html');
 ok(LH.renderLetter(mk('resign', 'en', facts.resign), { useSign: true, sign: 'data:image/png;base64,AAA' }).includes('data:image/png;base64,AAA'), 'signature printed when on');

@@ -20,7 +20,7 @@ import * as Haptics from '../lib/haptics';
 import { askPaper, isOpen, usePaperLock, canLockPaper, markOpen, allowLockingPaper } from '../lib/paperLock';
 import {
   EMPTY_FILES, KINDS, kindMeta, extOf, cleanName, cleanFolder, dateText, bytesText, live, trashed, daysLeftIn, usedBy, repoint, syncLibrary, expired,
-  arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, openOutside,
+  arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, shareFileWhy, openOutside,
   getTrashDays, moduleItems, usedByMods, MODS, modMeta, type ModItem, readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
   setTrashDays,
 } from '../lib/files';
@@ -347,8 +347,8 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       const rec: FileRec = { id: -1, name: m.name, kind: 'zip', mime: 'application/zip', uri: m.uri, size: m.size, at: Date.now(), src: 'upload' };
       setBusy(''); setZp(null); setSel([]); setSelMode(false);
       if (how === 'save') { const r = await saveToPhone(rec); setMsg(r === 'ok' ? 'The ZIP "' + m.name + '" (' + m.count + (m.count === 1 ? ' file' : ' files') + ') was saved in the folder you chose.' : r === 'big' ? 'The ZIP is over 40 MB. Use Share to send it or save it from there.' : r === 'fail' ? 'Could not save the ZIP.' : r === 'share' ? '' : ''); if (r === 'share' && !(await shareFile(rec))) setMsg('Sharing is not available here.'); if (r === 'big') await shareFile(rec); }
-      else if (!(await shareFile(rec))) setMsg('Sharing works in the Android app.');
-      await removeFromPhone(rec);
+      else { await new Promise((ok) => setTimeout(ok, 450)); const why = await shareFileWhy(rec); if (why) setMsg(why); }
+      setTimeout(() => { removeFromPhone(rec); }, 180000);
     } catch (e: any) { setBusy(''); setMsg(zipErr(e)); }
   };
   const openZip = async (u: { uri: string; name: string; size: number }) => {
@@ -392,14 +392,14 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     setBk({ recs, left, groups: Object.keys(g).sort().map((n) => ({ n, c: g[n] })), size: recs.reduce((a, r) => a + r.size, 0) });
   };
   const doBackup = async (how: 'save' | 'share') => {
-    if (!bk || busy) return; stopBk.current = false; const z = bk;
+    if (!bk || busy) return; stopBk.current = false; setMsg(''); const z = bk;
     try {
       const m = await makeBackupZip(z.recs, bkGroup, 'My Life backup ' + dateText(Date.now()), (n, of) => setBusy('Packing file ' + n + ' of ' + of + '…'), () => stopBk.current);
       const rec: FileRec = { id: -1, name: m.name, kind: 'zip', mime: 'application/zip', uri: m.uri, size: m.size, at: Date.now(), src: 'upload' };
       setBusy(''); setBk(null);
       if (how === 'save') { const r = await saveToPhone(rec); setMsg(r === 'ok' ? 'The backup "' + m.name + '" (' + m.count + ' files) was saved in the folder you chose.' : r === 'big' ? 'The backup is over 40 MB. Use Share to send it or save it from there.' : r === 'fail' ? 'Could not save the backup.' : ''); if (r === 'big' || r === 'share') { if (!(await shareFile(rec))) setMsg('Sharing is not available here.'); } }
-      else if (!(await shareFile(rec))) setMsg('Sharing works in the Android app.');
-      await removeFromPhone(rec);
+      else { await new Promise((ok) => setTimeout(ok, 450)); const why = await shareFileWhy(rec); if (why) setMsg(why); }
+      setTimeout(() => { removeFromPhone(rec); }, 180000);
     } catch (e: any) { setBusy(''); if (e && e.message === 'cancel') { setMsg('The backup was cancelled. Nothing was saved.'); return; } setMsg(e && e.message === 'big' ? 'Everything together is over ' + MAX_BACKUP_MB + ' MB. Zip one module or folder at a time instead.' : e && e.message === 'web' ? 'Backups work in the Android app.' : e && e.message === 'none' ? 'The pictures could not be read from the phone.' : 'Could not make the backup. Please try again.'); }
   };
   const openZipFromPhone = async () => {
@@ -705,6 +705,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           </View>
           <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The ZIP is not locked with a password, so keep it somewhere safe.</Text>
           {bk.left ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{bk.left + (bk.left === 1 ? ' file of a locked paper was left out.' : ' files of locked papers were left out.')}</Text> : null}
+          {msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 17, marginTop: 8 }}>{msg}</Text> : null}
           {busy ? <View style={{ marginTop: 12, gap: 8 }}><Text style={{ color: W, fontSize: 13 }}>{busy}</Text><Btn label="Cancel" onPress={() => { stopBk.current = true; }} /></View>
             : <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" onPress={() => doBackup('save')} /><Btn label="Share…" onPress={() => doBackup('share')} /></View>}
         </CardPop>

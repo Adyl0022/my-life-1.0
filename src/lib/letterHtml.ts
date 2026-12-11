@@ -37,7 +37,9 @@ function plainLetter(l: Letter, o: LetterOpt, my: boolean, semi: boolean, p: Par
 
 export function renderLetter(l: Letter, o: LetterOpt): string {
   const my = formatOf(l.format) === 'my';
-  const sign = o.useSign && o.sign && !o.signAt ? '<img src="' + o.sign + '" style="height:60px;max-width:190px;object-fit:contain;display:block">' : '<div style="height:60px"></div>';
+  // When the person uses their own signature, a short line sits under it (about 55 mm, never the whole width). Without a signature there is just room to sign by hand.
+  const signLine = (inner: string) => '<div style="width:55mm;border-bottom:1px solid #000;margin-bottom:4px">' + inner + '</div>';
+  const sign = o.useSign && o.sign ? signLine(o.signAt ? '<div style="height:60px"></div>' : '<img src="' + o.sign + '" style="height:60px;max-width:190px;object-fit:contain;display:block">') : '<div style="height:60px"></div>';
   const date = esc(dateText(l.date, my ? 'ms' : 'en'));
   const contact = [l.phone.trim(), l.email.trim()].filter(Boolean).join('  |  ');
   const from = lines([l.address]) + (contact ? (l.address.trim() ? '<br>' : '') + esc(contact) : '');
@@ -49,17 +51,17 @@ export function renderLetter(l: Letter, o: LetterOpt): string {
     + (l.cc.trim() ? '<div style="margin-top:8px;font-size:15px"><b>' + (my ? 'Salinan kepada:' : 'cc:') + '</b> ' + esc(l.cc.trim()) + '</div>' : '');
   const paras = textOf(l);
   const lay = layoutOf(l.layout); let html: string;
-  if (my && lay === 'std') {
+  if (lay === 'std') {
     const to = toLines.map((x, i) => (i === toLines.length - 1 && toLines.length > 1 ? '<u>' + nl(x) + '</u>' : nl(x))).join('<br>');
     const body = paras.map((p, i) => '<div style="display:flex;gap:10px;margin:0 0 14px"><div style="width:20px;flex:none">' + (i + 1) + '.</div><div style="flex:1;text-align:justify">' + nl(p) + '</div></div>').join('');
     html = '<div style="font-size:16px;line-height:22px"><div style="font-weight:700;font-size:17px">' + esc(l.name.trim()) + '</div>' + (from ? '<div>' + from + '</div>' : '') + '</div>'
       + '<div style="border-top:1.5px solid #000;margin:10px 0 20px"></div>'
-      + (l.ref.trim() ? '<div style="font-size:16px;margin-bottom:14px">Rujukan Kami : ' + esc(l.ref.trim()) + '</div>' : '')
-      + '<div style="display:flex;justify-content:space-between;align-items:flex-end;font-size:16px;line-height:23px"><div>' + (to || '&nbsp;') + '</div><div style="white-space:nowrap;padding-left:14px">Tarikh : ' + date + '</div></div>'
+      + (l.ref.trim() ? '<div style="font-size:16px;margin-bottom:14px">' + (my ? 'Rujukan Kami : ' : 'Our ref: ') + esc(l.ref.trim()) + '</div>' : '')
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-end;font-size:16px;line-height:23px"><div>' + (to || '&nbsp;') + '</div><div style="white-space:nowrap;padding-left:14px">' + (my ? 'Tarikh : ' : 'Date: ') + date + '</div></div>'
       + '<div style="margin-top:22px;font-size:16px">' + esc(salutation(l)) + '</div>'
       + '<div style="margin:16px 0 18px;font-size:16px;font-weight:700;text-transform:uppercase;text-decoration:underline">' + esc(subjectOf(l)) + '</div>'
       + '<div style="font-size:16px;line-height:24px">' + body + '</div>'
-      + '<div style="margin-top:8px;font-size:16px">Sekian, terima kasih.</div>'
+      + (my ? '<div style="margin-top:8px;font-size:16px">Sekian, terima kasih.</div>' : '')
       + '<div style="margin-top:20px;font-size:16px;line-height:22px;break-inside:avoid"><div>' + esc(closing(l)) + '</div>' + sign + '<div style="font-weight:700;text-transform:uppercase">' + esc(l.name.trim()) + '</div>' + role + idLine + '</div>'
       + attach;
   } else {

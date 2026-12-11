@@ -11,7 +11,7 @@ import { Toggle } from './Toggle';
 import { confirmDelete } from '../lib/dialog';
 import { QR_MAX_BYTES, utf8 } from '../lib/qr';
 import { EMPTY_QR, QR_KINDS, qrText, type QrForm } from '../lib/qrPayload';
-import { Act, box } from './PaySlipUi';
+import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
@@ -100,7 +100,7 @@ export function QrSheet({ onClose, onPutOnPdf }: { onClose: () => void; onPutOnP
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Share PDF" primary onPress={() => run('pdf')} busy={busy || !ready} /><Act label="Share picture" onPress={() => run('img')} busy={busy || !ready} /></View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy || !ready} />{onPutOnPdf ? <Act label="Put on a PDF" onPress={() => onPutOnPdf(text, card.code)} busy={busy || !ready} /> : null}</View>
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Put on a PDF places only the code on a PDF you choose. You pick the page and move it anywhere.</Text>
-        {dirty ? <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
+        {dirty ? <AgainBtn onPress={reset} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>The code is made on this phone. Nothing you type here is saved or sent anywhere. Test it with another phone's camera before printing it. Do not put the code on a busy picture or a dark colour.</Text>
       </RecordPage>
     </Modal>

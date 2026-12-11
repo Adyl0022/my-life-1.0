@@ -17,7 +17,7 @@ export async function picsOf(p: BizProfile): Promise<Pics> {
   const one = async (u: string) => { if (!u) return undefined; try { const b = await FS.readAsStringAsync(u, { encoding: 'base64' }); return 'data:' + (/\.png$/i.test(u) ? 'image/png' : 'image/jpeg') + ';base64,' + b; } catch (e) { return undefined; } };
   return { logo: await one(p.logo), qr: await one(p.qr), sign: await one(p.sign) };
 }
-export const htmlFor = (d: BizDoc, p: BizProfile, design: Design, accent: string, pics: Pics, my: boolean) => renderDoc(d, p, { design, accent, pics, notEInvoice: my, useSign: !!d.useSign, logoTile: !!d.logoTile });
+export const htmlFor = (d: BizDoc, p: BizProfile, design: Design, accent: string, pics: Pics, my: boolean) => renderDoc(d, p, { design, accent, pics, useSign: !!d.useSign, logoTile: !!d.logoTile });
 export const sizeFor = (d: BizDoc, p: BizProfile, design: Design) => (design === 'slip' ? { width: PAPER.slipWidth, height: slipHeight(d, p) } : PAPER.a4);
 
 /** Makes the PDF and gives it the document's own name. */

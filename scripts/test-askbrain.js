@@ -52,4 +52,20 @@ const d3 = B.buildDirect([doc], 'siapa nak dihubungi', true); ok(d3 && /ali@exam
 const d4 = B.buildDirect([doc], 'what kind of document is this', false); ok(d4 && /legal paper/.test(d4.text), 'type', d4);
 ok(B.buildDirect([doc], 'tell me about the garden', false) === null, 'no direct answer when not a fact question');
 ok(/My Life Assistant/.test(B.outOfScope(false)) && /My Life Assistant/.test(B.outOfScope(true)), 'redirect text');
+
+// a checklist (numbered checks, OK / Not OK boxes, names to sign) is told as a checklist, not as odd lines, and one stray word does not name it
+const CL = ['CITY COUNCIL', '', 'PLAN PREVENTIVE MAINTENANCE (WATER PUMP)', 'Location :', 'Date :', 'Time :', 'OK Not OK REMARKS', 'A. ELECTRICAL PANEL', '1', 'Visual checking for any abnormality', '2', 'To de-dust and wipe clean the panel', '3', 'Check timer', 'B. COLD WATER PUMP', '1', 'Check the nozzle', '2', 'Check the pump suction and discharge', '3', 'Check the mechanical seal', '4', 'To check the Bearing', 'Checked By : Verified By :', 'AHMAD BIN ALI', 'Supervisor', 'DATE :'].join('\n');
+const cdoc = { name: 'pump.pdf', text: CL };
+const cs = B.buildSummary([cdoc], false);
+ok(/checklist/.test(cs) && /About 7 checks in 2 parts/.test(cs) && /A\. ELECTRICAL PANEL \(3\)/.test(cs) && /B\. COLD WATER PUMP \(4\)/.test(cs), 'checklist summary', cs);
+ok(!/medical/.test(cs) && /Checked By/.test(cs) && /AHMAD BIN ALI/.test(cs) && /Location/.test(cs), 'checklist is not medical; sign-off and fields shown', cs);
+ok(/CITY COUNCIL · PLAN PREVENTIVE MAINTENANCE/.test(cs), 'the title joins the first capital lines', cs);
+ok(/checklist form/.test(B.buildExplain([cdoc], false)) && /OK or Not OK/.test(B.buildExplain([cdoc], false)), 'checklist explain');
+const cc = B.buildDirect([cdoc], 'how many items are there?', false); ok(cc && /About 7 checks in 2 parts/.test(cc.text), 'count question', cc);
+const cw = B.buildDirect([cdoc], 'who signed it?', false); ok(cw && /AHMAD BIN ALI/.test(cw.text) && /Checked By/.test(cw.text), 'who question', cw);
+const cn = B.buildDirect([cdoc], 'when does it end?', false); ok(cn && /did not find an end date/.test(cn.text), 'no dates: a plain answer, not the Assistant redirect', cn);
+ok(B.typeOf('Water pump suction and discharge. ' + 'x '.repeat(600), false) === '', 'one stray word in a long paper does not name its type');
+ok(A.readIntent('export to txt').steps[0].act === 'text' && A.readIntent('save as text file').steps[0].act === 'text' && A.readIntent('ke txt').steps[0].act === 'text', 'export to text is understood');
+ok(A.readIntent('make a powerpoint').steps[0].act === 'toppt' && A.readIntent('make a word document').steps[0].act === 'toword' && A.readIntent('make an excel file').steps[0].act === 'toexcel', 'make a Word / PowerPoint / Excel file is understood');
+ok(A.readIntent('find a word').steps === undefined, 'find a word stays a find');
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

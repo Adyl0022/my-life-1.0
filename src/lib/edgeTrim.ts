@@ -64,15 +64,23 @@ export function findContent(p: Pixels): Rect | null {
   const m = Math.max(1, Math.floor(Math.min(w, h) * 0.04)); for (let x = 0; x < w; x++) for (let k = 0; k < m; k++) { add(x, k); add(x, h - 1 - k); } for (let y = m; y < h - m; y++) for (let k = 0; k < m; k++) { add(k, y); add(w - 1 - k, y); }
   const med = ring.map((a) => { a.sort((x, y) => x - y); return a[a.length >> 1]; });
   const diff = new Uint8Array(w * h); let total = 0;
-  for (let i = 0; i < w * h; i++) { const o = i * p.ch; const dr = p.d[o] - med[0], dg = p.ch >= 3 ? p.d[o + 1] - med[1] : dr, db = p.ch >= 3 ? p.d[o + 2] - med[2] : dr; if (Math.abs(dr) + Math.abs(dg) + Math.abs(db) > 90) { diff[i] = 1; total++; } }
-  if (total < w * h * 0.06 || total > w * h * 0.97) return null;
-  // The rows and columns where the card shows (a share of them must differ), so a few stray dots do not stretch the box.
-  const colN = new Array(w).fill(0), rowN = new Array(h).fill(0); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (diff[y * w + x]) { colN[x]++; rowN[y]++; }
-  const first = (a: number[], need: number) => a.findIndex((v) => v >= need); const lastI = (a: number[], need: number) => { for (let i = a.length - 1; i >= 0; i--) if (a[i] >= need) return i; return -1; };
-  const x0 = first(colN, h * 0.12), x1 = lastI(colN, h * 0.12), y0 = first(rowN, w * 0.12), y1 = lastI(rowN, w * 0.12);
-  if (x0 < 0 || y0 < 0 || x1 <= x0 || y1 <= y0) return null;
-  const r = { x: x0 / w, y: y0 / h, w: (x1 + 1 - x0) / w, h: (y1 + 1 - y0) / h };
+  for (let i = 0; i < w * h; i++) { const o = i * p.ch; const dr = p.d[o] - med[0], dg = p.ch >= 3 ? p.d[o + 1] - med[1] : dr, db = p.ch >= 3 ? p.d[o + 2] - med[2] : dr; if (Math.abs(dr) + Math.abs(dg) + Math.abs(db) > 70) { diff[i] = 1; total++; } }
+  if (total < w * h * 0.05 || total > w * h * 0.97) return null;
+  // The card is the rectangle that holds the most "different" pixels and the fewest ordinary ones. A patterned table or carpet has dark and light
+  // blotches all over, but they are scattered, so a box around them scores badly; the solid card scores best. (Biggest-sum box, found column pair by column pair.)
+  const NEG = 1.1; let best = 0, bx0 = -1, bx1 = -1, by0 = -1, by1 = -1; const col = new Float64Array(h);
+  for (let x0 = 0; x0 < w; x0++) {
+    col.fill(0);
+    for (let x1 = x0; x1 < w; x1++) {
+      for (let y = 0; y < h; y++) col[y] += diff[y * w + x1] ? 1 : -NEG;
+      let cur = 0, cs = 0; for (let y = 0; y < h; y++) { if (cur <= 0) { cur = col[y]; cs = y; } else cur += col[y]; if (cur > best) { best = cur; bx0 = x0; bx1 = x1; by0 = cs; by1 = y; } }
+    }
+  }
+  if (bx0 < 0) return null;
+  const r = { x: bx0 / w, y: by0 / h, w: (bx1 + 1 - bx0) / w, h: (by1 + 1 - by0) / h };
   if (r.w * r.h < 0.12 || r.w * r.h > 0.97) return null; if (r.w < 0.15 || r.h < 0.15) return null;
+  let inside = 0; for (let y = by0; y <= by1; y++) for (let x = bx0; x <= bx1; x++) if (diff[y * w + x]) inside++;
+  if (inside < (bx1 + 1 - bx0) * (by1 + 1 - by0) * 0.55) return null; // a real card fills most of its box; a scatter of dark patches does not
   return r;
 }
 /** Looks for the card in a photo on the phone. Returns the box as shares of the photo, or null when none stands out clearly. */

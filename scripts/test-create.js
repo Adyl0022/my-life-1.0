@@ -38,7 +38,7 @@ ok(S.stampUri(st).startsWith('data:image/svg+xml;utf8,%3Csvg'), 'stamp as a pict
 // stamp on documents
 const prof = B.mergeProfile({ name: 'Kedai', cur: 'RM', stamp: st });
 const base = (o) => Object.assign(B.newDoc('invoice', prof), { custName: 'Bob', items: [{ id: '1', desc: 'Cake', qty: '1', unit: '', price: '10' }] }, o || {});
-const opt = (d) => ({ design: d, accent: '#4f46e5', pics: {}, notEInvoice: false, useSign: false });
+const opt = (d) => ({ design: d, accent: '#4f46e5', pics: {}, useSign: false });
 for (const des of ['classic', 'modern', 'minimal']) {
   ok(/data:image\/svg\+xml/.test(H.renderDoc(base({ useStamp: true }), prof, opt(des))), des + ' prints the stamp when on');
   ok(!/data:image\/svg\+xml/.test(H.renderDoc(base({ useStamp: false }), prof, opt(des))) && !/data:image\/svg\+xml/.test(H.renderDoc(base(), prof, opt(des))), des + ' leaves the stamp out when off');

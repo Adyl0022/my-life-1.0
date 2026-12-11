@@ -12,7 +12,7 @@ export const DESIGNS: { k: Design; n: string; sub: string }[] = [
 ];
 export const ACCENTS = ['#4f46e5', '#0f9d8a', '#e0662b', '#c2185b', '#1f6feb', '#2f2f3a'];
 export type Pics = { logo?: string; qr?: string; sign?: string };
-export type RenderOpt = { design: Design; accent: string; pics: Pics; notEInvoice: boolean; useSign: boolean; logoTile?: boolean };
+export type RenderOpt = { design: Design; accent: string; pics: Pics; useSign: boolean; logoTile?: boolean };
 
 export const esc = (s: any) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const nl = (s: string) => esc(s).replace(/\r?\n/g, '<br>');
@@ -63,11 +63,10 @@ const itemRows = (d: BizDoc, m: (c: number) => string, cell: string, tn: string)
 function signBlocks(d: BizDoc, p: BizProfile, o: RenderOpt, line: string, label: string) {
   const mine = o.useSign && o.pics.sign && !d.signAt ? '<img src="' + o.pics.sign + '" style="position:absolute;left:6px;bottom:3px;height:50px;max-width:170px;object-fit:contain">' : '';
   const st = d.useStamp && !d.stampAt && stampReady(p.stamp) ? '<img src="' + stampUri(p.stamp!, 240) + '" style="position:absolute;right:2px;bottom:4px;width:auto;height:auto;max-width:150px;max-height:88px;opacity:.92">' : '';
-  const a = '<div style="width:46%;height:62px;border-bottom:1px solid ' + line + ';position:relative">' + mine + st + '<span style="position:absolute;left:0;top:0;font-size:8.5px;color:' + label + '">Authorised by (sign and stamp)</span></div>';
-  const second = d.kind === 'receipt' ? '' : '<div style="width:46%;height:62px;border-bottom:1px solid ' + line + ';position:relative"><span style="position:absolute;left:0;top:0;font-size:8.5px;color:' + label + '">' + (d.kind === 'quote' ? 'Accepted by (name, sign, date)' : 'Received by (name, sign, date)') + '</span></div>';
+  const a = '<div style="width:40%;max-width:210px;height:62px;border-bottom:1px solid ' + line + ';position:relative">' + mine + st + '<span style="position:absolute;left:0;top:0;font-size:8.5px;color:' + label + '">Authorised by (sign and stamp)</span></div>';
+  const second = d.kind === 'receipt' ? '' : '<div style="width:40%;max-width:210px;height:62px;border-bottom:1px solid ' + line + ';position:relative"><span style="position:absolute;left:0;top:0;font-size:8.5px;color:' + label + '">' + (d.kind === 'quote' ? 'Accepted by (name, sign, date)' : 'Received by (name, sign, date)') + '</span></div>';
   return '<div style="display:flex;justify-content:' + (second ? 'space-between' : 'flex-start') + ';padding-top:14px;break-inside:avoid">' + a + second + '</div>';
 }
-const eNote = (o: RenderOpt, c: string) => (o.notEInvoice ? '<div style="margin-top:8px;font-size:8px;color:' + c + '">This is not an e-Invoice (MyInvois).</div>' : '');
 export const BASE = '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:12mm 14mm}html,body{margin:0;padding:0;background:#fff}@media screen{body{padding:12mm 14mm}}body{font-family:Helvetica,Arial,sans-serif;color:#1b1f2e;font-size:10.5px;line-height:15px}table{width:100%;border-collapse:collapse}.g{color:#7a8196}.n{font-variant-numeric:tabular-nums}.r{text-align:right}.k{display:flex;justify-content:space-between;gap:12px}.k>span:first-child{flex-shrink:0}.k>span:last-child{min-width:0;text-align:right;overflow-wrap:anywhere}.h{font-size:8.5px;letter-spacing:.9px;color:#7a8196;font-weight:700;margin-bottom:4px}tr{break-inside:avoid}.pg{display:flex;flex-direction:column;min-height:262mm}.ft{margin-top:auto}';
 
 /** A stamp put anywhere on the first page: at is the top left corner as a share of the A4 sheet, w is its width in percent of the sheet. The page margins are taken off. */
@@ -105,7 +104,7 @@ function renderDocBase(d: BizDoc, p: BizProfile, o: RenderOpt): string {
       + '<div style="display:flex;gap:26px;margin-top:12px"><div style="flex:1.2">' + toBlock + '</div><div style="flex:1">' + fromBlock + '</div>' + metaBlock + '</div>'
       + '<table style="margin-top:14px"><tr class="g" style="font-weight:700;font-size:8.5px;letter-spacing:.6px"><td style="padding-bottom:7px;border-bottom:1px solid #1b1f2e;width:48%">DESCRIPTION</td><td class="r" style="border-bottom:1px solid #1b1f2e">QTY</td><td class="r" style="border-bottom:1px solid #1b1f2e">PRICE</td><td class="r" style="border-bottom:1px solid #1b1f2e">AMOUNT</td></tr>' + itemRows(d, x.m, cell, x.tn) + '</table>'
       + totalsBox('#f1f2f7', '#1b1f2e', '4px') + (paid ? '<div style="text-align:right">' + paid + '</div>' : '') + payBlock(false) + noteBlock
-      + '<div class="ft">' + signBlocks(d, p, o, '#1b1f2e', '#7a8196') + eNote(o, '#7a8196') + '</div></div></body></html>';
+      + '<div class="ft">' + signBlocks(d, p, o, '#1b1f2e', '#7a8196') + '</div></div></body></html>';
   }
   if (o.design === 'modern') {
     const cell = 'padding:9px 10px;border-bottom:1px solid #ecebf5';
@@ -117,7 +116,7 @@ function renderDocBase(d: BizDoc, p: BizProfile, o: RenderOpt): string {
       + '<div style="display:flex;gap:24px;margin-top:16px"><div style="flex:1.2">' + toBlock + '</div><div style="flex:1">' + fromBlock + '</div>' + metaBlock + '</div>'
       + '<table style="margin-top:16px"><tr style="font-weight:700;font-size:8.5px;letter-spacing:.6px;color:#fff"><td style="padding:8px 10px;background:' + acc + ';border-radius:8px 0 0 8px;width:48%">DESCRIPTION</td><td class="r" style="padding:8px 10px;background:' + acc + '">QTY</td><td class="r" style="padding:8px 10px;background:' + acc + '">PRICE</td><td class="r" style="padding:8px 10px;background:' + acc + ';border-radius:0 8px 8px 0">AMOUNT</td></tr>' + itemRows(d, x.m, cell, x.tn) + '</table>'
       + totalsBox(acc + '1f', acc + '55', '10px') + (paid ? '<div style="text-align:right">' + paid + '</div>' : '') + payBlock(true) + noteBlock
-      + '<div class="ft">' + signBlocks(d, p, o, acc, '#7a8196') + eNote(o, '#7a8196') + '</div></div></body></html>';
+      + '<div class="ft">' + signBlocks(d, p, o, acc, '#7a8196') + '</div></div></body></html>';
   }
   // minimal: Swiss layout with three text sizes
   const cell = 'padding:8px 0;border-bottom:1px solid #e6e7ee';
@@ -127,7 +126,7 @@ function renderDocBase(d: BizDoc, p: BizProfile, o: RenderOpt): string {
     + (x.ids ? '<div class="g" style="margin-top:10px">' + x.ids + '</div>' : '')
     + '<table style="margin-top:26px"><tr class="g" style="font-size:9px"><td style="padding-bottom:6px;border-bottom:1px solid #1b1f2e;width:50%">Description</td><td class="r" style="border-bottom:1px solid #1b1f2e">Qty</td><td class="r" style="border-bottom:1px solid #1b1f2e">Price</td><td class="r" style="border-bottom:1px solid #1b1f2e">Amount</td></tr>' + itemRows(d, x.m, cell, x.tn) + '</table>'
     + totalsBox('transparent', '#1b1f2e', '0') + (paid ? '<div style="text-align:right">' + paid + '</div>' : '') + payBlock(false) + noteBlock
-    + '<div class="ft">' + signBlocks(d, p, o, '#1b1f2e', '#7a8196') + eNote(o, '#7a8196') + '</div></div></body></html>';
+    + '<div class="ft">' + signBlocks(d, p, o, '#1b1f2e', '#7a8196') + '</div></div></body></html>';
 }
 
 function slip(d: BizDoc, p: BizProfile, o: RenderOpt, x: ReturnType<typeof parts>, head: string): string {
@@ -145,7 +144,7 @@ function slip(d: BizDoc, p: BizProfile, o: RenderOpt, x: ReturnType<typeof parts
     + '<div class="k" style="font-size:13px;font-weight:800;margin-top:4px"><span>Total</span><span class="n">' + x.m(x.t.total) + '</span></div>'
     + ((d.kind === 'receipt' || (d.kind === 'invoice' && d.paid)) ? '<div style="text-align:center;margin-top:8px;font-weight:800;letter-spacing:2px;color:#1a8f5a">PAID</div>' : '')
     + (x.note ? dash + '<div class="g" style="text-align:center">' + nl(x.note) + '</div>' : '')
-    + (o.notEInvoice ? '<div style="margin-top:6px;text-align:center;font-size:7.5px;color:#7a8196">This is not an e-Invoice (MyInvois).</div>' : '') + '</body></html>';
+    + '</body></html>';
 }
 /** Height of the small receipt in points, so the PDF is as long as the receipt and no longer. */
 export function slipHeight(d: BizDoc, p: BizProfile): number {

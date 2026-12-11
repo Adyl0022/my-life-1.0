@@ -17,6 +17,10 @@ export function dragCorner(r: Rect, corner: 'tl' | 'tr' | 'bl' | 'br', dx: numbe
   if (corner === 'tl' || corner === 'tr') t = cl(t + dy, 0, b - MIN_SHARE); else b = cl(b + dy, t + MIN_SHARE, 1);
   return { x: l, y: t, w: rt - l, h: b - t };
 }
-export const rectPx = (r: Rect, imgW: number, imgH: number) => ({ x: Math.round(r.x * imgW), y: Math.round(r.y * imgH), w: Math.max(1, Math.round(r.w * imgW)), h: Math.max(1, Math.round(r.h * imgH)) });
+/** The box in pixels, always inside the photo (rounding can push a box that touches the edge one pixel too far, and the phone then refuses to cut it). */
+export const rectPx = (r: Rect, imgW: number, imgH: number) => {
+  const x = Math.min(Math.max(0, imgW - 1), Math.max(0, Math.round(r.x * imgW))), y = Math.min(Math.max(0, imgH - 1), Math.max(0, Math.round(r.y * imgH)));
+  return { x, y, w: Math.min(imgW - x, Math.max(1, Math.round(r.w * imgW))), h: Math.min(imgH - y, Math.max(1, Math.round(r.h * imgH))) };
+};
 export const rectAspect = (r: Rect, imgW: number, imgH: number) => { const p = rectPx(r, imgW, imgH); return p.w / p.h; };
 

@@ -294,7 +294,7 @@ export function DocPacks({ docs }: { docs: Doc[] }) {
             <Pressable onPress={() => { setMsg(''); setView({ v: 'detail', id: p.id }); }} accessibilityLabel={'Open ' + p.name} style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
               <View style={{ padding: 14, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)', alignItems: 'center', justifyContent: 'center' }}><FileGlyph kind="app" s={24} /></View>
+                  <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(142,168,255,.25)', borderWidth: 1, borderColor: 'rgba(142,168,255,.6)', alignItems: 'center', justifyContent: 'center' }}><FileGlyph kind="pack" s={24} /></View>
                   <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{p.name}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{ps.length || fl3.length ? countText(ps.length, fl3.length) : 'Nothing in it yet'}</Text></View>
                   <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
                 </View>

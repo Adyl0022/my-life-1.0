@@ -7,7 +7,7 @@ import * as P from './pdfTools';
 import { askText, summarize, keyDetails, findAll, diffText, detectLang } from './docAi';
 import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
 import { fixTypos, DOCWORDS, norm, type Step, type AskKind, type SrcInfo, type SrcKind } from './askDocs';
-import { buildSummary, buildExplain, buildFind, buildDirect, outOfScope, notFound } from './askAnswer';
+import { buildSummary, buildExplain, buildFind, buildDirect, outOfScope, notFound, formLines } from './askAnswer';
 
 export type Src = { id: string; name: string; fkind: FKind; uri: string; pages?: string[]; size: number; from: 'doc' | 'files' | 'upload'; words?: string; locked?: boolean };
 export const kindOfSrc = (s: Src): SrcKind => (s.fkind === 'pdf' ? 'pdf' : s.fkind === 'image' || s.fkind === 'scan' ? 'image' : s.fkind === 'word' || /\.docx$/i.test(s.name) ? 'word' : s.fkind === 'text' ? 'text' : 'other');
@@ -76,7 +76,7 @@ export async function runSteps(steps: Step[], srcs: Src[], say: Progress, summar
       for (const d of docs) { if (d.before > P.MAX_CONVERT_MB * 1048576) throw new StepError(d.name + ' is bigger than ' + P.MAX_CONVERT_MB + ' MB, which is the most the online converter takes.'); say('Converting ' + d.name + ' online…'); try { const o = await P.convertOnline(d.b64, to); outs.push({ ...o, name: d.name }); } catch (e: any) { throw new StepError(convertWhy(String(e && e.message))); } }
       return outs; }
     else if (st.act === 'text') {
-      for (const s of srcs) { say('Reading the words of ' + s.name + '…'); const t = await wordsOf(s); if (!t.trim()) throw new StepError('No words were found in ' + s.name + '. Try "make it searchable" for a scanned PDF, or a clearer photo.'); const o = await P.saveText(s.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), t, 'txt'); outs.push({ ...o, name: s.name, note: t.split(/\s+/).length + ' words' }); }
+      for (const s of srcs) { say('Reading the words of ' + s.name + '…'); const t = await wordsOf(s); if (!t.trim()) throw new StepError('No words were found in ' + s.name + '. Try "make it searchable" for a scanned PDF, or a clearer photo.'); const o = await P.saveText(s.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), t, 'txt', 'Ask-documents-my-life-export-'); outs.push({ ...o, name: s.name, note: t.split(/\s+/).length + ' words' }); }
       return outs; }
     else if (st.act === 'report') { say('Making the PDF…'); const o = await P.wordsToPdf('Ask Documents', summaryText || 'Nothing to show.'); outs.push({ ...o, name: 'Answer' }); return outs; }
     // 'topdf' is the PDF itself and needs no change
@@ -120,7 +120,7 @@ export async function answer(kind: AskKind, q: string, docs: { name: string; tex
     return { text: (ms ? 'Sama: ' + d.pct + '%.' : d.pct + '% is the same.') + (d.onlyA.length ? '\n\n' + (ms ? 'Hanya dalam ' : 'Only in ') + have[0].name + ':\n• ' + d.onlyA.slice(0, 5).map((x) => clip(x, 110)).join('\n• ') : '') + (d.onlyB.length ? '\n\n' + (ms ? 'Hanya dalam ' : 'Only in ') + have[1].name + ':\n• ' + d.onlyB.slice(0, 5).map((x) => clip(x, 110)).join('\n• ') : ''), refs: [], via: 'rules' };
   }
   if (kind === 'details') {
-    const lines = have.map((d) => { const k = keyDetails(d.text); return (have.length > 1 ? d.name + ':\n' : '') + (k.length ? k.map((x) => '• ' + x.label + ': ' + x.value).join('\n') : (ms ? 'Tiada tarikh, jumlah atau hubungan ditemui.' : 'No dates, amounts or contacts were found.')); });
+    const lines = have.map((d) => { const k0 = keyDetails(d.text); const fl = formLines(d.text, ms); const k = fl.length || k0.some((x) => x.label !== 'Words') ? k0.filter((x) => x.label !== 'Words') : k0; const all = fl.map((x) => '• ' + x).concat(k.map((x) => '• ' + x.label + ': ' + x.value)); return (have.length > 1 ? d.name + ':\n' : '') + (all.length ? all.join('\n') : (ms ? 'Tiada tarikh, jumlah atau hubungan ditemui.' : 'No dates, amounts or contacts were found.')); });
     return { text: lines.join('\n\n'), refs: [], via: 'rules' };
   }
   if (kind === 'find') return { text: buildFind(have, q, ms), refs: [], via: 'rules' };
