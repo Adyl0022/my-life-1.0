@@ -32,6 +32,7 @@ import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { remText } from '../lib/taskRemind';
+import { DayBar } from '../components/DayBar';
 import { SheetHead, Lbl, GInp, Field, RepeatPicker, ReminderPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
 type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
@@ -594,8 +595,8 @@ export default function Planner() {
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
     if (!r.name) return;
     if (hasTask(r.name, r.due || '', r.time || '')) { setQa(''); say('This task is already in your list'); return; }
-    setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
-    setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : ''));
+    setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name: r.name, note: '', prio: r.prio, due: r.due, cat: curCat, status: 'todo', ...(r.time ? { time: r.time } : {}), ...(r.remind ? { remind: r.remind } : {}), ...(autoOf(r.name) ? { auto: autoOf(r.name) } : {}) }] });
+    setQa(''); say((r.prio === 'High' ? 'Priority task added' : 'Task added') + (r.due ? ' for ' + (r.due === today ? 'today' : r.due === addDays(today, 1) ? 'tomorrow' : dueText(r.due)) : '') + (r.time ? ' at ' + time12(r.time) : '') + (r.remind ? '. Reminder ' + remText(r.remind).toLowerCase() : r.remNote ? '. ' + r.remNote : ''));
   };
   const same = (a: string, b: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
   const hasTask = (name: string, due: string, time: string) => d.tasks.some((t) => t.status !== 'done' && same(t.name, name) && (t.due || '') === due && (t.time || '') === time);
@@ -933,6 +934,7 @@ export default function Planner() {
   // Daily tips, worked out from when you woke up. They never sit within an hour of something you planned for a time.
   const [tipSt, setTipSt] = useStored<{ off: boolean; hide: string[] }>('ml_plan_tips', { off: false, hide: [] });
   const tipsOn = isToday && !tipSt.off && hid.on('habit');
+  let tipsPassed = 0; // tips that were due earlier today or were dismissed: they count as settled on the day bar
   if (tipsOn) {
     const left = sg - hx.steps;
     const tips: { id: string; at: number; ic: string; name: string; sub: string }[] = [
@@ -960,6 +962,10 @@ export default function Planner() {
     const PR: Record<string, number> = { wnd: 100, phn: 100, slp: 100, stp: 80, pln: 75, wtr: 70, wt2: 70, spd: 60, exr: 55, wake: 50, din: 50, caf: 45, lun: 45, brk: 40, wlk: 40, mov: 35 };
     const per: Record<number, number> = {}; const keepT = new Set<string>();
     [...fut].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepT.size >= 9) return; if (sleepy || (per[sl] || 0) < 2) { keepT.add(t.id); if (!sleepy) per[sl] = (per[sl] || 0) + 1; } });
+    { const allT = [...tips].sort((x, y) => x.at - y.at).filter((t) => !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
+      const perA: Record<number, number> = {}; const keepA = new Set<string>();
+      [...allT].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepA.size >= 9) return; if (sleepy || (perA[sl] || 0) < 2) { keepA.add(t.id); if (!sleepy) perA[sl] = (perA[sl] || 0) + 1; } });
+      tipsPassed = allT.filter((t) => t.at <= nowA && keepA.has(t.id)).length + hidden.size; }
     fut.filter((t) => keepT.has(t.id)).forEach((t) => {
       const ro = t.at - (nowA >= 1440 ? 1440 : 0); tail.push({ key: 'tip' + t.id, cap: (ro >= 1440 ? 'TOMORROW ' : '') + time12((String(Math.floor((ro % 1440) / 60)).padStart(2, '0')) + ':' + String(ro % 60).padStart(2, '0')), name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: ro, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
@@ -979,6 +985,8 @@ export default function Planner() {
   const view: TI[] = [...miss, ...headShow, ...bodyShow];
   const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= miss.length + headShow.length); return k < 0 ? -1 : k; })() : -1;
   const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
+  // The day bar counts everything on the day line (tasks, events, prayers and tips): done or passed things are settled, and the rest are still ahead.
+  const daySettled = head.length + tipsPassed; const dayAll = line.length + tipsPassed;
   // Story day: after midnight on a late waking day it summarises the day that is still going on (yesterday's date), otherwise today.
   const sOff = nowA >= 1440 ? -1 : 0; const sDate = sOff ? addDays(today, -1) : today; const sTmr = sOff ? today : tmr;
   const sx = getDay(hd, sOff);
@@ -1115,10 +1123,11 @@ export default function Planner() {
       </GlowField>
       {qf ? (() => {
         const r = qa.trim() ? parseQuick(qa.trim(), today, tab === 'today' ? sel : '') : null;
-        const when = r ? [r.due ? (r.due === today ? 'Today' : r.due === addDays(today, 1) ? 'Tomorrow' : dueText(r.due)) : '', r.time ? time12(r.time) : '', r.prio === 'High' ? 'Priority' : ''].filter(Boolean).join('  ·  ') : '';
+        const when = r ? [r.due ? (r.due === today ? 'Today' : r.due === addDays(today, 1) ? 'Tomorrow' : dueText(r.due)) : '', r.time ? time12(r.time) : '', r.prio === 'High' ? 'Priority' : '', r.remind ? 'Reminder ' + remText(r.remind).toLowerCase() : ''].filter(Boolean).join('  ·  ') : '';
         return (
           <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 8, marginHorizontal: 12 }}>
-            {r && r.name ? <Text style={{ color: '#8fe9e2', fontWeight: '800' }}>{'Will add: ' + r.name + (when ? '  ·  ' + when : '')}</Text> : 'Type what to do, then a day, a time, and ! at the end for priority. Other languages work too.'}
+            {r && r.name ? <Text style={{ color: '#8fe9e2', fontWeight: '800' }}>{'Will add: ' + r.name + (when ? '  ·  ' + when : '')}</Text> : 'Type what to do, then a day, a time, and ! at the end for priority. Add "remind 1 hour before" for a reminder. Other languages work too.'}
+            {r && r.name && r.remNote ? '\n' + r.remNote : ''}
           </Text>
         );
       })() : null}
@@ -1216,9 +1225,9 @@ export default function Planner() {
                 <Pressable fx={false} onPress={() => setFold(!fold)} accessibilityLabel={fold ? 'Show the list' : 'Hide the list'} style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: '#8ea8ff', fontSize: 11, fontWeight: '800', letterSpacing: 1.5 }}>{isToday ? 'TODAY' : 'THIS DAY'}</Text>
-                    <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{real.length ? (lineN ? doneN + ' of ' + real.length + ' done' : real.length + ' coming up') : 'Nothing planned'}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11.5, marginTop: 2 }}>{dayAll ? daySettled + ' of ' + dayAll + ' done or passed' : 'Nothing planned'}</Text>
                   </View>
-                  {real.length && doneN > 0 ? <View style={{ width: 80, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginRight: 12 }}><View style={{ width: Math.round((doneN / real.length) * 100) + '%', height: 6, borderRadius: 3, backgroundColor: '#2dd4bf' }} /></View> : null}
+                  {dayAll ? <DayBar r={Math.min(1, daySettled / dayAll)} /> : null}
                   <Chevron open={!fold} />
                 </Pressable>
                 {fold ? null : line.length === 0 ? <View style={{ marginTop: 10, marginBottom: 6 }}><Empty t="Nothing planned. Use the quick add bar above, or tap +." /></View> : (
