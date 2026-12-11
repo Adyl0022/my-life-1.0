@@ -18,7 +18,7 @@ import { regionCC } from '../lib/region';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { ACCENTS, DESIGNS, type Design } from '../lib/bizDocHtml';
 import { DOC_META, calcTotals, money, DOC_KINDS, type BizDoc, type BizProfile, type DocKind } from '../lib/bizDocs';
-import { htmlFor, sizeFor, picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, fileNameFor, imageOk } from '../lib/bizDocOut';
+import { htmlFor, sizeFor, picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, fileNameFor, imageOk, previewPage } from '../lib/bizDocOut';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -40,15 +40,18 @@ export function BizDocView({ doc, profile, onChange, onProfile, onEdit, onConver
   const put = (x: Partial<BizDoc>) => onChange({ ...doc, ...x });
   const useSign = !!doc.useSign && !!profile.sign;
   const hasStamp = stampReady(profile.stamp); const useStamp = !!doc.useStamp && hasStamp;
+  const seen = useRef('');
   useEffect(() => {
     const id = ++tok.current; let dead = false;
+    // Another look, accent or document: do not keep showing the picture of the old one while the new one is made.
+    const key = doc.id + '|' + design + '|' + accent + '|' + (useSign ? 1 : 0) + (useStamp ? 1 : 0); if (seen.current !== key) { seen.current = key; setShot(''); }
     (async () => {
       try {
         setBad(''); const pics = await picsOf(profile); const h = htmlFor({ ...doc, useSign, useStamp }, profile, design, accent, pics, my); if (dead || id !== tok.current) return; setHtml(h);
         if (web) return;
         if (!imageOk()) { setShot(''); return; }
-        const pdf = await makePdf(h, sizeFor(doc, profile, design), 'bizdoc-preview.pdf'); const r = await pageOne(pdf, 900, 'bizdoc-preview-' + id + '.png');
-        if (!dead && id === tok.current) setShot(r.uri + '?v=' + id);
+        const r = await previewPage(h, sizeFor(doc, profile, design), 'bizdoc-preview', 900);
+        if (!dead && id === tok.current) setShot(r.uri);
       } catch (e) { if (!dead) setBad('The preview could not be made. You can still share the PDF.'); }
     })();
     return () => { dead = true; };

@@ -200,7 +200,7 @@ export function unsupported(made: string, source: string): string[] {
 export function detectLang(text: string): string {
   const sl = /[\u3040-\u30FF]/.test(text) ? 'ja' : /[\uAC00-\uD7AF]/.test(text) ? 'ko' : /[\u4E00-\u9FFF]/.test(text) ? 'zh' : /[\u0E00-\u0E7F]/.test(text) ? 'th' : /[\u0600-\u06FF]/.test(text) ? 'ar' : /[\u0900-\u097F]/.test(text) ? 'hi' : /[\u0400-\u04FF]/.test(text) ? 'ru' : '';
   if (sl) return sl;
-  const w = wordsOf(text); const ms = w.filter((x) => ['yang', 'dan', 'untuk', 'dengan', 'adalah', 'tarikh', 'bayaran', 'perjanjian', 'sewa', 'tidak', 'pada', 'dari', 'kepada', 'oleh'].includes(x)).length;
+  const w = wordsOf(text); const ms = w.filter((x) => ['yang', 'dan', 'untuk', 'dengan', 'adalah', 'tarikh', 'bayaran', 'perjanjian', 'sewa', 'tidak', 'pada', 'dari', 'kepada', 'oleh', 'saya', 'awak', 'tak', 'boleh', 'apa', 'bila', 'berapa', 'siapa', 'tolong', 'ini', 'itu', 'nak', 'kesihatan', 'ringkaskan', 'terangkan'].includes(x)).length;
   const en = w.filter((x) => ['the', 'and', 'for', 'with', 'is', 'are', 'of', 'to', 'date', 'payment', 'agreement', 'this', 'that', 'from', 'by'].includes(x)).length;
   return ms > en ? 'ms' : 'en';
 }

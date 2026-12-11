@@ -25,4 +25,22 @@ r = q('Hantar remind 1 day before', T); eq('fallback day', r.remind, 'd:1');
 r = q('Hantar esok 5pm remind 500 hours before'); eq('cap', r.remind, 'h:72');
 r = q('Hantar esok 5pm remind me an hour before !'); eq('an hour + prio', [r.remind, r.prio, r.name], ['h:1', 'High', 'Hantar']);
 r = q('Remind mum tomorrow'); eq('word remind in name', [r.name, r.remind], ['Remind mum', undefined]);
+
+// Many ways to say it
+const D = (t) => { const x = q(t); return [x.name, x.due, x.time, x.remind, x.remNote]; };
+eq('screenshot', D('Test tommorow and add reminder before 1 hour'), ['Test', '2026-12-12', '', undefined, 'Add a time to use that reminder.']);
+eq('screenshot + time', D('Test tommorow 3pm and add reminder before 1 hour'), ['Test', '2026-12-12', '15:00', 'h:1', undefined]);
+eq('reminder N unit before', D('Meeting tomorrow 3pm reminder 2 hours before'), ['Meeting', '2026-12-12', '15:00', 'h:2', undefined]);
+eq('set a reminder', D('Meeting tomorrow 3pm set a reminder 30 mins before'), ['Meeting', '2026-12-12', '15:00', 'm:30', undefined]);
+eq('with reminder', D('Meeting tomorrow 3pm with reminder 1 day before'), ['Meeting', '2026-12-12', '15:00', 'd:1', undefined]);
+eq('N unit before reminder', D('Meeting tomorrow 3pm 1 hour before reminder'), ['Meeting', '2026-12-12', '15:00', 'h:1', undefined]);
+eq('alert', D('Meeting tomorrow 3pm alert me 15 min before'), ['Meeting', '2026-12-12', '15:00', 'm:15', undefined]);
+eq('notify', D('Meeting tomorrow 3pm notify me 1 hr before'), ['Meeting', '2026-12-12', '15:00', 'h:1', undefined]);
+eq('half hour', D('Meeting tomorrow 3pm remind me half an hour before'), ['Meeting', '2026-12-12', '15:00', 'm:30', undefined]);
+eq('the day before', D('Meeting tomorrow 3pm remind me the day before'), ['Meeting', '2026-12-12', '15:00', 'd:1', undefined]);
+eq('bm sebelum dulu', D('Mesyuarat esok 3 petang ingatkan sebelum 1 jam'), ['Mesyuarat', '2026-12-12', '15:00', 'h:1', undefined]);
+eq('bm tambah peringatan', D('Mesyuarat esok 3 petang dan tambah peringatan 30 minit sebelum'), ['Mesyuarat', '2026-12-12', '15:00', 'm:30', undefined]);
+eq('bm sehari sebelum', D('Mesyuarat esok 3 petang ingatkan sehari sebelum'), ['Mesyuarat', '2026-12-12', '15:00', 'd:1', undefined]);
+eq('typo tomorrow', D('Call mum tommorow 5pm'), ['Call mum', '2026-12-12', '17:00', undefined, undefined]);
+eq('2 weeks', D('Pay rent 20 dec 9am remind me 2 weeks before'), ['Pay rent', '2026-12-20', '09:00', 'd:14', undefined]);
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

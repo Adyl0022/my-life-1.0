@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, ScrollView, Image } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Inp } from './Ui';
@@ -39,7 +40,8 @@ export function LogoPicker({ visible, kind, current, onClose, onPick, onGallery,
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable onPress={onClose} accessibilityLabel="Close" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5,8,20,.6)' }}><View style={{ flex: 1 }} /></Pressable>
-        <View style={{ margin: 12, maxHeight: '86%', borderRadius: 26, borderWidth: 1, borderColor: 'rgba(154,168,255,.28)', backgroundColor: '#17143a', padding: 14, paddingBottom: 8 }}>
+        <View style={{ margin: 12, maxHeight: '86%', borderRadius: 26, borderWidth: 1, borderColor: 'rgba(154,168,255,.28)', backgroundColor: '#1c2458', padding: 14, paddingBottom: 8, overflow: 'hidden' }}>
+          <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
             <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(124,156,255,.15)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="bank" c="#a9b8ff" size={22} /></View>
             <Text style={{ flex: 1, color: '#fff', fontSize: 17, fontWeight: '700' }}>{title}</Text>

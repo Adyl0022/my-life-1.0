@@ -23,8 +23,8 @@ import { renderLetter } from '../lib/letterHtml';
 import { useCompany } from '../lib/useCompany';
 import { stampReady, stampUri, stampDims, mergeStamp } from '../lib/stamp';
 import { StampPlacer, SignPlacer } from './StampPlacer';
-import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache } from '../lib/bizDocOut';
-import { FORMATS, GROUPS, KINDS, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
+import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, previewPage } from '../lib/bizDocOut';
+import { FORMATS, GROUPS, KINDS, LAYOUTS, layoutOf, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
 
 type Me = { name: string; idNo: string; address: string; phone: string; email: string; sign: string };
 const EMPTY_ME: Me = { name: '', idNo: '', address: '', phone: '', email: '', sign: '' };
@@ -124,7 +124,7 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
       try {
         await new Promise((r) => setTimeout(r, 250)); if (dead || id !== tok.current) return;
         setBad(''); const h = await build(); if (dead || id !== tok.current) return; setHtml(h); if (web) return; if (!imageOk()) { setShot(''); return; }
-        const pdf = await makePdf(h, { width: 595, height: 842 }, 'payslip-preview-letter.pdf'); const r = await pageOne(pdf, 900, 'payslip-preview-letter-' + id + '.png'); if (!dead && id === tok.current) setShot(r.uri + '?v=' + id);
+        const r = await previewPage(h, { width: 595, height: 842 }, 'letter-preview', 900); if (!dead && id === tok.current) setShot(r.uri);
       } catch (e) { if (!dead) setBad('Could not make the preview.'); }
     })();
     return () => { dead = true; };
@@ -150,6 +150,11 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
             {web ? React.createElement('iframe', { srcDoc: html, title: 'Preview', style: { width: '794px', height: '1123px', border: 0, flexShrink: 0, transform: 'scale(var(--s,0.44))', transformOrigin: '0 0', pointerEvents: 'none' }, ref: (el: any) => { if (el && el.parentElement) el.style.setProperty('--s', String(el.parentElement.clientWidth / 794)); } })
               : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>{bad ? 'No preview' : 'Making the preview...'}</Text></View>}
           </View>
+        </View>
+        <View style={box}>
+          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Template</Text>
+          <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>{LAYOUTS.find((x) => x.k === layoutOf(letter.layout))!.sub + '. The words stay the same.'}</Text>
+          <View style={{ marginTop: 12 }}><EqPills tabs={LAYOUTS.map((x) => x.n)} index={LAYOUTS.findIndex((x) => x.k === layoutOf(letter.layout))} onChange={(i: number) => { hap(); put({ layout: LAYOUTS[i].k }); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
         </View>
         {stamps.length ? <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Company stamp</Text>
@@ -191,7 +196,7 @@ export function LettersSheet({ onClose }: { onClose: () => void }) {
   const [form, setForm] = useState<{ l: Letter; isNew: boolean } | null>(null); const [viewId, setViewId] = useState(''); const [q, setQ] = useState('');
   useEffect(() => { cleanBizCache(); }, []);
   const found = searchLetters(list, q);
-  const start = (k: LetterKind) => setForm({ l: newLetter(k, 'my', { name: mine.name, idNo: mine.idNo, address: mine.address, phone: mine.phone, email: mine.email }), isNew: true });
+  const start = (k: LetterKind) => setForm({ l: newLetter(k, 'intl', { name: mine.name, idNo: mine.idNo, address: mine.address, phone: mine.phone, email: mine.email }), isNew: true });
   const upsert = (l: Letter) => setAll([l, ...list.filter((y) => y.id !== l.id)]);
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>

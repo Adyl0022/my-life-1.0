@@ -36,15 +36,18 @@ export function renderQrCard(c: QrCard, text: string): string {
   const acc = safe(c.accent, QR_ACCENTS[0]); const mm = sizeOf(c.size); const title = c.title.trim(); const line = c.line.trim(); const cta = c.cta.trim(); const note = c.note.trim();
   const head = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>' + CSS + '</style></head><body><div class="pg">';
   const pill = (big: boolean) => (cta ? '<div style="margin-top:' + (big ? 9 : 5) + 'mm;background:' + acc + ';color:#fff;font-weight:800;font-size:' + (big ? 26 : 17) + 'px;padding:' + (big ? '3.2mm 10mm' : '2.2mm 7mm') + ';border-radius:99px;text-align:center">' + nl(cta) + '</div>' : '');
-  const foot = (top: string) => (note ? '<div style="' + top + 'font-size:13px;line-height:19px;color:#4a5068;text-align:center;max-width:150mm">' + nl(note) + '</div>' : '');
+  const foot = (top: string) => (note ? '<div style="' + top + 'font-size:13px;line-height:19px;color:#4a5068;text-align:center;max-width:150mm;padding:0 10mm">' + nl(note) + '</div>' : '');
+  // A long title, line or note takes room, so the code and the gaps get a little smaller and nothing runs off the page.
+  const crowd = (title.length > 40 ? 1 : 0) + (title.length > 70 ? 1 : 0) + (line.length > 80 ? 1 : 0) + (note.length > 60 ? 1 : 0);
+  const tpx = title.length > 70 ? 32 : title.length > 40 ? 38 : 46;
   let body = '';
   if (c.design === 'poster') {
     const big = mm * 1.9; // the poster code is drawn larger than the card one
     body = '<div style="width:100%;height:14mm;background:' + acc + '"></div>'
-      + (title ? '<div style="margin-top:20mm;padding:0 16mm;font-size:46px;line-height:52px;font-weight:900;color:' + acc + ';text-align:center">' + nl(title) + '</div>' : '<div style="margin-top:30mm"></div>')
+      + (title ? '<div style="margin-top:' + (crowd ? 12 : 20) + 'mm;padding:0 16mm;font-size:' + tpx + 'px;line-height:' + (tpx + 6) + 'px;font-weight:900;color:' + acc + ';text-align:center">' + nl(title) + '</div>' : '<div style="margin-top:30mm"></div>')
       + (line ? '<div style="margin-top:6mm;padding:0 20mm;font-size:19px;line-height:27px;color:#3a4056;text-align:center">' + nl(line) + '</div>' : '')
-      + '<div style="margin-top:' + (title || line ? 16 : 6) + 'mm;border:2.4mm solid ' + acc + ';border-radius:8mm;padding:3mm;background:#fff">' + qrSvg(text, c.code, Math.min(130, Math.round(big + 36))) + '</div>'
-      + pill(true) + foot('margin-top:12mm;');
+      + '<div style="margin-top:' + (title || line ? (crowd ? 9 : 16) : 6) + 'mm;border:2.4mm solid ' + acc + ';border-radius:8mm;padding:3mm;background:#fff">' + qrSvg(text, c.code, Math.min(130 - crowd * 14, Math.round(big + 36 - crowd * 10))) + '</div>'
+      + pill(true) + foot('margin-top:' + (crowd ? 7 : 12) + 'mm;');
   } else if (c.design === 'card') {
     body = '<div style="margin-top:18mm;width:150mm;border:1.2mm solid ' + acc + ';border-radius:10mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;padding-bottom:10mm">'
       + '<div style="width:100%;height:12mm;background:' + acc + '"></div>'

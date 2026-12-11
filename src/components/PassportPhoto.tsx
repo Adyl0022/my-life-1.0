@@ -11,7 +11,7 @@ import { confirmDelete } from '../lib/dialog';
 import { Act, box } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
 import { PHOTO_SIZES, CUSTOM_KEY, PAPERS, sizeOfKey, clampMm, cropRect, clampCenter, layoutSheet, renderSheet, paperOf, mmToPt, pxOf, photoFileName } from '../lib/passportPhoto';
 import * as Haptics from '../lib/haptics';
 
@@ -65,7 +65,7 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
       const name = photoFileName('.pdf');
       if (what === 'one') { const src = await cutPhoto(); const FS: any = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Passport-photo-my-life-export.jpg'; await FS.writeAsStringAsync(to, src.split(',')[1], { encoding: 'base64' }); if (!(await shareUri(to, 'image/jpeg', 'Passport-photo-my-life-export.jpg'))) setBad('Sharing is not available on this phone.'); }
       else { const { pdf } = await sheetPdf(name);
-        if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else { const r = await pageOne(pdf, 700, 'passport-preview-' + Date.now() + '.png'); setShot(r.uri); } }
+        if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else { setShot(await pictureOf(pdf, 700, 'passport-preview')); } }
         else if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
         else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
         else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');

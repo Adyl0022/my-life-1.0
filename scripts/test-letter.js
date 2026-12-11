@@ -105,13 +105,24 @@ ok(!Lt.bodyOf(mk('notice', 'en', facts.notice)).join(' ').includes('Please retur
 // company stamp on a letter: dragged anywhere on the page
 const stl = mk('verify', 'en', facts.verify); const noSt = LH.renderLetter(stl, { useSign: false });
 const stA = LH.renderLetter(stl, { useSign: false, stamp: 'data:image/svg+xml;utf8,X', stampAt: { x: 0.1, y: 0.5 }, stampW: 28 });
-ok(!noSt.includes('data:image/svg') && stA.includes('data:image/svg+xml;utf8,X') && stA.includes('left:calc(0.1 * 210mm - 14mm)') && stA.includes('top:calc(0.5 * 297mm - 12mm)') && stA.includes('width:58.8mm') && stA.includes('position:relative'), 'stamp printed where it was put, none by default');
+ok(!noSt.includes('data:image/svg') && stA.includes('data:image/svg+xml;utf8,X') && stA.includes('left:calc(0.1 * 210mm - 25.4mm)') && stA.includes('top:calc(0.5 * 297mm - 25.4mm)') && stA.includes('width:58.8mm') && stA.includes('position:relative'), 'stamp printed where it was put, none by default');
 ok(LH.renderLetter(mk('verify', 'ms', facts.verify), { useSign: false, stamp: 'data:image/svg+xml;utf8,X' }).includes('width:42mm'), 'default stamp place and size');
 ok(Lt.copyLetter(Object.assign({}, stl, { stampCo: 'c1', stampAt: { x: 0.2, y: 0.3 } })).stampAt.y === 0.3, 'copy keeps the stamp place');
 
 // signature on a letter: dragged anywhere
 { const SG = 'data:image/png;base64,SIGN'; const a = LH.renderLetter(stl, { useSign: true, sign: SG, signAt: { x: 0.2, y: 0.7 }, signW: 30 }); const b = LH.renderLetter(stl, { useSign: true, sign: SG });
-  ok(a.includes('left:calc(0.2 * 210mm - 14mm)') && a.includes('top:calc(0.7 * 297mm - 12mm)') && a.includes('width:63mm') && (a.match(/base64,SIGN/g) || []).length === 1 && (b.match(/base64,SIGN/g) || []).length === 1 && !b.includes('calc(0.2 * 210mm'), 'free signature on a letter');
+  ok(a.includes('left:calc(0.2 * 210mm - 25.4mm)') && a.includes('top:calc(0.7 * 297mm - 25.4mm)') && a.includes('width:63mm') && (a.match(/base64,SIGN/g) || []).length === 1 && (b.match(/base64,SIGN/g) || []).length === 1 && !b.includes('calc(0.2 * 210mm'), 'free signature on a letter');
   ok(!LH.renderLetter(stl, { useSign: false, sign: SG, signAt: { x: 0.2, y: 0.7 } }).includes('base64,SIGN'), 'signature off means none'); }
+
+// layouts (templates)
+ok(Lt.LAYOUTS.length === 3 && Lt.layoutOf() === 'std' && Lt.layoutOf('x') === 'std' && Lt.layoutOf('block') === 'block' && Lt.layoutOf('semi') === 'semi', 'layout names');
+const lay = (lang, layout) => LH.renderLetter(mk('resign', lang, facts.resign, { layout, ref: 'HR/1', encl: 'Doc', cc: 'Boss' }), { useSign: false });
+ok(lay('en', undefined) === lay('en', 'std') && lay('ms', undefined) === lay('ms', 'std'), 'standard is what it always was');
+const bm = lay('ms', 'block'), bs = lay('ms', 'semi'), be = lay('en', 'block'), es = lay('en', 'semi');
+ok(!bm.includes('>1.<') && bm.includes('Tarikh : 11 Disember 2026') && bm.includes('Rujukan Kami : HR/1') && bm.includes('Sekian, terima kasih.') && bm.includes('Yang benar,') && !bm.includes('text-indent'), 'Malay block: no numbers, same wording');
+ok(bs.includes('text-indent:12mm') && bs.includes('margin-left:50%') && bs.includes('Sekian, terima kasih.'), 'Malay semi-block: indent and right half');
+ok(be === lay('en', 'std') || (be.includes('Yours sincerely,') && !be.includes('text-indent') && !be.includes('margin-left:50%')), 'English block is the full block letter');
+ok(es.includes('text-indent:12mm') && es.includes('margin-left:50%') && es.includes('Yours sincerely,') && es.includes('11 December 2026'), 'English semi-block');
+ok([bm, bs, be, es].every((x) => x.includes('Siti Aminah') && x.includes('Encik Tan') && x.includes('Enclosure') || x.includes('Lampiran')), 'every layout keeps the names and the enclosure line');
 
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

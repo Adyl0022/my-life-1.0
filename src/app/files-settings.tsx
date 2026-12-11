@@ -31,7 +31,7 @@ export default function FilesSettings() {
 
       <View style={card}>
         <Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Recently deleted</Text>
-        <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>Deleted files wait here first, so a wrong tap can be undone. After this many days they are removed from this phone for good.</Text>
+        <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>Deleted files wait here first, so a wrong tap can be undone. After this many days they are deleted permanently from this phone.</Text>
         <View style={{ marginTop: 12 }}><EqPills tabs={['7 days', '14 days', '30 days']} index={[7, 14, 30].indexOf(trashN)} onChange={(i) => setFset({ trash: [7, 14, 30][i], hid: !!(fset && fset.hid) })} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
       </View>
 

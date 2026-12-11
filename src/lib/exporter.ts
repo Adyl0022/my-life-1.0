@@ -217,17 +217,19 @@ const esc = (v: any) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&l
 const PAL = ['#7c9cff', '#34d399', '#ffb454', '#ff8fab', '#b794ff', '#5ee7df', '#94a3b8'];
 const fmtN = (n: number) => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-US');
 
+/** A label cut to fit its room, with … at the end, so neighbouring labels never run into each other. */
+const clip = (t: string, max: number) => { const a = Array.from(String(t ?? '')); return a.length > max ? a.slice(0, Math.max(1, max - 1)).join('').trimEnd() + '\u2026' : a.join(''); };
 function svgBars(c: Chart) {
   const W = 300, H = 140, L = 6, B = 24, T = 14; const n = c.values.length; const mx = Math.max(...c.values, 1);
   const bw = Math.min(26, (W - L * 2) / n - 6);
   const bars = c.values.map((v, i) => { const h = ((H - B - T) * v) / mx; const x = L + (i + 0.5) * ((W - L * 2) / n) - bw / 2; const y = H - B - h;
     return '<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + Math.max(h, 1) + '" rx="4" fill="' + (c.color || PAL[i % PAL.length]) + '"/>' + (n <= 8 ? '<text x="' + (x + bw / 2) + '" y="' + (y - 3) + '" font-size="8" text-anchor="middle" fill="#445">' + fmtN(v) + '</text>' : '')
-      + (n <= 8 || i % Math.ceil(n / 7) === 0 ? '<text x="' + (x + bw / 2) + '" y="' + (H - 9) + '" font-size="8" text-anchor="middle" fill="#667">' + esc(c.labels[i]) + '</text>' : ''); }).join('');
+      + (n <= 8 || i % Math.ceil(n / 7) === 0 ? '<text x="' + (x + bw / 2) + '" y="' + (H - 9) + '" font-size="8" text-anchor="middle" fill="#667">' + esc(clip(c.labels[i], Math.max(3, Math.floor(((W - L * 2) / n) / 4.6)))) + '</text>' : ''); }).join('');
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%"><line x1="' + L + '" y1="' + (H - B) + '" x2="' + (W - L) + '" y2="' + (H - B) + '" stroke="#dde"/>' + bars + '</svg>';
 }
 function svgHBars(c: Chart) {
   const mx = Math.max(...c.values, 1); const rh = 22; const H = c.values.length * rh + 4;
-  const rows = c.values.map((v, i) => '<text x="0" y="' + (i * rh + 13) + '" font-size="9" fill="#334">' + esc(c.labels[i]) + '</text><rect x="86" y="' + (i * rh + 3) + '" width="' + Math.max(3, (150 * v) / mx) + '" height="12" rx="6" fill="' + PAL[i % PAL.length] + '"/><text x="' + (90 + (150 * v) / mx) + '" y="' + (i * rh + 13) + '" font-size="9" fill="#445">' + fmtN(v) + '</text>').join('');
+  const rows = c.values.map((v, i) => '<text x="0" y="' + (i * rh + 13) + '" font-size="9" fill="#334">' + esc(clip(c.labels[i], 17)) + '</text><rect x="86" y="' + (i * rh + 3) + '" width="' + Math.max(3, (150 * v) / mx) + '" height="12" rx="6" fill="' + PAL[i % PAL.length] + '"/><text x="' + (90 + (150 * v) / mx) + '" y="' + (i * rh + 13) + '" font-size="9" fill="#445">' + fmtN(v) + '</text>').join('');
   return '<svg viewBox="0 0 300 ' + H + '" width="100%">' + rows + '</svg>';
 }
 function svgLine(c: Chart) {

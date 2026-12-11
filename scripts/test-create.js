@@ -14,8 +14,15 @@ ok(!S.stampReady(null) && !S.stampReady(S.EMPTY_STAMP) && S.stampReady({ ...S.EM
 const m = S.mergeStamp({ shape: 'x', color: 'red', top: 'a'.repeat(99), mid: 5 }); ok(m.shape === 'round' && m.color === S.STAMP_COLORS[0] && m.top.length === 40 && m.mid === '5' && m.bottom === '', 'odd stored stamps are repaired', m);
 ok(S.mergeStamp(null).shape === 'round' && S.mergeStamp('junk').top === '', 'wrong shapes do not crash');
 const st = { shape: 'round', color: '#c62828', top: 'Kedai <Ahmad> & "Co"', mid: 'PAID', bottom: 'SSM 123' };
-const svg = S.stampSvg(st, 200); ok(svg.startsWith('<svg') && svg.endsWith('</svg>') && !/<Ahmad>/.test(svg) && /&lt;AHMAD&gt;/.test(svg) && /&amp;/.test(svg) && /&quot;CO&quot;/.test(svg), 'round stamp is escaped', svg.slice(0, 80));
-ok(/#c62828/.test(svg) && /textPath/.test(svg) && /PAID/.test(svg) && /SSM 123/.test(svg), 'round stamp shows its text and colour');
+const svg = S.stampSvg(st, 200); const letters = [...svg.matchAll(/>([^<]*)<\/text>/g)].map((m) => m[1]).join(''); // round seal words are placed one letter at a time
+ok(svg.startsWith('<svg') && svg.endsWith('</svg>') && !/<Ahmad>/.test(svg) && /&lt;AHMAD&gt;/.test(letters) && /&amp;/.test(letters) && /&quot;CO&quot;/.test(letters), 'round stamp is escaped', letters.slice(0, 80));
+ok(/#c62828/.test(svg) && !/textPath/.test(svg) && /rotate\(/.test(svg) && /PAID/.test(letters) && /SSM123/.test(letters), 'round stamp shows its text and colour, letter by letter round the edge');
+const sealText = (d) => [...S.stampSvg(d, 200).matchAll(/rotate\((-?[\d.]+) 100 100\)">([^<]*)<\/text>/g)].map((m) => ({ a: +m[1], ch: m[2] }));
+const top = sealText({ shape: 'round', color: '#1d3fbf', top: 'MY Life Sdn Bhd', mid: '', bottom: '' });
+ok(top.length === 12 && top[0].a < 0 && top[top.length - 1].a > 0 && Math.abs(top[0].a + top[top.length - 1].a) < 8 && top.every((x, i) => !i || x.a > top[i - 1].a), 'seal name reads left to right over the top and is centred', top.map((x) => x.a));
+const bot = sealText({ shape: 'round', color: '#1d3fbf', top: '', mid: '', bottom: 'SSM 330120583' });
+ok(bot.length === 12 && bot[0].a > 0 && bot[bot.length - 1].a < 0 && bot.every((x, i) => !i || x.a < bot[i - 1].a), 'seal number reads left to right along the bottom', bot.map((x) => x.a));
+ok(sealText({ shape: 'round', color: '#1d3fbf', top: 'A'.repeat(40), mid: '', bottom: '' }).every((x) => Math.abs(x.a) < 82), 'a long name shrinks to stay between the two stars');
 ok(!/textPath/.test(S.stampSvg({ ...st, top: '', bottom: '' }, 100)), 'no edge text when none given');
 const rc = S.stampSvg({ ...st, shape: 'rect', mid: 'A\nB\nC' }, 240); ok(/<rect/.test(rc) && !/textPath/.test(rc) && /KEDAI/.test(rc) && /<text/.test(rc), 'square stamp draws', rc.slice(0, 60));
 ok((S.stampSvg({ ...st, color: 'url(#x)"><script>' }, 100).match(/<script/g) || []).length === 0, 'a bad colour cannot add markup');
@@ -75,4 +82,8 @@ require('fs').writeFileSync('/tmp/qr-kinds.json', JSON.stringify([vc, P.qrText('
   ok(C.sizeOf(55) === 55 && C.sizeOf(7) === 40, 'size falls back to medium');
   ok(C.qrIssues('', base).length === 1 && C.qrIssues('x'.repeat(500), base).length === 1 && C.qrIssues(txt, base).length === 0, 'issues');
   ok(C.qrFileName('.pdf') === 'QR-code-my-life-export.pdf', 'file name'); }
+// small receipt height follows long names and notes, so the end never falls onto a second page
+{ const p2 = B.mergeProfile({ name: 'Kedai', cur: 'RM' }); const d1 = Object.assign(B.newDoc('receipt', p2), { items: [{ id: '1', desc: 'Cake', qty: '1', unit: '', price: '10' }] });
+  const d2 = { ...d1, custName: 'A very long customer name '.repeat(4), notes: 'Long note. '.repeat(30), items: [{ ...d1.items[0], desc: 'Long item description '.repeat(5) }] };
+  ok(H.slipHeight(d2, p2) > H.slipHeight(d1, p2) + 60, 'small receipt gets taller for long text'); }
 console.log(pass + ' checks passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

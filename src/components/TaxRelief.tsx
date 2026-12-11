@@ -25,7 +25,7 @@ export function TaxRelief({ receipts }: { receipts: Doc[]; onOpen?: (d: Doc) => 
   const todo = inYear.filter((d) => ((d.fx || {}).elig || '') !== 'I checked, it qualifies' && ((d.fx || {}).elig || '') !== 'I checked, it does not qualify').length;
   return (
     <>
-    <Pressable onPress={() => router.push('/tax-centre' as any)} accessibilityLabel="Open Tax Centre" style={{ ...BOX, marginTop: 0, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }}>
+    <Pressable onPress={() => router.push('/tax-centre' as any)} accessibilityLabel="Open Tax Centre" style={{ ...BOX, marginTop: 14, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }}>
       <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>TAX CENTRE</Text>
       <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>Totals, limits and reports</Text>
       <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>See what you earned, what is counted and what to file. It is built from the papers saved here.</Text>

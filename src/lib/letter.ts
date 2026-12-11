@@ -8,7 +8,15 @@ import { todayText, validDate } from './bizDocs';
 export type LetterKind = 'job' | 'resign' | 'leave' | 'reference' | 'verify' | 'notice' | 'residence' | 'payment' | 'refund' | 'complaint' | 'cancel' | 'quote' | 'permission' | 'appeal' | 'invite';
 export type Lang = 'en' | 'ms';
 export type LetterFormat = 'my' | 'intl';
-export const FORMATS: { k: LetterFormat; n: string; sub: string }[] = [{ k: 'my', n: 'Bahasa Melayu', sub: 'Surat rasmi, in Bahasa Melayu' }, { k: 'intl', n: 'English', sub: 'Business letter, in English' }];
+export type LetterLayout = 'std' | 'block' | 'semi';
+/** The recognised ways to set out the same letter. Standard is the usual one for the language (surat rasmi with numbered paragraphs, or a full block business letter). */
+export const LAYOUTS: { k: LetterLayout; n: string; sub: string }[] = [
+  { k: 'std', n: 'Standard', sub: 'The usual layout for this language' },
+  { k: 'block', n: 'Block', sub: 'Every line on the left, plain paragraphs, no numbers' },
+  { k: 'semi', n: 'Semi-block', sub: 'Date and closing on the right, first line of each paragraph indented' },
+];
+export const layoutOf = (l?: string): LetterLayout => (l === 'block' || l === 'semi' ? l : 'std');
+export const FORMATS: { k: LetterFormat; n: string; sub: string }[] = [{ k: 'intl', n: 'English', sub: 'Business letter, in English' }, { k: 'my', n: 'Bahasa Melayu', sub: 'Surat rasmi, in Bahasa Melayu' }];
 export const formatOf = (f?: string): LetterFormat => (f === 'intl' ? 'intl' : 'my');
 /** The language of the fixed wording follows the layout. */
 export const langOf = (l: { format?: string }): Lang => (formatOf(l.format) === 'intl' ? 'en' : 'ms');
@@ -20,6 +28,8 @@ export type Letter = {
   f: Record<string, string>; encl: string; cc: string;
   /** The person's own wording of the letter text. Empty means the template text is used. */
   custom: string;
+  /** How the letter is set out (see LAYOUTS). Empty means Standard. */
+  layout?: LetterLayout;
   useSign?: boolean; made: number;
   /** The company stamp: which company, where its top left corner is (a share of the A4 page, 0 to 1) and how wide it is (percent of the page width). */
   stampCo?: string; stampAt?: { x: number; y: number }; stampW?: number;
@@ -134,7 +144,7 @@ export const KINDS: KindDef[] = [
 ];
 export const kindOf = (k: LetterKind) => KINDS.find((x) => x.k === k) || KINDS[0];
 let seq = 0;
-export function newLetter(kind: LetterKind, format: LetterFormat = 'my', from?: Partial<Letter>): Letter {
+export function newLetter(kind: LetterKind, format: LetterFormat = 'intl', from?: Partial<Letter>): Letter {
   const f: Record<string, string> = {}; (KINDS.find((x) => x.k === kind)?.fields || []).forEach((d) => { if (d.type === 'pick' && !d.when && d.opts) f[d.k] = d.opts[0]; });
   return { id: Date.now() + '-' + (seq++) + Math.random().toString(36).slice(2, 6), kind, format, date: todayText(), ref: '', name: '', idNo: '', address: '', phone: '', email: '', toName: '', toTitle: '', toOrg: '', toAddr: '', f, encl: '', cc: '', custom: '', made: Date.now(), ...(from || {}) } as Letter;
 }

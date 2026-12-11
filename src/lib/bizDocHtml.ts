@@ -68,7 +68,7 @@ function signBlocks(d: BizDoc, p: BizProfile, o: RenderOpt, line: string, label:
   return '<div style="display:flex;justify-content:' + (second ? 'space-between' : 'flex-start') + ';padding-top:14px;break-inside:avoid">' + a + second + '</div>';
 }
 const eNote = (o: RenderOpt, c: string) => (o.notEInvoice ? '<div style="margin-top:8px;font-size:8px;color:' + c + '">This is not an e-Invoice (MyInvois).</div>' : '');
-export const BASE = '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:12mm 14mm}html,body{margin:0;padding:0;background:#fff}@media screen{body{padding:12mm 14mm}}body{font-family:Helvetica,Arial,sans-serif;color:#1b1f2e;font-size:10.5px;line-height:15px}table{width:100%;border-collapse:collapse}.g{color:#7a8196}.n{font-variant-numeric:tabular-nums}.r{text-align:right}.k{display:flex;justify-content:space-between;gap:12px}.h{font-size:8.5px;letter-spacing:.9px;color:#7a8196;font-weight:700;margin-bottom:4px}tr{break-inside:avoid}.pg{display:flex;flex-direction:column;min-height:262mm}.ft{margin-top:auto}';
+export const BASE = '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:12mm 14mm}html,body{margin:0;padding:0;background:#fff}@media screen{body{padding:12mm 14mm}}body{font-family:Helvetica,Arial,sans-serif;color:#1b1f2e;font-size:10.5px;line-height:15px}table{width:100%;border-collapse:collapse}.g{color:#7a8196}.n{font-variant-numeric:tabular-nums}.r{text-align:right}.k{display:flex;justify-content:space-between;gap:12px}.k>span:first-child{flex-shrink:0}.k>span:last-child{min-width:0;text-align:right;overflow-wrap:anywhere}.h{font-size:8.5px;letter-spacing:.9px;color:#7a8196;font-weight:700;margin-bottom:4px}tr{break-inside:avoid}.pg{display:flex;flex-direction:column;min-height:262mm}.ft{margin-top:auto}';
 
 /** A stamp put anywhere on the first page: at is the top left corner as a share of the A4 sheet, w is its width in percent of the sheet. The page margins are taken off. */
 export const freeStamp = (uri: string, at: { x: number; y: number }, wPct: number, opacity = 0.92) => { const f = (n: number) => Math.round(n * 1000) / 1000; return '<img src="' + uri + '" style="position:absolute;left:calc(' + f(at.x) + ' * 210mm - 14mm);top:calc(' + f(at.y) + ' * 297mm - 12mm);width:' + f((wPct / 100) * 210) + 'mm;height:auto;opacity:' + opacity + '">'; };
@@ -85,19 +85,19 @@ function renderDocBase(d: BizDoc, p: BizProfile, o: RenderOpt): string {
   const totalsBox = (bg: string, bd: string, big: string) => '<div style="display:flex;justify-content:flex-end;margin-top:12px"><div style="width:230px;line-height:17px">' + x.rows.map((r) => '<div class="k"><span class="g">' + esc(r[0]) + '</span><span class="n">' + r[1] + '</span></div>').join('')
     + '<div class="k" style="margin-top:5px;padding-top:7px;border-top:1px solid ' + bd + ';font-weight:700;font-size:12px"><span>Total</span><span class="n">' + x.m(x.t.total) + '</span></div>'
     + (x.t.deposit > 0 ? '<div class="k"><span class="g">Deposit paid</span><span class="n">-' + x.m(x.t.deposit) + '</span></div>' : '')
-    + (x.owed ? '<div class="k" style="margin-top:7px;padding:9px 11px;background:' + bg + ';border-radius:' + big + ';font-size:13px;font-weight:800"><span>' + x.owed[0] + '</span><span class="n">' + x.owed[1] + '</span></div>' : '') + '</div></div>';
+    + (x.owed ? '<div class="k" style="margin-top:7px;padding:9px ' + (bg === 'transparent' ? '0' : '11px') + ';background:' + bg + ';border-radius:' + big + ';font-size:13px;font-weight:800"><span>' + x.owed[0] + '</span><span class="n">' + x.owed[1] + '</span></div>' : '') + '</div></div>';
   const paid = d.kind === 'receipt' || (d.kind === 'invoice' && d.paid) ? '<div style="display:inline-block;margin-top:10px;border:2px solid #1a8f5a;color:#1a8f5a;font-weight:800;letter-spacing:2px;padding:3px 12px;border-radius:6px;transform:rotate(-4deg);font-size:15px">PAID</div>' : '';
   const qr = o.pics.qr && d.kind !== 'receipt' ? '<img src="' + o.pics.qr + '" style="width:76px;height:76px;object-fit:contain;background:#fff">' : '';
   const payBlock = (card: boolean) => (x.showPay ? '<div style="display:flex;gap:16px;align-items:center;margin-top:12px;break-inside:avoid;' + (card ? 'padding:11px 13px;border-radius:12px;background:#f4f3fb;' : '') + '"><div style="flex:1"><div class="h">PAY TO</div>' + x.payLines + '</div>' + qr + '</div>' : '');
   const noteBlock = x.note ? '<div style="margin-top:12px;break-inside:avoid"><div class="h">NOTES</div><div class="g">' + nl(x.note) + '</div></div>' : '';
   const toBlock = '<div><div class="h">' + (d.kind === 'quote' ? 'QUOTE FOR' : d.kind === 'receipt' ? 'RECEIVED FROM' : 'BILL TO') + '</div><b>' + esc(d.custName) + '</b>' + (x.to ? '<br><span class="g">' + x.to + '</span>' : '') + '</div>';
   const fromBlock = x.from ? '<div><div class="h">FROM</div><span class="g">' + x.from + '</span></div>' : '';
-  const metaBlock = '<div style="min-width:130px">' + x.meta.map((r) => '<div class="k"><span class="g">' + r[0] + '</span><span>' + r[1] + '</span></div>').join('') + '</div>';
+  const metaBlock = '<div style="min-width:130px;max-width:200px">' + x.meta.map((r) => '<div class="k"><span class="g">' + r[0] + '</span><span>' + r[1] + '</span></div>').join('') + '</div>';
 
   if (o.design === 'classic') {
     const cell = 'padding:7px 0;border-bottom:1px solid #eceef4';
     return head + '</style></head><body><div class="pg">'
-      + '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="display:flex;gap:12px;align-items:center">'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="display:flex;gap:12px;align-items:center;min-width:0;padding-right:14px">'
       + (logo || '<div style="width:44px;height:44px;border:2px solid #1b1f2e;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px">' + esc(initials(p.name)) + '</div>')
       + '<div><div style="font-size:15px;font-weight:800;line-height:18px">' + esc(p.name) + '</div>' + (x.ids ? '<div class="g">' + x.ids + '</div>' : '') + '</div></div>'
       + '<div style="text-align:right"><div style="font-size:21px;font-weight:300;letter-spacing:3px;line-height:25px">' + title + '</div><div class="g">' + esc(d.no) + '</div></div></div>'
@@ -110,7 +110,7 @@ function renderDocBase(d: BizDoc, p: BizProfile, o: RenderOpt): string {
   if (o.design === 'modern') {
     const cell = 'padding:9px 10px;border-bottom:1px solid #ecebf5';
     return head + '</style></head><body><div class="pg">'
-      + '<div style="background:linear-gradient(120deg,' + acc + ',' + acc + 'cc);color:#fff;border-radius:14px;padding:18px 20px;display:flex;justify-content:space-between;align-items:center"><div style="display:flex;gap:12px;align-items:center">'
+      + '<div style="background:linear-gradient(120deg,' + acc + ',' + acc + 'cc);color:#fff;border-radius:14px;padding:18px 20px;display:flex;justify-content:space-between;align-items:center"><div style="display:flex;gap:12px;align-items:center;min-width:0;padding-right:14px">'
       + (logo ? (o.logoTile ? '<div style="background:#fff;border-radius:10px;padding:4px 6px">' + logo + '</div>' : logo) : '<div style="width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px">' + esc(initials(p.name)) + '</div>')
       + '<div><div style="font-size:16px;font-weight:800;line-height:19px">' + esc(p.name) + '</div>' + (x.ids ? '<div style="opacity:.85;font-size:9px">' + x.ids + '</div>' : '') + '</div></div>'
       + '<div style="text-align:right"><div style="font-size:19px;font-weight:800;letter-spacing:1.5px">' + title + '</div><div style="opacity:.9">' + esc(d.no) + '</div></div></div>'
@@ -122,7 +122,7 @@ function renderDocBase(d: BizDoc, p: BizProfile, o: RenderOpt): string {
   // minimal: Swiss layout with three text sizes
   const cell = 'padding:8px 0;border-bottom:1px solid #e6e7ee';
   return head + 'body{font-size:10.5px}</style></head><body><div class="pg" style="padding-top:6mm">'
-    + '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center">' + logo + '<div style="font-size:13px;font-weight:700">' + esc(p.name) + '</div></div><div style="font-size:26px;font-weight:300;letter-spacing:-.5px;line-height:28px">' + title.charAt(0) + title.slice(1).toLowerCase() + '</div></div>'
+    + '<div style="display:flex;justify-content:space-between;align-items:flex-start"><div style="display:flex;gap:10px;align-items:center;min-width:0;padding-right:16px">' + logo + '<div style="font-size:13px;font-weight:700">' + esc(p.name) + '</div></div><div style="font-size:26px;font-weight:300;letter-spacing:-.5px;line-height:28px;white-space:nowrap;flex-shrink:0">' + title.charAt(0) + title.slice(1).toLowerCase() + '</div></div>'
     + '<div style="display:flex;gap:30px;margin-top:30px"><div style="flex:1.1">' + toBlock + '</div><div style="flex:1">' + fromBlock + '</div>' + metaBlock + '</div>'
     + (x.ids ? '<div class="g" style="margin-top:10px">' + x.ids + '</div>' : '')
     + '<table style="margin-top:26px"><tr class="g" style="font-size:9px"><td style="padding-bottom:6px;border-bottom:1px solid #1b1f2e;width:50%">Description</td><td class="r" style="border-bottom:1px solid #1b1f2e">Qty</td><td class="r" style="border-bottom:1px solid #1b1f2e">Price</td><td class="r" style="border-bottom:1px solid #1b1f2e">Amount</td></tr>' + itemRows(d, x.m, cell, x.tn) + '</table>'
@@ -149,8 +149,14 @@ function slip(d: BizDoc, p: BizProfile, o: RenderOpt, x: ReturnType<typeof parts
 }
 /** Height of the small receipt in points, so the PDF is as long as the receipt and no longer. */
 export function slipHeight(d: BizDoc, p: BizProfile): number {
-  const n = usedItems(d).length; const extra = (p.address ? 2 : 0) + (p.phone ? 1 : 0) + (p.reg || p.taxNo ? 1 : 0) + (d.notes.trim() || p.terms[d.kind] ? 3 : 0) + (d.pay.trim() ? 1 : 0) + (d.ref.trim() ? 1 : 0);
-  return Math.round(300 + n * 36 + extra * 14 + (p.logo ? 46 : 0));
+  // The PDF is as tall as the receipt. Every line that may wrap is counted by its length (about 46 letters fit across), so a long name does not push the end onto a second page.
+  const w = (t: string, cpl = 46) => String(t || '').split(/\r?\n/).reduce((n, l) => n + Math.max(1, Math.ceil(l.trim().length / cpl)), 0);
+  let px = 86 + (p.logo ? 46 : 0) + w(p.name, 30) * 16;
+  px += [p.address, p.phone, p.email, p.web].reduce((n, t) => n + (t ? w(t) * 13 : 0), 0) + (p.reg || p.taxNo ? w([p.reg, p.taxNo && (p.taxName || 'Tax') + ' ' + p.taxNo].filter(Boolean).join(' \u00b7 ')) * 13 : 0);
+  px += 8 * 15 + 13 * 3 + (d.custName.trim() ? w(d.custName, 28) * 13 : 0) + (d.kind === 'receipt' ? (d.pay.trim() ? w(d.pay, 28) * 13 : 0) + (d.ref.trim() ? w(d.ref, 28) * 13 : 0) : 0);
+  usedItems(d).forEach((it) => { px += 4 + w(it.desc + ' (' + (it.code || '') + ' ' + (it.disc ? 'Discount 10%' : '') + ')', 44) * 13 + 13; });
+  px += 6 * 13 + 30 + (d.kind === 'receipt' || (d.kind === 'invoice' && d.paid) ? 24 : 0) + (d.notes.trim() || p.terms[d.kind] ? 24 + w(d.notes.trim() || p.terms[d.kind], 44) * 13 : 0) + 22;
+  return Math.round(px * 0.75) + 30;
 }
 export const PAPER = { a4: { width: 595, height: 842 }, slipWidth: 227 };
 export { DOC_META };
