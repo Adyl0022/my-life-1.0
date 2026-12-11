@@ -912,4 +912,116 @@ export const SEARCH_INDEX: SearchItem[] = [
   "h": "Settings.dc.html",
   "k": "memories kenangan journey perjalanan timeline on this day pada hari ini achievements badge pencapaian year in review ringkasan tahun milestone 30 days 100 days 1 year every moment matters since started day together streak"
  },
+ {
+  "t": "Ask Documents",
+  "s": "Chat with your papers: summarise, find, compare, join, split, turn into Word",
+  "m": "Documents",
+  "c": "#b794ff",
+  "h": "Record.dc.html",
+  "k": "ask documents tanya dokumen chat sembang papers kertas summarise ringkas explain terangkan find cari compare banding join gabung split pisah shrink kecilkan convert tukar word pdf read words baca ai studio understand"
+ },
+ {
+  "t": "Receipts & Invoices",
+  "s": "Make a receipt, invoice or quotation as a PDF",
+  "m": "Documents",
+  "c": "#1aa36f",
+  "h": "Record.dc.html",
+  "k": "receipt resit invoice invois quotation sebut harga quote bill bil customer pelanggan business perniagaan company syarikat logo bank details tax cukai sst deposit discount diskaun create buat ai studio"
+ },
+ {
+  "t": "Pay slip",
+  "s": "Make a pay slip PDF for one employee or your whole staff",
+  "m": "Documents",
+  "c": "#e0662b",
+  "h": "Record.dc.html",
+  "k": "pay slip payslip slip gaji salary gaji employee pekerja staff staf allowance elaun deduction potongan epf kwsp socso perkeso eis net pay monthly summary ringkasan bulanan create buat ai studio"
+ },
+ {
+  "t": "Company stamp",
+  "s": "Make a seal, office stamp, signature chop or PAID stamp",
+  "m": "Documents",
+  "c": "#3b5bdb",
+  "h": "Record.dc.html",
+  "k": "company stamp cop syarikat seal mohor chop paid dibayar business perniagaan signature sign tandatangan print on receipt invoice create buat ai studio"
+ },
+ {
+  "t": "Letters",
+  "s": "Official letters in Bahasa Melayu or English from fixed templates",
+  "m": "Documents",
+  "c": "#7a5af8",
+  "h": "Record.dc.html",
+  "k": "letter surat rasmi official resign letak jawatan leave cuti complaint aduan landlord tuan rumah bank offer reference rujukan business letter melayu english create buat ai studio"
+ },
+ {
+  "t": "Agreement",
+  "s": "Acknowledgment of debt or a loan agreement with signatures and witnesses",
+  "m": "Documents",
+  "c": "#b8860b",
+  "h": "Record.dc.html",
+  "k": "agreement perjanjian akuan hutang debt loan pinjaman witness saksi sign tandatangan lend borrow pinjam create buat ai studio"
+ },
+ {
+  "t": "CV",
+  "s": "Make a one page CV (resume) as a PDF",
+  "m": "Documents",
+  "c": "#2f7d6d",
+  "h": "Record.dc.html",
+  "k": "cv resume resum jobs kerja education pendidikan skills kemahiran career kerjaya design clean sidebar professional create buat ai studio"
+ },
+ {
+  "t": "Passport photo",
+  "s": "Crop a photo to passport or visa size and print copies on one sheet",
+  "m": "Documents",
+  "c": "#0a7ea4",
+  "h": "Record.dc.html",
+  "k": "passport photo gambar pasport visa size saiz crop potong print cetak copies salinan oval face muka ic photo create buat ai studio"
+ },
+ {
+  "t": "ID copy",
+  "s": "Front and back of your IC or licence on one A4 page with a band",
+  "m": "Documents",
+  "c": "#2563a8",
+  "h": "Record.dc.html",
+  "k": "id copy salinan ic mykad driving licence lesen card kad front depan back belakang one page satu muka surat band for bank only salinan sahaja crop own camera kamera sendiri auto scanner create buat ai studio"
+ },
+ {
+  "t": "QR code",
+  "s": "Make a QR code for a link, Wi-Fi, contact or text, on a poster or card",
+  "m": "Documents",
+  "c": "#0e8f8f",
+  "h": "Record.dc.html",
+  "k": "qr code kod qr link pautan wifi wi-fi password kata laluan contact kenalan text teks poster card kad scan imbas print cetak create buat ai studio"
+ },
+ {
+  "t": "Packs",
+  "s": "Group papers you send together and share them as one ZIP",
+  "m": "Documents",
+  "c": "#7c9cff",
+  "h": "Record.dc.html",
+  "k": "packs pek group kumpul papers kertas zip share kongsi loan pack pinjaman send together hantar bersama documents"
+ },
+ {
+  "t": "Files manager",
+  "s": "Browse, rename, move, zip and share all your files",
+  "m": "Documents",
+  "c": "#7c9cff",
+  "h": "Record.dc.html",
+  "k": "files fail manager pengurus recent browse folder rename move zip extract share kongsi copy salin delete padam pictures pdfs scans backup sandaran"
+ },
+ {
+  "t": "Quick add reminder",
+  "s": "Add a task with a reminder, like remind me 1 hour before",
+  "m": "Daily Planner",
+  "c": "#ffb86b",
+  "h": "Planner.dc.html",
+  "k": "quick add tambah pantas reminder peringatan remind me ingatkan 1 hour before sebelum 1 day 1 week jam hari minggu notification notifikasi task tugasan"
+ },
+ {
+  "t": "Today bar",
+  "s": "See how much of your day is done or passed",
+  "m": "Daily Planner",
+  "c": "#7c9cff",
+  "h": "Planner.dc.html",
+  "k": "today bar bar hari ini progress kemajuan day done selesai passed berlalu timeline tips"
+ },
 ];
