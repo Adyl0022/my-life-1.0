@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, ToastAndroid } from 'react-native';
-import { seal, open } from './secure';
+import { seal, open, isSealed } from './secure';
 
 export const DEFAULT_NAME = '';
 const listeners = new Set<() => void>();
@@ -38,9 +38,33 @@ export async function getItemStrict<T>(k: string, d: T, tries = 3): Promise<T | 
 }
 // Tells every screen that reads saved values to read again (used by code that writes with AsyncStorage directly).
 export function notifyStored() { dropAll(); listeners.forEach((f) => f()); }
+// A value is never saved as plain text. When the phone keystore cannot give the key right now, the newest value of each key waits here and is
+// saved again a few seconds later (and when the app comes back to the front), so a slow keystore does not lose an edit.
+const waiting = new Map<string, string>(); const fromCloud = new Set<string>(); let retryT: ReturnType<typeof setTimeout> | null = null; let retryN = 0; let toldAt = 0;
+async function writeNow(k: string, json: string, remote = false): Promise<boolean> {
+  waiting.set(k, json); if (remote) fromCloud.add(k); else fromCloud.delete(k);
+  try { await AsyncStorage.setItem(k, await seal(json)); if (waiting.get(k) === json) waiting.delete(k); return true; } catch (e) { return false; }
+}
+function retryLater() {
+  if (retryT || !waiting.size || retryN >= 12) return;
+  retryT = setTimeout(async () => {
+    retryT = null; retryN++; let any = false;
+    for (const [k, json] of [...waiting]) {
+      const remote = fromCloud.has(k); begin(k); const ok = await writeNow(k, json, remote); end(k);
+      if (ok) { any = true; if (!remote) import('./sync').then((m) => m.markDirty(k)).catch(() => {}); } // the edit was kept: tell the cloud sync now that it is really saved
+    }
+    if (any) { retryN = 0; listeners.forEach((f) => f()); }
+    retryLater();
+  }, 5000);
+}
+AppState.addEventListener('change', (st) => { if (st === 'active' && waiting.size) { retryN = 0; if (retryT) { clearTimeout(retryT); retryT = null; } retryLater(); } });
+function saveFailed() {
+  retryLater();
+  if (Platform.OS === 'android' && Date.now() - toldAt > 30000) { toldAt = Date.now(); ToastAndroid.show('Your phone is slow to unlock the safe. Your change is kept and will be saved in a moment.', ToastAndroid.LONG); }
+}
 export async function setItem(k: string, v: unknown) {
   begin(k);
-  try { await AsyncStorage.setItem(k, await seal(JSON.stringify(v))); } catch (e) {}
+  if (!(await writeNow(k, JSON.stringify(v)))) saveFailed();
   end(k);
   listeners.forEach((f) => f());
   import('./sync').then((m) => m.markDirty(k)).catch(() => {});
@@ -49,7 +73,7 @@ export async function setItem(k: string, v: unknown) {
 // Writes a value that came from the cloud: saved like normal but not marked as a local edit.
 export async function applyRemote(k: string, v: unknown) {
   begin(k);
-  try { await AsyncStorage.setItem(k, await seal(JSON.stringify(v))); } catch (e) {}
+  if (!(await writeNow(k, JSON.stringify(v), true))) saveFailed();
   end(k);
   listeners.forEach((f) => f());
 }
@@ -66,7 +90,7 @@ const isPlainKey = (k: string) => PLAIN_KEYS.includes(k) || k.startsWith('ml_pt_
 // Throws when it is encrypted and cannot be opened right now, so the caller can wait instead of guessing.
 export async function readPlain(k: string): Promise<string | null> {
   const r = await AsyncStorage.getItem(k);
-  if (r == null || !r.startsWith('enc1:')) return r;
+  if (r == null || !isSealed(r)) return r;
   const t = await open(r);
   try { await AsyncStorage.setItem(k, t); } catch (e) {}
   return t;
@@ -78,7 +102,7 @@ export async function encryptExisting() {
     for (const k of PLAIN_KEYS) { try { await readPlain(k); } catch (e) {} }
     for (const k of ks) {
       const r = await AsyncStorage.getItem(k);
-      if (r != null && !r.startsWith('enc1:')) { const e = await seal(r); if (e !== r) await AsyncStorage.setItem(k, e); }
+      if (r != null && !isSealed(r)) { try { const e = await seal(r); if (e !== r) await AsyncStorage.setItem(k, e); } catch (e) { /* keystore not ready: it is tried again at the next start */ } }
     }
   } catch (e) {}
 }
@@ -88,6 +112,7 @@ const MY_DIRS = ['docs/', 'receipts/', 'scans/', 'files/'];
 // Per-phone answers that belong to the person who used the app (sync consent, Read with AI and medical paper notices).
 const MY_NOTES = ['consent_sensitive_v1', 'ai_read_notice_v1', 'med_doc_notice_v1'];
 export async function clearMine(keepName: boolean) {
+  waiting.clear(); fromCloud.clear(); // a change still waiting for the keystore must not come back after the wipe
   try {
     const ks = (await AsyncStorage.getAllKeys()).filter((k) => (k.startsWith('ml_') && !(keepName && k === 'ml_name')) || (!keepName && MY_NOTES.includes(k)));
     await AsyncStorage.multiRemove(ks);
