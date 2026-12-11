@@ -15,6 +15,8 @@ export const LAYOUTS: { k: LetterLayout; n: string; sub: string }[] = [
   { k: 'block', n: 'Block', sub: 'Every line on the left, plain paragraphs, no numbers' },
   { k: 'semi', n: 'Semi-block', sub: 'Date and closing on the right, first line of each paragraph indented' },
 ];
+/** English has no separate Block: its Standard is already a full block letter, so it would look the same. */
+export const layoutsFor = (fmt?: string) => (formatOf(fmt) === 'my' ? LAYOUTS.map((x) => (x.k === 'semi' ? { ...x, sub: 'Sender and date on the right, the rest on the left' } : x)) : LAYOUTS.filter((x) => x.k !== 'block').map((x) => (x.k === 'std' ? { ...x, sub: 'Full block: every line on the left, a blank line between paragraphs' } : x)));
 export const layoutOf = (l?: string): LetterLayout => (l === 'block' || l === 'semi' ? l : 'std');
 export const FORMATS: { k: LetterFormat; n: string; sub: string }[] = [{ k: 'intl', n: 'English', sub: 'Business letter, in English' }, { k: 'my', n: 'Bahasa Melayu', sub: 'Surat rasmi, in Bahasa Melayu' }];
 export const formatOf = (f?: string): LetterFormat => (f === 'intl' ? 'intl' : 'my');

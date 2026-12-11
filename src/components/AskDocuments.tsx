@@ -62,6 +62,12 @@ function Enter({ me, children, fill }: { me?: boolean; children: React.ReactNode
   useEffect(() => { if (calm) { v.setValue(1); return; } Animated.timing(v, { toValue: 1, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
   return <Animated.View style={{ flex: fill ? 1 : undefined, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [me ? 18 : -18, 0] }) }, { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>{children}</Animated.View>;
 }
+/** The ideas bar fades in slowly when you tap the message box. */
+function SoftFade({ children }: { children: React.ReactNode }) {
+  const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
+  useEffect(() => { if (calm) { v.setValue(1); return; } Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ opacity: v }}>{children}</Animated.View>;
+}
 function Dot({ i }: { i: number }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.delay(i * 150), Animated.timing(t, { toValue: 1, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }), Animated.timing(t, { toValue: 0, duration: 300, easing: Easing.in(Easing.quad), useNativeDriver: true }), Animated.delay((2 - i) * 150 + 200)])); l.start(); return () => l.stop(); }, []);
@@ -92,6 +98,13 @@ function Ico({ k, c = '#fff', s = 18 }: { k: string; c?: string; s?: number }) {
     shrink: <><Path d="M4 4l6 6M10 5v5H5M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5M20 20l-6-6M14 19v-5h5" /></>,
     split: <><Path d="M12 4v16" /><Path d="M5 6h4v12H5zM15 6h4v12h-4z" /></>,
     word: <><Path d="M7 3h7l4 4v14H7z" /><Path d="M9.5 12l1.2 5 1.3-4 1.3 4 1.2-5" /></>,
+    money: <><Circle cx="12" cy="12" r="8.5" /><Path d="M14.5 9.2a2.6 2 0 00-2.5-1.4c-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2a2.6 2 0 01-2.5-1.4M12 6.5v1.3M12 16.2v1.3" /></>,
+    phone: <Path d="M7 4h3l1.5 4-2 1.2a10 10 0 005.3 5.3L16 12.5l4 1.5v3a2 2 0 01-2 2A14 14 0 015 6a2 2 0 012-2z" />,
+    info: <><Circle cx="12" cy="12" r="8.5" /><Path d="M12 11v5M12 7.8h.01" /></>,
+    table: <Path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14" />,
+    slides: <Path d="M4 5h16v11H4zM12 16v4M8 20h8" />,
+    rotate: <Path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5" />,
+    remove: <Path d="M6 7h12M9 7V5h6v2M8 7l1 12h6l1-12" />,
     send: <Path d="M12 19V5M6 11l6-6 6 6" />,
     plus: <Path d="M12 5v14M5 12h14" />,
     check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
@@ -133,7 +146,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
 
   // ---- the person sends a line ----
   const send = async (line?: string) => {
-    const text = (line ?? q).trim(); if (!text || busy) return; hap(); setQ(''); add({ me: true, text }); setBusy(true);
+    const text = (line ?? q).trim(); if (!text || busy) return; hap(); setQ(''); Keyboard.dismiss(); add({ me: true, text }); setBusy(true);
     try {
       let lang = detectLang(text); let en = text;
       if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') {
@@ -144,7 +157,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
       const ms0 = lang === 'ms';
       if (it.type === 'chat') {
         const say: Record<string, [string, string]> = {
-          hello: ['Hi! I can read the papers you choose: summarise, explain, find a word, answer a question, compare, join, split, shrink or turn them into PDF or Word. Tap Add papers to begin.', 'Hai! Saya boleh baca dokumen yang anda pilih: ringkaskan, terangkan, cari perkataan, jawab soalan, banding, gabung, pecah, kecilkan atau tukar kepada PDF atau Word. Tekan Add papers untuk mula.'],
+          hello: ['Hi! I can read the papers you choose: summarise, explain, find a word, answer a question, compare, join, split, shrink or turn them into PDF or Word. Tap the + button next to the message box to begin.', 'Hai! Saya boleh baca dokumen yang anda pilih: ringkaskan, terangkan, cari perkataan, jawab soalan, banding, gabung, pecah, kecilkan atau tukar kepada PDF atau Word. Tekan butang + di sebelah kotak mesej untuk mula.'],
           thanks: ['You are welcome! Ask me anything about your papers.', 'Sama-sama! Tanya apa-apa tentang dokumen anda.'],
           who: ['I am the document helper inside My Life. I only work with the papers you choose, on this phone. For anything else, ask My Life Assistant on the Dashboard.', 'Saya pembantu dokumen dalam My Life. Saya hanya bekerja dengan dokumen yang anda pilih, di telefon ini. Untuk perkara lain, tanya My Life Assistant di Dashboard.'],
           help: ['I can: summarise a paper, explain it in simple words, show the key details, find a word, answer questions like "when does it end?" or "how much is the deposit?", compare two papers, join or split PDFs, make a file smaller, copy the words out, or make a PDF or Word file. Add a paper, then tap an idea or type what you want.', 'Saya boleh: ringkaskan dokumen, terangkan dengan bahasa mudah, tunjuk butiran penting, cari perkataan, jawab soalan seperti "bila tamat?" atau "berapa deposit?", banding dua dokumen, gabung atau pecah PDF, kecilkan fail, salin tulisan, atau buat PDF atau Word. Tambah dokumen, kemudian tekan satu idea atau taip apa yang anda mahu.'],
@@ -158,11 +171,11 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
       else if (it.type === 'create') ai(lang === 'ms' ? 'Untuk itu ada alat khas: ' + it.name + '. Buka sekarang?' : 'There is a tool for that: ' + it.name + '. Open it now?', { tool: { k: it.tool, name: it.name } });
       else if (it.type === 'act') {
         const iss = planIssue(it.steps, srcs.map(infoOf));
-        if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang "Add papers").' : 'Choose the papers first (the "Add papers" button).');
+        if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang + di sebelah kotak mesej).' : 'Choose the papers first (the + button next to the message box).');
         else if (iss) await reply(iss);
         else ai(lang === 'ms' ? 'Ini yang saya akan buat. Semak dulu, kemudian tekan Do it.' : 'Here is what I will do. Check it, then tap Do it.', { plan: { steps: it.steps, also: it.also, q: en, online: ONLINE_STEPS(it.steps) } });
       } else {
-        if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang "Add papers").' : 'Choose the papers first (the "Add papers" button).');
+        if (!srcs.length) await reply(lang === 'ms' ? 'Pilih dokumen dahulu (butang + di sebelah kotak mesej).' : 'Choose the papers first (the + button next to the message box).');
         else {
           const tx = await texts(); setProg('Thinking…'); const wid = add({ text: '', wait: true, type: true });
           const a = await answer(it.type === 'ask' ? it.kind : 'ask', en, tx, { lang: lang === 'ms' ? 'ms' : 'en', online: online && onlineOn(), onPart: (p) => patch(wid, { text: p }) });
@@ -208,6 +221,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   const used = new Set(srcs.map((s) => s.id));
   const docList = docs.filter((d) => uriList(d).length);
   const started = msgs.length > 0; const [more, setMore] = useState(false);
+  const inp = useRef<any>(null); const [focus, setFocus] = useState(false);
   const scr = useRef<any>(null); const down = () => setTimeout(() => scr.current?.scrollToEnd?.({ animated: true }), 90);
   useEffect(() => { down(); }, [msgs.length, busy]);
   // The input bar rises above the keyboard, the same way it does in My Life Assistant.
@@ -236,13 +250,14 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
     <Pressable key={t} onPress={f}>{on
       ? <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 6, paddingHorizontal: 9, borderRadius: 999 }}><Text style={{ color: '#fff', fontSize: 11.5, fontWeight: '800' }}>{t}</Text></LinearGradient>
       : <View style={{ paddingVertical: 6, paddingHorizontal: 9 }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, fontWeight: '600' }}>{t}</Text></View>}</Pressable>);
-  const card = (x: { t: string; say: string; icon: string }, i: number) => (
-    <Enter key={x.t} fill><Pressable onPress={() => { hap(); send(x.say); }} accessibilityLabel={x.t} style={{ flex: 1 }}>
+  const card = (x: { t: string; say: string; icon: string; fill?: string }, i: number) => (
+    <Enter key={x.t} fill><Pressable onPress={() => pickIdea(x)} accessibilityLabel={x.t} style={{ flex: 1 }}>
       <Glass radius={20} style={{ flex: 1, paddingVertical: 14, paddingHorizontal: 6, minHeight: 104, alignItems: 'center', justifyContent: 'center', gap: 9 }}>
         <LinearGradient colors={i % 2 ? ['#2dd4bf', '#7c9cff'] : ['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }}><Ico k={x.icon} s={22} /></LinearGradient>
         <Text numberOfLines={2} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', lineHeight: 16, textAlign: 'center' }}>{x.t}</Text>
       </Glass>
     </Pressable></Enter>);
+  const pickIdea = (x: { say: string; fill?: string }) => { hap(); if (x.fill) { setQ(x.fill); setTimeout(() => inp.current?.focus?.(), 60); } else send(x.say); };
   const rowOf = (a: number) => (<View key={a} style={{ flexDirection: 'row', gap: 10 }}>{IDEAS.slice(a, a + 3).map((x, j) => card(x, a + j))}</View>);
   const lastAi = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (!msgs[i].me) return msgs[i].id; return -1; })();
   return (
@@ -268,25 +283,6 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
             {started || srcs.length ? <Pressable onPress={clear} disabled={busy} accessibilityLabel="Start again"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><View><Svg width={20} height={20} viewBox="0 0 24 24"><Path d="M20 12a8 8 0 11-2.6-5.9M20 4v5h-5" {...stroke} /></Svg></View></Glass></Pressable> : null}
           </LinearGradient>
 
-          {/* papers in use: the one thing added to the Assistant's layout */}
-          <View style={{ marginTop: 12 }}>
-            <Glass radius={20} style={{ paddingVertical: 8, paddingLeft: 12, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                {srcs.length ? (
-                  <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Manage papers in use" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={{ flexDirection: 'row' }}>{srcs.slice(0, 3).map((s, i) => (<View key={s.id} style={{ marginLeft: i ? -10 : 0, height: 30, minWidth: 40, paddingHorizontal: 6, borderRadius: 10, backgroundColor: s.locked ? '#a8832e' : '#4a5fb8', borderWidth: 2, borderColor: '#1a2658', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 9.5, fontWeight: '800' }}>{badgeOf(s.fkind)}</Text></View>))}</View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{srcs.length === 1 ? srcs[0].name : srcs.length + ' papers in use'}</Text>
-                      <Text numberOfLines={1} style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{srcs.length === 1 ? 'Tap to change' : srcs.map((s) => s.name).join(', ')}</Text>
-                    </View>
-                  </Pressable>
-                ) : <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5 }}>Papers in use: none yet</Text>}
-              </View>
-              <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Add papers"><LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 38, paddingHorizontal: 14, borderRadius: 19, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ico k="plus" c="#0b2b33" s={15} /><Text style={{ color: '#0b2b33', fontSize: 13, fontWeight: '800' }}>{srcs.length ? 'Add' : 'Add papers'}</Text></LinearGradient></Pressable>
-            </Glass>
-            {srcs.some((s) => s.locked) ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginTop: 6, marginLeft: 6 }}>A locked paper cannot be read. Unlock it first.</Text> : null}
-          </View>
-
           <ScrollView ref={scr} style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 16, paddingTop: 12, flexGrow: started ? 0 : 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             {!started && (
               <View style={{ flex: 1, alignItems: 'center' }}>
@@ -301,8 +297,8 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                     <Text style={{ color: 'rgba(255,255,255,.88)', fontSize: 12.5, fontWeight: '700' }}>{more ? 'Show less' : 'More ideas'}</Text>
                     <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={more ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} {...stroke} strokeWidth={2.4} /></Svg>
                   </Pressable>
-                  {more ? (<View style={{ gap: 10 }}>{[6, 9].map(rowOf)}
-                    <ToolGuide what="Ask questions about your papers, or tell it what to do with them: summarise, explain, find, compare, join, split, shrink, turn into PDF or Word, or read the words. It uses the AI Studio tools on this phone. It only opens the papers you choose, and the chat is not saved." steps={['Tap Add papers and choose one or more.', 'Type what you want, or tap an idea.', 'For actions, check the plan and tap Do it.', 'Save a result in Files, or share it.']} />
+                  {more ? (<View style={{ gap: 10 }}>{[6, 9, 12, 15, 18].map(rowOf)}
+                    <ToolGuide what="Ask questions about your papers, or tell it what to do with them: summarise, explain, find, compare, join, split, shrink, turn into PDF or Word, or read the words. It uses the AI Studio tools on this phone. It only opens the papers you choose, and the chat is not saved." steps={['Tap the + button next to the message box and choose one or more.', 'Type what you want, or tap an idea.', 'For actions, check the plan and tap Do it.', 'Save a result in Files, or share it.']} />
                     <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, textAlign: 'center' }}>Everything is read and made on this phone. Only converting to Word, Excel or PowerPoint (Adobe) and Online AI send anything out, and only when you agree. Your originals are never changed. This chat is not saved.</Text></View>) : null}
                 </View>
               </View>
@@ -364,17 +360,39 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
             {busy && prog && msgs.length ? <Enter><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 40 }}><Text style={{ color: dim, fontSize: 12.5, flexShrink: 1 }}>{prog}</Text></View></Enter> : null}
           </ScrollView>
 
-          {/* the input bar: the same as My Life Assistant */}
+          {/* the input bar: the papers in use and the + button live inside the message box, so nothing sits on top of the chat */}
           <View ref={panel} collapsable={false} style={{ marginHorizontal: -20, paddingBottom: 16, paddingTop: 10, marginBottom: lift, backgroundColor: 'rgba(11,20,48,.94)' }}>
-            {started ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0 }}>
-                {IDEAS.map((x) => (<Pressable key={x.t} onPress={() => { hap(); send(x.say); }} accessibilityLabel={x.t}><Glass radius={16} style={{ paddingVertical: 9, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7 }}><Ico k={x.icon} s={15} /><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.t}</Text></Glass></Pressable>))}
-              </ScrollView>) : null}
-            <Glass radius={26} style={{ marginHorizontal: 20, marginTop: started ? 12 : 0, minHeight: 54, flexDirection: 'row', alignItems: 'flex-end', paddingLeft: 18, paddingRight: 6, paddingVertical: 7, gap: 8 }}>
-              <TextInput value={q} onChangeText={setQ} placeholder="Ask or tell me what to do…" placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, color: '#fff', fontSize: 15 }} />
-              <Pressable onPress={() => send()} disabled={busy || !q.trim()} accessibilityLabel="Send" style={{ opacity: busy || !q.trim() ? 0.5 : 1 }}>
-                <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h14M13 6l6 6-6 6" {...stroke} /></Svg></LinearGradient>
-              </Pressable>
+            {focus ? (
+              <SoftFade>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0 }}>
+                  {IDEAS.map((x) => (<Pressable key={x.t} onPress={() => pickIdea(x)} accessibilityLabel={x.t}><Glass radius={16} style={{ paddingVertical: 9, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 7 }}><Ico k={x.icon} s={15} /><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.t}</Text></Glass></Pressable>))}
+                </ScrollView>
+              </SoftFade>) : null}
+            {srcs.some((s) => s.locked) ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginHorizontal: 26, marginBottom: 6 }}>A locked paper cannot be read. Unlock it first.</Text> : null}
+            <Glass radius={26} style={{ marginHorizontal: 20, marginTop: focus ? 12 : 0, minHeight: 54, paddingLeft: 7, paddingRight: 6, paddingVertical: 7, gap: 6 }}>
+              {srcs.length ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 6, paddingLeft: 4, paddingRight: 8 }} style={{ flexGrow: 0 }}>
+                  {srcs.map((s) => (
+                    <View key={s.id} style={{ height: 32, maxWidth: 190, borderRadius: 16, flexDirection: 'row', alignItems: 'center', backgroundColor: s.locked ? 'rgba(168,131,46,.35)' : 'rgba(124,156,255,.24)', borderWidth: 1, borderColor: s.locked ? 'rgba(255,211,126,.6)' : 'rgba(143,233,226,.4)' }}>
+                      <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel={'Change papers: ' + s.name} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 10 }}>
+                        <Text style={{ color: '#cfe0ff', fontSize: 9.5, fontWeight: '800' }}>{badgeOf(s.fkind)}</Text>
+                        <Text numberOfLines={1} style={{ flexShrink: 1, color: W, fontSize: 12, fontWeight: '700' }}>{s.name}</Text>
+                      </Pressable>
+                      <Pressable onPress={() => { hap(); setSrcs((x) => x.filter((y) => y.id !== s.id)); }} accessibilityLabel={'Remove ' + s.name} hitSlop={6} style={{ width: 28, height: 32, alignItems: 'center', justifyContent: 'center' }}><Svg width={12} height={12} viewBox="0 0 24 24"><Path d="M6 6l12 12M18 6L6 18" {...stroke} strokeWidth={2.6} /></Svg></Pressable>
+                    </View>
+                  ))}
+                </ScrollView>) : null}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <Pressable onPress={() => { hap(); setPick(true); }} accessibilityLabel="Add papers">
+                  {srcs.length
+                    ? <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}><Ico k="plus" c="#fff" s={18} /></View>
+                    : <LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Ico k="plus" c="#0b2b33" s={18} /></LinearGradient>}
+                </Pressable>
+                <TextInput ref={inp} value={q} onChangeText={setQ} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={srcs.length ? 'Ask or tell me what to do…' : 'Tap + to add a paper, then ask…'} placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, color: '#fff', fontSize: 15 }} />
+                <Pressable onPress={() => send()} disabled={busy || !q.trim()} accessibilityLabel="Send" style={{ opacity: busy || !q.trim() ? 0.5 : 1 }}>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' }}><Svg width={18} height={18} viewBox="0 0 24 24"><Path d="M5 12h14M13 6l6 6-6 6" {...stroke} /></Svg></LinearGradient>
+                </Pressable>
+              </View>
             </Glass>
           </View>
         </SafeAreaView>

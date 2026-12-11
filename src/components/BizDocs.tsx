@@ -4,6 +4,7 @@ import { View, Modal, Image, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useStored } from '../lib/store';
 import { Pressable } from './Press';
+import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
@@ -51,6 +52,7 @@ const Pic = ({ label, uri, square, onPick, onClear, busy }: { label: string; uri
 export function BizDocsSheet({ onClose }: { onClose: () => void }) {
   const [raw, setRaw, co] = useCompany(); const saved = mergeProfile(raw);
   const [docs, setDocs] = useStored<BizDoc[]>('ml_bizdocs', []); const every = (Array.isArray(docs) ? docs : []).filter((x) => x && x.kind); const list = ofCompany(every, co.id);
+  const [held, setHeld] = useState('');
   const [form, setForm] = useState<{ d: BizDoc; isNew: boolean } | null>(null); const [viewId, setViewId] = useState(''); const [q, setQ] = useState('');
   React.useEffect(() => { cleanBizCache(); }, []);
   const [kind, setKind] = useState(0); const [edit, setEdit] = useState(false); const [d, setD] = useState<BizProfile>(saved); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [tried, setTried] = useState(false);
@@ -116,7 +118,7 @@ export function BizDocsSheet({ onClose }: { onClose: () => void }) {
               {all.length === 0 ? (
                 <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>{meta.plural + ' you make will be kept here, on this phone only. The next one is ' + numberText(saved.numbers[k]) + '.'}</Text>
               ) : mine.map((x) => (
-                <Pressable key={x.id} onPress={() => { hap(); setViewId(x.id); }} accessibilityLabel={x.no + ' ' + x.custName} style={{ marginTop: 10 }}>
+                <Pressable key={x.id} onPress={() => { hap(); setViewId(x.id); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={x.no + ' ' + x.custName} style={{ marginTop: 10 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
                     <View style={{ flex: 1 }}>
                       <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{x.custName || 'No name'}</Text>
@@ -190,6 +192,7 @@ export function BizDocsSheet({ onClose }: { onClose: () => void }) {
         )}
       </RecordPage>
       {viewId && list.find((y) => y.id === viewId) && !form ? <BizDocView key={viewId} doc={list.find((y) => y.id === viewId)!} profile={eff} onChange={(x) => setDocs(putCompany(every, co.id, list.map((y) => (y.id === x.id ? x : y))))} onProfile={(p) => ms.set(p.sign)} onEdit={() => setForm({ d: list.find((y) => y.id === viewId)!, isNew: false })} onConvert={(kk) => { const from = list.find((y) => y.id === viewId)!; setViewId(''); setKind(DOC_KINDS.indexOf(kk)); setForm({ d: convertDoc(from, kk, eff), isNew: true }); }} onBack={() => setViewId('')} /> : null}
+      {held && list.find((y) => y.id === held) ? (() => { const x = list.find((y) => y.id === held)!; return <HoldMenu head={x.custName || 'No name'} sub={x.no} what="this document" onOpen={() => { setViewId(x.id); }} onDelete={() => { setDocs(putCompany(every, co.id, list.filter((y) => y.id !== x.id))); }} onClose={() => setHeld('')} />; })() : null}
       {form ? <BizDocForm key={form.d.id} doc={form.d} isNew={form.isNew} profile={eff} all={list} others={list.filter((y) => y.kind === form.d.kind && y.id !== form.d.id).map((y) => y.no)} onSave={(x) => saveDoc(x, form.isNew)} onBack={() => setForm(null)} onDelete={() => { setDocs(putCompany(every, co.id, list.filter((y) => y.id !== form.d.id))); setForm(null); setViewId(''); }} /> : null}
     </Modal>
   );

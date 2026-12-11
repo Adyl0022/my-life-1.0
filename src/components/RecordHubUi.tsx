@@ -396,11 +396,11 @@ function ChipPulse({ run, delay, gap }: { run: number; delay: number; gap: numbe
   const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion(); const front = useIsFocused();
   useEffect(() => {
     if (calm || !front) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, easing: Easing.out(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.delay(run * (1 + gap) - 2100)]));
-    const t = setTimeout(() => a.start(), delay + run * 0.9); return () => { clearTimeout(t); a.stop(); v.setValue(0); };
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.delay(run * (1 + gap) - 1920)]));
+    const t = setTimeout(() => a.start(), delay + run * 0.74 - 260); return () => { clearTimeout(t); a.stop(); v.setValue(0); };
   }, [calm, front]);
   if (calm) return null;
-  return <AnimRect x={238} y={30} width={42} height={34} rx={6} fill="#d6fbf8" fillOpacity={v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.3] }) as any} />;
+  return <AnimRect x={238} y={30} width={42} height={34} rx={6} fill="#d6fbf8" fillOpacity={v.interpolate({ inputRange: [0, 1], outputRange: [0, 0.4] }) as any} />;
 }
 
 /** The door to Files: same size as My Vehicle. Traces run across the whole card into a small chip. A light travels along them and the chip glows when it arrives. */

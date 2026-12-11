@@ -1,4 +1,5 @@
 // AI Studio > CREATE > Company stamp. A round or square stamp drawn from text, printed on receipts, invoices, quotations and pay slips.
+import { DelBtn } from './PaySlipUi';
 import React, { useRef, useState } from 'react';
 import { View, Modal, Platform } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -81,7 +82,7 @@ export function StampSheet({ onClose, onStampPdf }: { onClose: () => void; onSta
         </Pressable>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
           <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Undo my changes" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Undo my changes</Text></Pressable>
-          {saved ? <Pressable onPress={() => { hap(); remove(); }} accessibilityLabel="Delete my stamp" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13.5, fontWeight: '700' }}>Delete my stamp</Text></Pressable> : null}
+          {saved ? <DelBtn label="Delete my stamp" onPress={() => { remove(); }} /> : null}
         </View>
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Seal is the round company seal, Business is the everyday office stamp, Signature is the "for and on behalf of" chop and Status is for PAID or APPROVED. This is a picture of a stamp, not an official company seal. It stays on this phone only. Check with the people who receive your documents if they need an ink stamp.</Text>
       </RecordPage>

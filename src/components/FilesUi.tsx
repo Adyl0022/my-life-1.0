@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { PopCard } from './PopCard';
 import { Animated, Easing } from 'react-native';
 import { StillBg } from './RecordHubUi';
 import { SafeImage } from './SafeImage';
@@ -155,20 +156,18 @@ export function ActionSheet({ head, sub, badge, actions, onClose }: { head: stri
 
 
 /** A small centred popup in the app's card style: title with an icon, a round close button, then the content. */
-export function CardPop({ title, g, onClose, children }: { title: string; g: string; onClose: () => void; children: React.ReactNode }) {
+export function CardPop({ title, g, onClose, children, tone = 'info' }: { title: string; g: string; onClose: () => void; children: React.ReactNode; tone?: 'info' | 'danger' | 'ok' }) {
   const { height } = useWindowDimensions();
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.66)', justifyContent: 'center', paddingHorizontal: 18 }}>
-        <View style={{ maxHeight: Math.round(height * 0.86), borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.24)' }}>
-          <LinearGradient colors={['#201b58', '#15224f']} style={{ padding: 16 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <FileGlyph kind={g} s={24} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 17, fontWeight: '800' }}>{title}</Text>
-              <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 15 }}>✕</Text></View></Pressable>
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-          </LinearGradient>
-        </View>
+      <View style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', justifyContent: 'center', paddingHorizontal: 24 }}>
+        <PopCard tone={tone} badge={false} rings pad={18} style={{ maxHeight: Math.round(height * 0.86) }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <FileGlyph kind={g} s={24} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 17, fontWeight: '800' }}>{title}</Text>
+            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 15 }}>✕</Text></View></Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        </PopCard>
       </View>
     </Modal>
   );

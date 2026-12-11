@@ -120,7 +120,7 @@ const lay = (lang, layout) => LH.renderLetter(mk('resign', lang, facts.resign, {
 ok(lay('en', undefined) === lay('en', 'std') && lay('ms', undefined) === lay('ms', 'std'), 'standard is what it always was');
 const bm = lay('ms', 'block'), bs = lay('ms', 'semi'), be = lay('en', 'block'), es = lay('en', 'semi');
 ok(!bm.includes('>1.<') && bm.includes('Tarikh : 11 Disember 2026') && bm.includes('Rujukan Kami : HR/1') && bm.includes('Sekian, terima kasih.') && bm.includes('Yang benar,') && !bm.includes('text-indent'), 'Malay block: no numbers, same wording');
-ok(bs.includes('text-indent:12mm') && bs.includes('margin-left:50%') && bs.includes('Sekian, terima kasih.'), 'Malay semi-block: indent and right half');
+ok(!bs.includes('text-indent') && (bs.match(/margin-left:50%/g) || []).length === 2 && bs.includes('text-decoration:underline') && bs.includes('Sekian, terima kasih.'), 'Malay semi-block: sender and date on the right, the rest on the left');
 ok(be === lay('en', 'std') || (be.includes('Yours sincerely,') && !be.includes('text-indent') && !be.includes('margin-left:50%')), 'English block is the full block letter');
 ok(es.includes('text-indent:12mm') && es.includes('margin-left:50%') && es.includes('Yours sincerely,') && es.includes('11 December 2026'), 'English semi-block');
 ok([bm, bs, be, es].every((x) => x.includes('Siti Aminah') && x.includes('Encik Tan') && x.includes('Enclosure') || x.includes('Lampiran')), 'every layout keeps the names and the enclosure line');

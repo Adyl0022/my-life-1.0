@@ -17,7 +17,7 @@ import type { Doc } from '../lib/documents';
 import { CATS } from '../lib/collection';
 import { makeZip, makeBackupZip, entryGroup, MAX_BACKUP_MB, readZipList, extractZip, MAX_ZIP_MB, MAX_OPEN_MB, type ZipEntry } from '../lib/filesZip';
 import * as Haptics from '../lib/haptics';
-import { askPaper, isOpen, usePaperLock } from '../lib/paperLock';
+import { askPaper, isOpen, usePaperLock, canLockPaper, markOpen, allowLockingPaper } from '../lib/paperLock';
 import {
   EMPTY_FILES, KINDS, kindMeta, extOf, cleanName, cleanFolder, dateText, bytesText, live, trashed, daysLeftIn, usedBy, repoint, syncLibrary, expired,
   arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, openOutside,
@@ -40,6 +40,8 @@ function QTile({ g, s }: { g: string; s: number }) {
 function SeeAll({ t, onPress }: { t: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', backgroundColor: 'rgba(143,233,226,.1)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{t}</Text></View></Pressable>;
 }
+const fileKey = (id: number) => -1000 - id; // lock key of a file locked on its own (paper locks use the paper's own id)
+const HID_ID = -7; // one session key for the Hidden section; the phone check unlocks it until you leave the app
 let LOCKED = new Map<string, number[]>();
 const lockedIds = (r: FileRec): number[] => { const a = LOCKED.get(r.uri) || []; return a.filter((i) => !isOpen(i)); };
 function Badge({ r, w, h }: { r: FileRec; w: number; h: number }) {
@@ -78,15 +80,16 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const modKey = modItems.map((m) => m.mod + m.uri).join('#');
   const modOf = (r: FileRec) => usedByMods(r, modItems);
   const [recentSet] = useStored<{ on: boolean }>('ml_files_recent', { on: true }); const recentOn = !recentSet || recentSet.on !== false;
-  const [fset] = useStored<{ trash: number; hid?: boolean }>('ml_files_set', { trash: 30 }); const showHid = !!(fset && fset.hid); setTrashDays(fset && fset.trash ? fset.trash : 30);
+  const [fset] = useStored<{ trash: number; hid?: boolean }>('ml_files_set', { trash: 30 }); setTrashDays(fset && fset.trash ? fset.trash : 30);
   usePaperLock();
   { const m = new Map<string, number[]>(); docs.forEach((d) => { if (d.lock) [d.photo, ...(d.photos || [])].forEach((u) => { if (u) m.set(u, (m.get(u) || []).concat(d.id)); }); }); LOCKED = m; }
   const ref = useRef<FileStore>(store); ref.current = (store && store.files ? store : EMPTY_FILES);
+  ref.current.files.forEach((f) => { if (f.lock && !f.del) LOCKED.set(f.uri, (LOCKED.get(f.uri) || []).concat(fileKey(f.id))); });
   const wref = useRef<Record<string, string>>(words || {}); wref.current = words || {};
   const commit = (n: FileStore) => { ref.current = n; setStore(n); };
   const files = ref.current.files; const folders = ref.current.folders || [];
 
-  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0);
+  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0); const [tileW, setTileW] = useState(0);
   const [q, setQ] = useState(''); const [by, setBy] = useState<SortBy>('date'); const [asc, setAsc] = useState(false); const [flt, setFlt] = useState<FileFilter>(NO_FILTER); const [fsheet, setFsheet] = useState(false); const [sOpen, setSOpen] = useState(false);
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState<number[]>([]);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(0);
@@ -136,17 +139,24 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const docText = (r: FileRec) => usedBy(r, docs).filter((d) => !d.lock).map((d) => (otx && otx[String(d.id)]) || '').join(' ');
 
   // ---- What is shown ----
-  const lib = live(ref.current).filter((r) => showHid || !r.hid); const bin = trashed(ref.current);
+  const lib = live(ref.current).filter((r) => !r.hid); const bin = trashed(ref.current);
+  const hiddenAll = live(ref.current).filter((r) => r.hid); const hidOpen = isOpen(HID_ID);
   const modSec = sec.startsWith('m:') ? sec.slice(2) : '';
   const subName = (k: string, sub: string) => (k === 'collection' ? ((CATS as any)[sub] || { title: sub || 'Other' }).title : sub || 'Other');
-  const base0 = sec === 'locked' ? lib.filter((r) => LOCKED.has(r.uri)) : sec === 'g:doc' ? lib.filter((r) => ['word', 'sheet', 'slide', 'text'].includes(r.kind)) : sec.startsWith('m:') ? lib.filter((r) => (sec.slice(2) === 'docs' ? r.mod === 'docs' || (r.src === 'doc' && !r.mod) : r.mod === sec.slice(2))) : sec.startsWith('k:') ? lib.filter((r) => r.kind === sec.slice(2)) : view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : sec === 'folders' ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
+  const base0 = sec === 'hidden' ? (hidOpen ? hiddenAll : []) : sec === 'locked' ? lib.filter((r) => LOCKED.has(r.uri)) : sec === 'g:doc' ? lib.filter((r) => ['word', 'sheet', 'slide', 'text'].includes(r.kind)) : sec.startsWith('m:') ? lib.filter((r) => (sec.slice(2) === 'docs' ? r.mod === 'docs' || (r.src === 'doc' && !r.mod) : r.mod === sec.slice(2))) : sec.startsWith('k:') ? lib.filter((r) => r.kind === sec.slice(2)) : view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : sec === 'folders' ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
   const base = msub && modSec ? base0.filter((r) => modOf(r).some((i) => i.mod === modSec && (i.sub || '') === msub)) : base0;
   const subs = useMemo(() => { if (!modSec || (modSec !== 'vehicle' && modSec !== 'collection')) return [] as { k: string; n: string; c: number }[]; const g: Record<string, number> = {}; base0.forEach((r) => { const ks = new Set(modOf(r).filter((i) => i.mod === modSec).map((i) => i.sub || '')); ks.forEach((k) => { g[k] = (g[k] || 0) + 1; }); }); const ks = Object.keys(g); return ks.length > 1 ? ks.sort().map((k) => ({ k, n: subName(modSec, k), c: g[k] })) : []; }, [sec, store, modKey]);
   const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, (() => { const w = { ...(words || {}) }; base.forEach((r) => { if (LOCKED.has(r.uri)) delete w[String(r.id)]; }); return w; })(), docText), [store, sec, msub, modKey, view, folder, by, asc, flt, q, words, docKey]);
   const curFolder = folders.find((f) => f.id === folder) || null;
   const inFolders = view === 1 && !folder;
-  const title = searching && !sec ? 'Search results' : sec === 'locked' ? 'Locked' : sec === 'g:doc' ? 'Documents' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('m:') ? (msub ? subName(modSec, msub) : (modMeta(sec.slice(2)) || { n: 'Module' }).n) : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
+  const title = searching && !sec ? 'Search results' : sec === 'locked' ? 'Locked' : sec === 'hidden' ? 'Hidden' : sec === 'g:doc' ? 'Documents' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('m:') ? (msub ? subName(modSec, msub) : (modMeta(sec.slice(2)) || { n: 'Module' }).n) : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
   const go = (s: string) => { setMsub(''); setSec(s); setFolder(0); setSelMode(false); setSel([]); };
+  /** Hidden files open with the phone's own fingerprint, face or PIN. A phone with no lock set opens them straight away, since there is nothing to ask. */
+  const openHidden = async () => {
+    hap(); if (isOpen(HID_ID)) { go('hidden'); return; }
+    if (!(await canLockPaper())) { markOpen(HID_ID); go('hidden'); return; }
+    if (await askPaper(HID_ID, 'Open hidden files')) go('hidden'); else setMsg('Hidden files stay hidden until you confirm it is you.');
+  };
   // Tapping the Files tab again, while inside a section, goes straight back to the Files home.
   const homeSeen = useRef(home || 0);
   useEffect(() => { if ((home || 0) === homeSeen.current) return; homeSeen.current = home || 0; setQ(''); go(''); }, [home]);
@@ -314,7 +324,10 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   };
 
   const toggle = (id: number) => { hap(); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
-  const tap = async (r: FileRec) => { if (selMode) { toggle(r.id); return; } for (const id of lockedIds(r)) { const d = docs.find((x) => x.id === id); if (!(await askPaper(id, 'Open ' + (d ? d.title : 'this paper')))) return; } setPg(0); setOpen(r.id); };
+  const askLocks = async (r: FileRec): Promise<boolean> => { for (const id of lockedIds(r)) { const d = docs.find((x) => x.id === id); if (!(await askPaper(id, 'Open ' + (id <= -1000 ? 'this file' : d ? d.title : 'this paper')))) return false; } return true; };
+  const lockOne = async (r: FileRec) => { setPop(0); const a = await allowLockingPaper(); if (a === 'nolock') { setMsg('Set a PIN, fingerprint or face on your phone first. A locked file opens with it.'); return; } if (a !== 'ok') return; hap(); upd([r.id], (x) => ({ ...x, lock: true })); setMsg('The file is locked. It opens with your phone\'s fingerprint, face or PIN.'); };
+  const unlockOne = async (r: FileRec) => { setPop(0); if (!(await askLocks(r))) return; hap(); upd([r.id], (x) => ({ ...x, lock: false })); LOCKED.delete(r.uri); setMsg('The file is unlocked.'); };
+  const tap = async (r: FileRec) => { if (selMode) { toggle(r.id); return; } if (!(await askLocks(r))) return; setPg(0); setOpen(r.id); };
   // Holding a file down opens its menu. Choosing "Select more files" there starts selecting, like the old hold.
   const hold = (r: FileRec) => { if (!selMode) { hap(true); setPop(r.id); } };
   const copyOne = async (cur: FileRec) => { setPop(0); setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); };
@@ -412,10 +425,12 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       ...(extOf(r.name) === 'zip' && !lockedIds(r).length ? [{ k: 'extract', t: 'Extract to a new folder', g: 'zip', onPress: () => openZip({ uri: r.uri, name: r.name, size: r.size }) }] : []),
       { k: 'rename', t: 'Rename', g: 'pencil', onPress: () => startRename(r) },
       { k: 'fav', t: r.fav ? 'Remove from Favorites' : 'Add to Favorites', g: 'star', onPress: () => { setPop(0); hap(); upd([r.id], (x) => ({ ...x, fav: !x.fav })); } },
+      ...(r.lock ? [{ k: 'unlock', t: 'Unlock file', g: 'lock', onPress: () => unlockOne(r) }] : lockedIds(r).length || LOCKED.has(r.uri) ? [] : [{ k: 'lockf', t: 'Lock file', g: 'lock', onPress: () => lockOne(r) }]),
+      { k: 'hide', t: r.hid ? 'Unhide file' : 'Hide file', g: 'eye', onPress: () => { setPop(0); hap(); upd([r.id], (x) => ({ ...x, hid: !x.hid })); setMsg(r.hid ? 'The file is visible again.' : 'The file is hidden. Find it in Browse, under Hidden.'); } },
       ...(lockedIds(r).length ? [] : [{ k: 'zip', t: 'Zip', g: 'zip', note: 'this file', onPress: () => startZip([r], r.name.replace(/\.[^.]+$/, '')) }]),
       { k: 'info', t: 'Details', g: 'info', onPress: () => { setPop(0); tap(r); } },
       { k: 'sel', t: 'Select more files', g: 'check', onPress: () => startSelect(r) },
-      { k: 'del', t: 'Delete', g: 'trash', danger: true, note: inUse ? 'In use' : undefined, onPress: () => { setPop(0); trash([r]); } },
+      { k: 'del', t: 'Delete', g: 'trash', danger: true, note: inUse ? 'In use' : undefined, onPress: async () => { setPop(0); if (r.lock && !(await askLocks(r))) return; trash([r]); } },
     ];
   };
   const selRecs = shown.map((x) => x.r).filter((r) => sel.includes(r.id));
@@ -452,7 +467,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     );
   };
 
-  const empties = sec === 'locked' ? ['Nothing locked', 'Papers you lock in Documents show up here.'] : sec === 'g:doc' ? ['No documents', 'Word, spreadsheet, slide and text files show up here.'] : sec.startsWith('m:') ? ['Nothing here yet', 'Pictures you add in ' + ((modMeta(sec.slice(2)) || { n: 'this module' }).n) + ' show up here by themselves.'] : sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for ' + getTrashDays() + ' days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
+  const empties = sec === 'hidden' ? (hidOpen ? ['Nothing hidden', 'Open a file\'s menu and choose Hide file. It then moves here and leaves every other list.'] : ['Locked again', 'Go back and open Hidden again to see your files.']) : sec === 'locked' ? ['Nothing locked', 'Files you lock here, and papers you lock in Documents, show up here.'] : sec === 'g:doc' ? ['No documents', 'Word, spreadsheet, slide and text files show up here.'] : sec.startsWith('m:') ? ['Nothing here yet', 'Pictures you add in ' + ((modMeta(sec.slice(2)) || { n: 'this module' }).n) + ' show up here by themselves.'] : sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for ' + getTrashDays() + ' days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
 
   return (
     <View>
@@ -497,15 +512,15 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
               <>
                 <Soft delay={180}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>BROWSE BY TYPE</Text><SeeAll t={'All files · ' + lib.length} onPress={() => go('all')} /></View>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-                  {cats.map((x) => (
-                    <Pressable key={x.s} onPress={() => go(x.s)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ width: gw, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                <View onLayout={(e) => setTileW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                  {tileW ? cats.map((x) => (
+                    <Pressable key={x.s} onPress={() => go(x.s)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ width: Math.floor((tileW - 20) / 3), transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                       <View style={{ height: 82, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', opacity: x.n ? 1 : 0.6 }}>
                         <GTile c={x.c} g={x.g} s={34} /><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{x.t}</Text>
                         <Text style={{ position: 'absolute', right: 8, top: 5, color: dim, fontSize: 10.5, fontWeight: '800' }}>{x.n || ''}</Text>
                       </View>
                     </Pressable>
-                  ))}
+                  )) : null}
                 </View>
                 {!lib.length ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No files yet. Add files, scan pages or choose from your gallery. They are sorted for you.</Text> : null}
                 </Soft>
@@ -514,12 +529,12 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
                   <Soft delay={240}>
                   <View>
                     <Text style={{ ...LAB, marginTop: 20 }}>BY MODULE</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
-                      {mods.map(({ m, n }) => (
-                        <Pressable key={m.k} onPress={() => go('m:' + m.k)} accessibilityLabel={'Open ' + m.n} style={({ pressed }) => ({ width: '25%' as any, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 2, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
-                          <QTile g={m.icon} s={40} />
-                          <Text numberOfLines={2} style={{ color: W, fontSize: 11, fontWeight: '800', marginTop: 6, textAlign: 'center', minHeight: 28 }}>{m.n}</Text>
-                          <Text style={{ color: dim, fontSize: 10.5 }}>{n}</Text>
+                    <View style={{ marginTop: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+                      {mods.map(({ m, n }, i) => (
+                        <Pressable key={m.k} onPress={() => go('m:' + m.k)} accessibilityLabel={'Open ' + m.n} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                            <QTile g={m.icon} s={36} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800' }}>{m.n}</Text><Text style={{ color: dim, fontSize: 12.5, fontWeight: '700' }}>{n + (n === 1 ? ' file' : ' files')}</Text><Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 20 }}>›</Text>
+                          </View>
                         </Pressable>
                       ))}
                     </View>
@@ -541,6 +556,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
                 <View style={{ marginTop: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
                   <Row2 k="first" t="In this app" g="app" c="#5b7cfa" n={lib.length + (lib.length === 1 ? ' file' : ' files') + ' · ' + bytesText(b)} onPress={() => go('all')} />
                   <Row2 k="lock" t="Locked" g="lock" c="#3b82f6" n={String(lockedN)} onPress={() => go('locked')} />
+                  <Row2 k="hid" t="Hidden" g="eye" c="#8b5cf6" n={String(hiddenAll.length)} onPress={openHidden} />
                   <Row2 k="bin" t="Recently deleted" g="trash" c="#ef4444" n={String(bin.length)} onPress={() => go('bin')} />
                   <Row2 k="bk" last t="Back up everything" g="zip" c="#8ea8ff" n="One ZIP" onPress={startBackup} />
                 </View>
@@ -739,7 +755,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
       {/* Detail */}
       {cur ? <Detail r={cur} mods={modOf(cur)} docs={docs} folders={folders} pg={pg} setPg={setPg} qk={qk}
         onClose={() => setOpen(0)} onOpenDoc={(id) => { setOpen(0); onOpenDoc(id); }}
-        onRename={(n) => upd([cur.id], (x) => ({ ...x, name: n }))} onFav={() => { hap(); upd([cur.id], (x) => ({ ...x, fav: !x.fav })); }} onHide={() => { hap(); const h = !cur.hid; upd([cur.id], (x) => ({ ...x, hid: h })); if (h && !showHid) setOpen(0); }}
+        onRename={(n) => upd([cur.id], (x) => ({ ...x, name: n }))} onFav={() => { hap(); upd([cur.id], (x) => ({ ...x, fav: !x.fav })); }} onHide={() => { hap(); const h = !cur.hid; upd([cur.id], (x) => ({ ...x, hid: h })); if (h) setOpen(0); }}
         onMove={() => setMove([cur.id])} onTrash={() => trash([cur])} onForever={() => forever([cur])} onRestore={() => restore([cur])}
         onCopy={async () => { setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); setOpen(0); }}
         onDownload={async () => { const s = await saveToPhone(cur); setMsg(s === 'ok' ? 'Saved in the folder you chose.' : s === 'share' ? '' : s === 'big' ? 'This file is over 40 MB. Use Share instead.' : s === 'fail' ? 'Could not save the file.' : ''); if (s === 'share' && !(await shareFile(cur))) setMsg('Sharing is not available here.'); }}

@@ -19,17 +19,19 @@ type Parts = { from: string; date: string; toLines: string[]; sign: string; role
 /** Block and Semi-block, in either language. Block keeps every line on the left. Semi-block puts the sender, the date and the closing on the right half and indents each paragraph. */
 function plainLetter(l: Letter, o: LetterOpt, my: boolean, semi: boolean, p: Parts): string {
   const right = semi ? 'margin-left:50%;' : '';
-  const body = p.paras.map((t) => '<p style="margin:0 0 15px;' + (semi ? 'text-align:justify;text-indent:12mm' : 'text-align:left') + '">' + nl(t) + '</p>').join('');
+  // Bahasa Melayu Semi-block is the usual surat rasmi: only the sender and the date sit on the right; the rest, including the closing, is on the left.
+  const mySemi = my && semi; const endRight = mySemi ? '' : right;
+  const body = p.paras.map((t) => '<p style="margin:0 0 15px;' + (mySemi ? 'text-align:justify' : semi ? 'text-align:justify;text-indent:12mm' : 'text-align:left') + '">' + nl(t) + '</p>').join('');
   const sender = '<div style="font-size:16px;line-height:23px;' + right + '"><div style="font-weight:700">' + esc(l.name.trim()) + '</div>' + (p.from ? '<div>' + p.from + '</div>' : '') + '</div>';
   return sender
     + '<div style="margin-top:22px;font-size:16px;' + right + '">' + (my ? 'Tarikh : ' : '') + p.date + '</div>'
     + (l.ref.trim() ? '<div style="margin-top:8px;font-size:16px">' + (my ? 'Rujukan Kami : ' : 'Ref: ') + esc(l.ref.trim()) + '</div>' : '')
     + (p.toLines.length ? '<div style="margin-top:22px;font-size:16px;line-height:23px">' + p.toLines.map((x) => nl(x)).join('<br>') + '</div>' : '')
     + '<div style="margin-top:22px;font-size:16px">' + esc(salutation(l)) + '</div>'
-    + '<div style="margin:16px 0 16px;font-size:16px;font-weight:700' + (my ? ';text-transform:uppercase' : '') + '">' + esc(subjectOf(l)) + '</div>'
+    + '<div style="margin:16px 0 16px;font-size:16px;font-weight:700' + (my ? ';text-transform:uppercase' : '') + (mySemi ? ';text-decoration:underline' : '') + '">' + esc(subjectOf(l)) + '</div>'
     + '<div style="font-size:16px;line-height:24px">' + body + '</div>'
     + (my ? '<div style="margin-top:8px;font-size:16px">Sekian, terima kasih.</div>' : '')
-    + '<div style="margin-top:' + (my ? 14 : 10) + 'px;font-size:16px;break-inside:avoid;' + right + '"><div>' + esc(closing(l)) + '</div>' + p.sign + '<div style="font-weight:700' + (my ? ';text-transform:uppercase' : '') + '">' + esc(l.name.trim()) + '</div>' + p.role + p.idLine + '</div>'
+    + '<div style="margin-top:' + (my ? 14 : 10) + 'px;font-size:16px;line-height:22px;break-inside:avoid;' + endRight + '"><div>' + esc(closing(l)) + '</div>' + p.sign + '<div style="font-weight:700' + (my ? ';text-transform:uppercase' : '') + '">' + esc(l.name.trim()) + '</div>' + p.role + p.idLine + '</div>'
     + p.attach;
 }
 
@@ -41,8 +43,8 @@ export function renderLetter(l: Letter, o: LetterOpt): string {
   const from = lines([l.address]) + (contact ? (l.address.trim() ? '<br>' : '') + esc(contact) : '');
   const toLines = [l.toName, l.toTitle, l.toOrg, l.toAddr].map((x) => x.trim()).filter(Boolean);
   if (my && isAnyone(l)) toLines.push('Kepada Sesiapa Yang Berkenaan');
-  const role = (l.f.myRole || '').trim() ? '<div style="font-size:15px">' + nl(l.f.myRole) + '</div>' : '';
-  const idLine = l.idNo.trim() ? '<div style="font-size:15px">' + esc((my ? 'No. K/P atau Pasport: ' : 'IC / Passport No.: ') + l.idNo.trim()) + '</div>' : '';
+  const role = (l.f.myRole || '').trim() ? '<div style="font-size:15px;line-height:21px">' + nl(l.f.myRole) + '</div>' : '';
+  const idLine = l.idNo.trim() ? '<div style="font-size:15px;line-height:21px;margin-top:2px">' + esc((my ? 'No. K/P atau Pasport: ' : 'IC / Passport No.: ') + l.idNo.trim()) + '</div>' : '';
   const attach = (l.encl.trim() ? '<div style="margin-top:22px;font-size:15px"><b>' + (my ? 'Lampiran:' : 'Enclosure:') + '</b> ' + esc(l.encl.trim()) + '</div>' : '')
     + (l.cc.trim() ? '<div style="margin-top:8px;font-size:15px"><b>' + (my ? 'Salinan kepada:' : 'cc:') + '</b> ' + esc(l.cc.trim()) + '</div>' : '');
   const paras = textOf(l);
@@ -58,10 +60,10 @@ export function renderLetter(l: Letter, o: LetterOpt): string {
       + '<div style="margin:16px 0 18px;font-size:16px;font-weight:700;text-transform:uppercase;text-decoration:underline">' + esc(subjectOf(l)) + '</div>'
       + '<div style="font-size:16px;line-height:24px">' + body + '</div>'
       + '<div style="margin-top:8px;font-size:16px">Sekian, terima kasih.</div>'
-      + '<div style="margin-top:20px;font-size:16px;break-inside:avoid"><div>' + esc(closing(l)) + '</div>' + sign + '<div style="font-weight:700;text-transform:uppercase">' + esc(l.name.trim()) + '</div>' + role + idLine + '</div>'
+      + '<div style="margin-top:20px;font-size:16px;line-height:22px;break-inside:avoid"><div>' + esc(closing(l)) + '</div>' + sign + '<div style="font-weight:700;text-transform:uppercase">' + esc(l.name.trim()) + '</div>' + role + idLine + '</div>'
       + attach;
   } else {
     html = plainLetter(l, o, my, lay === 'semi', { from, date, toLines, sign, role, idLine, attach, paras });
   }
-  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>' + BASE + '@page{size:A4;margin:25.4mm}@media screen{body{padding:25.4mm}}body{font-family:\'Times New Roman\',Times,Georgia,serif;color:#000}</style></head><body><div style="min-height:244mm;position:relative">' + stampImg(o) + signImg(o) + html + '</div></body></html>';
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>' + BASE + '@page{size:A4;margin:25.4mm}@media screen{body{padding:25.4mm}}body{line-height:23px;font-family:\'Times New Roman\',Times,Georgia,serif;color:#000}</style></head><body><div style="min-height:244mm;position:relative">' + stampImg(o) + signImg(o) + html + '</div></body></html>';
 }

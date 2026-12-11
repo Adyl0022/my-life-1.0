@@ -3,8 +3,10 @@
 import { Platform } from 'react-native';
 import { startRect, rectPx, type Rect } from './cropFree';
 import type { CropPic } from '../components/CropScreen';
+import { turnPic } from './cropTurn';
 
-type Show = (pic: CropPic) => Promise<Rect | null>;
+export type Cut = { r: Rect; turn: number };
+type Show = (pic: CropPic) => Promise<Cut | null>;
 let host: Show | null = null;
 export const setOwnPhotoHost = (h: Show | null) => { host = h; };
 
@@ -18,8 +20,8 @@ export async function ownPhoto(camera: boolean, aspect = 0): Promise<string | nu
   if (r.canceled || !r.assets || !r.assets[0]) return null; const a: any = r.assets[0]; const w = Number(a.width) || 0, h = Number(a.height) || 0;
   if (!w || !h) return photo.keepCopy(String(a.uri));
   const cut = await host({ uri: String(a.uri), w, h, r: startRect(w, h, aspect) }); if (!cut) return null;
-  const c = rectPx(cut, w, h); const M = await import('expo-image-manipulator');
-  const ref = await M.ImageManipulator.manipulate(String(a.uri)).crop({ originX: c.x, originY: c.y, width: c.w, height: c.h }).resize({ width: Math.min(2400, c.w) }).renderAsync();
+  const t = await turnPic(String(a.uri), w, h, cut.turn); const c = rectPx(cut.r, t.w, t.h); const M = await import('expo-image-manipulator');
+  const ref = await M.ImageManipulator.manipulate(t.uri).crop({ originX: c.x, originY: c.y, width: c.w, height: c.h }).resize({ width: Math.min(2400, c.w) }).renderAsync();
   const out = await ref.saveAsync({ format: M.SaveFormat.JPEG, compress: 0.92 });
   return photo.keepCopy(out.uri);
 }

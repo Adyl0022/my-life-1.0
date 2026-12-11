@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
+import { HoldMenu, holdBuzz } from '../components/HoldMenu';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
 import { ColArt } from '../components/ColArt';
@@ -46,6 +47,7 @@ export default function Screen() {
   const [st, setSt] = useStored<ColStore>('ml_collection', EMPTY_COL);
   const all = (st && st.lessons) || [];
   const [q, setQ] = useState(''); const [tag, setTag] = useState(''); const [f, setF] = useState<Form | null>(null);
+  const [held, setHeld] = useState(0);
   const list = useMemo(() => { const n = q.trim().toLowerCase(); return all.filter((l) => (!tag || l.tag === tag) && (!n || (l.title + ' ' + l.text).toLowerCase().includes(n))).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id); }, [all, q, tag]);
   const save = () => {
     if (!f) return; const l = { ...f, title: f.title.trim(), text: f.text.trim() };
@@ -53,7 +55,8 @@ export default function Screen() {
     else setSt({ ...st, lessons: [...all, { ...l, id: st.next }], next: st.next + 1 });
     setF(null);
   };
-  const del = () => { if (!f || !f.id) return; confirmDelete('this lesson', () => { setSt({ ...st, lessons: all.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this lesson?', message: 'It will be removed from this phone. This cannot be undone.' }); };
+  const delOf = (f: any) => { if (!f || !f.id) return; confirmDelete('this lesson', () => { setSt({ ...st, lessons: all.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this lesson?', message: 'It will be removed from this phone. This cannot be undone.' }); };
+  const del = () => delOf(f);
   const plus = <Pressable onPress={() => setF({ id: 0, title: '', text: '', date: today(), tag: 'Self' })} accessibilityLabel="Add lesson"><LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 28, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>;
   return (
     <RecordPage title="Life Lessons" sub={all.length + (all.length === 1 ? ' lesson' : ' lessons')} right={plus} bg={<ColArt />}>
@@ -63,7 +66,7 @@ export default function Screen() {
         {['', ...TAGS].map((t) => <Pressable key={t || 'all'} onPress={() => setTag(t)} accessibilityLabel={t || 'All'}><View style={chip(tag === t, t ? TAGC[t] : '#8ea8ff')}><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{t || 'All'}</Text></View></Pressable>)}
       </ScrollView>
       {list.length ? list.map((l) => (
-        <Pressable key={l.id} onPress={() => setF({ ...l })} accessibilityLabel={'Open ' + l.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+        <Pressable key={l.id} onPress={() => setF({ ...l })} onLongPress={() => { holdBuzz(); setHeld(l.id); }} accessibilityLabel={'Open ' + l.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
           <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', padding: 14 }}>
             <LinearGradient colors={['rgba(255,255,255,.12)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
             <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, backgroundColor: TAGC[l.tag] || ACC.lessons }} />
@@ -73,6 +76,7 @@ export default function Screen() {
           </View>
         </Pressable>
       )) : <Empty e={q.trim() || tag ? 'search' : 'bulb'} t={q.trim() || tag ? 'Nothing found' : 'No lessons yet'} s={q.trim() || tag ? 'Try another word or tag.' : 'Tap + to write down something you learned.'} />}
+      {held && all.find((y) => y.id === held) ? (() => { const x = all.find((y) => y.id === held)!; return <HoldMenu head={String(x.title)} sub={String(x.tag)} what="this lesson" onOpen={() => { setF({ ...x }); }} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
       {f ? <Sheet f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </RecordPage>
   );

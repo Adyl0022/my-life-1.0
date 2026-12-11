@@ -11,7 +11,6 @@ import { Text } from '../components/Txt';
 import { W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, live, bytesText, setTrashDays, type FileStore } from '../lib/files';
-import { Toggle } from '../components/Toggle';
 import * as Haptics from '../lib/haptics';
 
 const card = { borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.07)', paddingHorizontal: 16, paddingVertical: 14, marginTop: 14 } as const;
@@ -36,10 +35,10 @@ export default function FilesSettings() {
       </View>
 
       <View style={card}>
-        <Pressable onPress={() => { hap(); setFset({ trash: trashN, hid: !(fset && fset.hid) }); }} accessibilityLabel="Show hidden files" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Show hidden files</Text><Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>Files you hide stay out of the lists in Files. Turn this on to see them again. Open a file and choose Hide file or Unhide file.</Text></View>
-          <Toggle on={!!(fset && fset.hid)} colors={['#7c9cff', '#b794ff']} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <FileGlyph kind="eye" s={22} color="#8fe9e2" />
+          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Hidden files</Text><Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>Files you hide stay out of every list and search in Files. Find them in Browse, under Hidden. It opens with your phone's fingerprint, face or PIN, and locks again when you leave the app. To hide a file, open its menu and choose Hide file.</Text></View>
+        </View>
       </View>
 
       <View style={{ ...card, paddingVertical: 4 }}>

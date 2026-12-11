@@ -5,6 +5,7 @@ import { photoSyncOn } from '../lib/sync';
 import { KbScroll } from '../components/KbScroll';
 import { View, Animated, Easing, Modal, ScrollView, Image, Platform, KeyboardAvoidingView, BackHandler, Alert } from 'react-native';
 import { Pressable } from '../components/Press';
+import { HoldMenu, holdBuzz } from '../components/HoldMenu';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -87,10 +88,10 @@ function keepOf(d: Doc, cat: Cat): string {
   const y = /^\d{4}$/.test((fx.year || '').trim()) ? fx.year.trim() : (fx.pdate || '').slice(0, 4);
   const k = keepUntil(y); return k ? keepLine(k) : '';
 }
-function Row({ d, cat, onPress, extra }: { d: Doc; cat: Cat; onPress: () => void; extra?: string }) {
+function Row({ d, cat, onPress, onHold, extra }: { d: Doc; cat: Cat; onPress: () => void; onHold?: () => void; extra?: string }) {
   const t = { c: cat.c, key: cat.icon, lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d);
   return (
-    <Pressable onPress={onPress} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+    <Pressable onPress={onPress} onLongPress={onHold} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: s.n != null && s.n < 0 ? 'rgba(255,107,129,.6)' : s.n != null && s.n <= 30 ? 'rgba(255,210,74,.5)' : 'rgba(255,255,255,.2)', backgroundColor: s.n != null && s.n < 0 ? 'rgba(255,107,129,.16)' : s.n != null && s.n <= 30 ? 'rgba(255,210,74,.1)' : 'rgba(255,255,255,.07)' }}>
         <LinearGradient colors={s.n != null && s.n < 0 ? ['rgba(255,107,129,.3)', 'rgba(255,107,129,.08)'] : s.n != null && s.n <= 30 ? ['rgba(255,210,74,.26)', 'rgba(255,210,74,.04)'] : ['rgba(255,255,255,.12)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14 }}>
@@ -375,7 +376,7 @@ function Sheet({ f, setF, cats, auto, shoot, onSave, onDelete, onClose }: { f: F
             {lkMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{lkMsg}</Text> : null}
             </Sections>
             <Pressable onPress={save} style={{ marginTop: 26 }} accessibilityLabel="Save document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
-            {onDelete ? <Pressable onPress={onDelete} style={{ marginTop: 12, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,107,129,.5)', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Delete document"><Text style={{ color: '#ff9aa9', fontSize: 14, fontWeight: '700' }}>Delete document</Text></Pressable> : null}
+            {onDelete ? <Pressable onPress={onDelete} style={{ marginTop: 12, height: 52, borderRadius: 18, backgroundColor: 'rgba(255,107,129,.2)', borderWidth: 1, borderColor: 'rgba(255,120,140,.5)', alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Delete document"><Text style={{ color: '#ffb3bf', fontSize: 16, fontWeight: '800' }}>Delete document</Text></Pressable> : null}
         </KbScroll>
         {view && f.photo ? (
           <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => setView(false)}>
@@ -430,6 +431,7 @@ function DocumentsInner() {
   const [catKey, setCatKey] = useState(''); const [back, setBack] = useState<'home' | 'all'>('home');
   const [q, setQ] = useState(''); const [tf, setTf] = useState(0); const [flt, setFlt] = useState<DocFilter>(NO_FILTER); const [fs, setFs] = useState(false);
   const [f, setF] = useState<Form | null>(null); const [auto, setAuto] = useState<'' | 'scan' | 'upload'>(''); const [shoot, setShoot] = useState(0); const nudgeOff = useRef(false); const [det, setDet] = useState(0);
+  const [held, setHeld] = useState(0);
   const [cc, setCc] = useState<'' | 'new' | 'edit'>(''); const [mg, setMg] = useState(false); const [hp, setHp] = useState(false); const [addS, setAddS] = useState(false); const [pend, setPend] = useState<'' | 'scan' | 'upload'>(''); const [pickCat, setPickCat] = useState(false);
   const storage = useStorageUsed(docs);
   const countOf = (k: string) => docs.filter((d) => catKeyOf(d) === k).length;
@@ -520,7 +522,8 @@ function DocumentsInner() {
     if (fromTax.current && c.key === 'tax' && !f.id) { fromTax.current = false; router.back(); return; }
     setTab(0); setAll(false); setExp(false); setCatKey(f.cat); setBack('home'); setF(null);
   };
-  const del = () => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); if (otx && otx[String(f.id)] != null) { const o = { ...otx }; delete o[String(f.id)]; setOtx(o); } setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
+  const delOf = (f: any) => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); if (otx && otx[String(f.id)] != null) { const o = { ...otx }; delete o[String(f.id)]; setOtx(o); } setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
+  const del = () => delOf(f);
   const plus = (
     <Pressable onPress={() => setAddS(true)} accessibilityLabel="Add document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
   );
@@ -559,7 +562,7 @@ function DocumentsInner() {
     const cc = n < 0 ? SOON.red : n <= 30 ? SOON.yel : SOON.blue; const c = catFor(d);
     const tx = n < 0 ? (n === -1 ? 'Expired 1 day ago' : 'Expired ' + -n + ' days ago') : n === 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : n + ' days left';
     return (
-      <Pressable key={d.id} onPress={() => openDet(d.id)} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: k ? 10 : 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <Pressable key={d.id} onPress={() => openDet(d.id)} onLongPress={() => { holdBuzz(); setHeld(d.id); }} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: k ? 10 : 12, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
         <View style={{ paddingVertical: 14, paddingLeft: 14, paddingRight: 12, borderRadius: 26, overflow: 'hidden', backgroundColor: 'rgba(28,38,92,.55)', borderWidth: 1, borderColor: n < 0 ? 'rgba(255,107,129,.55)' : cc + '55' }}>
           <LinearGradient colors={['rgba(255,255,255,.18)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
           <LinearGradient colors={[cc + '3d', cc + '00']} start={{ x: 0, y: 0.5 }} end={{ x: 0.85, y: 0.5 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
@@ -625,7 +628,8 @@ function DocumentsInner() {
   const sheets = (
     <>
       {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onAddPhoto={(a) => { setDet(0); openEdit(detDoc, a); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r, up: Date.now() } : x)) })} /> : null}
-      {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} shoot={shoot} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {held && docs.find((y) => y.id === held) ? (() => { const x = docs.find((y) => y.id === held)!; return <HoldMenu head={String(x.title)} sub={String(catFor(x).name)} what="this document" onOpen={() => { openDet(x.id); }} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
+      {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} shoot={shoot} onSave={save} onDelete={f.id ? del : undefined} onClose={() => { if (fromTax.current && f && !f.id && f.cat === 'tax') { fromTax.current = false; router.back(); return; } setF(null); }} /> : null}
       {cc ? <CustomCatSheet cat={cc === 'edit' && cat && isCustomKey(cat.key) ? (cs.custom.find((x) => 'c' + x.id === cat.key) || null) : null} count={cat ? countOf(cat.key) : 0} onSave={saveCustom} onDelete={cc === 'edit' ? delCustom : undefined} onClose={() => setCc('')} /> : null}
       {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} counts={Object.fromEntries(ordered.map((c) => [c.key, countOf(c.key)]))} onNew={() => { setMg(false); setCc('new'); }} onEditOwn={(k) => { setMg(false); openCat(k, 'all'); setCc('edit'); }} onClose={() => setMg(false)} /> : null}
       {hp ? <HomePick cats={shown} home={homeKeys} setHome={(x) => setCs({ ...cs, home: x })} onClose={() => setHp(false)} /> : null}
@@ -676,10 +680,10 @@ function DocumentsInner() {
               const key = (d: Doc) => (cat.key === 'tax' ? (kd(d) === 'Receipt' ? 'Receipts' : 'Income papers') : kd(d));
               const order = cat.key === 'tax' ? ['Receipts', 'Income papers'] : [...cat.kinds, ...Array.from(new Set(rest.map(kd))).filter((k) => !cat.kinds.includes(k))];
               const names = Array.from(new Set(rest.map(key))).sort((x, y) => (order.indexOf(x) < 0 ? 99 : order.indexOf(x)) - (order.indexOf(y) < 0 ? 99 : order.indexOf(y)));
-              if (names.length < 2) return rest.map((d) => <Row key={d.id} d={d} cat={cat} extra={keepOf(d, cat)} onPress={() => openDet(d.id)} />);
+              if (names.length < 2) return rest.map((d) => <Row key={d.id} d={d} cat={cat} extra={keepOf(d, cat)} onPress={() => openDet(d.id)} onHold={() => { holdBuzz(); setHeld(d.id); }} />);
               return names.map((nm) => {
                 const g = rest.filter((d) => key(d) === nm);
-                return (<View key={nm}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 }}>{nm.toUpperCase() + ' · ' + g.length}</Text>{g.map((d) => <Row key={d.id} d={d} cat={cat} extra={keepOf(d, cat)} onPress={() => openDet(d.id)} />)}</View>);
+                return (<View key={nm}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 }}>{nm.toUpperCase() + ' · ' + g.length}</Text>{g.map((d) => <Row key={d.id} d={d} cat={cat} extra={keepOf(d, cat)} onPress={() => openDet(d.id)} onHold={() => { holdBuzz(); setHeld(d.id); }} />)}</View>);
               });
             })()}
           </>);
@@ -820,7 +824,7 @@ function DocumentsInner() {
       {searching ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}><Text style={{ flex: 1, color: dim, fontSize: 12.5 }}>{results.length} {results.length === 1 ? 'result' : 'results'}</Text>{filterOn(flt) ? <Pressable onPress={() => setFlt(NO_FILTER)} accessibilityLabel="Clear filters"><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '700' }}>Clear filters</Text></Pressable> : null}</View>
-          {results.length ? results.map((d) => <Row key={d.id} d={d} cat={catFor(d)} onPress={() => openDet(d.id)} />) : empty(true)}
+          {results.length ? results.map((d) => <Row key={d.id} d={d} cat={catFor(d)} onPress={() => openDet(d.id)} onHold={() => { holdBuzz(); setHeld(d.id); }} />) : empty(true)}
         </>
       ) : (
         <>

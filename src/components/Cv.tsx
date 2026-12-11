@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
+import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';
 import { RecordPage } from './RecordHubUi';
@@ -9,7 +10,7 @@ import { EqPills } from './TabSlide';
 import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { Notice } from './PdfIcons';
-import { dim, box, hap, Lab, Btn, Act } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, DelBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
@@ -61,6 +62,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
+  const pickPhoto = async () => { try { const u = await pickCvPhoto(); if (u) put({ photo: u }); } catch (e) { setBad('Could not use that photo. Please try another one.'); } };
   return (
     <Modal animationType="slide" onRequestClose={leave} statusBarTranslucent>
       <RecordPage title={isNew ? 'New CV' : 'Edit CV'} sub={c.name.trim() || 'Resume'} onBack={leave} still>
@@ -68,17 +70,22 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
           <View style={{ marginTop: 10 }}><EqPills tabs={CV_DESIGNS.map((x) => x.n)} index={Math.max(0, CV_DESIGNS.findIndex((x) => x.k === dsn))} onChange={(i) => { hap(); put({ design: CV_DESIGNS[i].k }); }} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View>
           <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>{CV_DESIGNS.find((x) => x.k === dsn)?.sub + '. The CV is written in English.'}</Text>
           {dsn !== 'clean' ? (<><Lab t="COLOUR" /><View style={{ flexDirection: 'row', gap: 12 }}>{CV_ACCENTS.map((x) => (<Pressable key={x} onPress={() => { hap(); put({ accent: x }); }} accessibilityLabel={'Colour ' + x} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: x, borderWidth: c.accent === x ? 3 : 1, borderColor: c.accent === x ? '#fff' : 'rgba(255,255,255,.3)' }} />))}</View></>) : null}
-          {dsn === 'sidebar' ? (<>
-            <Lab t="PHOTO (OPTIONAL)" />
-            {c.photo ? <Image source={{ uri: c.photo }} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 8 }} /> : null}
-            <View style={{ flexDirection: 'row', gap: 18 }}>
-              <Mini label={c.photo ? 'Change photo' : 'Choose a photo'} onPress={async () => { try { const u = await pickCvPhoto(); if (u) put({ photo: u }); } catch (e) { setBad('Could not use that photo. Please try another one.'); } }} />
-              {c.photo ? <Mini label="Remove photo" danger onPress={() => confirmDelete('this photo', () => put({ photo: '' }))} /> : null}
-            </View>
-            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16 }}>Choose any photo. It is cut to fit the round frame by itself (the upper part is kept, where the face is). It is kept inside this CV on your phone. Without a photo, your initials are shown.</Text>
-          </>) : null}
         </Sec>
         <Sec t="About you">
+          {dsn === 'sidebar' ? (<>
+            <Lab t="YOUR PHOTO (OPTIONAL)" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+              <Pressable onPress={pickPhoto} accessibilityLabel={c.photo ? 'Change photo' : 'Add a photo'}>
+                {c.photo ? <Image source={{ uri: c.photo }} style={{ width: 84, height: 84, borderRadius: 42 }} />
+                  : <View style={{ width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#8fe9e2', backgroundColor: 'rgba(143,233,226,.1)' }}><Text style={{ color: '#8fe9e2', fontSize: 30, fontWeight: '300' }}>+</Text></View>}
+              </Pressable>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Mini label={c.photo ? 'Change photo' : 'Add a photo'} onPress={pickPhoto} />
+                {c.photo ? <Mini label="Remove photo" danger onPress={() => confirmDelete('this photo', () => put({ photo: '' }))} /> : null}
+              </View>
+            </View>
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>It is cut to fit the round frame by itself (the upper part is kept, where the face is) and kept inside this CV on your phone. Without a photo, your initials are shown.</Text>
+          </>) : null}
           <Lab t="FULL NAME" /><Inp value={c.name} onChangeText={(v: string) => put({ name: v.slice(0, 70) })} placeholder="Your name" autoCapitalize="words" accessibilityLabel="Name" />
           <Lab t="JOB TITLE OR WHAT YOU DO (OPTIONAL)" /><Inp value={c.headline} onChangeText={(v: string) => put({ headline: v.slice(0, 80) })} placeholder="For example: Accounts Executive" accessibilityLabel="Job title" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -151,8 +158,9 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label="Save in Files" onPress={() => run('files')} busy={busy} /></View>
         <View style={{ marginTop: 12 }}><Btn label={isNew ? 'Keep this CV' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...c, name: c.name.trim() }); }} /></View>
         {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setC(item); setTried(false); setNote(''); setBad(''); }, { title: 'Start again?', message: 'This CV goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Start again</Text></Pressable> : null}
-        {!isNew ? <Pressable onPress={() => { hap(); confirmDelete('this CV', onDelete); }} accessibilityLabel="Delete this CV" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13.5, fontWeight: '700' }}>Delete this CV</Text></Pressable> : null}
+        {!isNew ? <DelBtn label="Delete this CV" onPress={() => { confirmDelete('this CV', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Only what you type is printed. Read it once more before you send it. Many employers read a short CV best, one page if you can.</Text>
+        <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Your CVs, including the phone, e-mail, address and photo you type or choose, stay on this phone only. They are not synced or sent anywhere. Reset all data and Delete account remove them.</Text>
       </RecordPage>
     </Modal>
   );
@@ -161,6 +169,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
 export function CvSheet({ onClose }: { onClose: () => void }) {
   const [all, setAll] = useStored<Cv[]>('ml_cvs', []); const list = (Array.isArray(all) ? all : []).filter((x) => x && x.id && Array.isArray(x.jobs)).sort((x, y) => y.made - x.made);
   const [me] = useStored<any>('ml_letterme', null);
+  const [held, setHeld] = useState('');
   const [q, setQ] = useState(''); const [form, setForm] = useState<{ c: Cv; isNew: boolean } | null>(null); const found = cvSearch(list, q);
   const upsert = (c: Cv) => { const rest = list.filter((x) => x.id !== c.id); setAll([{ ...c, made: Date.now() }, ...rest]); };
   const fresh = () => { const m = me && typeof me === 'object' ? me : {}; return newCv({ name: String(m.name || ''), phone: String(m.phone || ''), email: String(m.email || ''), address: '' }); };
@@ -169,12 +178,12 @@ export function CvSheet({ onClose }: { onClose: () => void }) {
       <RecordPage title="CV" sub="Resume on one clean page" onBack={onClose} still>
         <ToolGuide what="Makes a CV (resume) in English as a PDF. You type your details in simple boxes and choose one of three designs." steps={['Tap New CV.', 'Type your name, jobs, education and skills. Empty lines are left out.', 'Choose a design (Clean, Sidebar with a photo, or Professional). The page shows how it will look.', 'Tap Share PDF, Share picture or Save in Files.']} note="Only what you type is printed. Everything stays on this phone." />
         <Btn label="New CV" onPress={() => setForm({ c: fresh(), isNew: true })} />
-        <View style={box}>
+        {list.length > 0 ? <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>My CVs</Text>
           {list.length > 4 ? <View style={{ marginTop: 10 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or job" /></View> : null}
           {list.length > 0 && found.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
-          {list.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>The CVs you keep are saved here, on this phone only.</Text> : found.map((x) => (
-            <Pressable key={x.id} onPress={() => { hap(); setForm({ c: x, isNew: false }); }} accessibilityLabel={'CV ' + x.name} style={{ marginTop: 10 }}>
+          {found.map((x) => (
+            <Pressable key={x.id} onPress={() => { hap(); setForm({ c: x, isNew: false }); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={'CV ' + x.name} style={{ marginTop: 10 }}>
               <View style={{ padding: 12, paddingRight: 56, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
                 <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{x.name || 'CV'}</Text>
                 <Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{(x.headline.trim() || 'No job title') + '  •  ' + (CV_DESIGNS.find((d) => d.k === designOf(x))?.n || 'Clean')}</Text>
@@ -182,9 +191,9 @@ export function CvSheet({ onClose }: { onClose: () => void }) {
               <Pressable onPress={() => { hap(); setForm({ c: copyCv(x), isNew: true }); }} accessibilityLabel="Make a copy" style={{ position: 'absolute', right: 10, top: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Copy</Text></Pressable>
             </Pressable>
           ))}
-        </View>
-        <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>CVs, including your phone, e-mail and address if you type them, stay on this phone only. They are not synced or sent anywhere. Reset all data and Delete account remove them.</Text>
+        </View> : null}
       </RecordPage>
+      {held && list.find((y) => y.id === held) ? (() => { const x = list.find((y) => y.id === held)!; return <HoldMenu head={x.name || 'CV'} sub={x.headline || 'CV'} what="this CV" onOpen={() => { setForm({ c: x, isNew: false }); }} onDelete={() => { setAll(list.filter((y) => y.id !== x.id)); }} onClose={() => setHeld('')} />; })() : null}
       {form ? <Editor key={form.c.id} item={form.c} isNew={form.isNew} onSave={(c) => { upsert(c); setForm(null); }} onDelete={() => { setAll(list.filter((x) => x.id !== form!.c.id)); setForm(null); }} onBack={() => setForm(null)} /> : null}
     </Modal>
   );
