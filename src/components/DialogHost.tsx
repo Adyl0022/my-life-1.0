@@ -36,11 +36,11 @@ export function DialogHost() {
             <View style={{ flexDirection: stack ? 'column-reverse' : 'row', gap: 10, marginTop: 22 }}>
               {d.buttons.map((b, i) => {
                 const main = b.style !== 'cancel' && b.style !== 'destructive'; const red = b.style === 'destructive';
-                const inner = <Text style={{ color: main ? '#2a1030' : red ? '#ffb3bf' : '#fff', fontSize: 14, fontWeight: '800', textAlign: 'center' }}>{b.text || 'OK'}</Text>;
+                const inner = <Text style={{ color: main ? (b.tone === 'violet' ? '#fff' : b.tone === 'teal' ? '#06242a' : '#2a1030') : red ? '#ffb3bf' : '#fff', fontSize: 14, fontWeight: '800', textAlign: 'center' }}>{b.text || 'OK'}</Text>;
                 return (
                   <Pressable buzz key={i} onPress={() => close(b)} style={({ pressed }) => ({ flex: stack ? undefined : 1, opacity: pressed ? 0.72 : 1, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
                     {main
-                      ? <LinearGradient colors={['#ff8fab', '#ffc46b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 13, borderRadius: 999, alignItems: 'center' }}>{inner}</LinearGradient>
+                      ? <LinearGradient colors={b.tone === 'violet' ? ['#7c6cf0', '#b794ff'] : b.tone === 'teal' ? ['#2dd4bf', '#7fe3ff'] : ['#ff8fab', '#ffc46b']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 13, borderRadius: 999, alignItems: 'center' }}>{inner}</LinearGradient>
                       : <View style={{ paddingVertical: 13, borderRadius: 999, alignItems: 'center', backgroundColor: red ? 'rgba(255,107,129,.2)' : 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: red ? 'rgba(255,120,140,.5)' : 'rgba(255,255,255,.16)' }}>{inner}</View>}
                   </Pressable>
                 );

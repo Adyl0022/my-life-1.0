@@ -27,10 +27,11 @@ import { regionCountry } from '../lib/region';
 import { LineIcon, type LineName } from '../components/LineIcon';
 import { Toggle } from '../components/Toggle';
 import { EqPills } from '../components/TabSlide';
+import { DocPacks } from '../components/DocPacks';
 import { CopyRow, ShareSheet, exportPdf } from '../components/DocShare';
 import { RenewGuideSheet } from '../components/RenewGuideSheet';
-import { DocFiles } from '../components/DocFiles';
 import { DocTools } from '../components/DocTools';
+import { AiStudioHow } from '../components/AiStudioHow';
 import { useDocLock, setDocLock, askUnlock } from '../lib/docLock';
 import * as Haptics from '../lib/haptics';
 import { CATS, EMPTY_CATS, allCats, catKeyOf, findCat, kindOf, legacyKindLabel, fieldsFor, numberProblem, maskNum, isCustomKey, type Cat, type CatStore, type CustomCat } from '../lib/docCats';
@@ -41,6 +42,10 @@ import { TaxRelief } from '../components/TaxRelief';
 import { DocBackup } from '../components/DocBackup';
 import { Late, Reveal, Stage, SlowArt, useLateShown } from '../components/Late';
 import { readReceipt, suggestGroup } from '../lib/taxRelief';
+import { readEA } from '../lib/eaRead';
+import { keepUntil, keepLine } from '../lib/tax/keep';
+import { readWithAi, aiReadNote, askAiNotice } from '../lib/aiRead';
+import { onlineOn } from '../lib/onlineAi';
 import { syncTaxReminder } from '../lib/taxRemind';
 import { FilterSheet, HomePick, AddSheet, useStorageUsed, NO_FILTER, filterOn, passes, sorter, type DocFilter } from '../components/DocHome';
 import { HOME_DEFAULT } from '../lib/docCats';
@@ -75,7 +80,14 @@ function Ring({ s }: { s: ReturnType<typeof statusOf> }) {
     </View>
   );
 }
-function Row({ d, cat, onPress }: { d: Doc; cat: Cat; onPress: () => void }) {
+/** The "keep until" line of a Malaysian tax receipt. Other countries have their own rules, so they get no line. */
+function keepOf(d: Doc, cat: Cat): string {
+  if (cat.key !== 'tax' || (d.cat ? kindOf(d, cat) : '') !== 'Receipt') return '';
+  const fx = d.fx || {}; if ((fx.taxCc || regionCountry().cc).toUpperCase() !== 'MY') return '';
+  const y = /^\d{4}$/.test((fx.year || '').trim()) ? fx.year.trim() : (fx.pdate || '').slice(0, 4);
+  const k = keepUntil(y); return k ? keepLine(k) : '';
+}
+function Row({ d, cat, onPress, extra }: { d: Doc; cat: Cat; onPress: () => void; extra?: string }) {
   const t = { c: cat.c, key: cat.icon, lab: (d.cat ? kindOf(d, cat) : legacyKindLabel(d)).toUpperCase() }, s = statusOf(d);
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + d.title} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
@@ -87,6 +99,7 @@ function Row({ d, cat, onPress }: { d: Doc; cat: Cat; onPress: () => void }) {
             <Text style={{ color: '#8fe9e2', fontSize: 9.5, fontWeight: '800', letterSpacing: 1.1 }}>{t.lab}</Text>
             <Text numberOfLines={1} style={{ color: W, fontSize: 16, fontWeight: '800', marginTop: 2 }}>{d.title}</Text>
             <Text numberOfLines={1} style={{ color: s.col, fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>{s.txt}</Text>
+            {extra ? <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '700', marginTop: 2 }}>{extra}</Text> : null}
           </View>
           <Ring s={s} />
         </View>
@@ -196,7 +209,7 @@ function Detail({ d, cat, onEdit, onAddPhoto, onClose, onRemind }: { d: Doc; cat
 type Form = { id: number; cat: string; kind: string; fx: Record<string, string>; type: string; title: string; number: string; expiry: string; noExp: boolean; remind: Remind; lock?: boolean; photo: string; photos: string[]; logo?: string; nlogo?: string; note: string; country: 'MY' | 'other'; ocr?: string };
 const blank = (c: Cat): Form => ({ id: 0, cat: c.key, kind: c.kinds[0], fx: {}, type: c.legacy, title: '', number: '', expiry: ymd(new Date(Date.now() + 365 * 86400000)), noExp: c.exp.mode !== 'req', remind: c.remind as Remind, photo: '', photos: [], note: '', country: 'MY' });
 
-function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; cats: Cat[]; auto?: '' | 'scan' | 'upload'; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
+function Sheet({ f, setF, cats, auto, shoot, onSave, onDelete, onClose }: { f: Form; setF: (x: Form) => void; cats: Cat[]; auto?: '' | 'scan' | 'upload'; shoot?: number; onSave: () => void; onDelete?: () => void; onClose: () => void }) {
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [view, setView] = useState(false); const [tried, setTried] = useState(false); const [lkMsg, setLkMsg] = useState(''); const [pg, setPg] = useState(-1); const [pmsg, setPmsg] = useState('');
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
   const t = typeOf(f.type); const cat = findCat(cats, f.cat); const mode = cat.exp.mode;
@@ -205,12 +218,41 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
     const nm = r.name ? r.name.replace(/\b([A-Z])([A-Z]+)\b/g, (_m, x, y) => x + y.toLowerCase()) : '';
     return { ...base, title: base.title.trim() ? base.title : (nm ? t.label + ' · ' + nm : base.title), number: r.number || base.number, expiry: r.expiry || base.expiry, noExp: r.expiry ? false : base.noExp };
   };
+  // Tax receipt: the person taps this when the reader on the phone missed something. The photo goes to Online AI only after the person agrees.
+  const aiReceipt = async () => {
+    if (busy || !f.photo) return;
+    if (!onlineOn()) { setMsg(aiReadNote('off')); return; }
+    if (!(await askAiNotice())) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await readWithAi(f.photo);
+      if (!('text' in r)) { setMsg(aiReadNote(r.why, (r as any).dbg)); setBusy(false); return; }
+      const rc = readReceipt(r.text); const got = rc.merchant || rc.pdate || rc.amount; const fx0 = f.fx || {};
+      const sg0 = fx0.relief ? '' : suggestGroup(rc.merchant, r.text);
+      const fx1 = { ...fx0, ...(sg0 ? { relief: sg0 } : {}), ...(rc.merchant && !fx0.merchant ? { merchant: rc.merchant } : {}), ...(rc.pdate && !fx0.pdate ? { pdate: rc.pdate } : {}), ...(rc.amount && !fx0.amount ? { amount: rc.amount } : {}) };
+      setF({ ...f, title: f.title.trim() ? f.title : rc.merchant || f.title, fx: fx1 });
+      setMsg(got ? 'Online AI filled in what was still empty: ' + [rc.merchant && !fx0.merchant ? 'shop' : '', rc.pdate && !fx0.pdate ? 'date' : '', rc.amount && !fx0.amount ? 'amount' : ''].filter(Boolean).join(', ') + '. Reading can be wrong, so please check each one before you save. What you typed was not changed.' : 'Online AI could not find a shop, date or amount. Type them in.');
+    } catch (e) { setMsg('Could not reach Online AI. Check your internet and try again.'); }
+    setBusy(false);
+  };
   const pick = async (camera: boolean) => {
     setBusy(true); setMsg('');
     try {
       const uri = camera ? await scanDocument() : await docFromGallery();
       if (uri) {
         const text = Platform.OS === 'web' ? null : await scanPhoto(uri);
+        if (text != null && cat.key === 'tax' && f.kind !== 'Receipt') {
+          // Employer year-end statement (EA form): suggest the labelled numbers. The person checks them on this screen before saving.
+          const ea = readEA(text);
+          if (ea) {
+            const fx0 = f.fx || {};
+            const fx1 = { ...fx0, ...(ea.gross && !fx0.gross ? { gross: ea.gross } : {}), ...(ea.pcb && !fx0.pcb ? { pcb: ea.pcb } : {}), ...(ea.payer && !fx0.payer ? { payer: ea.payer } : {}), ...(ea.year && !fx0.year ? { year: ea.year } : {}) };
+            setF({ ...f, photo: uri, fx: fx1 });
+            const names: Record<string, string> = { year: 'tax year', employer: 'employer', 'gross income': 'gross income', 'tax deducted': 'tax deducted' };
+            setMsg(ea.found.length ? 'This looks like an EA form. I suggested: ' + ea.found.map((x) => names[x] || x).join(', ') + '. Forms look different from one employer to another, so compare each number with your paper before you save. Anything I was not sure of is left empty.' : 'This looks like an EA form, but I could not read the numbers safely. Please type them in from your paper.');
+            setBusy(false); return;
+          }
+        }
         if (text != null && cat.key === 'tax' && f.kind === 'Receipt') {
           const rc = readReceipt(text); const got = rc.merchant || rc.pdate || rc.amount; const fx0 = f.fx || {};
           const sg0 = fx0.relief ? '' : suggestGroup(rc.merchant, text); const fx1 = { ...fx0, ...(sg0 ? { relief: sg0 } : {}), ...(rc.merchant && !fx0.merchant ? { merchant: rc.merchant } : {}), ...(rc.pdate && !fx0.pdate ? { pdate: rc.pdate } : {}), ...(rc.amount && !fx0.amount ? { amount: rc.amount } : {}) };
@@ -219,8 +261,8 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
           setBusy(false); return;
         }
         const fresh = !f.id && !f.title.trim() && !f.number.trim();
-        const g0 = text && fresh ? guessType(text) : null; const gk = g0 ? catKeyOf({ type: g0.type } as Doc) : ''; const sw = g0 && gk !== f.cat && cats.some((c) => c.key === gk) ? gk : '';
-        const g = g0 && !sw ? g0 : null; const pre = sw ? 'This looks like a ' + typeOf(g0!.type).label.toLowerCase() + ', so it moved to ' + findCat(cats, sw).name + '. ' : ''; const ty = sw ? g0!.type : f.type;
+        const g0 = text && fresh ? guessType(text) : null; const gk = g0 ? catKeyOf({ type: g0.type } as Doc) : ''; const sw = g0 && g0.sure && cat.key !== 'tax' && gk !== f.cat && cats.some((c) => c.key === gk) ? gk : '';
+        const g = g0 && !sw && (!gk || gk === f.cat) ? g0 : null; const pre = sw ? 'This looks like a ' + typeOf(g0!.type).label.toLowerCase() + ', so it moved to ' + findCat(cats, sw).name + '. ' : ''; const ty = sw ? g0!.type : f.type;
         const r = text ? (readText(ty, text) || (ty !== f.type ? readText(f.type, text) : null)) : null; const base = sw ? { ...f, type: ty, photo: uri, cat: sw, kind: findCat(cats, sw).kinds[0], fx: {}, noExp: findCat(cats, sw).exp.mode !== 'req', remind: findCat(cats, sw).remind as Remind } : { ...f, photo: uri };
         if (text == null) { setF(base); setMsg(Platform.OS === 'web' ? 'Scanning works in the Android app. You can still type the details in.' : 'Scanning is not ready on this phone. You can still type the details in.'); }
         else if (!r) { setF(base); setMsg(pre + 'Could not read this photo. Try again in good light, hold the camera steady, or type it in.'); }
@@ -230,6 +272,8 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
     setBusy(false);
   };
   useEffect(() => { if (auto) pick(auto === 'scan'); }, []);
+  // "Take a photo now" from the no-photo question when saving a tax receipt.
+  useEffect(() => { if (shoot) pick(true); }, [shoot]);
   const badDate = mode !== 'none' && !f.noExp && !validDate(f.expiry); const np = cat.num ? numberProblem(cat, f.number, f.kind) : '';
   const save = () => { setTried(true); tryForm('doc'); if (!f.title.trim() || badDate || np || fxProblem(cat, f.kind, f.fx)) return; onSave(); };
   const chip = (on: boolean, c = '#8ea8ff') => ({ paddingVertical: 10, paddingHorizontal: 4, borderRadius: 14, alignItems: 'center' as const, backgroundColor: on ? c + '55' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? c : 'rgba(255,255,255,.14)' });
@@ -264,6 +308,12 @@ function Sheet({ f, setF, cats, auto, onSave, onDelete, onClose }: { f: Form; se
             <Pressable onPress={() => pick(true)} disabled={busy}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{busy ? null : <LineIcon name="camera" c="#fff" size={22} w={1.7} />}<Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{busy ? 'Reading…' : 'Scan with camera'}</Text></View></LinearGradient></Pressable>
             <Pressable onPress={() => pick(false)} disabled={busy} style={{ marginTop: 10, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><LineIcon name="photo" c="#fff" size={22} /><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Choose a photo</Text></View></Pressable>
             {msg ? <Text style={{ color: msg.startsWith('✓') ? '#5ee7b5' : '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
+            {cat.key === 'tax' && f.kind === 'Receipt' && f.photo && Platform.OS !== 'web' ? (
+              <View>
+                <Pressable onPress={aiReceipt} disabled={busy} accessibilityLabel="Read with AI" style={{ marginTop: 10, height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(143,233,226,.5)', backgroundColor: 'rgba(143,233,226,.1)', alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Read with AI</Text></Pressable>
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Missed something? This sends the photo over the internet to Google Gemini, through our server. You are asked first. It only fills what is still empty.</Text>
+              </View>
+            ) : null}
             <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Add a photo of the real card or paper here. Take one with the camera and crop it to the edges, or choose one from your gallery. The words are read on this phone. The photo is not sent anywhere and is not backed up online. Only the details are.</Text>
             {f.photo ? (
               <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -352,7 +402,7 @@ export default function Documents() {
         <View style={{ flex: 1 }}><SearchField value="" onChangeText={() => {}} placeholder="Search documents…" /></View>
         <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="filter" c="#fff" size={22} /></View>
       </View>
-      <View style={{ marginTop: 12 }}><EqPills tabs={['Home', 'AI Studio', 'Files', 'Settings']} index={0} onChange={() => {}} colors={['#7c9cff', '#b794ff']} fontSize={13} /></View>
+      <View style={{ marginTop: 12 }}><EqPills tabs={['Home', 'AI Studio', 'Packs', 'Settings']} index={0} onChange={() => {}} colors={['#7c9cff', '#b794ff']} fontSize={13} /></View>
     </View>
   );
   return <Late shell={<RecordPage title="Documents" sub="Your Personal Document Vault" right={plusLook} lead={1}>{frameLook}</RecordPage>}><DocumentsInner /></Late>;
@@ -370,19 +420,16 @@ function DocumentsInner() {
   usePaperLock();
   const router = useRouter();
   const [ct, setCt] = useStored<{ on: boolean }>('ml_cardtilt', { on: true });
-  const [rc, setRc] = useStored<{ on: boolean }>('ml_files_recent', { on: true });
-  const [trm, setTrm] = useStored<{ on: boolean }>('ml_tax_remind', { on: false });
-  useEffect(() => { syncTaxReminder(!!(trm && trm.on)); }, [trm && trm.on]);
+  const [trm, setTrm] = useStored<{ on: boolean; ea?: boolean; file?: boolean }>('ml_tax_remind', { on: false });
+  useEffect(() => { syncTaxReminder(!!(trm && trm.on), !!(trm && trm.ea), !!(trm && trm.file)); }, [trm && trm.on, trm && trm.ea, trm && trm.file]);
   const [drm0, setDrm] = useStored<DocRem>('ml_docrem', DOCREM_DEFAULT); const drm: DocRem = { ...DOCREM_DEFAULT, ...(drm0 || {}) };
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
-  const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES); const [fset, setFset] = useStored<{ trash: number }>('ml_files_set', { trash: 30 });
-  const trashN = fset && [7, 14, 30].includes(fset.trash) ? fset.trash : 30; setTrashDays(trashN);
-  const [fjump, setFjump] = useState('');
+  const [fl] = useStored<FileStore>('ml_files', EMPTY_FILES);
   useEffect(() => { if (lk.loaded && lk.locked) askUnlock(); }, [lk.loaded, lk.locked]);
   const [tab, setTab] = useState(0); const [all, setAll] = useState(false); const [exp, setExp] = useState(false);
   const [catKey, setCatKey] = useState(''); const [back, setBack] = useState<'home' | 'all'>('home');
   const [q, setQ] = useState(''); const [tf, setTf] = useState(0); const [flt, setFlt] = useState<DocFilter>(NO_FILTER); const [fs, setFs] = useState(false);
-  const [f, setF] = useState<Form | null>(null); const [auto, setAuto] = useState<'' | 'scan' | 'upload'>(''); const [det, setDet] = useState(0);
+  const [f, setF] = useState<Form | null>(null); const [auto, setAuto] = useState<'' | 'scan' | 'upload'>(''); const [shoot, setShoot] = useState(0); const nudgeOff = useRef(false); const [det, setDet] = useState(0);
   const [cc, setCc] = useState<'' | 'new' | 'edit'>(''); const [mg, setMg] = useState(false); const [hp, setHp] = useState(false); const [addS, setAddS] = useState(false); const [pend, setPend] = useState<'' | 'scan' | 'upload'>(''); const [pickCat, setPickCat] = useState(false);
   const storage = useStorageUsed(docs);
   const countOf = (k: string) => docs.filter((d) => catKeyOf(d) === k).length;
@@ -396,9 +443,8 @@ function DocumentsInner() {
   const catFor = (d: Doc) => findCat(cats, catKeyOf(d));
   const openDet = async (id: number) => { const d = docs.find((x) => x.id === id); if (d && d.lock && !(await askPaper(d.id, 'Open ' + d.title))) return; setDet(id); };
   const openCat = (k: string, from: 'home' | 'all') => { setCatKey(k); setBack(from); setQ(''); };
-  const [fhome, setFhome] = useState(0);
-  const goTab = (i: number) => { if (i === 2 && tab === 2) setFhome((n) => n + 1); setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
-  // Settings, Files and AI Studio go back to Home first. Only Home leaves to My Record.
+  const goTab = (i: number) => { setTab(i); setCatKey(''); setAll(false); setExp(false); setQ(''); };
+  // Settings, Packs and AI Studio go back to Home first. Only Home leaves to My Record.
   useEffect(() => {
     const h = BackHandler.addEventListener('hardwareBackPress', () => { if (tab !== 0) { goTab(0); return true; } return false; });
     return () => h.remove();
@@ -411,16 +457,25 @@ function DocumentsInner() {
   const list = useMemo(() => {
     const n = q.trim().toLowerCase();
     const tc = catKey === 'tax' ? findCat(cats, 'tax') : null;
-    return docs.filter((d) => catKeyOf(d) === catKey && (!tc || tf === 2 || ((kindOf(d, tc) === 'Receipt') === (tf === 0))) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ')).toLowerCase().includes(n))).sort(bySoon);
-  }, [docs, catKey, q, tf, cats]);
+    return docs.filter((d) => catKeyOf(d) === catKey && (!tc || tf === 2 || ((kindOf(d, tc) === 'Receipt') === (tf === 0))) && (!n || (d.lock ? d.title : d.title + ' ' + (d.number || '') + ' ' + (d.kind || '') + ' ' + legacyKindLabel(d) + ' ' + Object.values(d.fx || {}).join(' ') + (tc ? ' ' + ((otx && otx[String(d.id)]) || '') : '')).toLowerCase().includes(n))).sort(bySoon);
+  }, [docs, catKey, q, tf, cats, otx]);
+  // Tax Records search: how many receipts were found and what they add up to (only when they share one currency).
+  const taxFound = useMemo(() => {
+    if (catKey !== 'tax' || !q.trim() || tf === 1) return null;
+    const tc = findCat(cats, 'tax'); const rc = list.filter((d) => kindOf(d, tc) === 'Receipt'); if (!rc.length) return null;
+    const cur = new Set(rc.map((d) => ((d.fx || {}).cur || regionCountry().cur).toUpperCase())); let t = 0;
+    rc.forEach((d) => { const a = parseFloat(String((d.fx || {}).amount || '').replace(/,/g, '')); if (isFinite(a) && a > 0) t += a; });
+    const yrs = rc.map((d) => ((d.fx || {}).year || (d.fx || {}).pdate || '').slice(0, 4)).filter((y) => /^\d{4}$/.test(y)).sort();
+    return { n: rc.length, total: cur.size === 1 ? t : null, cur: Array.from(cur)[0], from: yrs[0] || '', to: yrs[yrs.length - 1] || '' };
+  }, [list, catKey, q, tf, cats]);
   const openNew = (c: Cat, a: '' | 'scan' | 'upload' = '') => { setAuto(a); setF(blank(c)); };
   // Tax Centre opens this screen with a record type ready: /documents?taxNew=Receipt&taxCc=MY&year=2025
-  const rp = useLocalSearchParams<{ taxNew?: string; taxCc?: string; year?: string; openDoc?: string }>(); const [rpDone, setRpDone] = useState('');
+  const rp = useLocalSearchParams<{ taxNew?: string; taxCc?: string; year?: string; openDoc?: string; from?: string }>(); const [rpDone, setRpDone] = useState(''); const fromTax = useRef(false);
   useEffect(() => { const id = parseInt(String(rp.openDoc || ''), 10); if (!id || rpDone === 'o' + id || !st || !st.docs.some((d) => d.id === id)) return; setRpDone('o' + id); openCat('tax', 'home'); openDet(id); }, [rp.openDoc, st]);
   useEffect(() => {
     const k = String(rp.taxNew || ''); const key = k + '|' + (rp.taxCc || '') + '|' + (rp.year || ''); if (!k || rpDone === key || !st) return;
     const c = findCat(cats, 'tax'); if (!c.kinds.includes(k) && k !== 'Receipt') return;
-    setRpDone(key); openCat('tax', 'home'); const b = blank(c); const fx0: Record<string, string> = {};
+    setRpDone(key); fromTax.current = rp.from === 'tax-centre'; openCat('tax', 'home'); const b = blank(c); const fx0: Record<string, string> = {};
     if (rp.taxCc && String(rp.taxCc).toUpperCase() !== regionCountry().cc) fx0.taxCc = String(rp.taxCc).toUpperCase();
     if (rp.year && /^\d{4}$/.test(String(rp.year))) fx0.year = String(rp.year);
     setAuto(''); setF({ ...b, kind: c.kinds.includes(k) ? k : 'Receipt', fx: fx0 });
@@ -431,6 +486,15 @@ function DocumentsInner() {
   // on their other phones, because the newest copy of all documents wins).
   const save = () => {
     if (!f) return;
+    // A tax receipt with no photo: ask once, softly. Shop receipts are often thermal paper and the print can fade over time.
+    if (findCat(cats, f.cat).key === 'tax' && f.kind === 'Receipt' && !f.photo && !(f.photos && f.photos.length) && !nudgeOff.current) {
+      showAlert('No photo saved yet', 'Shop receipts are often printed on thermal paper, and the print can fade over time. A photo now helps you keep the proof you may need for 7 years.', [
+        { text: 'Take a photo now', onPress: () => setShoot((n) => n + 1) },
+        { text: 'Save without a photo', style: 'cancel', onPress: () => { nudgeOff.current = true; saveNow(); } },
+      ], { stack: true });
+      return;
+    }
+    nudgeOff.current = false;
     if (findCat(cats, f.cat).key !== 'medical') { saveNow(); return; }
     AsyncStorage.getItem(MED_NOTICE).then((v) => {
       if (v === '1') { saveNow(); return; }
@@ -452,14 +516,12 @@ function DocumentsInner() {
     setSt({ docs: next, next: Math.max((st && st.next) || 1, doc.id + 1) });
     if (f.ocr) setOtx({ ...(otx || {}), [String(doc.id)]: f.ocr });
     setTab(0); setAll(false); setExp(false); setCatKey(f.cat); setBack('home'); setF(null);
+    // A record added from the Tax Centre goes back there, so the next step is in view.
+    if (fromTax.current && c.key === 'tax' && !f.id) { fromTax.current = false; router.back(); }
   };
   const del = () => { if (!f || !f.id) return; const c = findCat(cats, f.cat); confirmDelete('this document', () => { setSt({ ...st, docs: docs.filter((d) => d.id !== f.id) }); if (otx && otx[String(f.id)] != null) { const o = { ...otx }; delete o[String(f.id)]; setOtx(o); } setF(null); }, { title: 'Delete this document?', message: (c.protect ? 'This is a legal paper, so keep the original somewhere safe. ' : '') + 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
   const plus = (
     <Pressable onPress={() => setAddS(true)} accessibilityLabel="Add document"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
-  );
-  const [fmenu, setFmenu] = useState(false);
-  const plusF = (
-    <Pressable onPress={() => setFmenu(true)} accessibilityLabel="Add to Files"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>
   );
   const startAdd = (m: 'scan' | 'upload') => { setAddS(false); if (cat) openNew(cat, m); else { setPend(m); setPickCat(true); } };
   const saveCustom = (v: Omit<CustomCat, 'id'>) => {
@@ -473,8 +535,8 @@ function DocumentsInner() {
     setCs({ ...cs, custom: cs.custom.filter((x) => x.id !== id), hidden: hidden.filter((x) => x !== cat.key), order: (cs.order || []).filter((x) => x !== cat.key), home: (cs.home || HOME_DEFAULT).filter((x) => x !== cat.key) });
     setCc(''); setCatKey('');
   };
-  // Home, AI Studio, Files and Settings sit in one long sliding bar near the top, the same style as the tabs in Habit & Health.
-  const tabsBar = <EqPills tabs={['Home', 'AI Studio', 'Files', 'Settings']} index={tab} onChange={goTab} colors={['#7c9cff', '#b794ff']} fontSize={13} />;
+  // Home, AI Studio, Packs and Settings sit in one long sliding bar near the top, the same style as the tabs in Habit & Health.
+  const tabsBar = <EqPills tabs={['Home', 'AI Studio', 'Packs', 'Settings']} index={tab} onChange={goTab} colors={['#7c9cff', '#b794ff']} fontSize={13} />;
   if (lk.locked) {
     return (
       <RecordPage title="Documents" sub="Locked" bg={<LateArt><DocArt /></LateArt>}>
@@ -562,7 +624,7 @@ function DocumentsInner() {
   const sheets = (
     <>
       {detDoc && !f ? <Detail d={detDoc} cat={catFor(detDoc)} onEdit={() => { setDet(0); openEdit(detDoc); }} onAddPhoto={(a) => { setDet(0); openEdit(detDoc, a); }} onClose={() => setDet(0)} onRemind={(r) => setSt({ ...st, docs: docs.map((x) => (x.id === det ? { ...x, remind: r, up: Date.now() } : x)) })} /> : null}
-      {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {f ? <Sheet f={f} setF={setF} cats={cats} auto={auto} shoot={shoot} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
       {cc ? <CustomCatSheet cat={cc === 'edit' && cat && isCustomKey(cat.key) ? (cs.custom.find((x) => 'c' + x.id === cat.key) || null) : null} count={cat ? countOf(cat.key) : 0} onSave={saveCustom} onDelete={cc === 'edit' ? delCustom : undefined} onClose={() => setCc('')} /> : null}
       {mg ? <ManageSheet rows={ordered} st={cs} setSt={setCs} counts={Object.fromEntries(ordered.map((c) => [c.key, countOf(c.key)]))} onNew={() => { setMg(false); setCc('new'); }} onEditOwn={(k) => { setMg(false); openCat(k, 'all'); setCc('edit'); }} onClose={() => setMg(false)} /> : null}
       {hp ? <HomePick cats={shown} home={homeKeys} setHome={(x) => setCs({ ...cs, home: x })} onClose={() => setHp(false)} /> : null}
@@ -587,7 +649,7 @@ function DocumentsInner() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} lead={inline ? 1 : 2} right={tab === 1 || tab === 3 ? undefined : tab === 2 ? plusF : plus} still={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
+  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} lead={inline ? 1 : 2} right={tab === 1 || tab === 2 || tab === 3 ? undefined : plus} still={sub === 'AI Studio' || sub === 'Packs' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'Packs' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -598,6 +660,7 @@ function DocumentsInner() {
         {cat.key === 'tax' ? <TaxRelief receipts={docs.filter((d) => catKeyOf(d) === 'tax' && kindOf(d, cat) === 'Receipt')} onOpen={(d) => openDet(d.id)} /> : null}
         {cat.key === 'tax' ? <View style={{ marginTop: 12 }}><EqPills tabs={['Receipts', 'Income papers', 'All records']} index={tf} onChange={setTf} colors={['#7c9cff', '#b794ff']} fontSize={12.5} /></View> : null}
         <View style={{ marginTop: 12 }}><SearchField value={q} onChangeText={setQ} placeholder={'Search ' + cat.name.toLowerCase()} /></View>
+        {taxFound ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>{taxFound.n + (taxFound.n === 1 ? ' receipt' : ' receipts') + (taxFound.total != null ? ' · ' + taxFound.cur + ' ' + taxFound.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' in total' : '') + (taxFound.from ? ' · ' + (taxFound.from === taxFound.to ? taxFound.from : taxFound.from + ' to ' + taxFound.to) : '')}</Text> : null}
         {(() => {
           const wkOf = (d: Doc) => (d.lock ? null : walletKind(cat.key, kindOf(d, cat)));
           const cards = list.filter((d) => wkOf(d)), rest = list.filter((d) => !wkOf(d));
@@ -611,10 +674,10 @@ function DocumentsInner() {
               const key = (d: Doc) => (cat.key === 'tax' ? (kd(d) === 'Receipt' ? 'Receipts' : 'Income papers') : kd(d));
               const order = cat.key === 'tax' ? ['Receipts', 'Income papers'] : [...cat.kinds, ...Array.from(new Set(rest.map(kd))).filter((k) => !cat.kinds.includes(k))];
               const names = Array.from(new Set(rest.map(key))).sort((x, y) => (order.indexOf(x) < 0 ? 99 : order.indexOf(x)) - (order.indexOf(y) < 0 ? 99 : order.indexOf(y)));
-              if (names.length < 2) return rest.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />);
+              if (names.length < 2) return rest.map((d) => <Row key={d.id} d={d} cat={cat} extra={keepOf(d, cat)} onPress={() => openDet(d.id)} />);
               return names.map((nm) => {
                 const g = rest.filter((d) => key(d) === nm);
-                return (<View key={nm}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 }}>{nm.toUpperCase() + ' · ' + g.length}</Text>{g.map((d) => <Row key={d.id} d={d} cat={cat} onPress={() => openDet(d.id)} />)}</View>);
+                return (<View key={nm}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16 }}>{nm.toUpperCase() + ' · ' + g.length}</Text>{g.map((d) => <Row key={d.id} d={d} cat={cat} extra={keepOf(d, cat)} onPress={() => openDet(d.id)} />)}</View>);
               });
             })()}
           </>);
@@ -629,39 +692,16 @@ function DocumentsInner() {
     return page('AI Studio', (
       <FadeIn key="ai">
         <Intro plain title="AI Studio" text="Pick a tool, then scan or upload" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10 }}>Everything is done on this phone. Files you pick are never uploaded, and their temporary copies are removed a few minutes after you leave a tool.</Text>
-        <View style={{ marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
-          <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>How it works</Text>
-          <View style={{ marginTop: 14 }}>
-            {([['Pick a tool', 'Choose what you want to do from the list below.'], ['Scan or upload', 'Do it inside the tool you picked.'], ['Read on this phone', 'The words are read on your phone, nothing is sent away.'], ['See the result', 'Check it, then save it or copy it.']] as const).map(([t, d], k, a) => (
-              <View key={t} style={{ flexDirection: 'row', gap: 12 }}>
-                <View style={{ alignItems: 'center', width: 30 }}>
-                  <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(142,168,255,.3)', borderWidth: 1, borderColor: '#8ea8ff', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>{k + 1}</Text></View>
-                  {k < a.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 14, marginVertical: 3, borderRadius: 1, backgroundColor: 'rgba(142,168,255,.35)' }} /> : null}
-                </View>
-                <View style={{ flex: 1, paddingBottom: k < a.length - 1 ? 14 : 0, paddingTop: 2 }}>
-                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>{t}</Text>
-                  <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, lineHeight: 17, marginTop: 2 }}>{d}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Nothing is sent to any AI service. Reads Latin, Chinese, Japanese, Korean and Hindi writing.</Text>
-        </View>
-        <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => openDet(d.id)} />
-      </FadeIn>
-    ));
-  }
-  // ---- Files ----
-  if (tab === 2) {
-    return page('File Manager', (
-      <FadeIn key="files">
-        <Intro plain title="File Manager" text="Every file in one place, kept once" colors={['rgba(142,168,255,.5)', 'rgba(183,148,255,.4)']} />
-        <View style={{ marginTop: 8 }}><DocFiles home={fhome} jump={fjump} onJumpDone={() => setFjump('')} menu={fmenu} onMenuClose={() => setFmenu(false)} docs={docs} setDocs={(d) => setSt({ ...st, docs: d })} otx={otx || {}} onOpenDoc={(id) => { setTab(0); openDet(id); }} /></View>
+        <DocTools docs={docs} cats={shown} otx={otx || {}} onOpen={(d) => openDet(d.id)} howto={<AiStudioHow />} />
       </FadeIn>
     ));
   }
   // ---- Settings ----
+  if (tab === 2) {
+    return page('Packs', (
+      <FadeIn key="packs"><DocPacks docs={docs} /></FadeIn>
+    ));
+  }
   if (tab === 3) {
     const grp = (t: string, s: string, soonTag?: boolean, extra?: React.ReactNode) => (
       <View style={{ marginTop: 12, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' }}>
@@ -699,18 +739,24 @@ function DocumentsInner() {
         <DocBackup st={st} setSt={setSt} cs={cs} box={sbox} />
 
         <View style={sbox}>
-          <Pressable onPress={() => setTrm({ on: !(trm && trm.on) })} accessibilityLabel="Tax receipt reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable onPress={() => setTrm({ ...(trm || { on: false }), on: !(trm && trm.on) })} accessibilityLabel="Tax receipt reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Tax receipt reminder</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Two reminders at the end of each year to add your tax receipts. Planned on this phone only.</Text></View>
             <Toggle on={!!(trm && trm.on)} colors={['#7c9cff', '#b794ff']} />
           </Pressable>
         </View>
 
-        <View style={sbox}>
-          <Pressable onPress={() => setRc({ on: !(rc && rc.on !== false) })} accessibilityLabel="Show Recent in Files" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Show Recent in Files</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Shows your newest files at the top of Files. Turn it off for a cleaner page.</Text></View>
-            <Toggle on={!rc || rc.on !== false} colors={['#7c9cff', '#b794ff']} />
-          </Pressable>
-        </View>
+        {regionCountry().cc === 'MY' ? (
+          <View style={sbox}>
+            <Pressable onPress={() => setTrm({ ...(trm || { on: false }), ea: !(trm && trm.ea) })} accessibilityLabel="EA form reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>EA form reminder</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Late February: asks if your employer has given you the EA form, so you can add it.</Text></View>
+              <Toggle on={!!(trm && trm.ea)} colors={['#7c9cff', '#b794ff']} />
+            </Pressable>
+            <Pressable onPress={() => setTrm({ ...(trm || { on: false }), file: !(trm && trm.file) })} accessibilityLabel="Tax filing reminder" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}>
+              <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Tax filing reminder</Text><Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Early April. Filing for employment income usually closes on 30 April. HASiL sets the dates each year, so check its schedule.</Text></View>
+              <Toggle on={!!(trm && trm.file)} colors={['#7c9cff', '#b794ff']} />
+            </Pressable>
+          </View>
+        ) : null}
 
         <View style={sbox}>
           <Pressable onPress={() => setDrm({ ...drm, on: !drm.on })} accessibilityLabel="Expiry reminders" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -732,24 +778,6 @@ function DocumentsInner() {
             </View>
           ) : null}
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 12, lineHeight: 16 }}>Reminders are made on this phone. A paper set to None in its own form gets no reminder, and a locked paper keeps its name out of the message.</Text>
-        </View>
-
-        <View style={sbox}>
-          <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Storage Management</Text>
-          <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>{liveFiles(fl && fl.files ? fl : EMPTY_FILES).length + ' files in File Manager · ' + bytesText(liveFiles(fl && fl.files ? fl : EMPTY_FILES).reduce((a, r) => a + r.size, 0)) + ' · ' + docs.length + (docs.length === 1 ? ' paper' : ' papers') + ' with ' + storage + ' of pictures.'}</Text>
-          <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 8 }}>EMPTY RECENTLY DELETED AFTER</Text>
-          <EqPills tabs={['7 days', '14 days', '30 days']} index={[7, 14, 30].indexOf(trashN)} onChange={(i) => setFset({ trash: [7, 14, 30][i] })} colors={['#7c9cff', '#b794ff']} fontSize={12.5} />
-          <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Deleted files wait here first, so a wrong tap can be undone. After this many days they are removed from this phone for good.</Text>
-          {(() => { const big = liveFiles(fl && fl.files ? fl : EMPTY_FILES).slice().sort((a, b) => b.size - a.size).filter((r) => r.size > 0).slice(0, 5); return big.length ? (
-            <View>
-              <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 16, marginBottom: 4 }}>BIGGEST FILES</Text>
-              {big.map((r) => <Pressable key={r.id} onPress={() => { setFjump('big'); setTab(2); }} accessibilityLabel={'Open ' + r.name}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: kindMeta(r.kind).c }} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '700' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 12.5 }}>{bytesText(r.size)}</Text></View></Pressable>)}
-            </View>
-          ) : null; })()}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-            <Pressable onPress={() => setTab(2)} accessibilityLabel="Open File Manager" style={{ flex: 1 }}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Open File Manager</Text></View></Pressable>
-            <Pressable onPress={() => { setFjump('dups'); setTab(2); }} accessibilityLabel="Find copies of the same file" style={{ flex: 1 }}><View style={{ height: 44, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Find copies</Text></View></Pressable>
-          </View>
         </View>
       </FadeIn>
     ));

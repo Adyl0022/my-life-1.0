@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 
 // Confirmation boxes (Leave, Delete...). They are drawn by the app itself (see DialogHost) so they match the dark look on the phone
 // and also work on the web version, where the system Alert with buttons does nothing.
-export type DialogButton = { text?: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void };
+// tone only changes the colour of a main button (violet or teal). It is never red, so a choice cannot be mistaken for a delete.
+export type DialogButton = { text?: string; style?: 'default' | 'cancel' | 'destructive'; tone?: 'violet' | 'teal'; onPress?: () => void };
 export type DialogState = { title: string; message?: string; buttons: DialogButton[]; stack?: boolean };
 let listener: ((d: DialogState | null) => void) | null = null;
 export const onDialog = (fn: ((d: DialogState | null) => void) | null) => { listener = fn; };

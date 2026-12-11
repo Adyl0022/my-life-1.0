@@ -2,6 +2,7 @@ import { LiveHost } from '../components/LiveWork';
 import { ShortAlertRunner } from '../components/ShortAlertRunner';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
+import { OwnPhotoHost } from '../components/OwnPhotoHost';
 import { useEffect, useRef } from 'react';
 import { trackModule } from '../lib/modules';
 import { useRegion } from '../lib/region';
@@ -163,5 +164,5 @@ export default function Root() {
   // Shortly after Home is up, read every module's saved data into memory once, so opening any module draws it at once with no empty flash.
   useEffect(() => { if (!sess || lic.status !== 'active') return; const t = setTimeout(() => { warmStore(); }, 1500); return () => clearTimeout(t); }, [sess?.user?.id, lic.status]);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
-  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><LiveHost /><ShortAlertRunner /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><SensitiveConsent /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
+  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}<SyncRunner /><LiveHost /><ShortAlertRunner /><PrayerSync key={gate ? 'on' : 'off'} /><DebtSync key={gate ? 'on' : 'off'} /><AlertSync key={gate ? 'on' : 'off'} /><FamilySync key={gate ? 'on' : 'off'} /><SleepNowSync key={gate ? 'on' : 'off'} /><DialogHost /><OwnPhotoHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><SensitiveConsent /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
 }

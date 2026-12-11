@@ -19,6 +19,17 @@ import { findCat, catKeyOf, maskNum, type Cat } from '../lib/docCats';
 import { askText, findAll, keyDetails, diffText, snippetFor, summarize, overviewLine, unsupported, detectLang } from '../lib/docAi';
 import { SmartChatSheet } from './SmartChatSheet';
 import { BizCardSheet } from './BizCard';
+import { BizDocsSheet } from './BizDocs';
+import { StampSheet } from './StampSheet';
+import { PaySlipsSheet } from './PaySlips';
+import { QrSheet } from './QrSheet';
+import { LettersSheet } from './Letters';
+import { AgreementsSheet } from './Agreements';
+import { CvSheet } from './Cv';
+import { PassportSheet } from './PassportPhoto';
+import { IdCopySheet } from './IdCopy';
+import { AskDocuments } from './AskDocuments';
+import { AskDocsCard } from './AskDocsHero';
 import { Detected } from './Detected';
 import { holdAnim } from '../lib/liveGate';
 import { copyText } from './DocShare';
@@ -130,16 +141,26 @@ const Detail = ({ k, v, warn }: { k: string; v: string; warn?: boolean }) => (
   </View>
 );
 
-type Tool = '' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'locktxt' | 'lockhub' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' ;
+type Tool = '' | 'pdfsign' | 'payslip' | 'stamp' | 'letters' | 'agreement' | 'cv' | 'idcopy' | 'passport' | 'qr' | 'askdocs' | 'search' | 'summary' | 'details' | 'ask' | 'compare' | 'translate' | 'read' | 'hide' | 'export' | 'pdf' | 'card' | 'fileinfo' | 'lock' | 'lockpic' | 'lockword' | 'lockxls' | 'lockppt' | 'lockzip' | 'lockml' | 'locktxt' | 'lockhub' | 'unlock' | 'unlockpdf' | 'unlockzip' | 'unlockml' | 'bizdocs';
 const LANGS = [{ code: 'en', name: 'English', flag: '' }, { code: 'ms', name: 'Bahasa Malaysia', flag: '' }, ...XLANGS.map((x) => ({ code: x.code, name: x.name, flag: flagOf(x.code) }))];
 const capFor = () => { const n = smartModelName(); return /0\.5B/.test(n) ? 1100 : /1\.5B/.test(n) ? 1700 : 5000; };
 const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: string; custom?: boolean; mark?: string }[] = [
+  { k: 'askdocs', name: 'Ask Documents', sub: 'Ask, or tell it what to do', icon: 'spark', c: '#2dd4bf', g: 'UNDERSTAND', custom: true },
   { k: 'summary', name: 'Summary', sub: 'Main points of a paper', icon: 'wand', c: '#f472b6', g: 'UNDERSTAND' },
   { k: 'ask', name: 'Ask a paper', sub: 'Find and highlight words', icon: 'spark', c: '#a78bfa', g: 'UNDERSTAND' },
   { k: 'details', name: 'Key details', sub: 'Dates, amounts, contacts', icon: 'permit', c: '#fbbf24', g: 'UNDERSTAND' },
   { k: 'search', name: 'Search papers', sub: 'Find a word you saved', icon: 'search', c: '#22d3ee', g: 'UNDERSTAND' },
   { k: 'compare', name: 'Compare papers', sub: 'Same and different', icon: 'cal', c: '#fb923c', g: 'UNDERSTAND' },
   { k: 'fileinfo', name: 'File info', sub: 'Details and safety check', icon: 'info', c: '#9d7bff', g: 'UNDERSTAND', custom: true },
+  { k: 'bizdocs', name: 'Receipts & Invoices', sub: 'Receipt, invoice, quotation', icon: 'receipt', c: '#1aa36f', g: 'CREATE', custom: true },
+  { k: 'payslip', name: 'Pay slip', sub: 'Salary, earnings, deductions', icon: 'payslip', c: '#e0662b', g: 'CREATE', custom: true },
+  { k: 'stamp', name: 'Company stamp', sub: 'Seal, business, status', icon: 'stamp', c: '#3b5bdb', g: 'CREATE', custom: true },
+  { k: 'letters', name: 'Letters', sub: 'Resign, leave, complaint', icon: 'letter', c: '#7a5af8', g: 'CREATE', custom: true },
+  { k: 'agreement', name: 'Agreement', sub: 'Debt and loan', icon: 'agreement', c: '#b8860b', g: 'CREATE', custom: true },
+  { k: 'cv', name: 'CV', sub: 'Resume, one clean page', icon: 'cv', c: '#2f7d6d', g: 'CREATE', custom: true },
+  { k: 'idcopy', name: 'ID copy', sub: 'IC front and back, one page', icon: 'idphoto', c: '#2563a8', g: 'CREATE', custom: true },
+  { k: 'passport', name: 'Passport photo', sub: 'Cut to size, print copies', icon: 'crop', c: '#0a7ea4', g: 'CREATE', custom: true },
+  { k: 'qr', name: 'QR code', sub: 'Link, Wi-Fi, contact', icon: 'qr', c: '#0e8f8f', g: 'CREATE', custom: true },
   { k: 'translate', name: 'Translate a paper', sub: 'On this phone', icon: 'swap', c: '#2dd4bf', g: 'LANGUAGE' },
   { k: 'card', name: 'Business card', sub: 'Save a card as a contact', icon: 'card', c: '#f59e0b', g: 'CAPTURE', custom: true },
   { k: 'hide', name: 'Hide sensitive info', sub: 'Cover private numbers', icon: 'hide', c: '#60a5fa', g: 'PROTECT', custom: true },
@@ -159,7 +180,7 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', mark: 'ul-zip', g: 'UNLOCK', custom: true },
   { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', mark: 'ul-ml', g: 'UNLOCK', custom: true },
 ];
-const TGROUPS = ['UNDERSTAND', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
+const TGROUPS = ['UNDERSTAND', 'CREATE', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
 
 /** Shows that the AI is working: a light band sweeps across the button and three dots pulse, so the screen never looks frozen. */
@@ -182,7 +203,8 @@ function Working({ on, label }: { on: boolean; label: string }) {
 }
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
-export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void }) {
+export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void; howto?: React.ReactNode }) {
+  const [pdfStamp, setPdfStamp] = useState(''); const [pdfQr, setPdfQr] = useState<{ text: string; color: string } | undefined>(undefined); const [qrPdfOpen, setQrPdfOpen] = useState(false);
   const [hub, setHub] = useState<'' | 'home' | 'lock' | 'unlock'>(''); const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof findAll>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
   const [ai, setAi] = useState<null | { text: string; cut: boolean; bad: string[]; none?: string }>(null); const [aiBusy, setAiBusy] = useState(false); const [aiLang, setAiLang] = useState<'English' | 'Bahasa Malaysia'>('English');
@@ -385,12 +407,13 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
 
   return (
     <>
-      <TagLegend />
+      <AskDocsCard onPress={() => open('askdocs')} />
+      {howto}
       {TGROUPS.map((g) => (
         <View key={g}>
           <Lab t={g} />
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
-            {TOOLS.filter((t) => t.g === g).map((t, ix) => (
+            {TOOLS.filter((t) => t.g === g && t.k !== 'askdocs').map((t, ix) => (
               <Pressable key={t.k} onPress={() => (t.k === 'lockhub' ? (light(), setHub('home')) : open(t.k))} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
                   <View style={{ width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}</View>
@@ -465,6 +488,18 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen }: { docs: Doc[]
         );
       })() : null}
       {tool === 'card' ? <BizCardSheet onClose={close} /> : null}
+      {tool === 'bizdocs' ? <BizDocsSheet onClose={close} /> : null}
+      {tool === 'payslip' ? <PaySlipsSheet onClose={close} /> : null}
+      {tool === 'stamp' ? <StampSheet onClose={close} onStampPdf={(id: string) => { setPdfStamp(id); setPdfQr(undefined); setTool('pdfsign'); }} /> : null}
+      {tool === 'pdfsign' ? <PdfToolsSheet start="sign" stampCo={pdfStamp} qr={pdfQr} docs={docs0} otx={otx0 || {}} onClose={close} /> : null}
+      {tool === 'letters' ? <LettersSheet onClose={close} /> : null}
+      {tool === 'agreement' ? <AgreementsSheet onClose={close} /> : null}
+      {tool === 'cv' ? <CvSheet onClose={close} /> : null}
+      {tool === 'idcopy' ? <IdCopySheet onClose={close} /> : null}
+      {tool === 'askdocs' ? <AskDocuments onClose={close} docs={docs0} otx={otx0 || {}} files={fileList} onTool={(k) => { setTool(k as Tool); }} /> : null}
+      {tool === 'passport' ? <PassportSheet onClose={close} /> : null}
+      {tool === 'qr' ? <QrSheet onClose={close} onPutOnPdf={(text: string, color: string) => { setPdfQr({ text, color }); setQrPdfOpen(true); }} /> : null}
+      {tool === 'qr' && qrPdfOpen ? <PdfToolsSheet start="sign" qr={pdfQr} docs={docs0} otx={otx0 || {}} onClose={() => setQrPdfOpen(false)} /> : null}
       {tool === 'hide' ? <HideInfoSheet docs={docs0} onClose={close} /> : null}
       {tool.startsWith('unlock') ? <LockSheet mode="unlock" variant={({ unlock: 'any', unlockpdf: 'updf', unlockzip: 'uzip', unlockml: 'uml' } as any)[tool]} onClose={close} /> : null}
       {tool.startsWith('lock') ? <LockSheet mode="lock" variant={({ lock: 'pdf', lockpic: 'image', lockword: 'word', lockxls: 'sheet', lockppt: 'slide', lockzip: 'zip', lockml: 'mylife', locktxt: 'text' } as any)[tool]} onClose={close} /> : null}
