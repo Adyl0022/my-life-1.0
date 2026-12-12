@@ -26,7 +26,7 @@ function unescapeLit(s: string): string {
 }
 
 /** The words saved as text inside the PDF (empty when the PDF is only pictures). */
-export async function pdfTextLayer(b64: string, maxPages = 40): Promise<string> {
+export async function pdfTextLayer(b64: string, maxPages = 40, perPage?: string[]): Promise<string> {
   const PL: any = await import('pdf-lib'); const { PDFDocument, PDFName, PDFDict, PDFArray, PDFRawStream, PDFStream } = PL;
   const doc = await PDFDocument.load(b64, { ignoreEncryption: true }); const ctx = doc.context; const pages = doc.getPages().slice(0, maxPages);
   const decode = (o: any): Uint8Array | null => { try { if (o instanceof PDFRawStream) return PL.decodePDFRawStream(o).decode(); if (o instanceof PDFStream) return o.getContents(); } catch (e) { /* ignore */ } return null; };
@@ -42,6 +42,7 @@ export async function pdfTextLayer(b64: string, maxPages = 40): Promise<string> 
   };
   let out = '';
   for (const page of pages) {
+    const startLen = out.length;
     try {
       const fonts: Record<string, any> = {};
       const res = page.node.Resources(); const fd = res && res.lookupMaybe(PDFName.of('Font'), PDFDict);
@@ -89,6 +90,7 @@ export async function pdfTextLayer(b64: string, maxPages = 40): Promise<string> 
       if (line.trim()) out += line.trim() + '\n';
       out += '\n';
     } catch (e) { /* skip this page */ }
+    if (perPage) perPage.push(out.slice(startLen));
   }
   return out.replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }

@@ -38,8 +38,10 @@ const centre = (p: Mark['place']) => (p === 'corner' ? { x: 0.14, y: 0.24 } : p 
 const safeSrc = (s: string) => (/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(s) || /^file:\/\/[^"'<>\s]+$/.test(s) ? s : '');
 export const BAND_ANGLE = -35;
 /** The band: two thin lines with the words between them, turned across the picture. It runs past the edges of the card, like a stamp across a copy. */
-export function bandHtml(m: Mark, slot: Slot): string {
-  const t = markText(m.text); if (!m.on || !t) return '';
+export type BandGeo = { left: number; top: number; len: number; bh: number; fs: number; col: string; op: number; text: string; low: boolean };
+/** Where the band sits on one picture, in millimetres (shared by the printed page and the quick preview drawn in the app). */
+export function bandGeo(m: Mark, slot: Slot): BandGeo | null {
+  const t = markText(m.text); if (!m.on || !t) return null;
   const c = centre(m.place); let fs = Math.max(2.6, Math.min(4.2, (slot.w * 0.85) / Math.max(10, t.length) / 0.62));
   // The band is as long as its words need, but never much longer than the card is wide. Long words get smaller letters so they stay inside the band.
   const rad = (Math.abs(BAND_ANGLE) * Math.PI) / 180; const low = m.place === 'low';
@@ -56,8 +58,12 @@ export function bandHtml(m: Mark, slot: Slot): string {
     cxx = Math.min(Math.max(0.5 * slot.w, hx), Math.max(hx, slot.w - hx)); cyy = Math.min(Math.max(c.y * slot.h, hy), Math.max(hy, slot.h - hy));
   }
   const col = MARK_COLORS.includes(m.color) ? m.color : MARK_COLORS[0]; const op = Math.min(1, Math.max(0.3, m.strength));
-  const band = '<div style="position:absolute;left:' + Math.round((cxx - len / 2) * 100) / 100 + 'mm;top:' + Math.round((cyy - bh / 2) * 100) / 100 + 'mm;width:' + len + 'mm;height:' + bh + 'mm;transform:rotate(' + BAND_ANGLE + 'deg);border-top:.35mm solid ' + col + ';border-bottom:.35mm solid ' + col + ';background:rgba(255,255,255,.35);color:' + col + ';opacity:' + op + ';font:700 ' + fs + 'mm/' + bh + 'mm Arial,Helvetica,sans-serif;text-align:center;letter-spacing:.25mm;white-space:nowrap">' + esc(t) + '</div>';
-  return low ? '<div style="position:absolute;left:0;top:0;width:' + slot.w + 'mm;height:' + slot.h + 'mm;overflow:hidden">' + band + '</div>' : band;
+  return { left: Math.round((cxx - len / 2) * 100) / 100, top: Math.round((cyy - bh / 2) * 100) / 100, len, bh, fs, col, op, text: t, low };
+}
+export function bandHtml(m: Mark, slot: Slot): string {
+  const g = bandGeo(m, slot); if (!g) return '';
+  const band = '<div style="position:absolute;left:' + g.left + 'mm;top:' + g.top + 'mm;width:' + g.len + 'mm;height:' + g.bh + 'mm;transform:rotate(' + BAND_ANGLE + 'deg);border-top:.35mm solid ' + g.col + ';border-bottom:.35mm solid ' + g.col + ';background:rgba(255,255,255,.35);color:' + g.col + ';opacity:' + g.op + ';font:700 ' + g.fs + 'mm/' + g.bh + 'mm Arial,Helvetica,sans-serif;text-align:center;letter-spacing:.25mm;white-space:nowrap">' + esc(g.text) + '</div>';
+  return g.low ? '<div style="position:absolute;left:0;top:0;width:' + slot.w + 'mm;height:' + slot.h + 'mm;overflow:hidden">' + band + '</div>' : band;
 }
 export function renderIdCopy(imgs: string[], slots: Slot[], m: Mark): string {
   const css = '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:210mm;height:296.5mm;position:relative;overflow:hidden}.s{position:absolute}.s img{display:block;width:100%;height:100%}';
