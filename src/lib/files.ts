@@ -40,7 +40,7 @@ const EXT: Record<string, FKind> = {
   pdf: 'pdf', doc: 'word', docx: 'word', odt: 'word', rtf: 'word',
   xls: 'sheet', xlsx: 'sheet', ods: 'sheet', csv: 'sheet',
   ppt: 'slide', pptx: 'slide', odp: 'slide',
-  txt: 'text', md: 'text', json: 'text', xml: 'text', log: 'text', html: 'text', htm: 'text',
+  txt: 'text', md: 'text', json: 'text', xml: 'text', log: 'text', html: 'text', htm: 'text', srt: 'text', vcf: 'text', ics: 'text', tsv: 'text', yml: 'text', yaml: 'text', ini: 'text', tex: 'text',
   zip: 'zip', rar: 'zip', '7z': 'zip',
 };
 const MIME: Record<string, string> = {
@@ -48,7 +48,7 @@ const MIME: Record<string, string> = {
   pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', odt: 'application/vnd.oasis.opendocument.text', rtf: 'application/rtf',
   xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ods: 'application/vnd.oasis.opendocument.spreadsheet', csv: 'text/csv',
   ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', odp: 'application/vnd.oasis.opendocument.presentation',
-  txt: 'text/plain', md: 'text/markdown', json: 'application/json', xml: 'application/xml', log: 'text/plain', html: 'text/html', htm: 'text/html',
+  txt: 'text/plain', md: 'text/markdown', json: 'application/json', xml: 'application/xml', log: 'text/plain', html: 'text/html', htm: 'text/html', srt: 'text/plain', vcf: 'text/vcard', ics: 'text/calendar', tsv: 'text/tab-separated-values', yml: 'text/plain', yaml: 'text/plain', ini: 'text/plain', tex: 'text/plain',
   zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed',
 };
 export const extOf = (name: string) => { const m = /\.([A-Za-z0-9]{1,5})$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; };
@@ -365,7 +365,12 @@ export async function readContent(r: FileRec): Promise<Content | null> {
 export const contentText = (c: Content): string => (c.kind === 'text' ? c.text : c.sheets.map((s) => s.name + '\n' + s.rows.map((r) => r.join(' ')).join('\n')).join('\n'));
 /** All the words of a file, for searching. Pictures are read with the text reader of the phone. */
 /** deep: for one paper the person asked about, a picture is also tried in Chinese, Japanese, Korean and Hindi writing when Latin letters find almost nothing. */
-export async function wordsOfFile(r: FileRec, max = 20000, deep = false): Promise<string> {
+export const BIG_FILE = 25 * 1048576;
+/** Other writing formats that Ask Documents can read by plain code: rich text and OpenDocument files. */
+export const extraRead = (r: { name: string }): '' | 'rtf' | 'odf' => { const e = extOf(r.name); return e === 'rtf' ? 'rtf' : ['odt', 'ods', 'odp'].includes(e) ? 'odf' : ''; };
+/** A file that is too big to read on the phone. */
+export const tooBigToRead = (r: { size: number; kind: FKind; name: string }) => r.size > BIG_FILE && (r.kind === 'pdf' || !!viewHere(r) && viewHere(r) !== 'image' && viewHere(r) !== 'text' && viewHere(r) !== 'csv' || !!extraRead(r));
+export async function wordsOfFile(r: FileRec, max = 20000, deep = false, onPage?: (page: number, total: number) => void): Promise<string> {
   try {
     if (r.kind === 'image' || r.kind === 'scan') {
       const { scanAuto, scanPhoto } = await import('./documents'); let t = '';
@@ -373,17 +378,29 @@ export async function wordsOfFile(r: FileRec, max = 20000, deep = false): Promis
       return t.trim().slice(0, max);
     }
     if (r.kind === 'pdf') {
-      if (r.size > 25 * 1048576) return '';
+      if (r.size > BIG_FILE) return '';
       const FS = await import('expo-file-system/legacy'); const { pdfWords } = await import('./pdfWords'); const { reflow } = await import('./docAi');
       const b64 = await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any });
-      if (deep) { try { const { deepPdfText } = await import('./pdfDeep'); const d = await deepPdfText(r.uri, b64); if (d.trim().length >= 12) return reflow(d).slice(0, max); } catch (e) { /* the plain reading below */ } }
+      if (deep) { try { const { deepPdfText } = await import('./pdfDeep'); const d = await deepPdfText(r.uri, b64, onPage); if (d.trim().length >= 12) return reflowPages(d, reflow).slice(0, max); } catch (e) { /* the plain reading below */ } }
       const x = await pdfWords(b64); return reflow(x.text).slice(0, max);
     }
+    const ex = extraRead(r);
+    if (ex) {
+      if (r.size > BIG_FILE) return '';
+      const FS = await import('expo-file-system/legacy'); const T = await import('./textFrom');
+      if (ex === 'rtf') return T.rtfToText(await FS.readAsStringAsync(r.uri)).slice(0, max);
+      const { unzipSync, strFromU8 } = await import('fflate');
+      const z = unzipSync(b64ToBytes(await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any })), { filter: (f) => f.name === 'content.xml' });
+      return z['content.xml'] ? T.odfToText(strFromU8(z['content.xml'])).slice(0, max) : '';
+    }
+    if (['html', 'htm', 'xml'].includes(extOf(r.name)) && r.size <= 2 * 1048576) { const FS = await import('expo-file-system/legacy'); const T = await import('./textFrom'); return T.htmlToText(await FS.readAsStringAsync(r.uri)).slice(0, max); }
     const c = await readContent(r); return c ? contentText(c).slice(0, max) : '';
   } catch (e) { return ''; }
 }
+/** Pages are kept apart with a form feed so an answer can say which page it came from. */
+const reflowPages = (d: string, reflow: (x: string) => string) => d.split('\f').map((x) => reflow(x)).join('\n\f\n');
 /** Files that AI Studio can read the words of: papers, PDF files, text, Word, sheets, slides and pictures. */
-export const readableFile = (r: FileRec): boolean => !r.del && (r.kind === 'pdf' || r.kind === 'image' || r.kind === 'scan' || ['text', 'docx', 'xlsx', 'csv', 'pptx'].includes(viewHere(r) as string));
+export const readableFile = (r: FileRec): boolean => !r.del && (!!extraRead(r) || r.kind === 'pdf' || r.kind === 'image' || r.kind === 'scan' || ['text', 'docx', 'xlsx', 'csv', 'pptx'].includes(viewHere(r) as string));
 
 // ---- Writing text files inside the app ----
 export const MAX_TEXT = 2 * 1048576;

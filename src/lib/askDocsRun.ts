@@ -2,9 +2,9 @@
 // and answers questions about the papers the person chose. Only the papers chosen in this chat are ever opened.
 import { Platform } from 'react-native';
 import type { Doc } from './documents';
-import { uriList, kindOf, mimeOf, wordsOfFile, readableFile, keepFile, viewHere, type FileRec, type FileStore, type FKind } from './files';
+import { uriList, kindOf, mimeOf, wordsOfFile, readableFile, keepFile, viewHere, tooBigToRead, type FileRec, type FileStore, type FKind } from './files';
 import * as P from './pdfTools';
-import { askText, summarize, keyDetails, findAll, diffText, detectLang, headingsOf, leadsOf, passagesText, unwrap, isHeading } from './docAi';
+import { askText, summarize, keyDetails, findAll, diffText, detectLang, headingsOf, leadsOf, passagesText, unwrap, isHeading, pageOfSnippet, textQuality } from './docAi';
 import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
 import { fixTypos, DOCWORDS, norm, type Step, type AskKind, type SrcInfo, type SrcKind } from './askDocs';
 import { buildSummary, buildExplain, buildFind, buildDirect, outOfScope, notFound, formLines, qtype, title as titleOf } from './askAnswer';
@@ -13,7 +13,7 @@ export type Src = { id: string; name: string; fkind: FKind; uri: string; pages?:
 export const kindOfSrc = (s: Src): SrcKind => (s.fkind === 'pdf' ? 'pdf' : s.fkind === 'image' || s.fkind === 'scan' ? 'image' : s.fkind === 'word' || /\.docx$/i.test(s.name) ? 'word' : s.fkind === 'text' ? 'text' : 'other');
 export const infoOf = (s: Src): SrcInfo => ({ name: s.name, kind: kindOfSrc(s), locked: s.locked, size: s.size });
 
-export const srcFromFile = (r: FileRec): Src => ({ id: 'f' + r.id, name: r.name, fkind: r.kind, uri: r.uri, pages: r.pages, size: r.size, from: 'files' });
+export const srcFromFile = (r: FileRec): Src => ({ id: 'f' + r.id, name: r.name, fkind: r.kind, uri: r.uri, pages: r.pages, size: r.size, from: 'files', locked: r.lock ? true : undefined });
 export const srcFromDoc = (d: Doc, words: string): Src => { const u = uriList(d); return { id: 'd' + d.id, name: d.title || 'Document', fkind: 'image', uri: u[0] || '', pages: u, size: 0, from: 'doc', words }; };
 export async function srcFromPicked(p: { uri: string; name: string; size: number; mime: string }): Promise<Src> {
   const k = kindOf(p.name); return { id: 'u' + Date.now() + Math.floor(Math.random() * 1000), name: p.name, fkind: k, uri: p.uri, size: p.size, from: 'upload' };
@@ -25,7 +25,18 @@ export async function checkLocked(s: Src): Promise<Src> {
 }
 const rec = (s: Src): FileRec => ({ id: 0, name: s.name, kind: s.fkind, mime: mimeOf(s.name), uri: s.uri, size: s.size, at: Date.now(), pages: s.pages, src: 'upload' });
 /** The words of a paper, read on the phone. Papers from My Documents already have their words. */
-export async function wordsOf(s: Src): Promise<string> { if (s.words != null && s.words !== '') return s.words; return wordsOfFile(rec(s), 60000, true); }
+export type TextCache = { get: (key: string) => string | undefined; set: (key: string, text: string) => void };
+/** A paper that is too big for this phone to read (so the chat can say so, instead of saying it has no words). */
+export const tooBig = (s: Src): boolean => s.from !== 'doc' && tooBigToRead({ size: s.size, kind: s.fkind, name: s.name });
+/** Only papers that are not locked are ever remembered; the key changes when the file changes. */
+const cacheKey = (s: Src): string => (s.locked || s.from === 'doc' || !s.uri ? '' : 'v2|' + s.uri + '|' + s.size);
+export async function wordsOf(s: Src, o: { cache?: TextCache; onPage?: (page: number, total: number) => void } = {}): Promise<string> {
+  if (s.words != null && s.words !== '') return s.words;
+  const key = o.cache ? cacheKey(s) : ''; if (key && o.cache) { const c = o.cache.get(key); if (c) return c; }
+  const t = await wordsOfFile(rec(s), 60000, true, o.onPage);
+  if (key && o.cache && t.trim().length >= 40) o.cache.set(key, t);
+  return t;
+}
 
 // ---- Getting a paper ready as a PDF ----
 async function toPdf(s: Src): Promise<{ b64: string; pages: number }> {
@@ -76,7 +87,7 @@ export async function runSteps(steps: Step[], srcs: Src[], say: Progress, summar
       for (const d of docs) { if (d.before > P.MAX_CONVERT_MB * 1048576) throw new StepError(d.name + ' is bigger than ' + P.MAX_CONVERT_MB + ' MB, which is the most the online converter takes.'); say('Converting ' + d.name + ' online…'); try { const o = await P.convertOnline(d.b64, to); outs.push({ ...o, name: d.name }); } catch (e: any) { throw new StepError(convertWhy(String(e && e.message))); } }
       return outs; }
     else if (st.act === 'text') {
-      for (const s of srcs) { say('Reading the words of ' + s.name + '…'); const t = await wordsOf(s); if (!t.trim()) throw new StepError('No words were found in ' + s.name + '. Try "make it searchable" for a scanned PDF, or a clearer photo.'); const o = await P.saveText(s.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), t, 'txt', 'Ask-documents-my-life-export-'); outs.push({ ...o, name: s.name, note: t.split(/\s+/).length + ' words' }); }
+      for (const s of srcs) { say('Reading the words of ' + s.name + '…'); if (tooBig(s)) throw new StepError(s.name + ' is too big (over 25 MB) to read on this phone. Make it smaller or split it first.'); const t = (await wordsOf(s)).replace(/\n?\f\n?/g, '\n\n'); if (!t.trim()) throw new StepError('No words were found in ' + s.name + '. Try "make it searchable" for a scanned PDF, or a clearer photo.'); const o = await P.saveText(s.name.replace(/\.[A-Za-z0-9]{1,5}$/, ''), t, 'txt', 'Ask-documents-my-life-export-'); outs.push({ ...o, name: s.name, note: t.split(/\s+/).length + ' words' }); }
       return outs; }
     else if (st.act === 'report') { say('Making the PDF…'); const o = await P.wordsToPdf('Ask Documents', summaryText || 'Nothing to show.'); outs.push({ ...o, name: 'Answer' }); return outs; }
     // 'topdf' is the PDF itself and needs no change
@@ -97,7 +108,8 @@ export async function saveToFiles(o: Out, store: FileStore): Promise<FileStore> 
 }
 
 // ---- Questions ----
-export type Answer = { text: string; refs: { doc: string; snippet: string }[]; via: 'rules' | 'phone' | 'online'; model?: string; note?: string; assist?: boolean };
+export type Ref = { doc: string; snippet: string; page?: number };
+export type Answer = { text: string; refs: Ref[]; via: 'rules' | 'phone' | 'online'; model?: string; note?: string; assist?: boolean; weak?: boolean };
 const TOP = 3;
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 type FDoc = { name: string; text: string; raw?: string };
@@ -129,7 +141,7 @@ function context(texts: FDoc[], q: string, kind: AskKind, max: number): { ctx: s
 }
 const cantRead = (ms: boolean) => (ms ? 'Tiada tulisan yang boleh dibaca. Jika ia imbasan, cuba "jadikan boleh dicari" atau gambar yang lebih jelas.' : 'No words could be read. If it is a scan, try "make it searchable" or a clearer photo.');
 /** Answers with written rules first (always works, offline). The AI on the phone, or Online AI if the person turned it on and agreed, only rewrites it in simpler words. */
-export async function answer(kind: AskKind, q: string, docs: { name: string; text: string }[], opts: { lang: string; online: boolean; onPart?: (t: string) => void }): Promise<Answer> {
+export async function answerCore(kind: AskKind, q: string, docs: { name: string; text: string }[], opts: { lang: string; online: boolean; onPart?: (t: string) => void }): Promise<Answer> {
   q = fixTypos(q); const ms = opts.lang === 'ms'; const rawHave = docs.filter((d) => d.text.trim());
   // The same words with the lines the page wrapped joined into sentences, in short passages. Lines as read are kept for finding a word (line numbers), checklists and key details.
   const have: FDoc[] = rawHave.map((d) => ({ name: d.name, raw: d.text, text: passagesText(d.text) }));
@@ -184,6 +196,13 @@ export async function answer(kind: AskKind, q: string, docs: { name: string; tex
   } catch (e) { /* fall through */ }
   // 3. the written rules, which always work
   return { text: rules, refs, via: 'rules', note };
+}
+/** The answer, with the page of every place it points to, and a flag when the words of a paper were read poorly. */
+export async function answer(kind: AskKind, q: string, docs: { name: string; text: string }[], opts: { lang: string; online: boolean; onPart?: (t: string) => void }): Promise<Answer> {
+  const a = await answerCore(kind, q, docs, opts); const used = docs.filter((d) => d.text.trim()); if (!used.length) return a;
+  const refs = a.refs.map((r) => { const d = used.find((x) => x.name === r.doc); const pg = d ? pageOfSnippet(d.text, r.snippet) : 0; return pg ? { ...r, page: pg } : r; });
+  const weak = used.some((d) => textQuality(d.text.slice(0, 20000)) < 0.75);
+  return { ...a, refs, weak };
 }
 export const langOf = (q: string) => detectLang(q);
 export { readableFile, viewHere };
