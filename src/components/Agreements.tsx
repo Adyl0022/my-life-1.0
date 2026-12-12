@@ -1,6 +1,6 @@
 // AI Studio > CREATE > Agreement. A simple money agreement (acknowledgment of debt or loan) in Bahasa Melayu or English, with two signatures and two witnesses.
 // Written from a template. It is not legal advice. Everything stays on this phone (ml_agreements).
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -68,7 +68,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
       else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
       else { const r = await pageOne(pdf, 1600, agFileName('.png')); if (r.pages > 1) setBad('This agreement has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', agFileName('.png')))) setBad('Sharing is not available on this phone.'); }
-    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    } catch (e) { freeBack(); setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
   return (

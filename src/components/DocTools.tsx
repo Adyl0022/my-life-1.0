@@ -1,5 +1,5 @@
 import { readWithAi, aiReadNote, askAiNotice } from '../lib/aiRead';
-import { freeUse, useFreeGate } from '../lib/freeUse';
+import { freeUse, freeBack, useFreeGate } from '../lib/freeUse';
 import { usePro } from '../lib/pro';
 import { openPaywall, ProTag } from '../components/Paywall';
 import { useStored } from '../lib/store';
@@ -291,7 +291,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
   const runTr = async (d: Doc) => {
     if (!(await freeUse())) return;
     setTrBusy(true); setTr(''); setTrMsg('');
-    try { const out = await xlText(words(d), from, to); setTr(out); } catch (e) { setTrMsg('Could not translate. Please try again.'); }
+    try { const out = await xlText(words(d), from, to); setTr(out); } catch (e) { freeBack(); setTrMsg('Could not translate. Please try again.'); }
     setTrBusy(false);
   };
 
@@ -532,7 +532,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{xf === 'doc' ? 'The Word file opens in Word and Google Docs. It holds the plain words only, not the layout of the paper.' : 'A plain text file with every word.'}</Text>
               </Step>
               <Step n={3} title="Make the file">
-                <Go label="Make the file" onPress={async () => { light(); setXmsg(''); setXo(null); if (!(await freeUse())) return; try { setXo(await PT.saveText(one.title, words(one), xf)); } catch (e) { setXmsg('Could not make the file on this device.'); } }} />
+                <Go label="Make the file" onPress={async () => { light(); setXmsg(''); setXo(null); if (!(await freeUse())) return; try { setXo(await PT.saveText(one.title, words(one), xf)); } catch (e) { freeBack(); setXmsg('Could not make the file on this device.'); } }} />
                 {xmsg ? <Notice kind="error" title="Could not finish" text={xmsg} /> : null}
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The file holds every word, including private numbers. Use Hide sensitive info first if you need to hide them.</Text>
               </Step>

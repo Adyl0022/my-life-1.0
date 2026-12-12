@@ -1,5 +1,5 @@
 // AI Studio > CREATE > Pay slip. Part of the screens: the home list, the form and the preview. Everything the person types stays on this phone.
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -122,7 +122,7 @@ function SlipView({ slip, all, profile, onChange, onProfile, onEdit, onNext, onB
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
       else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
       else { const r = await pageOne(pdf, 1600, slipFileName(slip, '.png')); if (r.pages > 1) setBad('This pay slip has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', slipFileName(slip, '.png')))) setBad('Sharing is not available on this phone.'); }
-    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    } catch (e) { freeBack(); setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
   const t = calcSlip(slip); const cur = profile.cur.trim();

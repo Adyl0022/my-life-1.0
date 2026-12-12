@@ -1,5 +1,5 @@
 // AI Studio > CREATE > CV. A resume typed in simple boxes and printed as one clean A4 page. Stays on this phone (ml_cvs).
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -62,7 +62,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
       else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
       else { const r = await pageOne(pdf, 1600, cvFileName('.png')); if (r.pages > 1) setBad('This CV has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', cvFileName('.png')))) setBad('Sharing is not available on this phone.'); }
-    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    } catch (e) { freeBack(); setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
   const [crop, setCrop] = useState<CropPic | null>(null);

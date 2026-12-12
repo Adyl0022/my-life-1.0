@@ -1,5 +1,5 @@
 // AI Studio > CREATE > ID copy. Front and back of an IC or card on one A4 page with a "for this use only" band. Nothing is saved or sent.
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform, Image } from 'react-native';
 import { Pressable } from './Press';
@@ -132,7 +132,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
       else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
       else { const r = await pageOne(pdf, 1600, idFileName('.png')); if (!(await shareUri(r.uri, 'image/png', idFileName('.png')))) setBad('Sharing is not available on this phone.'); }
-    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    } catch (e) { freeBack(); setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
   const reset = () => confirmDelete('', () => { setPics([null, null]); setMark(DEFAULT_MARK); setShot(''); setNote(''); setBad(''); setKind('ic'); setSides(2); setBig(false); }, { title: 'Start again?', message: 'The photos are removed from this screen. Your gallery is not changed.', yes: 'Clear' });

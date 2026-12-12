@@ -1,5 +1,5 @@
 // One finished document: look, signature, preview, and sharing as PDF or picture.
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -71,7 +71,7 @@ export function BizDocView({ doc, profile, onChange, onProfile, onEdit, onConver
         if (!imageOk()) { setBad('Pictures need a newer build of the app. Please share the PDF.'); }
         else { const r = await pageOne(pdf, 1600, fileNameFor(doc, '.png')); if (r.pages > 1) setBad('This document has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', fileNameFor(doc, '.png')))) setBad('Sharing is not available on this phone.'); }
       }
-    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    } catch (e) { freeBack(); setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
   const t = calcTotals(doc); const meta = DOC_META[doc.kind];

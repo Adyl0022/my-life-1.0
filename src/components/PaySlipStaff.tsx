@@ -1,6 +1,6 @@
 // Pay slip for many people: the staff list (with import from a CSV file), slips for everyone in one go, and the monthly summary with files to share.
 // Everything stays on this phone.
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -196,7 +196,7 @@ export function SummarySheet({ slips, profile, onClose }: { slips: PaySlip[]; pr
         if (how === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
         else if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.');
       }
-    } catch (e: any) { setBad(e && e.message === 'big' ? 'The files are too big for one ZIP. Share the slips in smaller groups.' : what === 'all' ? 'Could not make the file. With many people, the ZIP works better.' : 'Could not make the file. Please try again.'); }
+    } catch (e: any) { freeBack(); setBad(e && e.message === 'big' ? 'The files are too big for one ZIP. Share the slips in smaller groups.' : what === 'all' ? 'Could not make the file. With many people, the ZIP works better.' : 'Could not make the file. Please try again.'); }
     setBusy('');
   };
   return (

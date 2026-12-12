@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import { PlainWork } from './LiveWork';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -65,7 +65,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
       if (!(await SH.isAvailableAsync())) { setMsg('Sharing is not available on this phone.'); return; }
       await SH.shareAsync(uri, { mimeType: 'text/x-vcard', dialogTitle: 'Save contact', UTI: 'public.vcard' } as any);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setDone('Choose Contacts in the list to save it.');
-    } catch (e) { setMsg('Could not make the contact file. Please try again.'); }
+    } catch (e) { freeBack(); setMsg('Could not make the contact file. Please try again.'); }
   };
   const copy = async () => { setTried(true); if (!c.name.trim()) return; await copyText([c.name, c.title, c.company, c.phone, c.email, c.web].filter((x) => x.trim()).join('\n')); setDone('Copied.'); };
   const set = (k: keyof Card) => (v: string) => { setDone(''); setC({ ...c, [k]: v }); };

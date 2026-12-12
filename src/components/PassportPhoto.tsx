@@ -1,5 +1,5 @@
 // AI Studio > CREATE > Passport photo. Cut a photo to the size an office asks for and print several copies on one sheet. Nothing is saved or sent.
-import { freeUse } from '../lib/freeUse';
+import { freeUse, freeBack } from '../lib/freeUse';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Modal, Platform, Image, PanResponder } from 'react-native';
 import { Pressable } from './Press';
@@ -90,7 +90,7 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
         else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
         else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
         else { const r = await pageOne(pdf, 1600, photoFileName('.png')); if (!(await shareUri(r.uri, 'image/png', photoFileName('.png')))) setBad('Sharing is not available on this phone.'); } }
-    } catch (e) { setBad('Could not make the file. Please try again.'); }
+    } catch (e) { if (what !== 'show') freeBack(); setBad('Could not make the file. Please try again.'); }
     setBusy(false);
   };
   const reset = () => confirmDelete('', () => { setPic(null); setOrig(null); setQuarter(0); setTilt(0); setZoom(1); setC({ cx: 0.5, cy: 0.42 }); setShot(''); setNote(''); setBad(''); setSk('my'); setPaper('4r'); setCopies(0); }, { title: 'Start again?', message: 'The photo is removed from this screen. Your gallery is not changed.', yes: 'Clear' });

@@ -17,6 +17,8 @@ export async function takeFree(): Promise<Res> {
   try { const { data, error } = await supabase.rpc('free_tool_take'); if (error) return { ok: false, why: why(error) }; const n = Number(data); return n < 0 ? { ok: false, why: 'none' } : { ok: true, left: n }; } catch (e) { return { ok: false, why: why(e) }; }
 }
 export async function refundFree(): Promise<void> { try { await supabase.rpc('free_tool_refund'); } catch (e) { /* best effort */ } }
+/** Call when a tool failed AFTER `freeUse()` / `use()` took a free try, so the person does not lose it for nothing. Pro people never took one. */
+export async function freeBack(): Promise<void> { if (isProNow()) return; await refundFree(); }
 
 const MSG = {
   login: ['Log in to use your free tries', 'You get 3 free tries a month in AI Studio. Log in to see and use them.'],
