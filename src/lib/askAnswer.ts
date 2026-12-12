@@ -1,7 +1,7 @@
 // Ask Documents: the written answers (rules only, on the phone, nothing sent anywhere). One builder for each kind of question, so
 // "summarise" and "explain" are different answers, "find" quotes the places, and a direct question (when, how much, who to call)
 // gets a direct answer. Every line is copied from the paper or counted from it, so nothing can be made up.
-import { kindByWords, keyDetails, datesIn, summarize, askText, findAll, detectLang, headingsOf, leadsOf, unwrap, isHeading, sentencesOf } from './docAi';
+import { kindByWords, keyDetails, datesIn, summarize, askText, findAll, detectLang, headingsOf, leadsOf, unwrap, isHeading, sentencesOf, denoise, slideOutline } from './docAi';
 // Capital letters in a heading are made small, but short names that the paper writes in capitals inside its sentences (PDPA, DPO) stay as they are.
 const acrOf = (raw: string) => { const set = new Set<string>(); raw.split(/\r?\n/).forEach((l) => { if (/[a-z]{3}/.test(l)) (l.match(/\b[A-Z]{2,6}\b/g) || []).forEach((w) => set.add(w)); }); return set; };
 const nice = (h: string, acr?: Set<string>) => { const x = h.replace(/^(\d{1,2}(\.\d{1,2}){0,2}\.?|[A-Z][.)]|\d{1,2}[.)])\s+/, '').trim(); let y = /[a-z]/.test(x) ? x : x.toLowerCase(); if (acr && acr.size) y = y.replace(/\b[a-z]{2,6}\b/g, (w) => (acr.has(w.toUpperCase()) ? w.toUpperCase() : w)); return y.charAt(0).toUpperCase() + y.slice(1); };
@@ -10,6 +10,8 @@ import { cleanQuery, DOCWORDS, norm } from './askDocs';
 type Doc = { name: string; text: string; raw?: string }; // raw: the lines as they were read (a checklist is told from its lines); text may be the same words joined into paragraphs
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const one = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** The same paper without the lines that were misread, for summaries (searching still uses every word). */
+const tidy = (d: Doc): Doc => ({ ...d, text: denoise(d.text), raw: d.raw ? denoise(d.raw) : d.raw });
 
 const TYPE_EN: Record<string, string> = { idcard: 'an ID card', driving: 'a driving licence', birth: 'a birth or family certificate', visa: 'a visa or permit paper', tax: 'a tax paper', insurance: 'an insurance paper', property: 'a property or home paper', medical: 'a medical paper', employment: 'a work or pay paper', education: 'a study certificate or result', financial: 'a bank or money paper', address: 'a bill or proof of address', legal: 'a legal paper or agreement', warranty: 'a receipt or warranty', members: 'a member card paper' };
 const TYPE_MS: Record<string, string> = { idcard: 'kad pengenalan', driving: 'lesen memandu', birth: 'sijil kelahiran atau keluarga', visa: 'dokumen visa atau permit', tax: 'dokumen cukai', insurance: 'dokumen insurans', property: 'dokumen hartanah atau rumah', medical: 'dokumen perubatan', employment: 'dokumen kerja atau gaji', education: 'sijil atau keputusan pelajaran', financial: 'dokumen bank atau wang', address: 'bil atau bukti alamat', legal: 'dokumen undang-undang atau perjanjian', warranty: 'resit atau waranti', members: 'dokumen kad ahli' };
@@ -125,25 +127,28 @@ const head = (d: Doc, many: boolean) => (many ? d.name + ':\n' : '');
 const langName = (t: string, ms: boolean) => { const l = detectLang(t); const n: Record<string, [string, string]> = { en: ['English', 'Inggeris'], ms: ['Malay', 'Melayu'], zh: ['Chinese', 'Cina'], ja: ['Japanese', 'Jepun'], ko: ['Korean', 'Korea'], ar: ['Arabic', 'Arab'], hi: ['Hindi', 'Hindi'], th: ['Thai', 'Thai'], ru: ['Russian', 'Rusia'] }; return n[l] ? n[l][ms ? 1 : 0] : ''; };
 /** Summary: what it is, then the main points from the whole paper, the parts it is made of, and the facts that matter. */
 export function buildSummary(docs: Doc[], ms: boolean): string {
-  return docs.map((d) => {
-    const fm = formInfo(d.raw || d.text); if (fm) return head(d, docs.length > 1) + formSummary(fm, ms);
+  return docs.map((d0) => {
+    const fm = formInfo(d0.raw || d0.text); if (fm) return head(d0, docs.length > 1) + formSummary(fm, ms);
+    const d = tidy(d0);
     const ty = typeOf(d.text, ms); const t = title(d.raw || d.text); const hs = headingsOf(d.raw || d.text, 9); const long = hs.length >= 3 || d.text.length > 2500;
     const ls = hs.length >= 3 ? leadsOf(d.raw || d.text, 14, 170).filter((x) => x.head) : [];
-    const pts = ls.length >= 3 ? [] : summarize(d.text, long ? 6 : 5); const f = facts(d.text, ms, 5); const ex = expiryNote(d.text, ms);
+    const so = ls.length >= 3 ? [] : slideOutline(d.raw || d.text, 10);
+    const pts = ls.length >= 3 || so.length >= 3 ? [] : summarize(d.text, long ? 6 : 5); const f = facts(d.text, ms, 5); const ex = expiryNote(d.text, ms);
     return head(d, docs.length > 1)
       + (ty ? (ms ? 'Jenis: ' + ty + '.\n' : 'Looks like ' + ty + '.\n') : '')
       + (t && long ? (ms ? 'Tajuk: ' : 'Title: ') + t + '\n' : '')
       + (ls.length >= 3 ? (ms ? 'Apa yang dibincangkan:\n' : 'What it covers:\n') + ls.slice(0, 8).map((x) => '• ' + nice(x.head, acrOf(d.raw || d.text)) + ': ' + x.text).join('\n')
+        : so.length >= 3 ? (ms ? 'Tajuk-tajuk yang dibincangkan:\n' : 'Topics it covers:\n') + so.map((x) => '• ' + nice(x.head, acrOf(d.raw || d.text)) + (x.points.length ? ': ' + x.points.join('; ') : '')).join('\n')
         : pts.length ? (ms ? 'Perkara utama:\n' : 'Main points:\n') + pts.map((x) => '• ' + x).join('\n') : clip(one(d.text), 300))
       + (f.length ? '\n\n' + (ms ? 'Fakta penting: ' : 'Key facts: ') + f.join(' · ') : '') + (ex ? '\n' + ex : '');
   }).join('\n\n');
 }
 /** Explain: a walk through the paper in reading order, in plain steps, then what to watch. Different from the summary on purpose. */
 export function buildExplain(docs: Doc[], ms: boolean): string {
-  return docs.map((d) => {
-    const fm = formInfo(d.raw || d.text); if (fm) return head(d, docs.length > 1) + formExplain(fm, ms);
-    const raw = d.raw || d.text; const ty = typeOf(d.text, ms); const t = title(raw); const lang = detectLang(d.text);
-    const hs = headingsOf(raw, 9); const ls = hs.length >= 3 ? leadsOf(raw, 14, 260).filter((x) => x.head) : [];
+  return docs.map((d0) => {
+    const fm = formInfo(d0.raw || d0.text); if (fm) return head(d0, docs.length > 1) + formExplain(fm, ms);
+    const d = tidy(d0); const raw = d.raw || d.text; const ty = typeOf(d.text, ms); const t = title(raw); const lang = detectLang(d.text);
+    const hs = headingsOf(raw, 9); const ls = hs.length >= 3 ? leadsOf(raw, 14, 260).filter((x) => x.head) : []; const so = ls.length >= 3 ? [] : slideOutline(raw, 10);
     const sents = d.text.split(/\r?\n/).filter((l) => l && !isHeading(l)).reduce((a: string[], l) => a.concat(sentencesOf(l)), []).map(one).filter((x) => x.length >= 25 && /[A-Za-zÀ-ɏ]{4}/.test(x) && /[.!?]["')\]]?$/.test(x));
     const walk = sents.filter((x, i) => sents.indexOf(x) === i).slice(0, 5);
     const f = facts(d.text, ms, 4); const ex = expiryNote(d.text, ms);
@@ -152,6 +157,7 @@ export function buildExplain(docs: Doc[], ms: boolean): string {
       : 'In simple words: this is ' + (ty || 'a document') + (t ? ' titled "' + t + '"' : '') + (lang === 'ms' ? ', written in Malay' : '') + '.';
     return head(d, docs.length > 1) + intro
       + (ls.length >= 3 ? '\n\n' + (ms ? 'Bahagian demi bahagian:\n' : 'Part by part:\n') + ls.slice(0, 8).map((x, i) => (i + 1) + '. ' + nice(x.head, acrOf(d.raw || d.text)) + ': ' + x.text).join('\n')
+        : so.length >= 3 ? '\n\n' + (ms ? 'Bahagian demi bahagian:\n' : 'Part by part:\n') + so.map((x, i) => (i + 1) + '. ' + nice(x.head, acrOf(raw)) + (x.points.length ? ': ' + x.points.join('; ') : '')).join('\n')
         : walk.length ? '\n\n' + (ms ? 'Apa yang dinyatakan, ikut susunan:\n' : 'What it says, in order:\n') + walk.map((x, i) => (i + 1) + '. ' + x).join('\n') : '')
       + (f.length || ex ? '\n\n' + (ms ? 'Perlu diberi perhatian:\n' : 'Worth your attention:\n') + f.map((x) => '• ' + x).join('\n') + (ex ? (f.length ? '\n' : '') + '• ' + ex : '') : '');
   }).join('\n\n');

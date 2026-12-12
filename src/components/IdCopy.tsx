@@ -13,7 +13,7 @@ import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { makePdf, pageOne, previewPage, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
-import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, type Mark } from '../lib/idCopy';
+import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, BAND_ANGLE, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, bandGeo, PAGE, type Mark, type Slot } from '../lib/idCopy';
 import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
 import { CropScreen, type CropPic } from './CropScreen';
 import { turnPic } from '../lib/cropTurn';
@@ -37,6 +37,33 @@ function Side({ label, pic, onPick, onCrop, onScan }: { label: string; pic: Pic 
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}><Act label={pic ? 'Choose another' : 'Choose a photo'} primary onPress={() => onPick(false)} busy={false} /><Act label="Take a photo" onPress={() => onPick(true)} busy={false} /></View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10, width: '100%' }}>{onScan ? <Act label="Auto scanner" onPress={onScan} busy={false} /> : null}{pic ? <Act label="Crop again" onPress={onCrop} busy={false} /> : null}</View>
+    </View>
+  );
+}
+
+/** One picture at a time through the phone's page maker. Two at once can make both fail, so the next waits for the one before. */
+let chain: Promise<unknown> = Promise.resolve();
+const inLine = <T,>(f: () => Promise<T>): Promise<T> => { const r = chain.then(f, f); chain = r.catch(() => {}); return r; };
+
+/** Backup preview, drawn right here in the app (no page maker needed): the same places and the same band as the real page, a little simpler. */
+function QuickPage({ slots, pics, mark }: { slots: Slot[]; pics: (Pic | null)[]; mark: Mark }) {
+  const [wpx, setWpx] = useState(0); const k = wpx / PAGE.w;
+  return (
+    <View onLayout={(e) => setWpx(Math.round(e.nativeEvent.layout.width))} style={{ width: '100%', aspectRatio: PAGE.w / PAGE.h, backgroundColor: '#fff', overflow: 'hidden' }}>
+      {wpx > 0 ? slots.map((s, i) => {
+        const p = pics[i]; if (!p) return null; const g = bandGeo(mark, s); const sw = s.w * k; const sc = sw / (p.r.w * p.w);
+        const band = g ? (
+          <View style={{ position: 'absolute', left: g.left * k, top: g.top * k, width: g.len * k, height: g.bh * k, transform: [{ rotate: BAND_ANGLE + 'deg' }], borderTopWidth: Math.max(1, 0.35 * k), borderBottomWidth: Math.max(1, 0.35 * k), borderColor: g.col, backgroundColor: 'rgba(255,255,255,.35)', opacity: g.op, alignItems: 'center', justifyContent: 'center' }}>
+            <Text numberOfLines={1} style={{ color: g.col, fontSize: g.fs * k, fontWeight: '700', letterSpacing: 0.25 * k }}>{g.text}</Text>
+          </View>
+        ) : null;
+        return (
+          <View key={i} style={{ position: 'absolute', left: s.x * k, top: s.y * k, width: sw, height: s.h * k }}>
+            <View style={{ width: '100%', height: '100%', overflow: 'hidden' }}><Image source={{ uri: p.uri }} style={{ position: 'absolute', width: p.w * sc, height: p.h * sc, left: -p.r.x * p.w * sc, top: -p.r.y * p.h * sc }} /></View>
+            {g && g.low ? <View style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'hidden' }}>{band}</View> : band}
+          </View>
+        );
+      }) : null}
     </View>
   );
 }
@@ -73,18 +100,24 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
     const out: any = await (await ctx.renderAsync()).saveAsync({ format: M.SaveFormat.JPEG, compress: 0.9, base64: true }); return out && out.base64 ? 'data:image/jpeg;base64,' + out.base64 : '';
   };
   const htmlIt = async () => { const imgs: string[] = []; for (let i = 0; i < n; i++) { const s = await cut(i); if (!s) throw new Error('cut'); imgs.push(s); } return renderIdCopy(imgs, slots, mark); };
-  const makeIt = async (name: string) => makePdf(await htmlIt(), { width: 595, height: 842 }, name);
+  const makeIt = (name: string) => inLine(async () => makePdf(await htmlIt(), { width: 595, height: 842 }, name));
   // The page is shown by itself as soon as every side has a photo, and it is made again when anything changes. There is no button to press for it.
-  const tok = useRef(0); const [making, setMaking] = useState(false);
-  const sig = JSON.stringify([kind, n, big, mark, pics.slice(0, n).map((p) => (p ? [p.uri, p.r] : null))]);
+  const tok = useRef(0); const [making, setMaking] = useState(false); const [failed, setFailed] = useState(false); const [tries, setTries] = useState(0);
+  const sig = JSON.stringify([kind, n, big, mark, tries, pics.slice(0, n).map((p) => (p ? [p.uri, p.r] : null))]);
   useEffect(() => {
-    const id = ++tok.current; let dead = false; setShot('');
+    const id = ++tok.current; let dead = false; setShot(''); setFailed(false);
     if (web || !have || issues.length || !imageOk()) { setMaking(false); return () => { dead = true; }; }
     setMaking(true);
     (async () => {
-      try { await new Promise((r) => setTimeout(r, 500)); if (dead || id !== tok.current) return; const r = await previewPage(await htmlIt(), { width: 595, height: 842 }, 'idcopy-preview', 900); if (!dead && id === tok.current) setShot(r.uri); }
-      catch (e) { if (!dead && id === tok.current) setShot(''); }
-      if (!dead && id === tok.current) setMaking(false);
+      await new Promise((r) => setTimeout(r, 500)); if (dead || id !== tok.current) return;
+      let uri = '';
+      // Two tries, one after the other, before the backup picture is shown.
+      for (let a = 0; a < 2 && !uri; a++) {
+        try { const r = await inLine(async () => (dead || id !== tok.current ? null : previewPage(await htmlIt(), { width: 595, height: 842 }, 'idcopy-preview', 900))); if (!r) return; uri = r.uri; } catch (e) { if (dead || id !== tok.current) return; await new Promise((x) => setTimeout(x, 400)); }
+      }
+      if (dead || id !== tok.current) return;
+      if (uri) setShot(uri); else setFailed(true);
+      setMaking(false);
     })();
     return () => { dead = true; };
   }, [sig]);
@@ -124,7 +157,13 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
           <Lab t="HOW STRONG" /><EqPills tabs={MARK_STRENGTH.map((x) => x.n)} index={Math.max(0, MARK_STRENGTH.findIndex((x) => x.v === mark.strength))} onChange={(i) => { hap(); putM({ strength: MARK_STRENGTH[i].v }); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
           <Lab t="COLOUR" /><View style={{ flexDirection: 'row', gap: 12 }}>{MARK_COLORS.map((c) => (<Pressable key={c} onPress={() => { hap(); putM({ color: c }); }} accessibilityLabel={'Band colour ' + c} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: mark.color === c ? 3 : 1, borderColor: mark.color === c ? '#fff' : 'rgba(255,255,255,.4)' }} />))}</View>
         </>) : null}
-        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : making ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>Making the preview...</Text> : null}
+        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : making ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>Making the preview...</Text> : failed && have && !issues.length ? (
+          <View style={{ ...box, padding: 10, marginTop: 12 }}>
+            <QuickPage slots={slots} pics={pics.slice(0, n)} mark={mark} />
+            <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10, textAlign: 'center' }}>The exact page could not be made just now. This quick picture shows the same places and band. You can still share or save the page.</Text>
+            <Pressable onPress={() => { hap(); setTries(tries + 1); }} accessibilityLabel="Try the preview again" style={{ alignSelf: 'center', marginTop: 10, height: 40, paddingHorizontal: 18, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 13, fontWeight: '700' }}>Try again</Text></Pressable>
+          </View>
+        ) : null}
         {issues.length ? <Text style={{ color: '#ffd37e', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{issues.join(' ')}</Text> : null}
         {bad ? <Text style={{ color: '#ff9b9b', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{bad}</Text> : null}
         {note ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>{note}</Text> : null}

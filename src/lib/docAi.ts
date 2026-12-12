@@ -207,6 +207,46 @@ export function reflow(text: string): string {
   if (short / ls.length < 0.7) return text;
   return text.split(/\n{2,}/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join('\n\n');
 }
+// ---- Words that were read badly (a scan whose built-in text layer is wrong, or a picture of a slide) are told apart from real words ----
+const trimTok = (w: string) => w.replace(/^[("'“‘\[]+|[.,;:!?)"'”’\]%]+$/g, '');
+/** true: looks like a real word, false: looks misread, null: a number, a mark or something that is not judged. */
+function tokenOk(w0: string): boolean | null {
+  const w = trimTok(w0); if (!/[A-Za-zÀ-ɏ]/.test(w)) return null;
+  if (/@|https?:|www\./i.test(w) || /^([A-Za-z]\.){2,}$/.test(w)) return null;
+  if (/\d/.test(w)) return /^\d+(st|nd|rd|th)$/i.test(w) || w.length <= 3 ? null : false;
+  if (!/^[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’-]*$/.test(w)) return false;
+  if (w.length >= 4 && !/[aeiouyàáâãäåèéêëìíîïòóôõöùúûü]/i.test(w)) return false;
+  if (/[bcdfghjklmnpqrstvwxz]{5,}/i.test(w)) return false;
+  return true;
+}
+/** 0 to 1: the share of words that look real. Short texts with fewer than three judged words count as fine. */
+export function textQuality(t: string): number {
+  let ok = 0, bad = 0; for (const w of t.split(/\s+/)) { if (!w) continue; const r = tokenOk(w); if (r === true) ok++; else if (r === false) bad++; }
+  return ok + bad < 3 ? 1 : ok / (ok + bad);
+}
+/** A line made of misread letters (symbols inside words, or mostly words that do not look real). */
+export function noisyLine(l: string): boolean {
+  const x = l.trim(); if (!x) return false;
+  if (/[{}$^~\\<>]/.test(x) || /[A-Za-zÀ-ɏ]\*[A-Za-zÀ-ɏ]/.test(x)) return true;
+  const toks = x.split(/\s+/).filter((w) => tokenOk(w) !== null); if (toks.length >= 3) return textQuality(x) < 0.6;
+  return toks.length > 0 && toks.every((w) => tokenOk(w) === false);
+}
+/** The text without the lines that were misread, so a summary is not built from rubbish. Blank lines are kept. */
+export const denoise = (text: string): string => text.split(/\r?\n/).filter((l) => !noisyLine(l)).join('\n');
+
+/** Slides and short notes: headings written in capitals with a few short lines under each. Returns the outline, or an empty list when the paper is not like that. */
+export function slideOutline(text: string, max = 10): { head: string; points: string[] }[] {
+  const ls = text.split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && !noisyLine(x));
+  const isCaps = (x: string) => x.length >= 5 && x.length <= 70 && (x.match(/[A-Za-zÀ-ɏ]/g) || []).length >= 4 && !/[a-zß-ÿ]/.test(x) && !/^\d+$/.test(x) && !/^(page|halaman)\b/i.test(x);
+  const heads = ls.filter(isCaps); if (new Set(heads.map((h) => h.replace(/[^A-Z]/g, ''))).size < 4) return [];
+  const avg = ls.reduce((a, l) => a + l.length, 0) / Math.max(1, ls.length); if (avg > 60) return [];
+  const out: { head: string; points: string[] }[] = []; let cur: { head: string; points: string[] } | null = null;
+  for (const l of ls) {
+    if (isCaps(l)) { const k = l.replace(/[^A-Z]/g, ''); const same = out.find((o) => o.head.replace(/[^A-Z]/g, '') === k); if (same) { cur = same; continue; } cur = { head: l.replace(/^[•\-*–·.\s]+/, '').replace(/\s*\?$/, ''), points: [] }; out.push(cur); continue; }
+    if (cur && cur.points.length < 2 && l.length >= 12 && /[a-z]{3}/.test(l) && !/^\d+$/.test(l)) cur.points.push(l.replace(/^[•\-*–·.]\s*/, '').replace(/[.;,]$/, '').slice(0, 90));
+  }
+  return out.filter((o) => o.points.length || out.length <= max).slice(0, max);
+}
 /** The headings of a paper, in order (the title lines at the very top are left out). */
 export function headingsOf(text: string, max = 14): string[] {
   const out: string[] = []; const ls = text.split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);

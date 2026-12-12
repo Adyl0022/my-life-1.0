@@ -375,7 +375,9 @@ export async function wordsOfFile(r: FileRec, max = 20000, deep = false): Promis
     if (r.kind === 'pdf') {
       if (r.size > 25 * 1048576) return '';
       const FS = await import('expo-file-system/legacy'); const { pdfWords } = await import('./pdfWords'); const { reflow } = await import('./docAi');
-      const x = await pdfWords(await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any })); return reflow(x.text).slice(0, max);
+      const b64 = await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any });
+      if (deep) { try { const { deepPdfText } = await import('./pdfDeep'); const d = await deepPdfText(r.uri, b64); if (d.trim().length >= 12) return reflow(d).slice(0, max); } catch (e) { /* the plain reading below */ } }
+      const x = await pdfWords(b64); return reflow(x.text).slice(0, max);
     }
     const c = await readContent(r); return c ? contentText(c).slice(0, max) : '';
   } catch (e) { return ''; }
