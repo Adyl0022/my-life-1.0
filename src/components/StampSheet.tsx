@@ -80,10 +80,8 @@ export function StampSheet({ onClose, onStampPdf }: { onClose: () => void; onSta
         <Pressable onPress={() => { hap(); share(); }} disabled={!ready || busy || web} accessibilityLabel="Share as a picture" style={{ marginTop: 10, opacity: !ready || busy || web ? 0.45 : 1 }}>
           <View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Share as a picture</Text></View>
         </Pressable>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-          <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Undo my changes" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Undo my changes</Text></Pressable>
-          {saved ? <DelBtn label="Delete my stamp" onPress={() => { remove(); }} /> : null}
-        </View>
+        <Pressable onPress={() => { hap(); reset(); }} accessibilityLabel="Undo my changes" style={{ height: 44, justifyContent: 'center', marginTop: 6 }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Undo my changes</Text></Pressable>
+        {saved ? <DelBtn label="Delete my stamp" onPress={() => { remove(); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Seal is the round company seal, Business is the everyday office stamp, Signature is the "for and on behalf of" chop and Status is for PAID or APPROVED. This is a picture of a stamp, not an official company seal. It stays on this phone only. Check with the people who receive your documents if they need an ink stamp.</Text>
       </RecordPage>
     </Modal>

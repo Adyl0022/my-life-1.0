@@ -10,7 +10,8 @@ import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { Text } from './Txt';
-import { W } from './Ui';
+import { W, Sheet as UiSheet } from './Ui';
+import { SheetHead } from './TaskSheet';
 
 export const dim = 'rgba(255,255,255,.62)';
 const MNX = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -156,21 +157,15 @@ export function ActionSheet({ head, sub, badge, actions, onClose }: { head: stri
 }
 
 
-/** A small centred popup in the app's card style: title with an icon, a round close button, then the content. */
+/** A small centred popup. It is built exactly like the Add task popup (the same Sheet, the same card with its soft glow, the same title row and round close button). */
 export function CardPop({ title, g, onClose, children, tone = 'info' }: { title: string; g: string; onClose: () => void; children: React.ReactNode; tone?: 'info' | 'danger' | 'ok' }) {
-  const { height } = useWindowDimensions();
   return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(5,8,24,.72)', justifyContent: 'center', paddingHorizontal: 24 }}>
-        <PopCard tone={tone} badge={false} rings pad={18} style={{ maxHeight: Math.round(height * 0.86) }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <FileGlyph kind={g} s={24} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 17, fontWeight: '800' }}>{title}</Text>
-            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.14)' }}><Text style={{ color: W, fontSize: 15 }}>✕</Text></View></Pressable>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView>
-        </PopCard>
-      </View>
-    </Modal>
+    <UiSheet onClose={onClose}>
+      <PopCard tone={tone} badge={false} inner={{ gap: 0 }}>
+        <SheetHead kind="task" title={title} onClose={onClose} icon={<FileGlyph kind={g} s={26} />} />
+        <View style={{ marginTop: 6 }}>{children}</View>
+      </PopCard>
+    </UiSheet>
   );
 }
 
@@ -200,10 +195,12 @@ export function RoundBtn({ k, onPress, label, on, dot }: { k: 'back' | 'search' 
 
 /** The glass bar at the bottom of the file viewer: a few round-icon actions in one row. */
 export function ActionBar({ items }: { items: { k: string; label: string; onPress: () => void; on?: boolean; danger?: boolean }[] }) {
+  // A clear glass bar: the picture behind shows through, with a bright top edge, a soft inner glow and a thin light border.
   return (
-    <View style={{ height: 66, borderRadius: 33, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.38)' }}>
-      <BlurView intensity={40} tint="dark" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(30,48,92,.72)' }} />
+    <View style={{ height: 68, borderRadius: 34, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.26)' }}>
+      <BlurView intensity={55} tint="dark" pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,.20)', 'rgba(255,255,255,.05)', 'rgba(143,233,226,.07)']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 26, right: 26, top: 0, height: 1 }} />
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' }}>
         {items.map((it) => (
           <Pressable key={it.label} onPress={it.onPress} accessibilityLabel={it.label} style={{ flex: 1 }}>

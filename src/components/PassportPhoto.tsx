@@ -9,6 +9,7 @@ import { ToolGuide } from './ToolGuide';
 import { EqPills } from './TabSlide';
 import { confirmDelete } from '../lib/dialog';
 import { Act, box, AgainBtn } from './PaySlipUi';
+import { TurnIcon } from './TurnIcon';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
@@ -127,7 +128,7 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
               <Text style={{ color: dim, fontSize: 12.5, width: 56, textAlign: 'center' }}>{Math.round(zoom * 100) + '%'}</Text>
               <Pressable onPress={() => { hap(); setZ(zoom + 0.15); }} accessibilityLabel="Bigger" style={{ width: 48, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22, fontWeight: '700' }}>+</Text></Pressable>
             </View>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}><Act label="↺  Turn left" onPress={() => setQuarter(quarter - 90)} busy={busy} /><Act label="Turn right  ↻" onPress={() => setQuarter(quarter + 90)} busy={busy} /></View>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}><Act label="Turn left" icon={<TurnIcon dir="left" />} onPress={() => setQuarter(quarter - 90)} busy={busy} /><Act label="Turn right" iconAfter icon={<TurnIcon dir="right" />} onPress={() => setQuarter(quarter + 90)} busy={busy} /></View>
             <View style={{ marginTop: 6 }}><TiltSlider value={tilt} onChange={setTilt} /></View>
             {small ? <Text style={{ color: '#ffd37e', fontSize: 12.5, marginTop: 8, lineHeight: 18 }}>This part of the photo is small, so the print may look soft. Use a bigger photo or make the face smaller.</Text> : null}
           </>) : null}

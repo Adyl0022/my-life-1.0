@@ -1,19 +1,47 @@
 // Ask Documents: the written answers (rules only, on the phone, nothing sent anywhere). One builder for each kind of question, so
 // "summarise" and "explain" are different answers, "find" quotes the places, and a direct question (when, how much, who to call)
 // gets a direct answer. Every line is copied from the paper or counted from it, so nothing can be made up.
-import { kindByWords, keyDetails, datesIn, summarize, askText, findAll, detectLang } from './docAi';
+import { kindByWords, keyDetails, datesIn, summarize, askText, findAll, detectLang, headingsOf, leadsOf, unwrap, isHeading, sentencesOf } from './docAi';
+// Capital letters in a heading are made small, but short names that the paper writes in capitals inside its sentences (PDPA, DPO) stay as they are.
+const acrOf = (raw: string) => { const set = new Set<string>(); raw.split(/\r?\n/).forEach((l) => { if (/[a-z]{3}/.test(l)) (l.match(/\b[A-Z]{2,6}\b/g) || []).forEach((w) => set.add(w)); }); return set; };
+const nice = (h: string, acr?: Set<string>) => { const x = h.replace(/^(\d{1,2}(\.\d{1,2}){0,2}\.?|[A-Z][.)]|\d{1,2}[.)])\s+/, '').trim(); let y = /[a-z]/.test(x) ? x : x.toLowerCase(); if (acr && acr.size) y = y.replace(/\b[a-z]{2,6}\b/g, (w) => (acr.has(w.toUpperCase()) ? w.toUpperCase() : w)); return y.charAt(0).toUpperCase() + y.slice(1); };
 import { cleanQuery, DOCWORDS, norm } from './askDocs';
 
-type Doc = { name: string; text: string };
+type Doc = { name: string; text: string; raw?: string }; // raw: the lines as they were read (a checklist is told from its lines); text may be the same words joined into paragraphs
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const one = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 const TYPE_EN: Record<string, string> = { idcard: 'an ID card', driving: 'a driving licence', birth: 'a birth or family certificate', visa: 'a visa or permit paper', tax: 'a tax paper', insurance: 'an insurance paper', property: 'a property or home paper', medical: 'a medical paper', employment: 'a work or pay paper', education: 'a study certificate or result', financial: 'a bank or money paper', address: 'a bill or proof of address', legal: 'a legal paper or agreement', warranty: 'a receipt or warranty', members: 'a member card paper' };
 const TYPE_MS: Record<string, string> = { idcard: 'kad pengenalan', driving: 'lesen memandu', birth: 'sijil kelahiran atau keluarga', visa: 'dokumen visa atau permit', tax: 'dokumen cukai', insurance: 'dokumen insurans', property: 'dokumen hartanah atau rumah', medical: 'dokumen perubatan', employment: 'dokumen kerja atau gaji', education: 'sijil atau keputusan pelajaran', financial: 'dokumen bank atau wang', address: 'bil atau bukti alamat', legal: 'dokumen undang-undang atau perjanjian', warranty: 'resit atau waranti', members: 'dokumen kad ahli' };
+// Kinds of paper that are not a card or a bill: told from the words and the way the paper is built, so a report or a letter is not "not sure".
+const GEN: { k: string; en: string; ms: string; re: RegExp }[] = [
+  { k: 'report', en: 'a report', ms: 'laporan', re: /\b(laporan|report|dapatan|findings|penilaian|assessment|audit|kajian|analysis|analisis|executive summary|ringkasan eksekutif|kesimpulan|conclusions?|dokumentasi|documentation|recommendations?|cadangan tindakan|skop|scope|metodologi|methodology)\b/g },
+  { k: 'letter', en: 'a letter', ms: 'surat', re: /\b(dear (sir|madam|mr|ms|mrs)|tuan\/puan|yang berhormat|yang benar|yours (sincerely|faithfully)|sincerely|kind regards|salam sejahtera|rujukan kami|our ref|your ref|perkara|subject)\b/g },
+  { k: 'agreement', en: 'an agreement or contract', ms: 'perjanjian atau kontrak', re: /\b(agreement|contract|perjanjian|kontrak|the parties|pihak pertama|pihak kedua|hereby|clause|klausa|witness|saksi|party a|party b)\b/g },
+  { k: 'invoice', en: 'an invoice, quotation or receipt', ms: 'invois, sebut harga atau resit', re: /\b(invoice|invois|quotation|sebut harga|receipt|resit|bill to|subtotal|sub-total|grand total|amount due|tax invoice|qty|unit price|payment terms)\b/g },
+  { k: 'minutes', en: 'meeting minutes', ms: 'minit mesyuarat', re: /\b(minutes of|minit mesyuarat|agenda|attendees|attendance|hadir|action items|chairperson|pengerusi|adjourned|ditangguhkan)\b/g },
+  { k: 'cv', en: 'a CV or resume', ms: 'resume atau CV', re: /\b(curriculum vitae|resume|work experience|pengalaman kerja|education|pendidikan|skills|kemahiran|career objective)\b/g },
+  { k: 'policy', en: 'a policy or guideline', ms: 'polisi atau garis panduan', re: /\b(policy|polisi|dasar|guidelines?|garis panduan|procedure|prosedur|sop|standard operating|compliance|pematuhan|applicability)\b/g },
+  { k: 'manual', en: 'a manual or guide', ms: 'manual atau panduan', re: /\b(manual|user guide|panduan pengguna|how to|cara menggunakan|step \d|langkah \d|installation|pemasangan|troubleshooting)\b/g },
+  { k: 'statement', en: 'a statement of account', ms: 'penyata akaun', re: /\b(statement of account|penyata akaun|account statement|opening balance|closing balance|baki awal|baki akhir|debit|kredit|transaction|transaksi)\b/g },
+  { k: 'proposal', en: 'a proposal or plan', ms: 'cadangan atau pelan', re: /\b(proposal|cadangan|objective|objektif|budget|bajet|timeline|garis masa|deliverables?|milestones?|action plan|project plan|pelan tindakan)\b/g },
+  { k: 'form', en: 'a form', ms: 'borang', re: /\b(borang|application form|please fill|sila isi|signature|tandatangan|tick|tandakan)\b/g },
+  { k: 'notice', en: 'a notice or circular', ms: 'notis atau pekeliling', re: /\b(notice|notis|circular|pekeliling|announcement|pengumuman|please be informed|dimaklumkan)\b/g },
+  { k: 'schedule', en: 'a schedule or timetable', ms: 'jadual', re: /\b(timetable|schedule|jadual|isnin|selasa|rabu|khamis|monday|tuesday|wednesday|thursday|minggu \d|week \d)\b/g },
+  { k: 'study', en: 'an article or study notes', ms: 'artikel atau nota belajar', re: /\b(abstract|abstrak|introduction|pengenalan|chapter|bab \d|bibliography|bibliografi|journal|definition|definisi)\b/g },
+];
+/** What kind of paper this is, from its words (the first lines count double). Empty when nothing stands out. */
+export function genericType(text: string, ms: boolean): { key: string; label: string; score: number } | null {
+  const head = text.slice(0, 600).toLowerCase(); const body = text.slice(0, 6000).toLowerCase(); let best: { key: string; label: string; score: number } | null = null;
+  for (const g of GEN) { const a = new Set(body.match(g.re) || []); const h = new Set(head.match(g.re) || []); const score = a.size + h.size; if (score >= 2 && (!best || score > best.score)) best = { key: g.k, label: ms ? g.ms : g.en, score }; }
+  return best;
+}
 export function typeOf(text: string, ms: boolean): string {
-  const k = kindByWords(text); if (!k) return '';
-  if (k.n < 2 && text.length > 900) return ''; // one stray word in a long paper does not tell what it is
-  return (ms ? TYPE_MS : TYPE_EN)[k.key] || '';
+  const k = kindByWords(text); const g = genericType(text, ms);
+  const kt = k && !(k.n < 2 && text.length > 900) ? (ms ? TYPE_MS : TYPE_EN)[k.key] || '' : '';
+  // A word or two of a card or bill in a long report does not make it a card or bill.
+  if (g && (!kt || (g.score >= 3 && g.score > (k ? k.n : 0)))) return g.label;
+  return kt;
 }
 const LABEL_MS: Record<string, string> = { Total: 'Jumlah', Amount: 'Amaun', 'Expiry date': 'Tarikh tamat', 'Issued date': 'Tarikh dikeluarkan', 'Birth date': 'Tarikh lahir', Date: 'Tarikh', Email: 'Emel', Phone: 'Telefon' };
 const lab = (l: string, ms: boolean) => (ms ? LABEL_MS[l] || l : l);
@@ -33,7 +61,7 @@ export function expiryNote(text: string, ms: boolean): string {
   return ms ? 'Tarikh tamat ' + e.date + ', lagi ' + n + ' hari.' : 'The end date is ' + e.date + ', in ' + n + (n === 1 ? ' day.' : ' days.');
 }
 const isCaps = (x: string) => x.length >= 4 && /[A-Z]{3}/.test(x) && !/[a-z]{3}/.test(x);
-const title = (text: string) => {
+export const title = (text: string) => {
   const ls = text.split(/\r?\n/).map(one).filter((x) => x.length >= 4 && /[A-Za-zÀ-ɏ]{3}/.test(x));
   if (!ls.length) return '';
   if (!isCaps(ls[0])) return clip(ls[0], 90);
@@ -94,36 +122,43 @@ function formExplain(f: Form, ms: boolean): string {
 }
 const head = (d: Doc, many: boolean) => (many ? d.name + ':\n' : '');
 
-/** Summary: the few main points, then the facts that matter. */
+const langName = (t: string, ms: boolean) => { const l = detectLang(t); const n: Record<string, [string, string]> = { en: ['English', 'Inggeris'], ms: ['Malay', 'Melayu'], zh: ['Chinese', 'Cina'], ja: ['Japanese', 'Jepun'], ko: ['Korean', 'Korea'], ar: ['Arabic', 'Arab'], hi: ['Hindi', 'Hindi'], th: ['Thai', 'Thai'], ru: ['Russian', 'Rusia'] }; return n[l] ? n[l][ms ? 1 : 0] : ''; };
+/** Summary: what it is, then the main points from the whole paper, the parts it is made of, and the facts that matter. */
 export function buildSummary(docs: Doc[], ms: boolean): string {
   return docs.map((d) => {
-    const fm = formInfo(d.text); if (fm) return head(d, docs.length > 1) + formSummary(fm, ms);
-    const ty = typeOf(d.text, ms); const pts = summarize(d.text, 5); const f = facts(d.text, ms, 5); const ex = expiryNote(d.text, ms);
+    const fm = formInfo(d.raw || d.text); if (fm) return head(d, docs.length > 1) + formSummary(fm, ms);
+    const ty = typeOf(d.text, ms); const t = title(d.raw || d.text); const hs = headingsOf(d.raw || d.text, 9); const long = hs.length >= 3 || d.text.length > 2500;
+    const ls = hs.length >= 3 ? leadsOf(d.raw || d.text, 14, 170).filter((x) => x.head) : [];
+    const pts = ls.length >= 3 ? [] : summarize(d.text, long ? 6 : 5); const f = facts(d.text, ms, 5); const ex = expiryNote(d.text, ms);
     return head(d, docs.length > 1)
       + (ty ? (ms ? 'Jenis: ' + ty + '.\n' : 'Looks like ' + ty + '.\n') : '')
-      + (pts.length ? (ms ? 'Perkara utama:\n' : 'Main points:\n') + pts.map((x) => '• ' + x).join('\n') : clip(one(d.text), 300))
+      + (t && long ? (ms ? 'Tajuk: ' : 'Title: ') + t + '\n' : '')
+      + (ls.length >= 3 ? (ms ? 'Apa yang dibincangkan:\n' : 'What it covers:\n') + ls.slice(0, 8).map((x) => '• ' + nice(x.head, acrOf(d.raw || d.text)) + ': ' + x.text).join('\n')
+        : pts.length ? (ms ? 'Perkara utama:\n' : 'Main points:\n') + pts.map((x) => '• ' + x).join('\n') : clip(one(d.text), 300))
       + (f.length ? '\n\n' + (ms ? 'Fakta penting: ' : 'Key facts: ') + f.join(' · ') : '') + (ex ? '\n' + ex : '');
   }).join('\n\n');
 }
 /** Explain: a walk through the paper in reading order, in plain steps, then what to watch. Different from the summary on purpose. */
 export function buildExplain(docs: Doc[], ms: boolean): string {
   return docs.map((d) => {
-    const fm = formInfo(d.text); if (fm) return head(d, docs.length > 1) + formExplain(fm, ms);
-    const ty = typeOf(d.text, ms); const t = title(d.text); const lang = detectLang(d.text);
-    const sents = d.text.split(/\r?\n/).reduce((a: string[], l) => a.concat(l.match(/.+?(?:[.!?]+(?=\s|$)|$)/g) || [l]), []).map(one).filter((x) => x.length >= 25 && /[A-Za-zÀ-ɏ]{4}/.test(x));
+    const fm = formInfo(d.raw || d.text); if (fm) return head(d, docs.length > 1) + formExplain(fm, ms);
+    const raw = d.raw || d.text; const ty = typeOf(d.text, ms); const t = title(raw); const lang = detectLang(d.text);
+    const hs = headingsOf(raw, 9); const ls = hs.length >= 3 ? leadsOf(raw, 14, 260).filter((x) => x.head) : [];
+    const sents = d.text.split(/\r?\n/).filter((l) => l && !isHeading(l)).reduce((a: string[], l) => a.concat(sentencesOf(l)), []).map(one).filter((x) => x.length >= 25 && /[A-Za-zÀ-ɏ]{4}/.test(x) && /[.!?]["')\]]?$/.test(x));
     const walk = sents.filter((x, i) => sents.indexOf(x) === i).slice(0, 5);
     const f = facts(d.text, ms, 4); const ex = expiryNote(d.text, ms);
     const intro = ms
       ? 'Dalam bahasa mudah: ini ialah ' + (ty || 'sebuah dokumen') + (t ? ' bertajuk "' + t + '"' : '') + (lang === 'en' ? ', ditulis dalam bahasa Inggeris' : '') + '.'
       : 'In simple words: this is ' + (ty || 'a document') + (t ? ' titled "' + t + '"' : '') + (lang === 'ms' ? ', written in Malay' : '') + '.';
     return head(d, docs.length > 1) + intro
-      + (walk.length ? '\n\n' + (ms ? 'Apa yang dinyatakan, ikut susunan:\n' : 'What it says, in order:\n') + walk.map((x, i) => (i + 1) + '. ' + x).join('\n') : '')
+      + (ls.length >= 3 ? '\n\n' + (ms ? 'Bahagian demi bahagian:\n' : 'Part by part:\n') + ls.slice(0, 8).map((x, i) => (i + 1) + '. ' + nice(x.head, acrOf(d.raw || d.text)) + ': ' + x.text).join('\n')
+        : walk.length ? '\n\n' + (ms ? 'Apa yang dinyatakan, ikut susunan:\n' : 'What it says, in order:\n') + walk.map((x, i) => (i + 1) + '. ' + x).join('\n') : '')
       + (f.length || ex ? '\n\n' + (ms ? 'Perlu diberi perhatian:\n' : 'Worth your attention:\n') + f.map((x) => '• ' + x).join('\n') + (ex ? (f.length ? '\n' : '') + '• ' + ex : '') : '');
   }).join('\n\n');
 }
 /** The overview shown when someone asks to "find information" without saying what to find. */
 export function buildOverview(docs: Doc[], ms: boolean): string {
-  const o = docs.map((d) => { const ty = formInfo(d.text) ? (ms ? 'borang senarai semak' : 'a checklist form') : typeOf(d.text, ms); const f = facts(d.text, ms, 4); return (docs.length > 1 ? d.name + ': ' : '') + (ty ? (ms ? 'ini ' + ty : 'this looks like ' + ty) : (ms ? 'dokumen ini' : 'this paper')) + (f.length ? ' · ' + f.join(' · ') : ''); }).join('\n');
+  const o = docs.map((d) => { const ty = formInfo(d.raw || d.text) ? (ms ? 'borang senarai semak' : 'a checklist form') : typeOf(d.text, ms); const f = facts(d.text, ms, 4); return (docs.length > 1 ? d.name + ': ' : '') + (ty ? (ms ? 'ini ' + ty : 'this looks like ' + ty) : (ms ? 'dokumen ini' : 'this paper')) + (f.length ? ' · ' + f.join(' · ') : ''); }).join('\n');
   return o + '\n\n' + (ms ? 'Apa yang anda mahu cari? Taip satu perkataan (contoh: "deposit", "tarikh", "nama") atau soalan, dan saya tunjuk tempatnya.' : 'What do you want to find? Type a word (for example "deposit", "date" or "name") or a question, and I will show you where it is.');
 }
 /** Find: how many times the words appear and the first places, each with its line number. */
@@ -138,18 +173,19 @@ export function buildFind(docs: Doc[], q: string, ms: boolean): string {
 }
 
 // ---- questions with a direct answer ----
-type QT = 'when' | 'money' | 'contact' | 'type' | 'lang' | 'size' | 'count' | 'who' | '';
+type QT = 'when' | 'money' | 'contact' | 'type' | 'lang' | 'size' | 'count' | 'who' | 'about' | '';
 const QWHEN = /\b(when|bila|bilakah|date|dates|tarikh|expiry|expires?|expired|tamat|luput|due|deadline|valid until|sampai bila|berakhir|renew|renewal)\b/;
 const QMONEY = /\b(how much|berapa|jumlah|total|amount|price|harga|cost|payment|bayaran|bayar|deposit|rent|sewa|fee|yuran|salary|gaji|balance|baki|rm)\b/;
 const QCONTACT = /\b(contact|\w*hubung\w*|phone|telefon|tel|email|emel|call|whatsapp|number to call)\b/;
 const QTYPE = /(what (?:kind|type|sort) of|what is this (?:document|paper|file)?|what paper|apa jenis|jenis (?:dokumen|kertas)|dokumen apa|kertas apa|ini apa|ini dokumen apa|document type)/;
+const QABOUT = /(what is (?:this|it|the (?:document|paper|report|file)) about|what(?:'s| is) in (?:this|it)|what does (?:this|it|the (?:document|paper|report)) (?:say|contain|cover)|about what|tentang apa|mengenai apa|berkenaan apa|apa (?:isi|kandungan)|isi (?:dokumen|kandungan)|apa (?:yang )?(?:dinyatakan|ada) (?:dalam|di)|kandungan dokumen)/;
 const QLANG = /\b(language|bahasa apa|which language|bahasa)\b/;
 const QSIZE = /(how many (?:words|lines)|berapa (?:banyak )?(?:perkataan|patah|baris)|word count)/;
 const QCOUNT = /(how many (?:items|checks|points|sections|parts|questions)|berapa (?:banyak )?(?:item|semakan|bahagian|soalan))/;
 const QWHO = /(who (?:signed|checked|verified|approved|prepared|filled|is the supervisor|is the name)|siapa (?:yang )?(?:tandatangan|semak|sahkan|lulus|sediakan|penyelia)|name on (?:it|this))/;
 export function qtype(q: string): QT {
   const t = norm(q);
-  if (QSIZE.test(t)) return 'size'; if (QCOUNT.test(t)) return 'count'; if (QWHO.test(t)) return 'who'; if (QTYPE.test(t)) return 'type'; if (QLANG.test(t)) return 'lang'; if (QCONTACT.test(t)) return 'contact';
+  if (QSIZE.test(t)) return 'size'; if (QCOUNT.test(t)) return 'count'; if (QWHO.test(t)) return 'who'; if (QTYPE.test(t)) return 'type'; if (QABOUT.test(t)) return 'about'; if (QLANG.test(t)) return 'lang'; if (QCONTACT.test(t)) return 'contact';
   if (QMONEY.test(t)) return 'money'; if (QWHEN.test(t)) return 'when'; return '';
 }
 /** A direct answer for questions like "when does it end", "how much is the deposit", "who do I call". Empty when the paper has nothing for it. */
@@ -166,14 +202,21 @@ export function buildDirect(docs: Doc[], q: string, ms: boolean): { text: string
     } else if (k === 'contact') {
       det.filter((x) => x.label === 'Phone' || x.label === 'Email').slice(0, 5).forEach((x) => lines.push('• ' + lab(x.label, ms) + ': ' + x.value));
     } else if (k === 'type') {
-      const fm = formInfo(d.text); const ty = fm ? (ms ? 'borang senarai semak' : 'a checklist (an inspection form)') : typeOf(d.text, ms); const t = title(d.text); lines.push((ty ? (ms ? 'Ini nampak seperti ' + ty + '.' : 'This looks like ' + ty + '.') : (ms ? 'Saya tidak pasti jenisnya.' : 'I am not sure what kind it is.')) + (t ? (ms ? ' Baris pertama: "' : ' First line: "') + t + '".' : ''));
+      const fm = formInfo(d.raw || d.text); const ty = fm ? (ms ? 'borang senarai semak' : 'a checklist (an inspection form)') : typeOf(d.text, ms); const t = title(d.raw || d.text); const hs = headingsOf(d.raw || d.text, 6); const ln = langName(d.text, ms);
+      const lead = leadsOf(d.text, 1, 200)[0];
+      lines.push((ty ? (ms ? 'Ini nampak seperti ' + ty + '.' : 'This looks like ' + ty + '.') : (ms ? 'Saya tidak pasti jenisnya dengan tepat.' : 'I am not sure exactly what kind it is.'))
+        + (t ? '\n' + (ms ? 'Tajuk: ' : 'Title: ') + t : '')
+        + (ln ? '\n' + (ms ? 'Bahasa: ' : 'Language: ') + ln : '')
+        + (hs.length >= 3 ? '\n' + (ms ? 'Bahagian: ' : 'Parts: ') + hs.slice(0, 5).join('; ') + (hs.length > 5 ? '…' : '') : (lead && !ty ? '\n' + (ms ? 'Ia bermula dengan: ' : 'It begins: ') + clip(lead.text, 160) : '')));
+    } else if (k === 'about') {
+      lines.push(buildSummary([d], ms));
     } else if (k === 'lang') {
       const l = detectLang(d.text); const n: Record<string, [string, string]> = { en: ['English', 'Inggeris'], ms: ['Malay', 'Melayu'], zh: ['Chinese', 'Cina'], ja: ['Japanese', 'Jepun'], ko: ['Korean', 'Korea'], ar: ['Arabic', 'Arab'], hi: ['Hindi', 'Hindi'], th: ['Thai', 'Thai'], ru: ['Russian', 'Rusia'] };
       lines.push(ms ? 'Bahasa dokumen: ' + (n[l] ? n[l][1] : l) + '.' : 'Language: ' + (n[l] ? n[l][0] : l) + '.');
     } else if (k === 'who') {
-      const fm = formInfo(d.text); if (fm && (fm.names.length || fm.signers.length)) lines.push((fm.signers.length ? (ms ? 'Ada ruang untuk: ' : 'The form has places for: ') + fm.signers.join(', ') + '.' : '') + (fm.names.length ? (fm.signers.length ? '\n' : '') + (ms ? 'Nama yang boleh dibaca: ' : 'The name I can read: ') + fm.names.map((x) => x.name + (x.role ? ' (' + x.role + ')' : '')).join('; ') + (ms ? '. Saya tak pasti nama itu di bahagian mana.' : '. I cannot tell which box it belongs to.') : ''));
+      const fm = formInfo(d.raw || d.text); if (fm && (fm.names.length || fm.signers.length)) lines.push((fm.signers.length ? (ms ? 'Ada ruang untuk: ' : 'The form has places for: ') + fm.signers.join(', ') + '.' : '') + (fm.names.length ? (fm.signers.length ? '\n' : '') + (ms ? 'Nama yang boleh dibaca: ' : 'The name I can read: ') + fm.names.map((x) => x.name + (x.role ? ' (' + x.role + ')' : '')).join('; ') + (ms ? '. Saya tak pasti nama itu di bahagian mana.' : '. I cannot tell which box it belongs to.') : ''));
     } else if (k === 'count') {
-      const fm = formInfo(d.text); if (fm && fm.total) lines.push((ms ? 'Kira-kira ' + fm.total + ' semakan dalam ' : 'About ' + fm.total + ' checks in ') + fm.sections.filter((x) => x.n).length + (ms ? ' bahagian.' : ' parts.') + '\n' + fm.sections.filter((x) => x.n).map((x) => '• ' + x.head + ' (' + x.n + ')').join('\n'));
+      const fm = formInfo(d.raw || d.text); if (fm && fm.total) lines.push((ms ? 'Kira-kira ' + fm.total + ' semakan dalam ' : 'About ' + fm.total + ' checks in ') + fm.sections.filter((x) => x.n).length + (ms ? ' bahagian.' : ' parts.') + '\n' + fm.sections.filter((x) => x.n).map((x) => '• ' + x.head + ' (' + x.n + ')').join('\n'));
     } else if (k === 'size') {
       const w = d.text.split(/\s+/).filter(Boolean).length; const ln = d.text.split(/\r?\n/).filter((x) => x.trim()).length;
       lines.push(ms ? w + ' perkataan, ' + ln + ' baris.' : w + ' words, ' + ln + ' lines.');

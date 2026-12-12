@@ -221,7 +221,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   const toggleOnline = (v: boolean) => {
     if (!v) { setOnline(false); return; }
     if (!onlineOn()) { ai('Online AI is off. Turn it on in the AI settings first.'); return; }
-    showAlert('Use Online AI in this chat?', 'Only the few lines of your papers that match your question are sent to the online AI, and only when the AI on this phone cannot answer. Do not use it for papers you want kept private.', [{ text: 'Cancel', style: 'cancel', onPress: () => {} }, { text: 'Use Online AI', onPress: () => setOnline(true) }]);
+    showAlert('Use Online AI in this chat?', 'Only the title, the headings and the passages of your papers that match your question are sent to the online AI, never the whole file or any picture. Do not use it for papers you want kept private.', [{ text: 'Cancel', style: 'cancel', onPress: () => {} }, { text: 'Use Online AI', onPress: () => setOnline(true) }]);
   };
   const clear = () => showAlert('Start again?', 'The chat and the chosen papers are removed from this screen. Your files are not touched.', [{ text: 'Cancel', style: 'cancel', onPress: () => {} }, { text: 'Start again', tone: 'violet', onPress: () => { setMsgs([]); setSrcs([]); setQ(''); setOnline(false); ocrTried.current = false; } }]);
 
@@ -234,16 +234,15 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   useEffect(() => { down(); }, [msgs.length, busy]);
   // The input bar rises above the keyboard, the same way it does in My Life Assistant.
   const panel = useRef<any>(null); const liftV = useRef(new Animated.Value(0)).current; const cur = useRef(0); const kbOpen = useRef(false);
-  // The bar glides to its place (it never jumps), and it starts going down the moment the box loses focus, not when the keyboard has finished leaving.
+  // Same as My Life Assistant: the bar moves to its place in one step with the keyboard, so it never floats above the bottom while the screen settles.
   const glide = (n: number, ms: number) => { liftV.stopAnimation(); if (ms <= 0) liftV.setValue(n); else Animated.timing(liftV, { toValue: n, duration: ms, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); };
-  const dropBar = () => { if (cur.current > 0 || kbOpen.current) { kbOpen.current = false; glide(0, 170); } };
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const id = liftV.addListener(({ value }) => { cur.current = value; });
-    const fit = (top: number, h: number) => { if (panel.current && panel.current.measureInWindow) panel.current.measureInWindow((_x: number, y: number, _w: number, ph: number) => glide(Math.max(0, Math.round(y + ph + cur.current - top)), 140)); else glide(h, 140); };
+    const fit = (top: number, h: number) => { if (panel.current && panel.current.measureInWindow) panel.current.measureInWindow((_x: number, y: number, _w: number, ph: number) => glide(Math.max(0, Math.round(y + ph + cur.current - top)), 0)); else glide(h, 0); };
     const subs = [
       Keyboard.addListener('keyboardDidShow', (e: any) => { const top = e.endCoordinates.screenY, h = e.endCoordinates.height; kbOpen.current = true; fit(top, h); setTimeout(() => { if (kbOpen.current) fit(top, h); }, 120); }),
-      Keyboard.addListener('keyboardDidHide', () => { kbOpen.current = false; glide(0, 120); }),
+      Keyboard.addListener('keyboardDidHide', () => { kbOpen.current = false; glide(0, 0); }),
     ];
     return () => { subs.forEach((x) => x.remove()); liftV.removeListener(id); };
   }, []);
@@ -300,7 +299,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                 <View style={{ flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', paddingBottom: 8 }}>
                   <AskDocsHero busy={busy} />
                   <Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.5 }}>Ask Documents</Text>
-                  <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 15, marginTop: 6, textAlign: 'center' }}>Ask anything. Let your document assistant help you.</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 15, marginTop: 6, textAlign: 'center' }}>{'Ask anything.\nLet your document assistant help you.'}</Text>
                 </View>
                 <View style={{ alignSelf: 'stretch', gap: 10 }}>
                   {[0, 3].map(rowOf)}
@@ -409,7 +408,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                   <>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       {stacked ? null : plus}
-                      <TextInput ref={inp} value={q} onChangeText={setQ} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); dropBar(); }} placeholder={srcs.length ? 'Ask or tell me what to do…' : 'Tap + to add a paper, then ask…'} placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, paddingHorizontal: stacked ? 8 : 0, color: '#fff', fontSize: 15 }} />
+                      <TextInput ref={inp} value={q} onChangeText={setQ} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} placeholder={srcs.length ? 'Ask or tell me what to do…' : 'Tap + to add a paper, then ask…'} placeholderTextColor="rgba(255,255,255,.5)" multiline blurOnSubmit={false} textAlignVertical="center" accessibilityLabel="Your message" style={{ flex: 1, minWidth: 0, minHeight: 40, maxHeight: 120, paddingVertical: 8, paddingHorizontal: stacked ? 8 : 0, color: '#fff', fontSize: 15 }} />
                       {stacked ? null : sendB}
                     </View>
                     {stacked ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>{plus}{sendB}</View> : null}

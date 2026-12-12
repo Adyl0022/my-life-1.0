@@ -42,15 +42,22 @@ export function bandHtml(m: Mark, slot: Slot): string {
   const t = markText(m.text); if (!m.on || !t) return '';
   const c = centre(m.place); let fs = Math.max(2.6, Math.min(4.2, (slot.w * 0.85) / Math.max(10, t.length) / 0.62));
   // The band is as long as its words need, but never much longer than the card is wide. Long words get smaller letters so they stay inside the band.
-  const maxLen = Math.min(Math.hypot(slot.w, slot.h) * 0.9, slot.w * 1.0); const need = (f: number) => t.length * (f * 0.68 + 0.25) + 10;
+  const rad = (Math.abs(BAND_ANGLE) * Math.PI) / 180; const low = m.place === 'low';
+  // Lower: the whole band stays on the card (no lines out on the white paper), so it is kept short enough to fit the card's height.
+  const maxLen = Math.min(Math.hypot(slot.w, slot.h) * 0.9, slot.w * 1.0, low ? (slot.h * 0.9) / Math.sin(rad) : Infinity); const need = (f: number) => t.length * (f * 0.68 + 0.25) + 10;
   if (need(fs) > maxLen) fs = Math.max(1.6, ((maxLen - 10) / t.length - 0.25) / 0.68);
   const bh = Math.round(fs * 1.9 * 100) / 100;
   const len = Math.round(Math.min(maxLen, need(fs)) * 100) / 100; // just longer than the words, so it only slips a little past the card
   // A long band is moved in from the corner or the edge so most of it stays on the card (a short one keeps its place and may slip a little past it).
   const ang = (Math.abs(BAND_ANGLE) * Math.PI) / 180; const cx = Math.max(c.x * slot.w, (len * Math.cos(ang)) / 2 - 0.22 * slot.w); const cy = Math.max(c.y * slot.h, (len * Math.sin(ang)) / 2 - 0.2 * slot.h);
-  const cyy = m.place === 'low' ? Math.min(cy, slot.h - (len * Math.sin(ang)) / 2 + 0.2 * slot.h) : cy;
+  let cxx = cx; let cyy = cy;
+  if (low) {
+    const hx = (len * Math.cos(rad)) / 2 + (bh * Math.sin(rad)) / 2; const hy = (len * Math.sin(rad)) / 2 + (bh * Math.cos(rad)) / 2;
+    cxx = Math.min(Math.max(0.5 * slot.w, hx), Math.max(hx, slot.w - hx)); cyy = Math.min(Math.max(c.y * slot.h, hy), Math.max(hy, slot.h - hy));
+  }
   const col = MARK_COLORS.includes(m.color) ? m.color : MARK_COLORS[0]; const op = Math.min(1, Math.max(0.3, m.strength));
-  return '<div style="position:absolute;left:' + Math.round((cx - len / 2) * 100) / 100 + 'mm;top:' + Math.round((cyy - bh / 2) * 100) / 100 + 'mm;width:' + len + 'mm;height:' + bh + 'mm;transform:rotate(' + BAND_ANGLE + 'deg);border-top:.35mm solid ' + col + ';border-bottom:.35mm solid ' + col + ';background:rgba(255,255,255,.35);color:' + col + ';opacity:' + op + ';font:700 ' + fs + 'mm/' + bh + 'mm Arial,Helvetica,sans-serif;text-align:center;letter-spacing:.25mm;white-space:nowrap">' + esc(t) + '</div>';
+  const band = '<div style="position:absolute;left:' + Math.round((cxx - len / 2) * 100) / 100 + 'mm;top:' + Math.round((cyy - bh / 2) * 100) / 100 + 'mm;width:' + len + 'mm;height:' + bh + 'mm;transform:rotate(' + BAND_ANGLE + 'deg);border-top:.35mm solid ' + col + ';border-bottom:.35mm solid ' + col + ';background:rgba(255,255,255,.35);color:' + col + ';opacity:' + op + ';font:700 ' + fs + 'mm/' + bh + 'mm Arial,Helvetica,sans-serif;text-align:center;letter-spacing:.25mm;white-space:nowrap">' + esc(t) + '</div>';
+  return low ? '<div style="position:absolute;left:0;top:0;width:' + slot.w + 'mm;height:' + slot.h + 'mm;overflow:hidden">' + band + '</div>' : band;
 }
 export function renderIdCopy(imgs: string[], slots: Slot[], m: Mark): string {
   const css = '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:210mm 297mm;margin:0}html,body{margin:0;padding:0;background:#fff}body{width:210mm;height:296.5mm;position:relative;overflow:hidden}.s{position:absolute}.s img{display:block;width:100%;height:100%}';

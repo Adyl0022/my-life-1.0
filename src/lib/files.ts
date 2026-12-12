@@ -364,19 +364,20 @@ export async function readContent(r: FileRec): Promise<Content | null> {
 }
 export const contentText = (c: Content): string => (c.kind === 'text' ? c.text : c.sheets.map((s) => s.name + '\n' + s.rows.map((r) => r.join(' ')).join('\n')).join('\n'));
 /** All the words of a file, for searching. Pictures are read with the text reader of the phone. */
-export async function wordsOfFile(r: FileRec): Promise<string> {
+/** deep: for one paper the person asked about, a picture is also tried in Chinese, Japanese, Korean and Hindi writing when Latin letters find almost nothing. */
+export async function wordsOfFile(r: FileRec, max = 20000, deep = false): Promise<string> {
   try {
     if (r.kind === 'image' || r.kind === 'scan') {
-      const { scanPhoto } = await import('./documents'); let t = '';
-      for (const u of (r.pages && r.pages.length ? r.pages : [r.uri]).slice(0, 10)) { const x = await scanPhoto(u, undefined, true); if (x) t += x + '\n'; }
-      return t.slice(0, 20000);
+      const { scanAuto, scanPhoto } = await import('./documents'); let t = '';
+      for (const u of (r.pages && r.pages.length ? r.pages : [r.uri]).slice(0, 10)) { const x = deep ? await scanAuto(u, true) : await scanPhoto(u, undefined, true); if (x) t += x + '\n\n'; }
+      return t.trim().slice(0, max);
     }
     if (r.kind === 'pdf') {
       if (r.size > 25 * 1048576) return '';
-      const FS = await import('expo-file-system/legacy'); const { pdfWords } = await import('./pdfWords');
-      const x = await pdfWords(await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any })); return x.text.slice(0, 20000);
+      const FS = await import('expo-file-system/legacy'); const { pdfWords } = await import('./pdfWords'); const { reflow } = await import('./docAi');
+      const x = await pdfWords(await FS.readAsStringAsync(r.uri, { encoding: 'base64' as any })); return reflow(x.text).slice(0, max);
     }
-    const c = await readContent(r); return c ? contentText(c).slice(0, 20000) : '';
+    const c = await readContent(r); return c ? contentText(c).slice(0, max) : '';
   } catch (e) { return ''; }
 }
 /** Files that AI Studio can read the words of: papers, PDF files, text, Word, sheets, slides and pictures. */

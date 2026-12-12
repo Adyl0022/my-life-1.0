@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, ScrollView, Platform } from 'react-native';
 import { PopCard } from '../components/PopCard';
+import { TurnIcon } from '../components/TurnIcon';
 import { Pressable } from '../components/Press';
 import * as Location from 'expo-location';
 import { Text } from '../components/Txt';
@@ -61,7 +62,7 @@ export default function Prayer() {
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 1 }}>{pl ? 'Zone ' + pl.zone + (pr.mode.auto ? ' · ' + pl.lat.toFixed(3) + ', ' + pl.lon.toFixed(3) : '') : '—'}</Text>
               {pr.updAt ? <Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 10.5, marginTop: 2 }}>{'Last update at ' + (() => { const u = new Date(pr.updAt); return u.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][u.getMonth()] + ', ' + (((u.getHours() + 11) % 12) + 1) + ':' + String(u.getMinutes()).padStart(2, '0') + (u.getHours() < 12 ? ' am' : ' pm'); })()}</Text> : null}
             </View>
-            {pr.mode.auto ? <Pressable onPress={pr.refreshLoc} accessibilityLabel="Refresh location" style={{ paddingVertical: 9, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(52,211,153,.3)', borderWidth: 1, borderColor: 'rgba(52,211,153,.6)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{pr.status === 'loading' ? 'Finding…' : '⟳ Refresh'}</Text></Pressable> : null}
+            {pr.mode.auto ? <Pressable onPress={pr.refreshLoc} accessibilityLabel="Refresh location" style={{ paddingVertical: 9, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(52,211,153,.3)', borderWidth: 1, borderColor: 'rgba(52,211,153,.6)' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{pr.status === 'loading' ? null : <TurnIcon dir="right" size={14} />}<Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{pr.status === 'loading' ? 'Finding…' : 'Refresh'}</Text></View></Pressable> : null}
           </Glass>
           {pl && pl.auto && !inMalaysia(pl.lat, pl.lon) ? (
             <Glass radius={22} style={{ padding: 14, borderWidth: 1, borderColor: 'rgba(255,213,147,.45)' }}>
