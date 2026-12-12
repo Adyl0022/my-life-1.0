@@ -123,7 +123,7 @@ export function DocPacks({ docs }: { docs: Doc[] }) {
   // ---- Share popup, shared by the list and the pack page ----
   const popup = sp && sd ? (
     <CardPop title={'Share ' + sp.name} g="zip" onClose={() => { if (!busy) setSend(0); }}>
-      <Text style={{ ...LAB, marginTop: 14 }}>GOES INTO ONE ZIP</Text>
+      <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.6, marginTop: 14, marginLeft: 4 }}>Goes into one ZIP</Text>
       {sd.recs.length ? (
         <View style={{ marginTop: 8, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', gap: 4 }}>
           {sd.recs.slice(0, 6).map((r, i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, flex: 1 }}>{r.name}</Text>{r.pages && r.pages.length > 1 ? <Text style={{ color: dim, fontSize: 12.5 }}>{r.pages.length + ' pictures'}</Text> : null}</View>)}
@@ -136,7 +136,7 @@ export function DocPacks({ docs }: { docs: Doc[] }) {
       {sd.warn.map((w) => <Text key={w.id} style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{w.text + '. Check it before you send it.'}</Text>)}
       <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>The ZIP is not locked with a password, so keep it somewhere safe.</Text>
       {busy ? <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ActivityIndicator color="#8fe9e2" /><Text style={{ color: W, fontSize: 13 }}>{busy}</Text></View>
-        : <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Share…" disabled={!sd.recs.length} onPress={() => doSend('share')} /><Btn label="Save to my phone" disabled={!sd.recs.length} onPress={() => doSend('save')} /></View>}
+        : <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Share" disabled={!sd.recs.length} onPress={() => doSend('share')} /><Btn label="Save to my phone" disabled={!sd.recs.length} onPress={() => doSend('save')} /></View>}
     </CardPop>
   ) : null;
   const note = msg ? <Soft><View style={{ ...BOX, marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={{ flex: 1, color: W, fontSize: 12.5, lineHeight: 18 }}>{msg}</Text><Pressable onPress={() => setMsg('')} accessibilityLabel="Close message"><Text style={{ color: dim, fontSize: 18 }}>✕</Text></Pressable></View></Soft> : null;
@@ -304,7 +304,7 @@ export function DocPacks({ docs }: { docs: Doc[] }) {
                 </View> : null}
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
                   <Btn flex label="Open" onPress={() => { setMsg(''); setView({ v: 'detail', id: p.id }); }} />
-                  <Btn flex main label="Share…" disabled={!sd3.recs.length} onPress={() => { setMsg(''); setSend(p.id); }} />
+                  <Btn flex main label="Share" disabled={!sd3.recs.length} onPress={() => { setMsg(''); setSend(p.id); }} />
                 </View>
               </View>
             </Pressable>

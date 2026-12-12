@@ -13,7 +13,7 @@ import { ToolGuide } from './ToolGuide';
 import { SearchField } from './Shine';
 import { SignPad } from './SignPad';
 import { Notice } from './PdfIcons';
-import { dim, box, hap, Lab, Btn, Act, DelBtn } from './PaySlipUi';
+import { dim, box, hap, Lab, Btn, Act, DelBtn, AddBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { useMySign } from '../lib/mySign';
 import { confirmDelete } from '../lib/dialog';
@@ -47,6 +47,10 @@ function LetterForm({ letter, isNew, me, onSave, onDelete, onBack }: { letter: L
   const put = (x: Partial<Letter>) => setL({ ...l, ...x }); const setF = (k: string, v: string) => setL({ ...l, f: { ...l.f, [k]: v } });
   const leave = () => { if (dirty) confirmDelete('', onBack, { title: 'Leave without saving?', message: 'What you changed on this letter will be lost.', yes: 'Leave' }); else onBack(); };
   const tpl = templateText(l); const shown = l.custom.trim() ? l.custom : tpl;
+  // The wording is shown one paragraph per box. It is still stored as one text (paragraphs split by a blank line), so older letters open the same way.
+  const [ps, setPs] = useState<string[] | null>(null);
+  const paras = ps && l.custom.trim() && ps.join('\n\n') === l.custom ? ps : shown.split(/\n\s*\n/);
+  const setParas = (next: string[]) => { const j = next.join('\n\n'); setPs(next); put({ custom: j.trim() === tpl.trim() ? '' : j.slice(0, 4000) }); };
   const field = (d: FieldDef) => (
     <View key={d.k}>
       <Lab t={d.label.toUpperCase()} />
@@ -94,15 +98,22 @@ function LetterForm({ letter, isNew, me, onSave, onDelete, onBack }: { letter: L
         </View>
         <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Letter text</Text>
-          <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{l.custom.trim() ? 'You changed this text yourself. The boxes above no longer change it.' : 'Written from what you typed above. You can change any word.'}</Text>
-          <View style={{ marginTop: 10 }}><Inp value={shown} onChangeText={(v: string) => put({ custom: v === tpl ? '' : v.slice(0, 4000) })} multiline accessibilityLabel="Letter text" style={{ minHeight: 220, textAlignVertical: 'top' }} /></View>
-          {l.custom.trim() ? <Pressable onPress={() => { hap(); confirmDelete('', () => put({ custom: '' }), { title: 'Use the template text again?', message: 'The words you changed are replaced by the text written from the boxes above.', yes: 'Use template' }); }} accessibilityLabel="Use the template text again" style={{ height: 42, justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '700' }}>Use the template text again</Text></Pressable> : null}
+          <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{l.custom.trim() ? 'You changed this text yourself. The boxes above no longer change it.' : 'Written from what you typed above. Each paragraph has its own box. Change any word, add a paragraph, or remove one.'}</Text>
+          {paras.map((c, i) => (
+            <View key={i}>
+              <Lab t={'PARAGRAPH ' + (i + 1)} />
+              <Inp value={c} onChangeText={(v: string) => setParas(paras.map((x, j) => (j === i ? v.slice(0, 1500) : x)))} multiline accessibilityLabel={'Paragraph ' + (i + 1)} style={{ minHeight: 72, textAlignVertical: 'top' }} />
+              <Pressable onPress={() => { hap(); confirmDelete('this paragraph', () => setParas(paras.filter((_, j) => j !== i))); }} accessibilityLabel={'Remove paragraph ' + (i + 1)} style={{ height: 36, justifyContent: 'center' }}><Text style={{ color: '#ffb3bf', fontSize: 12.5, fontWeight: '800' }}>Remove this paragraph</Text></Pressable>
+            </View>
+          ))}
+          <AddBtn label="Add a paragraph" onPress={() => setParas([...paras, ''])} />
+          {l.custom.trim() ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setPs(null); put({ custom: '' }); }, { title: 'Use the template text again?', message: 'The words you changed are replaced by the text written from the boxes above.', yes: 'Use template' }); }} accessibilityLabel="Use the template text again" style={{ height: 42, justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 13.5, fontWeight: '700' }}>Use the template text again</Text></Pressable> : null}
           <Lab t="ATTACHED (OPTIONAL)" /><Inp value={l.encl} onChangeText={(v: string) => put({ encl: v.slice(0, 120) })} placeholder="e.g. Medical certificate, copy of receipt" accessibilityLabel="Attached" />
           <Lab t="COPY TO (OPTIONAL)" /><Inp value={l.cc} onChangeText={(v: string) => put({ cc: v.slice(0, 120) })} placeholder="Someone who gets a copy" accessibilityLabel="Copy to" />
         </View>
         {tried && issues.length ? <Notice kind="error" title="Please check" text={issues.join(' ')} /> : null}
         <Btn label={isNew ? 'Make letter' : 'Save changes'} onPress={() => { if (issues.length) { setTried(true); return; } onSave({ ...l, name: l.name.trim() }); }} />
-        {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setL(letter); setTried(false); }, { title: 'Start again?', message: 'This letter goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again"><View style={{ height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(143,233,226,.7)', backgroundColor: 'rgba(45,212,191,.12)' }}><Text style={{ color: '#8fe9e2', fontSize: 15, fontWeight: '800' }}>Start again</Text></View></Pressable> : null}
+        {dirty ? <Pressable onPress={() => { hap(); confirmDelete('', () => { setL(letter); setTried(false); }, { title: 'Start again?', message: 'This letter goes back to how it was when you opened it.', yes: 'Start again' }); }} accessibilityLabel="Start again" style={{ marginTop: 12 }}><View style={{ height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: 'rgba(143,233,226,.7)', backgroundColor: 'rgba(45,212,191,.12)' }}><Text style={{ color: '#8fe9e2', fontSize: 15, fontWeight: '800' }}>Start again</Text></View></Pressable> : null}
         {!isNew ? <DelBtn label="Delete this letter" onPress={() => { confirmDelete('this letter', onDelete); }} /> : null}
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>This is a letter you write yourself from a template. It is not legal advice, and it does not quote any law. Read it before you send it.</Text>
       </RecordPage>

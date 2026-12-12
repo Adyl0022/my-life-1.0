@@ -170,11 +170,11 @@ export function AgreementsSheet({ onClose }: { onClose: () => void }) {
           {list.length > 0 && found.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
           {list.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>The agreements you keep are saved here, on this phone only.</Text> : found.map((x) => (
             <Pressable key={x.id} onPress={() => { hap(); setForm({ a: x, isNew: false }); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={labels(x).title + ' ' + x.b.name} style={{ marginTop: 10 }}>
-              <View style={{ padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
-                <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{kindOfAg(x.kind).n + '  •  ' + x.a.name + ' / ' + x.b.name}</Text>
+              <View style={{ padding: 12, paddingRight: 78, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+                <Text numberOfLines={2} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{kindOfAg(x.kind).n + '  •  ' + x.a.name + ' / ' + x.b.name}</Text>
                 <Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{dateText(x.date, fmtOf(x.format) === 'my' ? 'ms' : 'en') + '  •  ' + toMoney(Math.round((parseFloat(x.amount) || 0) * 100), x.cur)}</Text>
               </View>
-              <Pressable onPress={() => { hap(); setForm({ a: copyAg(x), isNew: true }); }} accessibilityLabel="Make a copy" style={{ position: 'absolute', right: 10, top: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Copy</Text></Pressable>
+              <Pressable onPress={() => { hap(); setForm({ a: copyAg(x), isNew: true }); }} accessibilityLabel="Make a copy" hitSlop={8} style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}><View style={{ paddingHorizontal: 12, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Copy</Text></View></Pressable>
             </Pressable>
           ))}
         </View>

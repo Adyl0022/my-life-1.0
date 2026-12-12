@@ -4,10 +4,10 @@ import { Platform } from 'react-native';
 import type { Doc } from './documents';
 import { uriList, kindOf, mimeOf, wordsOfFile, readableFile, keepFile, viewHere, type FileRec, type FileStore, type FKind } from './files';
 import * as P from './pdfTools';
-import { askText, summarize, keyDetails, findAll, diffText, detectLang } from './docAi';
+import { askText, summarize, keyDetails, findAll, diffText, detectLang, headingsOf, leadsOf, passagesText, unwrap, isHeading } from './docAi';
 import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
 import { fixTypos, DOCWORDS, norm, type Step, type AskKind, type SrcInfo, type SrcKind } from './askDocs';
-import { buildSummary, buildExplain, buildFind, buildDirect, outOfScope, notFound, formLines } from './askAnswer';
+import { buildSummary, buildExplain, buildFind, buildDirect, outOfScope, notFound, formLines, qtype, title as titleOf } from './askAnswer';
 
 export type Src = { id: string; name: string; fkind: FKind; uri: string; pages?: string[]; size: number; from: 'doc' | 'files' | 'upload'; words?: string; locked?: boolean };
 export const kindOfSrc = (s: Src): SrcKind => (s.fkind === 'pdf' ? 'pdf' : s.fkind === 'image' || s.fkind === 'scan' ? 'image' : s.fkind === 'word' || /\.docx$/i.test(s.name) ? 'word' : s.fkind === 'text' ? 'text' : 'other');
@@ -25,7 +25,7 @@ export async function checkLocked(s: Src): Promise<Src> {
 }
 const rec = (s: Src): FileRec => ({ id: 0, name: s.name, kind: s.fkind, mime: mimeOf(s.name), uri: s.uri, size: s.size, at: Date.now(), pages: s.pages, src: 'upload' });
 /** The words of a paper, read on the phone. Papers from My Documents already have their words. */
-export async function wordsOf(s: Src): Promise<string> { if (s.words != null && s.words !== '') return s.words; return wordsOfFile(rec(s)); }
+export async function wordsOf(s: Src): Promise<string> { if (s.words != null && s.words !== '') return s.words; return wordsOfFile(rec(s), 60000, true); }
 
 // ---- Getting a paper ready as a PDF ----
 async function toPdf(s: Src): Promise<{ b64: string; pages: number }> {
@@ -100,11 +100,29 @@ export async function saveToFiles(o: Out, store: FileStore): Promise<FileStore> 
 export type Answer = { text: string; refs: { doc: string; snippet: string }[]; via: 'rules' | 'phone' | 'online'; model?: string; note?: string; assist?: boolean };
 const TOP = 3;
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
-function context(texts: { name: string; text: string }[], q: string, kind: AskKind, max: number): { ctx: string; refs: { doc: string; snippet: string }[] } {
-  const refs: { doc: string; snippet: string }[] = []; let ctx = '';
+type FDoc = { name: string; text: string; raw?: string };
+/** What the AI is shown: the title and the parts of the paper (so it knows what it is looking at), then, for a summary, the first lines of each part,
+ *  or, for a question, the passages that match it with the line after each. A long paper is never cut off at the top. */
+function context(texts: FDoc[], q: string, kind: AskKind, max: number): { ctx: string; refs: { doc: string; snippet: string }[] } {
+  const refs: { doc: string; snippet: string }[] = []; let ctx = ''; const per = Math.floor(max / Math.max(1, texts.length));
   for (const t of texts) {
-    const body = kind === 'summary' ? summarize(t.text, 8).join('\n') || t.text.slice(0, 1200) : kind === 'explain' ? t.text.slice(0, 2400) : askText(t.text, q).map((p) => p.text).join('\n') || summarize(t.text, 4).join('\n');
-    const add = 'DOCUMENT "' + t.name + '":\n' + clip(body, Math.floor(max / Math.max(1, texts.length))) + '\n'; ctx += add;
+    const raw = t.raw || t.text; const hs = headingsOf(raw, 12); const ti = titleOf(raw);
+    const top = (ti ? 'Title: ' + ti + '\n' : '') + (hs.length >= 3 ? 'Parts: ' + hs.join('; ') + '\n' : '');
+    const lines = t.text.split('\n').filter(Boolean); let body = '';
+    if (kind === 'summary' || kind === 'explain') {
+      const ls = leadsOf(raw, 14, kind === 'explain' ? 300 : 220);
+      body = ls.length >= 3 ? ls.map((x) => (x.head ? '[' + x.head + '] ' : '') + x.text).join('\n') : summarize(t.text, 10).join('\n') || clip(t.text, per);
+    } else {
+      const ps = askText(t.text, q, 6); const seen = new Set<string>();
+      ps.forEach((p) => {
+        // the passage with the lines after it (a table cell or a sentence often carries on in the next line), once only
+        const i = lines.findIndex((l) => p.text.startsWith(l)); let win = p.text; let k = i + 1;
+        if (i >= 0) { while (lines[k] && p.text.includes(lines[k])) k++; while (win.length < 300 && lines[k] && k <= i + 3 && !isHeading(lines[k])) win += ' ' + lines[k++]; }
+        const key = win.slice(0, 50); if (!seen.has(key) && !body.includes(key)) { seen.add(key); body += win + '\n'; }
+      });
+      if (!body) { const ls = leadsOf(raw, 10, 220); body = ls.map((x) => (x.head ? '[' + x.head + '] ' : '') + x.text).join('\n') || summarize(t.text, 6).join('\n'); }
+    }
+    ctx += 'DOCUMENT "' + t.name + '":\n' + clip(top, Math.floor(per * 0.3)) + clip(body, per - Math.min(top.length, Math.floor(per * 0.3))) + '\n';
     for (const p of askText(t.text, q).slice(0, TOP)) refs.push({ doc: t.name, snippet: clip(p.text, 160) });
   }
   return { ctx: clip(ctx, max), refs };
@@ -112,18 +130,20 @@ function context(texts: { name: string; text: string }[], q: string, kind: AskKi
 const cantRead = (ms: boolean) => (ms ? 'Tiada tulisan yang boleh dibaca. Jika ia imbasan, cuba "jadikan boleh dicari" atau gambar yang lebih jelas.' : 'No words could be read. If it is a scan, try "make it searchable" or a clearer photo.');
 /** Answers with written rules first (always works, offline). The AI on the phone, or Online AI if the person turned it on and agreed, only rewrites it in simpler words. */
 export async function answer(kind: AskKind, q: string, docs: { name: string; text: string }[], opts: { lang: string; online: boolean; onPart?: (t: string) => void }): Promise<Answer> {
-  q = fixTypos(q); const ms = opts.lang === 'ms'; const have = docs.filter((d) => d.text.trim());
+  q = fixTypos(q); const ms = opts.lang === 'ms'; const rawHave = docs.filter((d) => d.text.trim());
+  // The same words with the lines the page wrapped joined into sentences, in short passages. Lines as read are kept for finding a word (line numbers), checklists and key details.
+  const have: FDoc[] = rawHave.map((d) => ({ name: d.name, raw: d.text, text: passagesText(d.text) }));
   if (!have.length) return { text: cantRead(ms), refs: [], via: 'rules' };
   if (kind === 'compare') {
     if (have.length < 2) return { text: ms ? 'Pilih dua dokumen untuk dibanding.' : 'Choose two papers to compare.', refs: [], via: 'rules' };
-    const d = diffText(have[0].text, have[1].text);
+    const d = diffText(rawHave[0].text, rawHave[1].text);
     return { text: (ms ? 'Sama: ' + d.pct + '%.' : d.pct + '% is the same.') + (d.onlyA.length ? '\n\n' + (ms ? 'Hanya dalam ' : 'Only in ') + have[0].name + ':\n• ' + d.onlyA.slice(0, 5).map((x) => clip(x, 110)).join('\n• ') : '') + (d.onlyB.length ? '\n\n' + (ms ? 'Hanya dalam ' : 'Only in ') + have[1].name + ':\n• ' + d.onlyB.slice(0, 5).map((x) => clip(x, 110)).join('\n• ') : ''), refs: [], via: 'rules' };
   }
   if (kind === 'details') {
-    const lines = have.map((d) => { const k0 = keyDetails(d.text); const fl = formLines(d.text, ms); const k = fl.length || k0.some((x) => x.label !== 'Words') ? k0.filter((x) => x.label !== 'Words') : k0; const all = fl.map((x) => '• ' + x).concat(k.map((x) => '• ' + x.label + ': ' + x.value)); return (have.length > 1 ? d.name + ':\n' : '') + (all.length ? all.join('\n') : (ms ? 'Tiada tarikh, jumlah atau hubungan ditemui.' : 'No dates, amounts or contacts were found.')); });
+    const lines = rawHave.map((d) => { const k0 = keyDetails(d.text); const fl = formLines(d.text, ms); const k = fl.length || k0.some((x) => x.label !== 'Words') ? k0.filter((x) => x.label !== 'Words') : k0; const all = fl.map((x) => '• ' + x).concat(k.map((x) => '• ' + x.label + ': ' + x.value)); return (have.length > 1 ? d.name + ':\n' : '') + (all.length ? all.join('\n') : (ms ? 'Tiada tarikh, jumlah atau hubungan ditemui.' : 'No dates, amounts or contacts were found.')); });
     return { text: lines.join('\n\n'), refs: [], via: 'rules' };
   }
-  if (kind === 'find') return { text: buildFind(have, q, ms), refs: [], via: 'rules' };
+  if (kind === 'find') return { text: buildFind(rawHave, q, ms), refs: [], via: 'rules' };
   // A direct question (when, how much, who to call, what kind of paper) gets a direct answer from the facts in the paper.
   let direct: { text: string; refs: { doc: string; snippet: string }[] } | null = null;
   if (kind === 'ask') {
@@ -132,30 +152,39 @@ export async function answer(kind: AskKind, q: string, docs: { name: string; tex
     if (!direct && !askText(have.map((d) => d.text).join('\n'), q).length && !DOCWORDS.test(norm(q))) return { text: outOfScope(ms), refs: [], via: 'rules', assist: true };
   }
   const { ctx, refs } = context(have, q, kind, 2800);
-  const rules = kind === 'summary' ? buildSummary(have, ms)
+  const rules0 = kind === 'summary' ? buildSummary(have, ms)
     : kind === 'explain' ? buildExplain(have, ms)
     : direct ? direct.text
     : (refs.length ? (ms ? 'Tempat paling hampir dalam dokumen:\n' : 'The closest places in the paper:\n') + refs.map((r) => '• ' + r.snippet).join('\n') : notFound(ms));
   if (direct && direct.refs.length) refs.splice(0, refs.length, ...direct.refs);
   // A direct answer from the facts in the paper is already exact: the AI is not needed to reword it.
-  if (direct) return { text: rules, refs, via: 'rules' };
-  // 1. the AI on the phone (free, private)
+  // In a long paper a date, an amount or a contact is asked about a certain thing, so the AI (when there is one) reads the matching passages instead.
+  const factQ = ['when', 'money', 'contact'].includes(qtype(q)); const longDoc = have.some((d) => d.text.length > 3000);
+  const places = refs.length ? (ms ? 'Tempat paling hampir dalam dokumen:\n' : 'The closest places in the paper:\n') + refs.map((r) => '• ' + r.snippet).join('\n') : '';
+  const rules = direct && factQ && longDoc ? direct.text + (places ? '\n\n' + places : '') : rules0;
+  if (direct && !(factQ && longDoc)) return { text: rules, refs, via: 'rules' };
+  const task = kind === 'summary' ? (ms ? 'Ringkaskan dokumen ini: apa ia, tujuannya dan perkara paling penting, dalam beberapa poin pendek.' : 'Summarise this document: what it is, its purpose and the most important points, in a few short bullet points.')
+    : kind === 'explain' ? (ms ? 'Terangkan dokumen ini dalam bahasa yang senang difahami, ikut susunannya.' : 'Explain this document in simple words, following its order.') : q;
+  const rule = ms ? 'Teks di bawah ialah tajuk, bahagian dan petikan paling berkaitan daripada dokumen (mungkin sebahagian daripada dokumen yang lebih panjang). Jawab dalam bahasa yang sama dengan soalan, dengan ayat pendek dan jelas, guna nama, nombor dan tarikh yang ada dalam teks. Jangan reka apa-apa. Jika jawapan tiada dalam teks, katakan begitu.' : 'The text below is the title, the parts and the most relevant passages of the document (it may be part of a longer document). Answer in the same language as the question, in short clear sentences, using the names, numbers and dates that are in the text. Do not invent anything. If the answer is not in the text, say so.';
+  // 1. Online AI, when the person chose it in this chat and agreed to send these passages
+  let note: string | undefined;
+  if (opts.online && onlineOn()) {
+    const tail = '\n\n' + (ms ? 'Tugas: ' : 'Task: ') + task; const bigCtx = context(have, q, kind, Math.max(1200, 3880 - rule.length - tail.length - 4)).ctx;
+    const r = await onlineAsk(rule + '\n\n' + bigCtx + tail, opts.lang);
+    if ('text' in r) return { text: r.text, refs, via: 'online' };
+    note = onlineNote(r.why, opts.lang) || undefined;
+  }
+  // 2. the AI on the phone (free, private)
   try {
     const { smartReady, smartAsk, smartModelName } = await import('./llm');
     if (smartReady() && (refs.length || kind === 'summary' || kind === 'explain')) {
-      const ask = (kind === 'summary' ? (ms ? 'Ringkaskan dokumen ini dengan beberapa perkara penting.' : 'Summarise this document in a few key points.') : kind === 'explain' ? (ms ? 'Terangkan dokumen ini dalam bahasa yang senang.' : 'Explain this document in simple words.') : q) + (ms ? ' Jawab hanya daripada teks dokumen. Jika tiada jawapan dalam teks, katakan begitu.' : ' Answer only from the document text. If the answer is not in the text, say so.');
-      const t = await smartAsk(ask, opts.lang, [], opts.onPart, false, ctx);
+      const t = await smartAsk(task + ' ' + (ms ? 'Jawab hanya daripada teks dokumen. Jika tiada jawapan dalam teks, katakan begitu.' : 'Answer only from the document text. If the answer is not in the text, say so.'), opts.lang, [], opts.onPart, false, ctx);
       if (t && t.trim()) return { text: t.trim(), refs, via: 'phone', model: smartModelName() };
     }
   } catch (e) { /* fall through */ }
-  // 2. Online AI, only if the person turned it on and agreed to send these words
-  if (opts.online && onlineOn()) {
-    const prompt = (ms ? 'Jawab hanya daripada teks dokumen di bawah. Jika tiada, katakan begitu.\n\n' : 'Answer only from the document text below. If the answer is not there, say so.\n\n') + ctx + '\n\n' + (kind === 'summary' ? (ms ? 'Ringkaskan.' : 'Summarise it.') : kind === 'explain' ? (ms ? 'Terangkan dalam bahasa yang senang.' : 'Explain it in simple words.') : q);
-    const r = await onlineAsk(clip(prompt, 3900), opts.lang);
-    if ('text' in r) return { text: r.text, refs, via: 'online' };
-    const n = onlineNote(r.why, opts.lang); return { text: rules, refs, via: 'rules', note: n || undefined };
-  }
-  return { text: rules, refs, via: 'rules' };
+  // 3. the written rules, which always work
+  return { text: rules, refs, via: 'rules', note };
 }
 export const langOf = (q: string) => detectLang(q);
 export { readableFile, viewHere };
+

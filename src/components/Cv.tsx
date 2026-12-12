@@ -190,11 +190,11 @@ export function CvSheet({ onClose }: { onClose: () => void }) {
           {list.length > 0 && found.length === 0 ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10 }}>Nothing found. Try another word.</Text> : null}
           {found.map((x) => (
             <Pressable key={x.id} onPress={() => { hap(); setForm({ c: x, isNew: false }); }} onLongPress={() => { holdBuzz(); setHeld(x.id); }} accessibilityLabel={'CV ' + x.name} style={{ marginTop: 10 }}>
-              <View style={{ padding: 12, paddingRight: 56, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
-                <Text numberOfLines={1} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{x.name || 'CV'}</Text>
+              <View style={{ padding: 12, paddingRight: 78, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
+                <Text numberOfLines={2} style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{x.name || 'CV'}</Text>
                 <Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 3 }}>{(x.headline.trim() || 'No job title') + '  •  ' + (CV_DESIGNS.find((d) => d.k === designOf(x))?.n || 'Clean')}</Text>
               </View>
-              <Pressable onPress={() => { hap(); setForm({ c: copyCv(x), isNew: true }); }} accessibilityLabel="Make a copy" style={{ position: 'absolute', right: 10, top: 10 }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Copy</Text></Pressable>
+              <Pressable onPress={() => { hap(); setForm({ c: copyCv(x), isNew: true }); }} accessibilityLabel="Make a copy" hitSlop={8} style={{ position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' }}><View style={{ paddingHorizontal: 12, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>Copy</Text></View></Pressable>
             </Pressable>
           ))}
         </View> : null}

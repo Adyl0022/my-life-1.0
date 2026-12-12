@@ -168,3 +168,10 @@ export async function scanPhoto(uri: string, script?: string, keepLayout?: boole
     return r && r.text ? (keepLayout ? layoutText(r) : '') || String(r.text) : '';
   } catch (e) { return null; }
 }
+/** Reads a picture in any writing the phone can read: Latin letters first, and when that finds almost nothing, Chinese, Japanese, Korean and Hindi. Keeps the longest result. */
+export async function scanAuto(uri: string, keepLayout = true): Promise<string | null> {
+  const solid = (t: string | null) => (t ? t.replace(/\s+/g, '').length : 0);
+  let best = await scanPhoto(uri, 'Latin', keepLayout); if (best == null || solid(best) >= 15) return best;
+  for (const sc of ['Chinese', 'Japanese', 'Korean', 'Devanagari']) { const t = await scanPhoto(uri, sc, keepLayout); if (solid(t) > solid(best)) best = t; }
+  return best;
+}

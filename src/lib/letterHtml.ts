@@ -31,7 +31,7 @@ function plainLetter(l: Letter, o: LetterOpt, my: boolean, semi: boolean, p: Par
     + '<div style="margin:16px 0 16px;font-size:16px;font-weight:700' + (my ? ';text-transform:uppercase' : '') + (mySemi ? ';text-decoration:underline' : '') + '">' + esc(subjectOf(l)) + '</div>'
     + '<div style="font-size:16px;line-height:24px">' + body + '</div>'
     + (my ? '<div style="margin-top:8px;font-size:16px">Sekian, terima kasih.</div>' : '')
-    + '<div style="margin-top:' + (my ? 14 : 10) + 'px;font-size:16px;line-height:22px;break-inside:avoid;' + endRight + '"><div>' + esc(closing(l)) + '</div>' + p.sign + '<div style="font-weight:700' + (my ? ';text-transform:uppercase' : '') + '">' + esc(l.name.trim()) + '</div>' + p.role + p.idLine + '</div>'
+    + '<div style="margin-top:' + (my ? 14 : 24) + 'px;font-size:16px;line-height:22px;break-inside:avoid;' + endRight + '"><div>' + esc(closing(l)) + '</div>' + p.sign + '<div style="font-weight:700' + (my ? ';text-transform:uppercase' : '') + '">' + esc(l.name.trim()) + '</div>' + p.role + p.idLine + '</div>'
     + p.attach;
 }
 
@@ -62,7 +62,7 @@ export function renderLetter(l: Letter, o: LetterOpt): string {
       + '<div style="margin:16px 0 18px;font-size:16px;font-weight:700;text-transform:uppercase;text-decoration:underline">' + esc(subjectOf(l)) + '</div>'
       + '<div style="font-size:16px;line-height:24px">' + body + '</div>'
       + (my ? '<div style="margin-top:8px;font-size:16px">Sekian, terima kasih.</div>' : '')
-      + '<div style="margin-top:20px;font-size:16px;line-height:22px;break-inside:avoid"><div>' + esc(closing(l)) + '</div>' + sign + '<div style="font-weight:700;text-transform:uppercase">' + esc(l.name.trim()) + '</div>' + role + idLine + '</div>'
+      + '<div style="margin-top:' + (my ? 20 : 24) + 'px;font-size:16px;line-height:22px;break-inside:avoid"><div>' + esc(closing(l)) + '</div>' + sign + '<div style="font-weight:700;text-transform:uppercase">' + esc(l.name.trim()) + '</div>' + role + idLine + '</div>'
       + attach;
   } else {
     html = plainLetter(l, o, my, lay === 'semi', { from, date, toLines, sign, role, idLine, attach, paras });

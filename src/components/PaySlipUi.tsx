@@ -27,9 +27,9 @@ export const Btn = ({ label, onPress, primary = true, disabled }: { label: strin
       : <View style={{ height: 46, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>}
   </Pressable>
 );
-export const Act = ({ label, onPress, busy, primary }: { label: string; onPress: () => void; busy: boolean; primary?: boolean }) => (
+export const Act = ({ label, onPress, busy, primary, icon, iconAfter }: { label: string; onPress: () => void; busy: boolean; primary?: boolean; icon?: React.ReactNode; iconAfter?: boolean }) => (
   <Pressable onPress={() => { hap(); onPress(); }} disabled={busy} accessibilityLabel={label} style={{ flex: 1, opacity: busy ? 0.5 : 1 }}>
-    <View style={{ height: 48, borderRadius: 16, borderWidth: 1, borderColor: primary ? '#8ea8ff' : 'rgba(255,255,255,.25)', backgroundColor: primary ? 'rgba(142,168,255,.32)' : 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>
+    <View style={{ height: 48, borderRadius: 16, borderWidth: 1, borderColor: primary ? '#8ea8ff' : 'rgba(255,255,255,.25)', backgroundColor: primary ? 'rgba(142,168,255,.32)' : 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center', flexDirection: iconAfter ? 'row-reverse' : 'row', gap: icon ? 8 : 0 }}>{icon}<Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{label}</Text></View>
   </Pressable>
 );
 /** The "Add another ..." button: full width, teal outline, with a plus, set apart from the fields above it. Used wherever a form can grow by one more block. */
@@ -71,6 +71,7 @@ export function Lines({ title, hint, lines, gross, cur, pctOk, more, onChange }:
       <AddBtn label="Add a line" onPress={() => onChange([...lines, newLine('')])} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {left.map((x) => <Chip key={x} t={'+ ' + x} onPress={() => onChange([...lines, newLine(x)])} />)}
+        <Chip t="+ Other" onPress={() => onChange([...lines, newLine('Other')])} />
       </View>
     </View>
   );

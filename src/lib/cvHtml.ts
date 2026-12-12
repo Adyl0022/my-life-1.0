@@ -42,7 +42,11 @@ function clean(c: Cv): string {
   return head(BASE + 'body{font-size:11px;line-height:17px;color:' + ink + '}')
     + '<div style="text-align:center"><div style="font-size:31px;line-height:36px;font-weight:800;letter-spacing:3px;text-transform:uppercase">' + nl(c.name) + '</div>'
     + (c.headline.trim() ? '<div style="font-size:15px;letter-spacing:.8px;margin-top:1.4mm">' + nl(c.headline) + '</div>' : '') + '</div>'
-    + (cts.length ? '<div style="margin-top:4mm;padding-bottom:3.4mm;border-bottom:1px solid #9a9a9a;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1.6mm 4mm;font-size:10.5px;color:#3a3a3a">' + cts.map((x) => '<div style="display:flex;align-items:center;gap:1.6mm;min-width:0' + (x.t.length <= 26 ? ';white-space:nowrap' : '') + '">' + ic(ICONS[x.k], ink, 12) + '<span style="overflow-wrap:anywhere">' + esc(x.t) + '</span></div>').join('') + '</div>' : '')
+    + (cts.length ? '<div style="margin-top:4mm;padding-bottom:3.4mm;border-bottom:1px solid #9a9a9a;font-size:10.5px;line-height:15px;color:#3a3a3a">'
+      // phone, e-mail and link sit side by side in the middle; a long address gets its own centred line under them and wraps by itself
+      + (cts.some((x) => x.k !== 'pn') ? '<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:1.4mm 7mm">' + cts.filter((x) => x.k !== 'pn').map((x) => '<div style="display:flex;align-items:center;gap:1.6mm;min-width:0;max-width:100%">' + ic(ICONS[x.k], ink, 12) + '<span style="overflow-wrap:anywhere">' + esc(x.t) + '</span></div>').join('') + '</div>' : '')
+      + cts.filter((x) => x.k === 'pn').map((x) => '<div style="display:flex;justify-content:center;margin-top:' + (cts.length > 1 ? '1.8mm' : '0') + '"><div style="display:flex;align-items:flex-start;gap:1.6mm;max-width:140mm;text-align:center"><span style="margin-top:1.5px;display:flex">' + ic(ICONS[x.k], ink, 12) + '</span><span style="overflow-wrap:anywhere">' + esc(x.t) + '</span></div></div>').join('')
+      + '</div>' : '')
     + body + '</body></html>';
 }
 
@@ -99,7 +103,9 @@ function executive(c: Cv): string {
   return head(BASE + 'body{font-family:' + F + ';font-size:11px;line-height:16.5px;color:' + ink + '}')
     + '<div style="font-size:27px;line-height:31px;font-weight:700;letter-spacing:.4px;color:' + ink + '">' + nl(c.name) + '</div>'
     + (c.headline.trim() ? '<div style="font-size:14px;margin-top:1mm;color:' + acc + '">' + nl(c.headline) + '</div>' : '')
-    + (cts.length ? '<div style="margin-top:2.6mm;font-size:10.5px;color:' + mute + '">' + cts.map((x) => esc(x.t)).join('&nbsp;&nbsp;|&nbsp;&nbsp;') + '</div>' : '')
+    // phone, e-mail and link on one line; a long address goes on its own line so it wraps cleanly under them
+    + (cts.some((x) => x.k !== 'pn') ? '<div style="margin-top:2.6mm;font-size:10.5px;line-height:15px;color:' + mute + ';overflow-wrap:anywhere">' + cts.filter((x) => x.k !== 'pn').map((x) => esc(x.t)).join('&nbsp;&nbsp;|&nbsp;&nbsp;') + '</div>' : '')
+    + cts.filter((x) => x.k === 'pn').map((x) => '<div style="margin-top:' + (cts.length > 1 ? '.8mm' : '2.6mm') + ';font-size:10.5px;line-height:15px;color:' + mute + ';max-width:150mm;overflow-wrap:anywhere">' + esc(x.t) + '</div>').join('')
     + '<div style="margin-top:3.4mm;border-top:2.2px solid ' + acc + '"></div>'
     + blocks.join('') + '</body></html>';
 }

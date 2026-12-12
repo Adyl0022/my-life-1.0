@@ -253,15 +253,14 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     confirmDelete('this page', async () => { const g = ps[pg]; await dropScanFiles([g]); const np = ps.filter((_, i) => i !== pg); let size = 0; for (const p of np) size += await sizeOf(p); upd([r.id], (x) => ({ ...x, pages: np, uri: np[0], size })); setPg(Math.max(0, pg - 1)); }, { title: 'Delete this page?', message: 'The page will be removed from this scan. This cannot be undone.' });
   };
 
-  // ---- Deleting: soft first, never while a paper still uses the file ----
+  // ---- Deleting: soft first (Recently Deleted). A file that is still used shows a warning but can still be deleted ----
   const trash = (rs: FileRec[]) => {
     const inUse = (r: FileRec) => usedBy(r, docs).length + modOf(r).length > 0;
-    const used = rs.filter(inUse); const ok = rs.filter((r) => !inUse(r));
+    const used = rs.filter(inUse);
     const users = (r: FileRec) => usedBy(r, docs).map((d) => d.title).concat(modOf(r).map((m) => m.title + ' in ' + (modMeta(m.mod) || { n: 'a module' }).n));
-    const why = (r: FileRec) => '"' + r.name + '" is used by ' + users(r).map((t) => '"' + t + '"').join(', ');
-    if (!ok.length) { showAlert('This file is in use', why(used[0]) + (used.length > 1 ? ' (and ' + (used.length - 1) + ' more files are in use too)' : '') + '. Change or remove the picture there first, then delete the file here.'); return; }
-    const note = used.length ? '\n\n' + used.length + (used.length === 1 ? ' file stays because it is in use: ' : ' files stay because they are in use: ') + used.slice(0, 3).map((r) => r.name + ' (' + users(r).join(', ') + ')').join('; ') + (used.length > 3 ? '…' : '') : '';
-    confirmDelete('', () => { hap(true); upd(ok.map((r) => r.id), (r) => ({ ...r, del: Date.now() })); setSel([]); setSelMode(false); setOpen(0); }, { title: ok.length === 1 ? 'Delete this file?' : 'Delete ' + ok.length + ' files?', message: 'It goes to Recently Deleted for ' + getTrashDays() + ' days, then it is removed from this phone. You can restore it before then.' + note });
+    // A file that is still used can be deleted here. The user is warned first, and it waits in Recently Deleted, so it can be restored.
+    const note = used.length ? '\n\nStill in use: ' + used.slice(0, 3).map((r) => '"' + r.name + '" is used by ' + users(r).map((t) => '"' + t + '"').join(', ')).join('; ') + (used.length > 3 ? '…' : '') + '. Once it is removed for good, that place will show a missing picture.' : '';
+    confirmDelete('', () => { hap(true); upd(rs.map((r) => r.id), (r) => ({ ...r, del: Date.now() })); setSel([]); setSelMode(false); setOpen(0); }, { title: rs.length === 1 ? 'Delete this file?' : 'Delete ' + rs.length + ' files?', message: 'It goes to Recently Deleted for ' + getTrashDays() + ' days, then it is removed from this phone. You can restore it before then.' + note });
   };
   const forever = (rs: FileRec[]) => confirmDelete('', async () => {
     hap(true); for (const r of rs) await removeFromPhone(r);
@@ -707,7 +706,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           {bk.left ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{bk.left + (bk.left === 1 ? ' file of a locked paper was left out.' : ' files of locked papers were left out.')}</Text> : null}
           {msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 17, marginTop: 8 }}>{msg}</Text> : null}
           {busy ? <View style={{ marginTop: 12, gap: 8 }}><Text style={{ color: W, fontSize: 13 }}>{busy}</Text><Btn label="Cancel" onPress={() => { stopBk.current = true; }} /></View>
-            : <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" onPress={() => doBackup('save')} /><Btn label="Share…" onPress={() => doBackup('share')} /></View>}
+            : <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" onPress={() => doBackup('save')} /><Btn label="Share" onPress={() => doBackup('share')} /></View>}
         </CardPop>
       ) : null}
 
@@ -717,7 +716,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           <Inp style={{ marginTop: 6 }} value={zp.name} onChangeText={(x: string) => setZp({ ...zp, name: x })} placeholder="ZIP name" maxLength={60} />
           <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10 }}>{zp.recs.length + (zp.recs.length === 1 ? ' file' : ' files') + ' · about ' + bytesText(zp.recs.reduce((a, r) => a + r.size, 0)) + '. The ZIP is not locked with a password, so keep it somewhere safe.'}</Text>
           {zp.left ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{zp.left + (zp.left === 1 ? ' file of a locked paper was left out.' : ' files of locked papers were left out.')}</Text> : null}
-          <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" disabled={!!busy || !cleanName(zp.name)} onPress={() => doZip('save')} /><Btn label="Share…" disabled={!!busy || !cleanName(zp.name)} onPress={() => doZip('share')} /></View>
+          <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" disabled={!!busy || !cleanName(zp.name)} onPress={() => doZip('save')} /><Btn label="Share" disabled={!!busy || !cleanName(zp.name)} onPress={() => doZip('share')} /></View>
         </CardPop>
       ) : null}
 

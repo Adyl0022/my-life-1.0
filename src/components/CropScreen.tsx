@@ -4,6 +4,7 @@ import { View, Modal, Image, PanResponder } from 'react-native';
 import { Text } from './Txt';
 import { RecordPage } from './RecordHubUi';
 import { Act } from './PaySlipUi';
+import { TurnIcon } from './TurnIcon';
 import { moveRect, dragCorner, type Rect } from '../lib/cropFree';
 import { turnedBox, insideRect, wrapTurn } from '../lib/cropTurn';
 import { autoTrim, turnRect } from '../lib/edgeTrim';
@@ -75,7 +76,7 @@ export function CropScreen({ pic, onDone, onCancel, square }: { pic: CropPic; on
             {knob('tl', L, T)}{knob('tr', L + RW, T)}{knob('bl', L, T + RH)}{knob('br', L + RW, T + RH)}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="↺  Turn left" onPress={() => quarter(-90)} busy={false} /><Act label="Turn right  ↻" onPress={() => quarter(90)} busy={false} /></View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><Act label="Turn left" icon={<TurnIcon dir="left" />} onPress={() => quarter(-90)} busy={false} /><Act label="Turn right" iconAfter icon={<TurnIcon dir="right" />} onPress={() => quarter(90)} busy={false} /></View>
         <View style={{ marginTop: 6 }}><TiltSlider value={tilt} onChange={(v) => { setTilt(v); fit(base + v); }} /></View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label={square ? 'Save photo' : 'Use this crop'} primary onPress={() => onDone(r, wrapTurn(turn))} busy={false} /><Act label={square ? 'Biggest square' : 'Whole photo'} onPress={() => { hap(); setR(square ? bigSquare({ x: 0, y: 0, w: 1, h: 1 }, bx.w, bx.h) : { x: 0, y: 0, w: 1, h: 1 }); setMsg(''); }} busy={false} /></View>
         {square ? null : <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Act label={seek ? 'Looking for the edges...' : 'Trim to the card'} onPress={trim} busy={seek} /></View>}

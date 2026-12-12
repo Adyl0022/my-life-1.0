@@ -61,14 +61,30 @@ export async function pdfTextLayer(b64: string, maxPages = 40): Promise<string> 
         for (let i = 0; i < u.length; i++) { const n = u.charCodeAt(i); s += cur.cm && cur.cm.has(n) ? cur.cm.get(n) : u[i]; }
         return s;
       };
-      const re = /\/([^\s/\[\]()<>]+)\s+[-\d.]+\s+Tf|\[((?:[^\]\\]|\\.)*)\]\s*TJ|(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>)\s*(?:Tj|'|")|\bET\b|\bT\*|-?[\d.]+\s+(-?[\d.]+)\s+T[dD]/g;
-      let line = ''; let m: RegExpExecArray | null;
+      // The words are put in lines by where they sit on the page (the height), not by the PDF's own commands.
+      // Some programs write every word in a box of its own, so a new line must start only when the height changes.
+      const re = /\/([^\s/\[\]()<>]+)\s+[-\d.]+\s+Tf|\[((?:[^\]\\]|\\.)*)\]\s*TJ|(\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>)\s*(Tj|'|")|\bBT\b|\bET\b|\bT\*|(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Tm|(-?[\d.]+)\s+(-?[\d.]+)\s+T[dD]/g;
+      let line = ''; let lineY = 0; let ty = 0; let moved = false; let m: RegExpExecArray | null;
+      const flush = () => { if (line.trim()) out += line.trim() + '\n'; line = ''; };
+      const put = (txt: string, down: boolean) => {
+        if (!txt) return;
+        if (down || (line && Math.abs(ty - lineY) > 1)) flush();
+        // a capital letter on its own followed by small letters (T + otal) is a word cut by kerning, not two words
+        const cutWord = /(^|\s)[B-HJ-Z]$/.test(line) && /^[a-z]/.test(txt);
+        if (line && moved && !cutWord && !/\s$/.test(line) && !/^[\s,.;:!?)\]%]/.test(txt)) line += ' ';
+        if (!line) lineY = ty;
+        line += txt; moved = false;
+      };
       while ((m = re.exec(content))) {
+        const op = m[0];
         if (m[1]) { const ref = fonts[m[1]]; cur = ref ? fontOf(ref) : { cm: null, two: false }; }
-        else if (m[2] !== undefined) { const items = m[2].match(/\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>|-?[\d.]+/g) || []; for (const it of items) { if (it[0] === '(') line += show(it.slice(1, -1), false); else if (it[0] === '<') line += show(it.slice(1, -1), true); else if (parseFloat(it) < -500) line += ' '; } }
-        else if (m[3]) { line += m[3][0] === '(' ? show(m[3].slice(1, -1), false) : show(m[3].slice(1, -1), true); }
-        else if (m[4] !== undefined) { if (Math.abs(parseFloat(m[4])) > 0.5) { out += line.trim() + '\n'; line = ''; } }
-        else { if (line.trim()) out += line.trim() + '\n'; line = ''; }
+        else if (m[2] !== undefined) { let t = ''; const items = m[2].match(/\((?:[^()\\]|\\.)*\)|<[0-9A-Fa-f\s]*>|-?[\d.]+/g) || []; for (const it of items) { if (it[0] === '(') t += show(it.slice(1, -1), false); else if (it[0] === '<') t += show(it.slice(1, -1), true); else if (parseFloat(it) < -500) t += ' '; } put(t, false); }
+        else if (m[3]) { put(m[3][0] === '(' ? show(m[3].slice(1, -1), false) : show(m[3].slice(1, -1), true), m[4] === "'" || m[4] === '"'); }
+        else if (op === 'BT') { ty = 0; moved = true; }
+        else if (op === 'ET') { moved = true; }
+        else if (op === 'T*') { ty -= 12; moved = true; }
+        else if (m[10] !== undefined) { ty = parseFloat(m[10]); moved = true; }
+        else if (m[12] !== undefined) { ty += parseFloat(m[12]); moved = true; }
       }
       if (line.trim()) out += line.trim() + '\n';
       out += '\n';
