@@ -5,7 +5,8 @@ import { getSession } from './auth';
 import { getText, applyRemote, clearMine, readPlain } from './store';
 import { syncLogo, restoreLogo } from './cardLogos';
 import { CREATE_KEYS, packCreate, unpackCreate } from './createSync';
-import { isSensitiveKey, sensitiveSyncAllowed, retryCloudDelete, reconcileConsent, SERVER_KEY as CONSENT_KEY } from './consent';
+import { isSensitiveKey, sensitiveSyncAllowed, retryCloudDelete, reconcileConsent, SERVER_KEY as CONSENT_KEY, SENSITIVE_KEYS } from './consent';
+import { joinSensitive } from './syncJoin';
 
 // Data that follows the account. Lock/PIN, keys, caches and per-phone switches stay on the phone.
 export const SYNC_KEYS = ['ml_planner', 'ml_notes', 'ml_islamic', 'ml_tasbih', 'ml_puasa', 'ml_finance', 'ml_debts', 'ml_savings', 'ml_accounts', 'ml_record', 'ml_habit', 'ml_name', 'ml_budget', 'ml_mean', 'ml_region', 'ml_toggles', 'ml_prayer_alerts', 'ml_prayer_lead', 'ml_backup_rem', 'ml_commit_order', 'ml_size', 'ml_tips_off', 'ml_read', 'ml_read_z', 'ml_hidden', 'ml_morder', 'ml_dcard2', 'ml_memories', 'ml_dashpages', 'ml_documents', 'ml_doccats', 'ml_collection', 'ml_subs', 'ml_watch', 'ml_my_holidays', 'ml_hol_fix', 'ml_nw_hist', 'ml_relief_limits', 'ml_tax_profiles', 'ml_docrem', 'ml_files_recent', 'ml_files_set', 'ml_files_grid'];
@@ -127,9 +128,20 @@ async function saveMeta() { try { await AsyncStorage.setItem(META, JSON.stringif
 export async function markDirty(k: string) {
   if (k === 'ml_files') { if (getSession() && photoSyncOn()) { clearTimeout(timer); timer = setTimeout(() => { syncNow(); }, 4000); } return; }
   if (!wanted(k) || !getSession()) return;
+  // Health and faith records edited before this phone may sync them are not "newer" than the online copy: they are
+  // joined with it when the person allows sync (see markSensitiveJoin), so they can never replace it.
+  if (isSensitiveKey(k) && !sensitiveSyncAllowed()) return;
   stamp[k] = Date.now(); dirty.add(k);
   try { const m = await loadMeta(); m[k] = Math.max(m[k] || 0, stamp[k]); delete stamp[k]; await saveMeta(); } catch (e) {}
   clearTimeout(timer); timer = setTimeout(() => { syncNow(); }, 2500);
+}
+
+// Health and faith records to join with the online copy at the next sync (set just before "Allow sync" is saved).
+const JOIN = '__j:';
+let joinPending = new Set<string>();
+export async function markSensitiveJoin() {
+  SENSITIVE_KEYS.forEach((k) => joinPending.add(k));
+  try { const m = await loadMeta(); joinPending.forEach((k) => { m[JOIN + k] = 1; }); joinPending = new Set(); await saveMeta(); } catch (e) { /* applied by the next sync */ }
 }
 
 async function pushKeys(uid: string, keys: string[]) {
@@ -167,6 +179,7 @@ export async function syncNow(): Promise<boolean> {
     }
     const m = await loadMeta();
     Object.keys(stamp).forEach((k) => { m[k] = Math.max(m[k] || 0, stamp[k]); delete stamp[k]; });
+    joinPending.forEach((k) => { m[JOIN + k] = 1; }); joinPending = new Set();
     // First sync of this install or login (nothing synced here before): the cloud copy wins, so a quick edit made on
     // an empty screen before the data arrived can never replace the real data in the cloud.
     const first = fresh && !m.__init;
@@ -186,6 +199,18 @@ export async function syncNow(): Promise<boolean> {
     for (const k of photoSyncOn() ? [...SYNC_KEYS, ...CREATE_KEYS] : SYNC_KEYS) {
       if (!sens && isSensitiveKey(k)) continue;
       const r = remote.get(k); const lt = m[k] || 0;
+      // First sync of a health or faith record after "Allow sync" on this phone: join the two copies instead of letting
+      // the newer time win, so a few entries made on the phone before the answer can never replace the online history.
+      if (sens && m[JOIN + k]) {
+        delete m[JOIN + k];
+        if (r) {
+          const t = await getText(k); let mine: any = null; try { mine = t == null ? null : JSON.parse(t); } catch (e) { mine = null; }
+          const nv = joinSensitive(k, r.v, mine);
+          await applyRemote(k, nv); dirty.delete(k);
+          if (JSON.stringify(nv) !== JSON.stringify(r.v)) { m[k] = Math.max(Date.now(), r.t + 1); toPush.push(k); } else m[k] = r.t;
+          continue;
+        }
+      }
       if (r && (r.t > lt || first)) { let nv = await keepMyPhotos(k, r.v); if (NO_PHOTO_KEYS.includes(k) && photoSyncOn()) nv = await mapPhotos(nv, downPhoto);
         if (CREATE_KEYS.includes(k)) nv = await unpackCreate(nv); await applyRemote(k, nv); m[k] = r.t; dirty.delete(k); }
       else if (r && lt > r.t) toPush.push(k);
