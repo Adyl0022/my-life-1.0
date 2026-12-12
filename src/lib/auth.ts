@@ -42,9 +42,11 @@ export async function signIn(email: string, password: string): Promise<R> {
 export async function signUp(name: string, email: string, password: string): Promise<R> {
   try {
     const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() } } });
+    // An email that already has an account looks the same as a new one here, so nobody can use Sign up to find out who has an account.
+    if (error && /already (been )?registered/i.test(error.message || '')) return { ok: true, confirm: true };
     if (error) return fail(error);
     // A user that already exists comes back with no identities (Supabase hides this on purpose).
-    if (data.user && data.user.identities && data.user.identities.length === 0) return { ok: false, err: 'This email is already registered. Try signing in.' };
+    if (data.user && data.user.identities && data.user.identities.length === 0) return { ok: true, confirm: true };
     return { ok: true, confirm: !data.session };
   } catch (e) { return fail(e); }
 }

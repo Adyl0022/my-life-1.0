@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlainWork } from './LiveWork';
 import { SafeImage } from './SafeImage';
-import { View, Modal, ScrollView, ActivityIndicator, Platform, Alert, useWindowDimensions } from 'react-native';
+import { View, Modal, ScrollView, ActivityIndicator, Platform, Alert, BackHandler, useWindowDimensions } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
@@ -9,38 +9,39 @@ import { SearchField } from './Shine';
 import { Inp, W } from './Ui';
 import { EqPills } from './TabSlide';
 import { exportPdf } from './DocShare';
-import { Btn, Soft, BackChip, Sheet, Thumb, BOX, LAB, dim, ScanIcon, FileGlyph } from './FilesUi';
+import { Btn, Soft, Sheet, ActionSheet, CardPop, type PopAction, Thumb, BOX, LAB, dim, ScanIcon, FileGlyph, RoundBtn, ActionBar } from './FilesUi';
 import { useStored } from '../lib/store';
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { scanPages, pickPages, keepScan, dropScanFiles, picSize, SCAN_Q, type ScanQ } from '../lib/photo';
 import type { Doc } from '../lib/documents';
+import { CATS } from '../lib/collection';
+import { makeZip, makeBackupZip, entryGroup, MAX_BACKUP_MB, readZipList, extractZip, MAX_ZIP_MB, MAX_OPEN_MB, type ZipEntry } from '../lib/filesZip';
 import * as Haptics from '../lib/haptics';
-import { askPaper, isOpen, usePaperLock } from '../lib/paperLock';
+import { askPaper, isOpen, usePaperLock, canLockPaper, markOpen, allowLockingPaper } from '../lib/paperLock';
 import {
   EMPTY_FILES, KINDS, kindMeta, extOf, cleanName, cleanFolder, dateText, bytesText, live, trashed, daysLeftIn, usedBy, repoint, syncLibrary, expired,
-  arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, openOutside,
-  getTrashDays, readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
+  arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, shareFileWhy, openOutside,
+  getTrashDays, moduleItems, usedByMods, MODS, modMeta, type ModItem, readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
+  setTrashDays,
 } from '../lib/files';
 
-type Props = { jump: string; onJumpDone: () => void; menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void; home?: number };
+type Props = { jump: string; onJumpDone: () => void; menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void; home?: number; onSection?: (sec: string) => void; onDeep?: (deep: boolean) => void; onExit?: () => void; onSettings?: () => void; onAdd?: () => void };
 const GRAD: [string, string] = ['#7c9cff', '#b794ff'];
 const hap = (heavy?: boolean) => Haptics.impactAsync(heavy ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 
-function CatTile({ c, kind, n, t, onPress }: { c: string; kind: string; n: number; t: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ width: '31.2%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-      <View style={{ paddingVertical: 14, paddingHorizontal: 6, alignItems: 'center', borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: c + '88' }}>
-        <View style={{ width: 66, height: 70, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c + '33', borderWidth: 1.5, borderColor: c + 'AA' }}><FileGlyph kind={kind} s={28} /><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11.5, fontWeight: '800', marginTop: 5, letterSpacing: 0.3 }}>{({ image: 'IMAGE', scan: 'SCAN', pdf: 'PDF', word: 'DOCX', sheet: 'XLSX', slide: 'PPTX', text: 'TXT', zip: 'ZIP' } as Record<string, string>)[kind] || 'FILE'}</Text></View>
-        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', marginTop: 8 }}>{t}</Text>
-        <Text numberOfLines={1} style={{ color: '#fff', fontSize: 18, fontWeight: '800', marginTop: 2 }}>{n}</Text>
-        <Text numberOfLines={1} style={{ color: dim, fontSize: 10.5 }}>{n === 1 ? 'file' : 'files'}</Text>
-      </View>
-    </Pressable>
-  );
+/** A solid coloured tile with a white line glyph, like the icons of other file apps. */
+function GTile({ c, g, s }: { c: string; g: string; s: number }) {
+  return <View style={{ width: s, height: s, borderRadius: Math.round(s * 0.3), alignItems: 'center', justifyContent: 'center', backgroundColor: c }}><FileGlyph kind={g} s={Math.round(s * 0.6)} /></View>;
+}
+/** A calm tile for modules: a thin line icon on glass, one accent colour, no filled colour block. */
+function QTile({ g, s }: { g: string; s: number }) {
+  return <View style={{ width: s, height: s, borderRadius: Math.round(s * 0.32), alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', backgroundColor: 'rgba(143,233,226,.1)' }}><FileGlyph kind={g} s={Math.round(s * 0.55)} color="#8fe9e2" /></View>;
 }
 function SeeAll({ t, onPress }: { t: string; onPress: () => void }) {
   return <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', backgroundColor: 'rgba(143,233,226,.1)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{t}</Text></View></Pressable>;
 }
+const fileKey = (id: number) => -1000 - id; // lock key of a file locked on its own (paper locks use the paper's own id)
+const HID_ID = -7; // one session key for the Hidden section; the phone check unlocks it until you leave the app
 let LOCKED = new Map<string, number[]>();
 const lockedIds = (r: FileRec): number[] => { const a = LOCKED.get(r.uri) || []; return a.filter((i) => !isOpen(i)); };
 function Badge({ r, w, h }: { r: FileRec; w: number; h: number }) {
@@ -66,28 +67,35 @@ const Note = ({ title, text }: { title: string; text: string }) => (
   </View>
 );
 
-export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, otx, onOpenDoc, home }: Props) {
+export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, otx, onOpenDoc, home, onSection, onDeep, onExit, onSettings, onAdd }: Props) {
   const { width: sw } = useWindowDimensions(); const gw = Math.floor((sw - 36 - 20) / 3);
   const [store, setStore, loaded] = useStored<FileStore>('ml_files', EMPTY_FILES);
   const [old, , oldLoaded] = useStored<{ scans: ScanLike[]; next: number }>('ml_scans', { scans: [], next: 1 });
   const [words, setWords, wLoaded] = useStored<Record<string, string>>('ml_filetext', {});
   const [qk, setQk] = useStored<ScanQ>('ml_scan_q', 'hd');
   const [grid, setGrid] = useStored<boolean>('ml_files_grid', false);
+  // Read-only views of the other modules that keep pictures. Files never writes to these stores.
+  const [mRec] = useStored<any>('ml_record', { data: {} }); const [mCol] = useStored<any>('ml_collection', {}); const [mAcc] = useStored<any>('ml_accounts', {}); const [mSub] = useStored<any>('ml_subs', {}); const [mWat] = useStored<any>('ml_watch', {});
+  const modItems: ModItem[] = useMemo(() => moduleItems({ record: mRec, collection: mCol, accounts: mAcc, subs: mSub, watch: mWat }), [mRec, mCol, mAcc, mSub, mWat]);
+  const modKey = modItems.map((m) => m.mod + m.uri).join('#');
+  const modOf = (r: FileRec) => usedByMods(r, modItems);
   const [recentSet] = useStored<{ on: boolean }>('ml_files_recent', { on: true }); const recentOn = !recentSet || recentSet.on !== false;
+  const [fset] = useStored<{ trash: number; hid?: boolean }>('ml_files_set', { trash: 30 }); setTrashDays(fset && fset.trash ? fset.trash : 30);
   usePaperLock();
   { const m = new Map<string, number[]>(); docs.forEach((d) => { if (d.lock) [d.photo, ...(d.photos || [])].forEach((u) => { if (u) m.set(u, (m.get(u) || []).concat(d.id)); }); }); LOCKED = m; }
   const ref = useRef<FileStore>(store); ref.current = (store && store.files ? store : EMPTY_FILES);
+  ref.current.files.forEach((f) => { if (f.lock && !f.del) LOCKED.set(f.uri, (LOCKED.get(f.uri) || []).concat(fileKey(f.id))); });
   const wref = useRef<Record<string, string>>(words || {}); wref.current = words || {};
   const commit = (n: FileStore) => { ref.current = n; setStore(n); };
   const files = ref.current.files; const folders = ref.current.folders || [];
 
-  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0); const [showEmpty, setShowEmpty] = useState(false);
-  const [q, setQ] = useState(''); const [by, setBy] = useState<SortBy>('date'); const [asc, setAsc] = useState(false); const [flt, setFlt] = useState<FileFilter>(NO_FILTER); const [fsheet, setFsheet] = useState(false);
+  const [sec, setSec] = useState(''); const [folder, setFolder] = useState(0); const [tileW, setTileW] = useState(0);
+  const [q, setQ] = useState(''); const [by, setBy] = useState<SortBy>('date'); const [asc, setAsc] = useState(false); const [flt, setFlt] = useState<FileFilter>(NO_FILTER); const [fsheet, setFsheet] = useState(false); const [sOpen, setSOpen] = useState(false);
   const [selMode, setSelMode] = useState(false); const [sel, setSel] = useState<number[]>([]);
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(''); const [open, setOpen] = useState(0);
   const [move, setMove] = useState<number[] | null>(null); const [fd, setFd] = useState<{ id: number; name: string } | null>(null);
   const [dups, setDups] = useState<FileRec[][] | null>(null); const [dupN, setDupN] = useState(0); const [free, setFree] = useState<{ free: number; total: number } | null>(null);
-  const [indexing, setIndexing] = useState(0);
+  const [indexing, setIndexing] = useState(0); const [pop, setPop] = useState(0); const [msub, setMsub] = useState(''); const [zp, setZp] = useState<{ recs: FileRec[]; name: string; left: number } | null>(null); const [ex, setEx] = useState<{ uri: string; name: string; size: number; entries: ZipEntry[]; folder: string; keep: boolean } | null>(null); const [bk, setBk] = useState<{ recs: FileRec[]; left: number; groups: { n: string; c: number }[]; size: number } | null>(null); const stopBk = useRef(false); const [rn, setRn] = useState<{ id: number; name: string; ext: string; bad: string } | null>(null);
   const [ed, setEd] = useState<{ id: number; name: string; text: string; first: string; bad: string } | null>(null);
 
   // ---- Keep the library in step with the papers: every picture a paper keeps is listed once, never copied ----
@@ -95,14 +103,14 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   useEffect(() => {
     if (!loaded || !oldLoaded) return; let off = false;
     (async () => {
-      const r = await syncLibrary(ref.current, docs, (old && old.scans) || []);
+      const r = await syncLibrary(ref.current, docs, (old && old.scans) || [], modItems);
       if (off) return; let n = r.store; let ch = r.changed;
-      const ex = expired(n, docs);
+      const ex = expired(n, docs, Date.now(), modItems);
       if (ex.length) { for (const f of ex) await removeFromPhone(f); n = { ...n, files: n.files.filter((f) => !ex.includes(f)) }; ch = true; }
       if (ch && !off) commit(n);
     })();
     return () => { off = true; };
-  }, [loaded, oldLoaded, docKey]);
+  }, [loaded, oldLoaded, docKey, modKey]);
   useEffect(() => { phoneSpace().then(setFree); }, [files.length]);
 
   // ---- Read the words of files, only once the person searches, so the battery is not used for nothing ----
@@ -124,24 +132,40 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
 
   useEffect(() => {
     if (!jump || !loaded) return;
-    if (jump === 'big') { setBy('size'); setAsc(false); go('all'); } else if (jump === 'bin') go('bin'); else if (jump === 'dups') { go(''); scanDups(); }
+    if (jump === 'recent') { setQ(''); setBy('date'); setAsc(false); go('all'); } else if (jump === 'big') { setBy('size'); setAsc(false); go('all'); } else if (jump === 'bin') go('bin'); else if (jump === 'dups') { go(''); scanDups(); }
     onJumpDone();
   }, [jump, loaded]);
   const upd = (ids: number[], f: (r: FileRec) => FileRec) => commit({ ...ref.current, files: ref.current.files.map((r) => (ids.includes(r.id) ? f(r) : r)) });
   const docText = (r: FileRec) => usedBy(r, docs).filter((d) => !d.lock).map((d) => (otx && otx[String(d.id)]) || '').join(' ');
 
   // ---- What is shown ----
-  const lib = live(ref.current); const bin = trashed(ref.current);
-  const base = sec.startsWith('k:') ? lib.filter((r) => r.kind === sec.slice(2)) : view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : sec === 'folders' ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
-  const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, (() => { const w = { ...(words || {}) }; base.forEach((r) => { if (LOCKED.has(r.uri)) delete w[String(r.id)]; }); return w; })(), docText), [store, sec, view, folder, by, asc, flt, q, words, docKey]);
+  const lib = live(ref.current).filter((r) => !r.hid); const bin = trashed(ref.current);
+  const hiddenAll = live(ref.current).filter((r) => r.hid); const hidOpen = isOpen(HID_ID);
+  const modSec = sec.startsWith('m:') ? sec.slice(2) : '';
+  const subName = (k: string, sub: string) => (k === 'collection' ? ((CATS as any)[sub] || { title: sub || 'Other' }).title : sub || 'Other');
+  const base0 = sec === 'hidden' ? (hidOpen ? hiddenAll : []) : sec === 'locked' ? lib.filter((r) => LOCKED.has(r.uri)) : sec === 'g:doc' ? lib.filter((r) => ['word', 'sheet', 'slide', 'text'].includes(r.kind)) : sec.startsWith('m:') ? lib.filter((r) => (sec.slice(2) === 'docs' ? r.mod === 'docs' || (r.src === 'doc' && !r.mod) : r.mod === sec.slice(2))) : sec.startsWith('k:') ? lib.filter((r) => r.kind === sec.slice(2)) : view === 3 ? bin : view === 2 ? lib.filter((r) => r.fav) : sec === 'folders' ? (folder ? lib.filter((r) => r.folder === folder) : []) : lib;
+  const base = msub && modSec ? base0.filter((r) => modOf(r).some((i) => i.mod === modSec && (i.sub || '') === msub)) : base0;
+  const subs = useMemo(() => { if (!modSec || (modSec !== 'vehicle' && modSec !== 'collection')) return [] as { k: string; n: string; c: number }[]; const g: Record<string, number> = {}; base0.forEach((r) => { const ks = new Set(modOf(r).filter((i) => i.mod === modSec).map((i) => i.sub || '')); ks.forEach((k) => { g[k] = (g[k] || 0) + 1; }); }); const ks = Object.keys(g); return ks.length > 1 ? ks.sort().map((k) => ({ k, n: subName(modSec, k), c: g[k] })) : []; }, [sec, store, modKey]);
+  const shown = useMemo(() => search(arrange(base, by, asc, flt, docs), q, (() => { const w = { ...(words || {}) }; base.forEach((r) => { if (LOCKED.has(r.uri)) delete w[String(r.id)]; }); return w; })(), docText), [store, sec, msub, modKey, view, folder, by, asc, flt, q, words, docKey]);
   const curFolder = folders.find((f) => f.id === folder) || null;
   const inFolders = view === 1 && !folder;
-  const title = searching && !sec ? 'Search results' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
-  const go = (s: string) => { setSec(s); setFolder(0); setSelMode(false); setSel([]); };
+  const title = searching && !sec ? 'Search results' : sec === 'locked' ? 'Locked' : sec === 'hidden' ? 'Hidden' : sec === 'g:doc' ? 'Documents' : sec === 'all' ? 'All files' : sec === 'fav' ? 'Favorites' : sec === 'bin' ? 'Recently deleted' : sec === 'folders' ? (curFolder ? curFolder.name : 'Folders') : sec.startsWith('m:') ? (msub ? subName(modSec, msub) : (modMeta(sec.slice(2)) || { n: 'Module' }).n) : sec.startsWith('k:') ? kindMeta(sec.slice(2) as any).plural : 'Files';
+  const go = (s: string) => { setMsub(''); setSec(s); setFolder(0); setSelMode(false); setSel([]); };
+  /** Hidden files open with the phone's own fingerprint, face or PIN. A phone with no lock set opens them straight away, since there is nothing to ask. */
+  const openHidden = async () => {
+    hap(); if (isOpen(HID_ID)) { go('hidden'); return; }
+    if (!(await canLockPaper())) { markOpen(HID_ID); go('hidden'); return; }
+    if (await askPaper(HID_ID, 'Open hidden files')) go('hidden'); else setMsg('Hidden files stay hidden until you confirm it is you.');
+  };
   // Tapping the Files tab again, while inside a section, goes straight back to the Files home.
   const homeSeen = useRef(home || 0);
   useEffect(() => { if ((home || 0) === homeSeen.current) return; homeSeen.current = home || 0; setQ(''); go(''); }, [home]);
-  const back = () => { if (sec === 'folders' && folder) { setFolder(0); return; } if (searching && !sec) { setQ(''); return; } go(''); };
+  useEffect(() => { if (onSection) onSection(sec); }, [sec]);
+  useEffect(() => { if (onDeep) onDeep(!!sec || searching); }, [sec, searching]);
+  const back = () => { if (msub) { setMsub(''); return; } if (sec === 'folders' && folder) { setFolder(0); return; } if (searching && !sec) { setQ(''); return; } go(''); };
+  // The phone's back button steps out of a section first, and only then leaves Files.
+  const backRef = useRef(back); backRef.current = back; const deep = !!sec || searching;
+  useEffect(() => { if (!deep) return; const h = BackHandler.addEventListener('hardwareBackPress', () => { backRef.current(); return true; }); return () => h.remove(); }, [deep]);
   const cur = files.find((r) => r.id === open) || null;
   const [a, b] = [usage(lib), lib.reduce((s, r) => s + r.size, 0)];
   const binBytes = bin.reduce((s, r) => s + r.size, 0);
@@ -229,19 +253,20 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     confirmDelete('this page', async () => { const g = ps[pg]; await dropScanFiles([g]); const np = ps.filter((_, i) => i !== pg); let size = 0; for (const p of np) size += await sizeOf(p); upd([r.id], (x) => ({ ...x, pages: np, uri: np[0], size })); setPg(Math.max(0, pg - 1)); }, { title: 'Delete this page?', message: 'The page will be removed from this scan. This cannot be undone.' });
   };
 
-  // ---- Deleting: soft first, never while a paper still uses the file ----
+  // ---- Deleting: soft first (Recently Deleted). A file that is still used shows a warning but can still be deleted ----
   const trash = (rs: FileRec[]) => {
-    const used = rs.filter((r) => usedBy(r, docs).length); const ok = rs.filter((r) => !usedBy(r, docs).length);
-    const why = (r: FileRec) => '"' + r.name + '" is used by ' + usedBy(r, docs).map((d) => '"' + d.title + '"').join(', ');
-    if (!ok.length) { showAlert('This file is in use', why(used[0]) + (used.length > 1 ? ' (and ' + (used.length - 1) + ' more files are in use too)' : '') + '. Change or remove the picture in that paper first, then delete the file here.'); return; }
-    const note = used.length ? '\n\n' + used.length + (used.length === 1 ? ' file stays because a paper uses it: ' : ' files stay because papers use them: ') + used.slice(0, 3).map((r) => r.name + ' (' + usedBy(r, docs).map((d) => d.title).join(', ') + ')').join('; ') + (used.length > 3 ? '…' : '') : '';
-    confirmDelete('', () => { hap(true); upd(ok.map((r) => r.id), (r) => ({ ...r, del: Date.now() })); setSel([]); setSelMode(false); setOpen(0); }, { title: ok.length === 1 ? 'Delete this file?' : 'Delete ' + ok.length + ' files?', message: 'It goes to Recently Deleted for ' + getTrashDays() + ' days, then it is removed from this phone. You can restore it before then.' + note });
+    const inUse = (r: FileRec) => usedBy(r, docs).length + modOf(r).length > 0;
+    const used = rs.filter(inUse);
+    const users = (r: FileRec) => usedBy(r, docs).map((d) => d.title).concat(modOf(r).map((m) => m.title + ' in ' + (modMeta(m.mod) || { n: 'a module' }).n));
+    // A file that is still used can be deleted here. The user is warned first, and it waits in Recently Deleted, so it can be restored.
+    const note = used.length ? '\n\nStill in use: ' + used.slice(0, 3).map((r) => '"' + r.name + '" is used by ' + users(r).map((t) => '"' + t + '"').join(', ')).join('; ') + (used.length > 3 ? '…' : '') + '. Once it is removed for good, that place will show a missing picture.' : '';
+    confirmDelete('', () => { hap(true); upd(rs.map((r) => r.id), (r) => ({ ...r, del: Date.now() })); setSel([]); setSelMode(false); setOpen(0); }, { title: rs.length === 1 ? 'Delete this file?' : 'Delete ' + rs.length + ' files?', message: 'It goes to Recently Deleted for ' + getTrashDays() + ' days, then it is removed from this phone. You can restore it before then.' + note });
   };
   const forever = (rs: FileRec[]) => confirmDelete('', async () => {
     hap(true); for (const r of rs) await removeFromPhone(r);
     const ids = rs.map((r) => r.id); commit({ ...ref.current, files: ref.current.files.filter((f) => !ids.includes(f.id)) });
     const w = { ...wref.current }; ids.forEach((i) => { delete w[String(i)]; }); wref.current = w; setWords(w); setSel([]); setSelMode(false); setOpen(0);
-  }, { title: rs.length === 1 ? 'Delete this file for good?' : 'Delete ' + rs.length + ' files for good?', message: 'It is removed from this phone now. This cannot be undone.', yes: 'Delete for good' });
+  }, { title: rs.length === 1 ? 'Delete this file permanently?' : 'Delete ' + rs.length + ' files permanently?', message: rs.length === 1 ? 'It will be removed from this phone and cannot be recovered.' : 'They will be removed from this phone and cannot be recovered.', yes: 'Delete' });
   const restore = (rs: FileRec[]) => { hap(); upd(rs.map((r) => r.id), (r) => ({ ...r, del: undefined })); setSel([]); setSelMode(false); setOpen(0); };
 
   // ---- Writing a text file ----
@@ -288,7 +313,8 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     setDupN(lib.length); setDups(g);
   };
   const dropExtra = (g: FileRec[]) => {
-    const keep = g[0]; const rest = g.slice(1); let nd = docs;
+    const mk = g.find((x) => modOf(x).length) || g[0]; const keep = mk; const rest = g.filter((x) => x !== keep && !modOf(x).length); let nd = docs;
+    if (!rest.length) { setDups((d) => (d ? d.filter((x) => x !== g) : d)); return; }
     rest.forEach((r) => { nd = repoint(nd, r.uri, keep.uri); });
     if (nd !== docs) setDocs(nd);
     const ids = rest.map((r) => r.id); upd(ids, (r) => ({ ...r, del: Date.now() }));
@@ -297,21 +323,128 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   };
 
   const toggle = (id: number) => { hap(); setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id])); };
-  const tap = async (r: FileRec) => { if (selMode) { toggle(r.id); return; } for (const id of lockedIds(r)) { const d = docs.find((x) => x.id === id); if (!(await askPaper(id, 'Open ' + (d ? d.title : 'this paper')))) return; } setPg(0); setOpen(r.id); };
-  const hold = (r: FileRec) => { if (!selMode) { hap(); setSelMode(true); setSel([r.id]); } };
+  const askLocks = async (r: FileRec): Promise<boolean> => { for (const id of lockedIds(r)) { const d = docs.find((x) => x.id === id); if (!(await askPaper(id, 'Open ' + (id <= -1000 ? 'this file' : d ? d.title : 'this paper')))) return false; } return true; };
+  const lockOne = async (r: FileRec) => { setPop(0); const a = await allowLockingPaper(); if (a === 'nolock') { setMsg('Set a PIN, fingerprint or face on your phone first. A locked file opens with it.'); return; } if (a !== 'ok') return; hap(); upd([r.id], (x) => ({ ...x, lock: true })); setMsg('The file is locked. It opens with your phone\'s fingerprint, face or PIN.'); };
+  const unlockOne = async (r: FileRec) => { setPop(0); if (!(await askLocks(r))) return; hap(); upd([r.id], (x) => ({ ...x, lock: false })); LOCKED.delete(r.uri); setMsg('The file is unlocked.'); };
+  const tap = async (r: FileRec) => { if (selMode) { toggle(r.id); return; } if (!(await askLocks(r))) return; setPg(0); setOpen(r.id); };
+  // Holding a file down opens its menu. Choosing "Select more files" there starts selecting, like the old hold.
+  const hold = (r: FileRec) => { if (!selMode) { hap(true); setPop(r.id); } };
+  const copyOne = async (cur: FileRec) => { setPop(0); setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); };
+  const saveOne = async (cur: FileRec) => { setPop(0); const s = await saveToPhone(cur); setMsg(s === 'ok' ? 'Saved in the folder you chose.' : s === 'share' ? '' : s === 'big' ? 'This file is over 40 MB. Use Share instead.' : s === 'fail' ? 'Could not save the file.' : ''); if (s === 'share' && !(await shareFile(cur))) setMsg('Sharing is not available here.'); };
+  const outsideOne = async (cur: FileRec) => { setPop(0); if (!(await openOutside(cur))) setMsg('Opening with another app works in the Android app.'); };
+  // ---- ZIP: make one from files, or open one into a new folder ----
+  const zipErr = (e: any) => (e && e.message === 'web' ? 'ZIP files work in the Android app.' : e && e.message === 'big' ? 'These files are over ' + MAX_ZIP_MB + ' MB together. Choose fewer files.' : e && e.message === 'none' ? 'There is nothing to put in a ZIP.' : 'Could not make the ZIP. Please try again.');
+  const startZip = (recs: FileRec[], name: string) => {
+    setPop(0); setMsg(''); const ok = recs.filter((r) => !lockedIds(r).length && !r.del); const left = recs.length - ok.length;
+    if (!ok.length) { setMsg('Files of locked papers cannot be put in a ZIP. Unlock the paper first.'); return; }
+    setZp({ recs: ok, name: cleanName(name).replace(/\.zip$/i, '') || 'Files ' + dateText(Date.now()), left });
+  };
+  const doZip = async (how: 'save' | 'share') => {
+    if (!zp) return; const z = zp; setBusy('Making the ZIP…');
+    try {
+      const m = await makeZip(z.recs, z.name, (n, of) => setBusy('Making the ZIP… ' + n + ' of ' + of));
+      const rec: FileRec = { id: -1, name: m.name, kind: 'zip', mime: 'application/zip', uri: m.uri, size: m.size, at: Date.now(), src: 'upload' };
+      setBusy(''); setZp(null); setSel([]); setSelMode(false);
+      if (how === 'save') { const r = await saveToPhone(rec); setMsg(r === 'ok' ? 'The ZIP "' + m.name + '" (' + m.count + (m.count === 1 ? ' file' : ' files') + ') was saved in the folder you chose.' : r === 'big' ? 'The ZIP is over 40 MB. Use Share to send it or save it from there.' : r === 'fail' ? 'Could not save the ZIP.' : r === 'share' ? '' : ''); if (r === 'share' && !(await shareFile(rec))) setMsg('Sharing is not available here.'); if (r === 'big') await shareFile(rec); }
+      else { await new Promise((ok) => setTimeout(ok, 450)); const why = await shareFileWhy(rec); if (why) setMsg(why); }
+      setTimeout(() => { removeFromPhone(rec); }, 180000);
+    } catch (e: any) { setBusy(''); setMsg(zipErr(e)); }
+  };
+  const openZip = async (u: { uri: string; name: string; size: number }) => {
+    setPop(0); setMsg(''); setBusy('Reading the ZIP…');
+    try {
+      const entries = await readZipList(u.uri, u.size); setBusy('');
+      if (!entries.length) { setMsg('This ZIP is empty.'); return; }
+      const base = cleanFolder(u.name.replace(/\.zip$/i, '')) || 'ZIP files'; let nm = base; let i = 2; while (folders.some((f) => f.name.toLowerCase() === nm.toLowerCase())) nm = cleanFolder(base + ' ' + i++);
+      setEx({ ...u, entries, folder: nm, keep: entries.some((e) => e.safe && entryGroup(e.name)) });
+    } catch (e: any) { setBusy(''); setMsg(e && e.message === 'big' ? 'This ZIP is over ' + MAX_OPEN_MB + ' MB, so it cannot be opened here.' : e && e.message === 'web' ? 'Opening a ZIP works in the Android app.' : 'This ZIP could not be read. It may be locked with a password or damaged.'); }
+  };
+  const doExtract = async () => {
+    if (!ex) return; const z = ex; const fname = cleanFolder(z.folder);
+    const hasGroups = z.keep && z.entries.some((e) => e.safe && entryGroup(e.name));
+    if (!hasGroups && !fname) { setEx({ ...z, folder: '' }); return; }
+    if (!hasGroups && folders.some((f) => f.name.toLowerCase() === fname.toLowerCase())) { setMsg('A folder with this name already exists. Choose another name.'); return; }
+    setBusy('Taking out the files…');
+    try {
+      const r = await extractZip(z.uri, (n, of) => setBusy('Taking out file ' + n + ' of ' + of + '…'), !!hasGroups);
+      if (!r.taken.length) { setBusy(''); setEx(null); setMsg('Nothing could be taken out of this ZIP.' + (r.skipped ? ' ' + r.skipped + ' skipped.' : '')); return; }
+      const c = ref.current; let nf = c.nextF; let next = c.next; const made: { id: number; name: string; at: number }[] = []; const idOf: Record<string, number> = {};
+      const taken = new Set((c.folders || []).map((f) => f.name.toLowerCase()));
+      const folderFor = (g: string) => {
+        if (idOf[g] !== undefined) return idOf[g];
+        let nm = cleanFolder(g || fname) || 'ZIP files'; const base = nm; let i = 2; while (taken.has(nm.toLowerCase())) nm = cleanFolder(base + ' ' + i++);
+        taken.add(nm.toLowerCase()); const id = nf++; made.push({ id, name: nm, at: Date.now() }); idOf[g] = id; return id;
+      };
+      const add: FileRec[] = r.taken.map((t) => ({ id: next++, name: t.name, kind: t.kind, mime: t.mime, uri: t.uri, size: t.size, at: Date.now(), src: 'upload', folder: folderFor(hasGroups ? t.group || '' : '') }));
+      commit({ ...c, folders: [...c.folders, ...made], nextF: nf, files: add.concat(c.files), next });
+      setBusy(''); setEx(null);
+      if (made.length === 1) { setSec('folders'); setFolder(made[0].id); }
+      setMsg(r.taken.length + (r.taken.length === 1 ? ' file was' : ' files were') + ' put in ' + (made.length === 1 ? 'the folder "' + made[0].name + '"' : made.length + ' new folders') + '.' + (r.skipped ? ' ' + r.skipped + ' skipped because their names were not safe or they were too big.' : ''));
+    } catch (e: any) { setBusy(''); setMsg(e && e.message === 'big' ? 'This ZIP has too many or too large files to open here.' : 'This ZIP could not be opened. It may be locked with a password or damaged.'); }
+  };
+  // ---- Back up everything ----
+  const bkGroup = (r: FileRec) => (r.mod ? (modMeta(r.mod) || { n: 'Files' }).n : r.folder ? (folders.find((f) => f.id === r.folder) || { name: 'Files' }).name : r.src === 'doc' ? 'My Documents' : r.kind === 'scan' ? 'Scans' : 'Files');
+  const startBackup = () => {
+    setPop(0); setMsg(''); const all = live(ref.current); const recs = all.filter((r) => !lockedIds(r).length); const left = all.length - recs.length;
+    if (!recs.length) { setMsg('There are no files to back up yet.'); return; }
+    const g: Record<string, number> = {}; recs.forEach((r) => { const k = bkGroup(r); g[k] = (g[k] || 0) + 1; });
+    setBk({ recs, left, groups: Object.keys(g).sort().map((n) => ({ n, c: g[n] })), size: recs.reduce((a, r) => a + r.size, 0) });
+  };
+  const doBackup = async (how: 'save' | 'share') => {
+    if (!bk || busy) return; stopBk.current = false; setMsg(''); const z = bk;
+    try {
+      const m = await makeBackupZip(z.recs, bkGroup, 'My Life backup ' + dateText(Date.now()), (n, of) => setBusy('Packing file ' + n + ' of ' + of + '…'), () => stopBk.current);
+      const rec: FileRec = { id: -1, name: m.name, kind: 'zip', mime: 'application/zip', uri: m.uri, size: m.size, at: Date.now(), src: 'upload' };
+      setBusy(''); setBk(null);
+      if (how === 'save') { const r = await saveToPhone(rec); setMsg(r === 'ok' ? 'The backup "' + m.name + '" (' + m.count + ' files) was saved in the folder you chose.' : r === 'big' ? 'The backup is over 40 MB. Use Share to send it or save it from there.' : r === 'fail' ? 'Could not save the backup.' : ''); if (r === 'big' || r === 'share') { if (!(await shareFile(rec))) setMsg('Sharing is not available here.'); } }
+      else { await new Promise((ok) => setTimeout(ok, 450)); const why = await shareFileWhy(rec); if (why) setMsg(why); }
+      setTimeout(() => { removeFromPhone(rec); }, 180000);
+    } catch (e: any) { setBusy(''); if (e && e.message === 'cancel') { setMsg('The backup was cancelled. Nothing was saved.'); return; } setMsg(e && e.message === 'big' ? 'Everything together is over ' + MAX_BACKUP_MB + ' MB. Zip one module or folder at a time instead.' : e && e.message === 'web' ? 'Backups work in the Android app.' : e && e.message === 'none' ? 'The pictures could not be read from the phone.' : 'Could not make the backup. Please try again.'); }
+  };
+  const openZipFromPhone = async () => {
+    setMsg(''); try { const ps = await pickFiles(); const p = ps.find((x) => extOf(x.name) === 'zip'); if (!ps.length) return; if (!p) { setMsg('Choose a .zip file.'); return; } await openZip({ uri: p.uri, name: p.name, size: p.size }); } catch (e) { setMsg('Could not open the file picker.'); }
+  };
+  const startSelect = (r: FileRec) => { setPop(0); setSelMode(true); setSel([r.id]); };
+  const shareOne = async (r: FileRec) => { setPop(0); if (r.kind === 'scan') setAsk({ r, name: r.name }); else if (!(await shareFile(r))) setMsg('Sharing works in the Android app.'); };
+  const startRename = (r: FileRec) => { setPop(0); const e = r.kind === 'scan' ? '' : extOf(r.name); setRn({ id: r.id, name: e ? r.name.slice(0, -(e.length + 1)) : r.name, ext: e, bad: '' }); };
+  const saveRename = () => { if (!rn) return; const n = cleanName(rn.name); if (!n) { setRn({ ...rn, bad: 'Not valid. Type a name for the file.' }); return; } upd([rn.id], (x) => ({ ...x, name: n + (rn.ext ? '.' + rn.ext : '') })); setRn(null); };
+  const menuFor = (r: FileRec): PopAction[] => {
+    const inUse = usedBy(r, docs).length + modOf(r).length > 0;
+    if (r.del) return [
+      { k: 'open', t: 'Open', g: 'eye', onPress: () => { setPop(0); tap(r); } },
+      { k: 'restore', t: 'Restore', g: 'clock', onPress: () => { setPop(0); restore([r]); } },
+      { k: 'sel', t: 'Select more files', g: 'check', onPress: () => startSelect(r) },
+      { k: 'forever', t: 'Delete permanently', g: 'trash', danger: true, onPress: () => { setPop(0); forever([r]); } },
+    ];
+    return [
+      { k: 'open', t: lockedIds(r).length ? 'Unlock and open' : 'Open', g: lockedIds(r).length ? 'lock' : 'eye', onPress: () => { setPop(0); tap(r); } },
+      ...(lockedIds(r).length ? [] : [{ k: 'share', t: 'Share', g: 'share', onPress: () => shareOne(r) }]),
+      ...(lockedIds(r).length ? [] : [{ k: 'outside', t: 'Open with another app', g: 'eye', onPress: () => outsideOne(r) }, { k: 'save', t: 'Save to my phone', g: 'share', onPress: () => saveOne(r) }, { k: 'copy', t: 'Make a copy', g: 'folder', onPress: () => copyOne(r) }]),
+      { k: 'move', t: 'Move to a folder', g: 'folder', onPress: () => { setPop(0); setMove([r.id]); } },
+      ...(extOf(r.name) === 'zip' && !lockedIds(r).length ? [{ k: 'extract', t: 'Extract to a new folder', g: 'zip', onPress: () => openZip({ uri: r.uri, name: r.name, size: r.size }) }] : []),
+      { k: 'rename', t: 'Rename', g: 'pencil', onPress: () => startRename(r) },
+      { k: 'fav', t: r.fav ? 'Remove from Favorites' : 'Add to Favorites', g: 'star', onPress: () => { setPop(0); hap(); upd([r.id], (x) => ({ ...x, fav: !x.fav })); } },
+      ...(r.lock ? [{ k: 'unlock', t: 'Unlock file', g: 'lock', onPress: () => unlockOne(r) }] : lockedIds(r).length || LOCKED.has(r.uri) ? [] : [{ k: 'lockf', t: 'Lock file', g: 'lock', onPress: () => lockOne(r) }]),
+      { k: 'hide', t: r.hid ? 'Unhide file' : 'Hide file', g: 'eye', onPress: () => { setPop(0); hap(); upd([r.id], (x) => ({ ...x, hid: !x.hid })); setMsg(r.hid ? 'The file is visible again.' : 'The file is hidden. Find it in Browse, under Hidden.'); } },
+      ...(lockedIds(r).length ? [] : [{ k: 'zip', t: 'Zip', g: 'zip', note: 'this file', onPress: () => startZip([r], r.name.replace(/\.[^.]+$/, '')) }]),
+      { k: 'info', t: 'Details', g: 'info', onPress: () => { setPop(0); tap(r); } },
+      { k: 'sel', t: 'Select more files', g: 'check', onPress: () => startSelect(r) },
+      { k: 'del', t: 'Delete', g: 'trash', danger: true, note: inUse ? 'In use' : undefined, onPress: async () => { setPop(0); if (r.lock && !(await askLocks(r))) return; trash([r]); } },
+    ];
+  };
   const selRecs = shown.map((x) => x.r).filter((r) => sel.includes(r.id));
 
   const meta = (r: FileRec) => kindMeta(r.kind).n + ' · ' + (r.pages && r.pages.length > 1 ? r.pages.length + ' pages · ' : '') + bytesText(r.size) + ' · ' + dateText(r.at);
   const Row = ({ r, hit }: { r: FileRec; hit: string }) => {
     const on = sel.includes(r.id); const u = usedBy(r, docs);
     return (
-      <Pressable onPress={() => tap(r)} onLongPress={() => hold(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 20, borderWidth: on ? 2 : 1, borderColor: on ? '#b794ff' : 'rgba(255,255,255,.22)', backgroundColor: on ? 'rgba(183,148,255,.18)' : 'rgba(255,255,255,.07)' }}>
-          <Badge r={r} w={48} h={62} />
+      <Pressable onPress={() => tap(r)} onLongPress={() => hold(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.12)', borderRadius: on ? 14 : 0, backgroundColor: on ? 'rgba(183,148,255,.18)' : 'transparent' }}>
+          <Badge r={r} w={46} h={58} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{r.name}</Text>
             <Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{view === 3 ? bytesText(r.size) + ' · ' + daysLeftIn(r) + (daysLeftIn(r) === 1 ? ' day left' : ' days left') : meta(r)}</Text>
-            {hit ? <Text numberOfLines={2} style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 3 }}>{hit}</Text> : u.length ? <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 3 }}>{'Used by ' + u.map((d) => d.title).join(', ')}</Text> : null}
+            {hit ? <Text numberOfLines={2} style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 3 }}>{hit}</Text> : u.length ? <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 3 }}>{'Used by ' + u.map((d) => d.title).join(', ')}</Text> : modOf(r).length ? <Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, marginTop: 3 }}>{'Used in ' + (modMeta(modOf(r)[0].mod) || { n: 'a module' }).n + ' · ' + modOf(r)[0].title}</Text> : null}
           </View>
           {selMode ? <Text style={{ color: on ? '#b794ff' : 'rgba(255,255,255,.4)', fontSize: 22 }}>{on ? '●' : '○'}</Text> : view !== 3 ? <Pressable onPress={() => { hap(); upd([r.id], (x) => ({ ...x, fav: !x.fav })); }} accessibilityLabel="Favorite" hitSlop={10}><Star on={r.fav} /></Pressable> : null}
         </View>
@@ -333,87 +466,105 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     );
   };
 
-  const empties = sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for ' + getTrashDays() + ' days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
+  const empties = sec === 'hidden' ? (hidOpen ? ['Nothing hidden', 'Open a file\'s menu and choose Hide file. It then moves here and leaves every other list.'] : ['Locked again', 'Go back and open Hidden again to see your files.']) : sec === 'locked' ? ['Nothing locked', 'Files you lock here, and papers you lock in Documents, show up here.'] : sec === 'g:doc' ? ['No documents', 'Word, spreadsheet, slide and text files show up here.'] : sec.startsWith('m:') ? ['Nothing here yet', 'Pictures you add in ' + ((modMeta(sec.slice(2)) || { n: 'this module' }).n) + ' show up here by themselves.'] : sec.startsWith('k:') ? ['No ' + kindMeta(sec.slice(2) as any).plural.toLowerCase(), 'Nothing of this type yet.'] : view === 3 ? ['Nothing deleted', 'Files you delete wait here for ' + getTrashDays() + ' days. You can restore them.'] : view === 2 ? ['No favorites yet', 'Tap the star on a file to keep it close.'] : view === 1 ? ['No files in this folder', 'Open a file and choose Move to folder.'] : [q.trim() || filterOn(flt) ? 'Nothing found' : 'No files yet', q.trim() || filterOn(flt) ? 'Try another word or clear the filter.' : 'Tap Add files, or scan a paper. Pictures you keep in your papers show here too.'];
 
   return (
     <View>
-      {/* Search is always on top, like other file apps */}
-      <View style={{ marginTop: 4 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or words inside" /></View>
+      {/* Header with round buttons; the search bar opens from the search button */}
+      {isHome ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+          <RoundBtn k="back" label="Back" onPress={() => { if (onExit) onExit(); }} />
+          <Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 28, fontWeight: '800' }}>Browse</Text>
+          <RoundBtn k="newfile" label="New text file" onPress={() => { hap(); setEd({ id: 0, name: '', text: '', first: '', bad: '' }); }} />
+          <RoundBtn k="gear" label="Files settings" onPress={() => { hap(); if (onSettings) onSettings(); }} />
+        </View>
+      ) : null}
+      {isHome || sOpen || searching ? <View style={{ marginTop: isHome ? 18 : 12 }}><SearchField value={q} onChangeText={setQ} placeholder="Search by name or words inside" autoFocus={!isHome && sOpen && !searching} /></View> : null}
       {searching && indexing > 0 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{'Reading the words of ' + indexing + (indexing === 1 ? ' file' : ' files') + ' on this phone…'}</Text> : null}
       {searching ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>PDF files are found by name. Their inside words are not read.</Text> : null}
       {msg && !fd ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10, lineHeight: 18 }}>{msg}</Text> : null}
 
-      <Soft key={isHome ? 'home' : sec + '|' + folder}>{isHome ? (
+      <Soft off={isHome} key={isHome ? 'home' : sec + '|' + folder}>{isHome ? (
         <View>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <Btn main flex label="Add files" onPress={addPicked} />
-            <Btn flex label="Scan pages" onPress={() => get('scan')} />
-            <Btn flex label="Gallery" onPress={() => fromGallery()} />
-          </View>
 
-          {lib.length && recentOn ? (
-            <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>RECENT</Text><SeeAll t="See all" onPress={() => { setBy('date'); setAsc(false); go('all'); }} /></View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
-                {lib.slice().sort((x, y) => y.at - x.at).slice(0, 10).map((r) => {
-                  const m = kindMeta(r.kind); const pic = r.kind === 'image' || r.kind === 'scan';
-                  return (
-                    <Pressable key={r.id} onPress={() => tap(r)} accessibilityLabel={'Open ' + r.name} style={({ pressed }) => ({ width: 142, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
-                      <View style={{ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                        <View style={{ height: 104, alignItems: 'center', justifyContent: 'center', backgroundColor: pic ? '#fff' : m.c + '30' }}>
-                          {lockedIds(r).length ? <FileGlyph kind="lock" s={42} /> : pic ? <SafeImage source={{ uri: (r.pages && r.pages[0]) || r.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /> : <FileGlyph kind={r.kind} s={42} />}
-                          <View style={{ position: 'absolute', left: 8, top: 8, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(0,0,0,.55)' }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{(pic && r.kind === 'scan' ? 'SCAN' : (extOf(r.name) || m.n).toUpperCase().slice(0, 4))}</Text></View>
-                          {r.fav ? <Text style={{ position: 'absolute', right: 8, top: 6, color: '#ffd24a', fontSize: 15 }}>★</Text> : null}
-                        </View>
-                        <View style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
-                          <Text numberOfLines={1} style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{r.name}</Text>
-                          <Text numberOfLines={1} style={{ color: dim, fontSize: 11, marginTop: 1 }}>{bytesText(r.size) + ' · ' + ago(r.at)}</Text>
-                        </View>
+
+          {(() => {
+            const DOCK = ['word', 'sheet', 'slide', 'text']; const cnt = (f: (r: FileRec) => boolean) => lib.filter(f).length;
+            const cats = [
+              { s: 'k:image', t: 'Pictures', c: '#3b82f6', g: 'image', n: cnt((r) => r.kind === 'image') },
+              { s: 'k:pdf', t: 'PDFs', c: '#ef4444', g: 'pdf', n: cnt((r) => r.kind === 'pdf') },
+              { s: 'g:doc', t: 'Documents', c: '#22c55e', g: 'text', n: cnt((r) => DOCK.includes(r.kind)) },
+              { s: 'k:scan', t: 'Scans', c: '#f59e0b', g: 'scan', n: cnt((r) => r.kind === 'scan') },
+              { s: 'k:zip', t: 'ZIPs', c: '#f97316', g: 'zip', n: cnt((r) => r.kind === 'zip') },
+              { s: 'k:other', t: 'Other', c: '#8b5cf6', g: 'clip', n: cnt((r) => r.kind === 'other') },
+            ];
+            const mods = MODS.map((m) => ({ m, n: lib.filter((r) => (m.k === 'docs' ? r.mod === 'docs' || (r.src === 'doc' && !r.mod) : r.mod === m.k)).length })).filter((x) => x.n > 0);
+            const lockedN = lib.filter((r) => LOCKED.has(r.uri)).length; const favN = lib.filter((r) => r.fav).length;
+            const Row2 = ({ k, t, g, c, n, last, onPress }: { k: string; t: string; g: string; c: string; n: string; last?: boolean; onPress: () => void }) => (
+              <Pressable key={k} onPress={onPress} accessibilityLabel={'Open ' + t} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 52, borderTopWidth: k === 'first' ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                  <GTile c={c} g={g} s={32} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800' }}>{t}</Text><Text style={{ color: dim, fontSize: 12.5, fontWeight: '700' }}>{n}</Text><Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 20 }}>›</Text>
+                </View>
+              </Pressable>
+            );
+            return (
+              <>
+                <Soft delay={180}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>BROWSE BY TYPE</Text><SeeAll t={'All files · ' + lib.length} onPress={() => go('all')} /></View>
+                <View onLayout={(e) => setTileW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
+                  {tileW ? cats.map((x) => (
+                    <Pressable key={x.s} onPress={() => go(x.s)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ width: Math.floor((tileW - 20) / 3), transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                      <View style={{ height: 82, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', opacity: x.n ? 1 : 0.6 }}>
+                        <GTile c={x.c} g={x.g} s={34} /><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{x.t}</Text>
+                        <Text style={{ position: 'absolute', right: 8, top: 5, color: dim, fontSize: 10.5, fontWeight: '800' }}>{x.n || ''}</Text>
                       </View>
                     </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>CATEGORIES</Text><SeeAll t={'All files · ' + lib.length} onPress={() => go('all')} /></View>
-          {(() => { const cnt = (k: string) => lib.filter((r) => r.kind === k).length; const full = KINDS.filter((k) => cnt(k.k) > 0); const empty = KINDS.filter((k) => cnt(k.k) === 0); return (
-            <>
-              {full.length ? (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-                  {full.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={cnt(k.k)} t={k.plural} onPress={() => go('k:' + k.k)} />)}
+                  )) : null}
                 </View>
-              ) : (
-                <View style={{ marginTop: 10, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(40,34,92,.82)', alignItems: 'center' }}>
-                  <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>No files yet</Text>
-                  <Text style={{ color: dim, fontSize: 12.5, marginTop: 4, textAlign: 'center', lineHeight: 18 }}>Add files, scan pages or choose from your gallery. They are sorted into categories for you.</Text>
+                {!lib.length ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 10, lineHeight: 18 }}>No files yet. Add files, scan pages or choose from your gallery. They are sorted for you.</Text> : null}
+                </Soft>
+
+                {mods.length ? (
+                  <Soft delay={240}>
+                  <View>
+                    <Text style={{ ...LAB, marginTop: 20 }}>BY MODULE</Text>
+                    <View style={{ marginTop: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+                      {mods.map(({ m, n }, i) => (
+                        <Pressable key={m.k} onPress={() => go('m:' + m.k)} accessibilityLabel={'Open ' + m.n} style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                            <QTile g={m.icon} s={36} /><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800' }}>{m.n}</Text><Text style={{ color: dim, fontSize: 12.5, fontWeight: '700' }}>{n + (n === 1 ? ' file' : ' files')}</Text><Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 20 }}>›</Text>
+                          </View>
+                        </Pressable>
+                      ))}
+                    </View>
+                    <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>These fill in by themselves from the pictures you add in each module. Files only lists them. They stay where the module keeps them.</Text>
+                  </View>
+                  </Soft>
+                ) : null}
+
+                <Soft delay={300}>
+                <Text style={{ ...LAB, marginTop: 20 }}>PERSONAL</Text>
+                <View style={{ marginTop: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+                  <Row2 k="first" t="My folders" g="folder" c="#f5b301" n={String(folders.length)} onPress={() => go('folders')} />
+                  <Row2 k="fav" t="Favorites" g="star" c="#f5b301" n={String(favN)} onPress={() => go('fav')} />
                 </View>
-              )}
-              {empty.length && full.length ? (
-                <>
-                  <Pressable onPress={() => { hap(); setShowEmpty(!showEmpty); }} accessibilityLabel="Show empty categories" style={{ marginTop: 12 }}><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800' }}>{showEmpty ? 'Hide empty categories' : 'Show empty categories (' + empty.length + ')'}</Text></Pressable>
-                  {showEmpty ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, opacity: 0.8 }}>{empty.map((k) => <CatTile key={k.k} c={k.c} kind={k.k} n={0} t={k.plural} onPress={() => go('k:' + k.k)} />)}</View> : null}
-                </>
-              ) : null}
-            </>
-          ); })()}
+                </Soft>
 
-          <Text style={{ ...LAB, marginTop: 20 }}>COLLECTIONS</Text>
-          {[
-            { k: 'fav', t: 'Favorites', s: lib.filter((r) => r.fav).length + (lib.filter((r) => r.fav).length === 1 ? ' file' : ' files'), i: 'star', c: '#ffd24a' },
-            { k: 'folders', t: 'Folders', s: folders.length + (folders.length === 1 ? ' folder' : ' folders'), i: 'folder', c: '#fbbf24' },
-            { k: 'bin', t: 'Recently deleted', s: bin.length + (bin.length === 1 ? ' file' : ' files') + (binBytes ? ' · ' + bytesText(binBytes) : ''), i: 'trash', c: '#ff8aa0' },
-          ].map((x) => (
-            <Pressable key={x.k} onPress={() => go(x.k)} accessibilityLabel={'Open ' + x.t} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)' }}>
-                <View style={{ width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: x.c + '2a', borderWidth: 1, borderColor: x.c + '88' }}><FileGlyph kind={x.i} s={22} /></View>
-                <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{x.t}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 1 }}>{x.s}</Text></View>
-                <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
-              </View>
-            </Pressable>
-          ))}
+                <Soft delay={360}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}><Text style={{ ...LAB, flex: 1 }}>LOCATION</Text><Pressable onPress={() => { hap(); scanDups(); }} accessibilityLabel="Clean up, find copies" hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>Clean up</Text></Pressable></View>
+                <View style={{ marginTop: 10, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
+                  <Row2 k="first" t="In this app" g="app" c="#5b7cfa" n={lib.length + (lib.length === 1 ? ' file' : ' files') + ' · ' + bytesText(b)} onPress={() => go('all')} />
+                  <Row2 k="lock" t="Locked" g="lock" c="#3b82f6" n={String(lockedN)} onPress={() => go('locked')} />
+                  <Row2 k="hid" t="Hidden" g="eye" c="#8b5cf6" n={String(hiddenAll.length)} onPress={openHidden} />
+                  <Row2 k="bin" t="Recently deleted" g="trash" c="#ef4444" n={String(bin.length)} onPress={() => go('bin')} />
+                  <Row2 k="bk" last t="Back up everything" g="zip" c="#8ea8ff" n="One ZIP" onPress={startBackup} />
+                </View>
+                </Soft>
+              </>
+            );
+          })()}
 
+          <Soft delay={420}>
           <View style={BOX}>
             <Text style={LAB}>STORAGE</Text>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 6 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{bytesText(b)}</Text><Text style={{ color: dim, fontSize: 12.5 }}>{'used by ' + lib.length + (lib.length === 1 ? ' file' : ' files')}</Text></View>
@@ -423,17 +574,38 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
             <View style={{ marginTop: 14 }}><Btn label="Find copies of the same file" onPress={scanDups} /></View>
             <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Files with the same content are found by comparing them on your phone. Nothing is uploaded.</Text>
           </View>
+          </Soft>
+          <Soft delay={480}>
           <Note title="THIS PHONE ONLY" text="Files are kept on this phone only. They are not synced or uploaded. The pictures inside your papers keep working as before." />
+          </Soft>
         </View>
       ) : (
         <View>
           {/* A section: back, title, then the list */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
-            <BackChip label={sec === 'folders' && folder ? 'Folders' : 'Files'} onPress={back} />
-            <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800' }}>{title}</Text>{!inFolders ? <Text style={{ color: dim, fontSize: 12 }}>{shown.length + (shown.length === 1 ? ' file' : ' files')}</Text> : null}</View>
+            <RoundBtn k="back" label={'Back to ' + (msub ? (modMeta(modSec) || { n: 'Files' }).n : sec === 'folders' && folder ? 'Folders' : 'Files')} onPress={back} />
+            <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 20, fontWeight: '800' }}>{title}</Text></View>
             {view === 1 && curFolder ? <Pressable onPress={() => setFd({ id: curFolder.id, name: curFolder.name })} accessibilityLabel="Rename folder"><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>Rename</Text></Pressable> : null}
             {view === 1 && curFolder ? <Pressable onPress={() => delFolder(curFolder)} accessibilityLabel="Delete folder"><Text style={{ color: '#ffb3c6', fontSize: 13, fontWeight: '800' }}>Delete</Text></Pressable> : null}
+            {!(view === 1 && curFolder) ? <RoundBtn k="search" label="Search" on={sOpen || searching} onPress={() => { hap(); if (sOpen || searching) { setSOpen(false); setQ(''); } else setSOpen(true); }} /> : null}
+            {!inFolders && !(view === 1 && curFolder) ? <RoundBtn k="filter" label="Filter and sort" dot={filterOn(flt)} onPress={() => { hap(); setFsheet(true); }} /> : null}
           </View>
+
+          {modSec && (modSec === 'vehicle' || modSec === 'collection') ? (
+            <Text numberOfLines={1} style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>{'Files  ›  ' + (modMeta(modSec) || { n: '' }).n + (msub ? '  ›  ' + subName(modSec, msub) : '')}</Text>
+          ) : null}
+          {subs.length && !msub && !q.trim() ? (
+            <View style={{ marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {subs.map((x) => (
+                <Pressable key={x.k} onPress={() => { setMsub(x.k); setSelMode(false); setSel([]); }} accessibilityLabel={'Open ' + x.n} style={({ pressed }) => ({ width: '48%' as any, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+                  <View style={{ padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.07)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,210,74,.18)', borderWidth: 1, borderColor: 'rgba(255,210,74,.5)' }}><FileGlyph kind="folder" s={20} /></View>
+                    <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{x.n}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>{x.c + (x.c === 1 ? ' file' : ' files')}</Text></View>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
 
           {inFolders ? (
             <View>
@@ -453,11 +625,13 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
             </View>
           ) : (
             <View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                <View style={{ flex: 1.3 }}><Btn label={filterOn(flt) ? 'Filter · On' : 'Filter & Sort'} onPress={() => setFsheet(true)} /></View>
-                <View style={{ flex: 1 }}><Btn label={grid ? 'List view' : 'Grid view'} onPress={() => { hap(); setGrid(!grid); }} /></View>
-                <View style={{ flex: 1 }}><Btn label={selMode ? 'Cancel' : 'Select'} onPress={() => { setSelMode(!selMode); setSel([]); }} /></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14 }}>
+                <Text style={{ color: dim, fontSize: 14, fontWeight: '700', flex: 1 }}>{selMode ? sel.length + ' selected' : shown.length + (shown.length === 1 ? ' file' : ' files')}</Text>
+                <Pressable onPress={() => { hap(); setSelMode(!selMode); setSel([]); }} accessibilityLabel={selMode ? 'Cancel selecting' : 'Select files'} hitSlop={8}><Text style={{ color: '#8fe9e2', fontSize: 14, fontWeight: '800' }}>{selMode ? 'Cancel' : 'Select'}</Text></Pressable>
+                <Pressable onPress={() => { hap(); setFsheet(true); }} accessibilityLabel="Sort" hitSlop={8}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{'\u21C5 ' + (by === 'name' ? 'Name' : by === 'size' ? 'Size' : 'Date')}</Text></Pressable>
+                <RoundBtn k={grid ? 'list' : 'grid'} label={grid ? 'List view' : 'Grid view'} onPress={() => { hap(); setGrid(!grid); }} />
               </View>
+              {(sec.startsWith('m:') || (view === 1 && curFolder)) && shown.length && !selMode ? <View style={{ marginTop: 10 }}><Btn label={'Zip these ' + shown.length + (shown.length === 1 ? ' file' : ' files')} onPress={() => startZip(shown.map((x) => x.r), curFolder ? curFolder.name : msub ? subName(modSec, msub) : (modMeta(sec.slice(2)) || { n: 'Files' }).n)} /></View> : null}
               {view === 3 && bin.length ? <View style={{ marginTop: 10 }}><Btn danger label="Empty Recently deleted" onPress={() => forever(bin)} /></View> : null}
 
               {selMode ? (
@@ -469,14 +643,15 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
                   </View>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                     {view !== 3 ? <Btn flex label="Move" disabled={!sel.length} onPress={() => setMove(sel)} /> : null}
-                    <Btn flex danger label={view === 3 ? 'Delete for good' : 'Delete'} disabled={!sel.length} onPress={() => (view === 3 ? forever(selRecs) : trash(selRecs))} />
+                    {view !== 3 ? <Btn flex label="Zip" disabled={!sel.length} onPress={() => startZip(selRecs, curFolder ? curFolder.name : sec.startsWith('m:') ? (modMeta(sec.slice(2)) || { n: 'Files' }).n : 'Files')} /> : null}
+                    <Btn flex danger label={view === 3 ? 'Delete permanently' : 'Delete'} disabled={!sel.length} onPress={() => (view === 3 ? forever(selRecs) : trash(selRecs))} />
                   </View>
                 </View>
               ) : null}
 
               {shown.length ? (grid
                 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>{shown.map((x) => <Tile key={x.r.id} r={x.r} />)}</View>
-                : shown.map((x) => <Row key={x.r.id} r={x.r} hit={x.hit} />))
+                : <View style={{ marginTop: 6 }}><View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.12)' }}>{shown.map((x) => <Row key={x.r.id} r={x.r} hit={x.hit} />)}</View></View>)
                 : <View style={{ marginTop: 26, alignItems: 'center', paddingHorizontal: 20 }}><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{empties[0]}</Text><Text style={{ color: dim, fontSize: 13, textAlign: 'center', marginTop: 6, lineHeight: 19 }}>{empties[1]}</Text></View>}
             </View>
           )}
@@ -508,6 +683,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
             <Text style={LAB}>CHOOSE HOW</Text>
             <View style={{ gap: 10, marginTop: 10 }}>
               <Btn main label="Add files" onPress={() => { onMenuClose(); addPicked(); }} />
+              <Btn label="Open a ZIP" onPress={() => { onMenuClose(); openZipFromPhone(); }} />
               <Btn label="New text file" onPress={() => { onMenuClose(); setEd({ id: 0, name: '', text: '', first: '', bad: '' }); }} />
               <Btn label="Scan pages" onPress={() => { onMenuClose(); get('scan'); }} />
               <Btn label="Scan from gallery" onPress={() => { onMenuClose(); fromGallery(); }} />
@@ -518,16 +694,74 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
         </Sheet>
       ) : null}
 
+      {pop && files.find((f) => f.id === pop) ? (() => { const r = files.find((f) => f.id === pop)!; return <ActionSheet head={r.name} sub={bytesText(r.size) + ' · ' + dateText(r.at) + (r.mod && modMeta(r.mod) ? ' · ' + modMeta(r.mod)!.n : '')} badge={<Badge r={r} w={42} h={52} />} actions={menuFor(r)} onClose={() => setPop(0)} />; })() : null}
+
+      {bk ? (
+        <CardPop title="Back up everything" g="zip" onClose={() => { if (busy) stopBk.current = true; else setBk(null); }}>
+          <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}>{bk.recs.length + ' files · about ' + bytesText(bk.size) + '. Each module and folder becomes a folder in one ZIP. To bring it back on a new phone, use Open a ZIP and keep the folders.'}</Text>
+          <View style={{ marginTop: 8, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', gap: 4 }}>
+            {bk.groups.map((g) => <View key={g.n} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, flex: 1 }}>{g.n}</Text><Text style={{ color: dim, fontSize: 12.5 }}>{g.c}</Text></View>)}
+          </View>
+          <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The ZIP is not locked with a password, so keep it somewhere safe.</Text>
+          {bk.left ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{bk.left + (bk.left === 1 ? ' file of a locked paper was left out.' : ' files of locked papers were left out.')}</Text> : null}
+          {msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', lineHeight: 17, marginTop: 8 }}>{msg}</Text> : null}
+          {busy ? <View style={{ marginTop: 12, gap: 8 }}><Text style={{ color: W, fontSize: 13 }}>{busy}</Text><Btn label="Cancel" onPress={() => { stopBk.current = true; }} /></View>
+            : <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" onPress={() => doBackup('save')} /><Btn label="Share" onPress={() => doBackup('share')} /></View>}
+        </CardPop>
+      ) : null}
+
+      {zp ? (
+        <CardPop title="Make a ZIP" g="zip" onClose={() => setZp(null)}>
+          <Text style={{ ...LAB, marginTop: 14 }}>NAME</Text>
+          <Inp style={{ marginTop: 6 }} value={zp.name} onChangeText={(x: string) => setZp({ ...zp, name: x })} placeholder="ZIP name" maxLength={60} />
+          <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10 }}>{zp.recs.length + (zp.recs.length === 1 ? ' file' : ' files') + ' · about ' + bytesText(zp.recs.reduce((a, r) => a + r.size, 0)) + '. The ZIP is not locked with a password, so keep it somewhere safe.'}</Text>
+          {zp.left ? <Text style={{ color: '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 6 }}>{zp.left + (zp.left === 1 ? ' file of a locked paper was left out.' : ' files of locked papers were left out.')}</Text> : null}
+          <View style={{ marginTop: 12, gap: 8 }}><Btn main label="Save to my phone" disabled={!!busy || !cleanName(zp.name)} onPress={() => doZip('save')} /><Btn label="Share" disabled={!!busy || !cleanName(zp.name)} onPress={() => doZip('share')} /></View>
+        </CardPop>
+      ) : null}
+
+      {ex ? (
+        <CardPop title="Extract ZIP" g="zip" onClose={() => setEx(null)}>
+          <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}><Text style={{ color: W, fontWeight: '800' }}>{ex.name}</Text>{' has ' + ex.entries.filter((e) => e.safe).length + ' files (' + bytesText(ex.entries.reduce((a, e) => a + e.size, 0)) + '):'}</Text>
+          <View style={{ marginTop: 8, padding: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)', gap: 3 }}>
+            {ex.entries.filter((e) => e.safe).slice(0, 6).map((e, i) => <Text key={i} numberOfLines={1} style={{ color: W, fontSize: 12.5 }}>{e.safe}</Text>)}
+            {ex.entries.filter((e) => e.safe).length > 6 ? <Text style={{ color: dim, fontSize: 12 }}>{'and ' + (ex.entries.filter((e) => e.safe).length - 6) + ' more'}</Text> : null}
+          </View>
+          {ex.entries.some((e) => e.safe && entryGroup(e.name)) ? (
+            <Pressable onPress={() => setEx({ ...ex, keep: !ex.keep })} style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: ex.keep ? '#6ee7b7' : 'rgba(255,255,255,.4)', backgroundColor: ex.keep ? 'rgba(110,231,183,.2)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ex.keep ? <FileGlyph kind="check" s={14} /> : null}</View>
+              <Text style={{ flex: 1, color: W, fontSize: 13 }}>Keep the folders from this ZIP</Text>
+            </Pressable>
+          ) : null}
+          {ex.keep && ex.entries.some((e) => e.safe && entryGroup(e.name)) ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Each folder in the ZIP becomes a folder in Files. Folders that already exist get a number after the name.</Text> : <><Text style={{ ...LAB, marginTop: 14 }}>EXTRACT INTO A NEW FOLDER</Text>
+          <Inp style={{ marginTop: 6 }} value={ex.folder} onChangeText={(x: string) => setEx({ ...ex, folder: x })} placeholder="Folder name" maxLength={40} /></>}
+          {ex.entries.some((e) => !e.safe) ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{ex.entries.filter((e) => !e.safe).length + ' items are skipped: folders, system files, or names that could write outside the new folder.'}</Text> : <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Names that could write outside the new folder are always skipped.</Text>}
+          <View style={{ marginTop: 12 }}><Btn main label={'Extract ' + ex.entries.filter((e) => e.safe).length + (ex.entries.filter((e) => e.safe).length === 1 ? ' file' : ' files')} disabled={!!busy || !ex.entries.some((e) => e.safe) || (!(ex.keep && ex.entries.some((e) => e.safe && entryGroup(e.name))) && !cleanFolder(ex.folder))} onPress={doExtract} /></View>
+        </CardPop>
+      ) : null}
+
+      {rn ? (
+        <Sheet title="Rename file" onClose={() => setRn(null)}>
+          <View style={BOX}>
+            <Text style={LAB}>FILE NAME</Text>
+            <Inp style={{ marginTop: 8 }} value={rn.name} onChangeText={(x: string) => setRn({ ...rn, name: x, bad: '' })} placeholder="File name" maxLength={80} />
+            {rn.ext ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>{'It stays a .' + rn.ext + ' file.'}</Text> : null}
+            {rn.bad ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{rn.bad}</Text> : null}
+          </View>
+          <View style={{ marginTop: 14 }}><Btn main label="Save name" onPress={saveRename} /></View>
+        </Sheet>
+      ) : null}
+
       {/* Detail */}
-      {cur ? <Detail r={cur} docs={docs} folders={folders} pg={pg} setPg={setPg} qk={qk}
+      {cur ? <Detail r={cur} mods={modOf(cur)} docs={docs} folders={folders} pg={pg} setPg={setPg} qk={qk}
         onClose={() => setOpen(0)} onOpenDoc={(id) => { setOpen(0); onOpenDoc(id); }}
-        onRename={(n) => upd([cur.id], (x) => ({ ...x, name: n }))} onFav={() => { hap(); upd([cur.id], (x) => ({ ...x, fav: !x.fav })); }}
+        onRename={(n) => upd([cur.id], (x) => ({ ...x, name: n }))} onFav={() => { hap(); upd([cur.id], (x) => ({ ...x, fav: !x.fav })); }} onHide={() => { hap(); const h = !cur.hid; upd([cur.id], (x) => ({ ...x, hid: h })); if (h) setOpen(0); }}
         onMove={() => setMove([cur.id])} onTrash={() => trash([cur])} onForever={() => forever([cur])} onRestore={() => restore([cur])}
         onCopy={async () => { setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); setOpen(0); }}
         onDownload={async () => { const s = await saveToPhone(cur); setMsg(s === 'ok' ? 'Saved in the folder you chose.' : s === 'share' ? '' : s === 'big' ? 'This file is over 40 MB. Use Share instead.' : s === 'fail' ? 'Could not save the file.' : ''); if (s === 'share' && !(await shareFile(cur))) setMsg('Sharing is not available here.'); }}
         onEdit={() => openEdit(cur)} onShare={async () => { if (cur.kind === 'scan') setAsk({ r: cur, name: cur.name }); else if (!(await shareFile(cur))) setMsg('Sharing works in the Android app.'); }}
         onOutside={async () => { if (!(await openOutside(cur))) setMsg('Opening with another app works in the Android app.'); }}
-        onScan={get} onFromGallery={fromGallery} pgMove={pgMove} pgTurn={pgTurn} pgDel={pgDel} msg={msg} /> : null}
+        onZip={() => startZip([cur], cur.name)} onScan={get} onFromGallery={fromGallery} pgMove={pgMove} pgTurn={pgTurn} pgDel={pgDel} msg={msg} /> : null}
 
       {/* Move */}
       {move ? (
@@ -653,9 +887,9 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
 
 // ---- One file: preview and everything you can do with it ----
 function Detail(p: {
-  r: FileRec; docs: Doc[]; folders: { id: number; name: string }[]; pg: number; setPg: (n: number) => void; qk: ScanQ; msg: string;
-  onClose: () => void; onOpenDoc: (id: number) => void; onRename: (n: string) => void; onFav: () => void; onMove: () => void; onTrash: () => void; onForever: () => void; onRestore: () => void;
-  onEdit: () => void; onCopy: () => void; onDownload: () => void; onShare: () => void; onOutside: () => void; onScan: (how: 'scan' | 'gallery', addTo?: number) => void; onFromGallery: (addTo?: number) => void;
+  r: FileRec; mods: ModItem[]; docs: Doc[]; folders: { id: number; name: string }[]; pg: number; setPg: (n: number) => void; qk: ScanQ; msg: string;
+  onClose: () => void; onOpenDoc: (id: number) => void; onRename: (n: string) => void; onFav: () => void; onHide: () => void; onMove: () => void; onTrash: () => void; onForever: () => void; onRestore: () => void;
+  onEdit: () => void; onCopy: () => void; onDownload: () => void; onShare: () => void; onOutside: () => void; onZip: () => void; onScan: (how: 'scan' | 'gallery', addTo?: number) => void; onFromGallery: (addTo?: number) => void;
   pgMove: (r: FileRec, d: number) => void; pgTurn: (r: FileRec) => void; pgDel: (r: FileRec) => void;
 }) {
   const { r } = p; const deleted = !!r.del; const how = viewHere(r);
@@ -665,107 +899,150 @@ function Detail(p: {
   const used = usedBy(r, p.docs); const pages = r.pages && r.pages.length ? r.pages : [r.uri]; const folder = p.folders.find((f) => f.id === r.folder);
   const save = () => { const n = cleanName(nm); if (!n) { setBad('Not valid. Type a name for the file.'); return; } setBad(''); p.onRename(n + (keepExt ? '.' + keepExt : '')); };
   const readHere = async () => { setReading(true); setReadMsg(''); const c = await readContent(r); setReading(false); if (c) setContent(c); else setReadMsg(Platform.OS === 'web' ? 'Reading files here works in the Android app.' : 'This file could not be read here. Use "Open with another app".'); };
+  const [det, setDet] = useState(false); const [ren, setRen] = useState(false); const { width: winW } = useWindowDimensions();
+  const auto = !!how && how !== 'image' && r.size <= 2 * 1024 * 1024;
+  useEffect(() => { if (auto && !deleted) readHere(); }, [r.id, r.at]);
+  const mod0 = p.mods.length ? modMeta(p.mods[0].mod) : undefined;
+  const close = () => setDet(false);
+  const Kv = ({ k, v }: { k: string; v: string }) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: dim, fontSize: 14 }}>{k}</Text><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '700', flexShrink: 1 }}>{v}</Text></View>;
+  const Act = ({ g, t, onPress, danger, last }: { g: string; t: string; onPress: () => void; danger?: boolean; last?: boolean }) => (
+    <Pressable onPress={() => { hap(); onPress(); }} accessibilityLabel={t}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, borderBottomWidth: last ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' }}>
+        <FileGlyph kind={g} s={20} color={danger ? '#ffb3c6' : '#fff'} />
+        <Text style={{ flex: 1, color: danger ? '#ffb3c6' : W, fontSize: 14.5, fontWeight: '700' }}>{t}</Text>
+        <Text style={{ color: 'rgba(255,255,255,.4)', fontSize: 18 }}>{'›'}</Text>
+      </View>
+    </Pressable>
+  );
+  const card = { borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.06)', paddingHorizontal: 14 } as const;
+  const bar = deleted
+    ? [{ k: 'clock', label: 'Restore', onPress: p.onRestore }, { k: 'trash', label: 'Delete permanently', onPress: p.onForever, danger: true }, { k: 'info', label: 'Details', onPress: () => setDet(true) }]
+    : [{ k: 'share', label: 'Share', onPress: p.onShare }, canEdit(r) ? { k: 'pencil', label: 'Edit', onPress: p.onEdit } : { k: 'star', label: r.fav ? 'Favorited' : 'Favorite', onPress: p.onFav, on: !!r.fav }, { k: 'open', label: 'Open with', onPress: p.onOutside }, { k: 'info', label: 'Details', onPress: () => setDet(true) }];
   return (
-    <Sheet title={r.name} onClose={p.onClose}>
+    <Sheet round title={r.name} sub={kindMeta(r.kind).n + ' · ' + bytesText(r.size) + ' · ' + dateText(r.at)} onClose={p.onClose} footer={<ActionBar items={bar} />}>
       {how === 'image' ? (
-        <View style={BOX}>
-          <View style={{ alignItems: 'center' }}><Thumb uri={pages[Math.min(p.pg, pages.length - 1)]} w={230} h={310} n={pages.length > 1 ? Math.min(p.pg, pages.length - 1) + 1 : undefined} onPress={() => setBigPic(pages[Math.min(p.pg, pages.length - 1)])} /></View>
-          <Text style={{ color: dim, fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>Tap the picture to see it big</Text>
+        <View style={{ marginTop: 12 }}>
+          <View style={{ alignItems: 'center' }}><Thumb uri={pages[Math.min(p.pg, pages.length - 1)]} w={Math.min(330, Math.round(winW - 36))} h={Math.round(Math.min(330, winW - 36) * 1.3)} n={pages.length > 1 ? Math.min(p.pg, pages.length - 1) + 1 : undefined} onPress={() => setBigPic(pages[Math.min(p.pg, pages.length - 1)])} /></View>
+          <Text style={{ color: dim, fontSize: 11.5, textAlign: 'center', marginTop: 8 }}>Tap the picture to zoom</Text>
           {pages.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 8 }}>{pages.map((u, i) => <Thumb key={u + i} uri={u} w={54} h={72} n={i + 1} on={i === p.pg} onPress={() => p.setPg(i)} />)}</ScrollView> : null}
+          {mod0 ? <View style={{ alignItems: 'center', marginTop: 12 }}><View style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text numberOfLines={1} style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{'Used in ' + mod0.n + ' · ' + p.mods[0].title}</Text></View></View> : null}
         </View>
-      ) : (
-        <View style={{ ...BOX, alignItems: 'center' }}>
-          <Badge r={r} w={96} h={120} />
-          <Text style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 10 }}>{kindMeta(r.kind).n + ' file'}</Text>
-          <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 4, textAlign: 'center' }}>{how ? 'You can read it here, or open it with another app.' : r.kind === 'pdf' ? 'PDF files open with another app on your phone (your PDF viewer). Use AI Studio > PDF Tools to change them.' : 'This kind of file opens with another app on your phone.'}</Text>
-        </View>
-      )}
-      {!deleted ? (
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          {how && how !== 'image' ? <Btn main flex label={reading ? 'Reading…' : content ? 'Read again' : 'Read here'} disabled={reading} onPress={readHere} /> : null}
-          <Btn main={!how || how === 'image'} flex label="Open with another app" onPress={p.onOutside} />
-        </View>
-      ) : null}
-      {!deleted && canEdit(r) ? <View style={{ marginTop: 10 }}><Btn label="Edit this file" onPress={p.onEdit} /></View> : null}
-      {readMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{readMsg}</Text> : null}
-      {content ? (
-        <View style={BOX}>
+      ) : content ? (
+        <View style={{ ...card, marginTop: 12, paddingVertical: 14 }}>
           {content.kind === 'text'
-            ? <ScrollView nestedScrollEnabled style={{ maxHeight: 340 }}><Text selectable style={{ color: W, fontSize: 13, lineHeight: 19 }}>{content.text}</Text></ScrollView>
-            : content.sheets.map((s, i) => (
+            ? <Text selectable style={{ color: W, fontSize: 14, lineHeight: 21 }}>{content.text}</Text>
+            : content.sheets.map((sh, i) => (
               <View key={i} style={{ marginTop: i ? 14 : 0 }}>
-                <Text style={LAB}>{s.name.toUpperCase()}</Text>
-                <ScrollView horizontal nestedScrollEnabled style={{ marginTop: 8 }}><ScrollView nestedScrollEnabled style={{ maxHeight: 300 }}><View>
-                  {s.rows.slice(0, 100).map((row, ri) => <View key={ri} style={{ flexDirection: 'row' }}>{row.slice(0, 12).map((c, ci) => <View key={ci} style={{ width: 112, padding: 6, borderWidth: 0.5, borderColor: 'rgba(255,255,255,.2)', backgroundColor: ri === 0 ? 'rgba(255,255,255,.1)' : 'transparent' }}><Text numberOfLines={2} style={{ color: W, fontSize: 11.5, fontWeight: ri === 0 ? '800' : '500' }}>{c}</Text></View>)}</View>)}
-                </View></ScrollView></ScrollView>
-                {s.rows.length > 100 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Showing the first 100 rows.</Text> : null}
+                <Text style={LAB}>{sh.name.toUpperCase()}</Text>
+                <ScrollView horizontal nestedScrollEnabled style={{ marginTop: 8 }}><View>
+                  {sh.rows.slice(0, 100).map((row, ri) => <View key={ri} style={{ flexDirection: 'row' }}>{row.slice(0, 12).map((c, ci) => <View key={ci} style={{ width: 112, padding: 6, borderWidth: 0.5, borderColor: 'rgba(255,255,255,.2)', backgroundColor: ri === 0 ? 'rgba(255,255,255,.1)' : 'transparent' }}><Text numberOfLines={2} style={{ color: W, fontSize: 11.5, fontWeight: ri === 0 ? '800' : '500' }}>{String(c)}</Text></View>)}</View>)}
+                </View></ScrollView>
+                {sh.rows.length > 100 ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Showing the first 100 rows.</Text> : null}
               </View>
             ))}
         </View>
-      ) : null}
-
-      {/* Info */}
-      <View style={BOX}>
-        <Text style={LAB}>ABOUT THIS FILE</Text>
-        <Text style={{ color: W, fontSize: 13, lineHeight: 21, marginTop: 8 }}>{'Type: ' + kindMeta(r.kind).n + '\nSize: ' + bytesText(r.size) + '\nAdded: ' + dateText(r.at) + (folder ? '\nFolder: ' + folder.name : '') + (deleted ? '\nWill be removed in ' + daysLeftIn(r) + ' days' : '')}</Text>
-        {used.length ? (
-          <View style={{ marginTop: 8 }}>
-            <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800' }}>{'Used by ' + (used.length === 1 ? 'this paper' : 'these papers') + ':'}</Text>
-            {used.map((d) => <Pressable key={d.id} onPress={() => p.onOpenDoc(d.id)} accessibilityLabel={'Open ' + d.title}><Text style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 4, textDecorationLine: 'underline' }}>{d.title}</Text></Pressable>)}
-          </View>
-        ) : <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>No paper uses this file. AI Studio can still use it.</Text>}
-      </View>
-
-      {!deleted ? (
-        <>
-          <View style={BOX}>
-            <Text style={LAB}>NAME</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-              <View style={{ flex: 1 }}><Inp value={nm} onChangeText={(x: string) => { setNm(x); setBad(''); }} placeholder="File name" maxLength={80} /></View>
-              {keepExt ? <Text style={{ color: dim, fontSize: 14, fontWeight: '700' }}>{'.' + keepExt}</Text> : null}
-            </View>
-            {bad ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 6 }}>{bad}</Text> : null}
-            <View style={{ marginTop: 10 }}><Btn label="Save name" disabled={nm.trim() === baseOf(r.name)} onPress={save} /></View>
-          </View>
-
-          {r.kind === 'scan' ? (
-            <View style={BOX}>
-              <Text style={LAB}>{pages.length + (pages.length === 1 ? ' PAGE' : ' PAGES')}</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <Btn flex label="Earlier" disabled={p.pg < 1} onPress={() => p.pgMove(r, -1)} />
-                <Btn flex label="Later" disabled={p.pg >= pages.length - 1} onPress={() => p.pgMove(r, 1)} />
-                <Btn flex label="Turn" disabled={Platform.OS === 'web'} onPress={() => p.pgTurn(r)} />
-              </View>
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                <Btn flex label="Add by scan" onPress={() => p.onScan('scan', r.id)} />
-                <Btn flex label="Add from gallery" onPress={() => p.onFromGallery(r.id)} />
-              </View>
-              <View style={{ marginTop: 8 }}><Btn danger label="Delete this page" onPress={() => p.pgDel(r)} /></View>
-            </View>
-          ) : null}
-
-          <View style={BOX}>
-            <Text style={LAB}>MANAGE</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <Btn flex label={r.fav ? 'Remove favorite' : 'Add to favorites'} onPress={p.onFav} />
-              <Btn flex label="Move to folder" onPress={p.onMove} />
-            </View>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              <Btn flex label={r.kind === 'scan' ? 'Make PDF and share' : 'Share'} onPress={p.onShare} />
-              {r.kind !== 'scan' ? <Btn flex label="Download" onPress={p.onDownload} /> : null}
-            </View>
-            <View style={{ marginTop: 8 }}><Btn label="Make a separate copy" onPress={p.onCopy} /></View>
-            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{'Download saves a copy in a folder you choose on your phone' + (Platform.OS === 'android' ? '.' : ' (here it opens the share list).') + ' A separate copy is a second file that takes more space.'}</Text>
-            {p.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 8 }}>{p.msg}</Text> : null}
-          </View>
-          <View style={{ marginTop: 12 }}><Btn danger label="Delete this file" onPress={p.onTrash} /></View>
-        </>
       ) : (
-        <View style={{ marginTop: 12, gap: 10 }}>
-          <Btn main label="Restore this file" onPress={p.onRestore} />
-          <Btn danger label="Delete for good" onPress={p.onForever} />
+        <View style={{ ...card, marginTop: 12, alignItems: 'center', paddingVertical: 22 }}>
+          <Badge r={r} w={96} h={120} />
+          <Text style={{ color: W, fontSize: 14, fontWeight: '800', marginTop: 10 }}>{kindMeta(r.kind).n + ' file'}</Text>
+          <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4, textAlign: 'center' }}>{reading ? 'Reading the file…' : how ? 'Tap Read here to see it in My Life, or open it with another app.' : r.kind === 'pdf' ? 'PDF files open with your PDF viewer.' : 'This file opens with another app on your phone.'}</Text>
+          {!deleted && how && !reading ? <View style={{ marginTop: 14, alignSelf: 'stretch' }}><Btn main label={readMsg ? 'Try again' : 'Read here'} onPress={readHere} /></View> : null}
+          {!deleted ? <View style={{ marginTop: 10, alignSelf: 'stretch' }}><Btn main={!how} label={r.kind === 'pdf' ? 'Open with PDF viewer' : 'Open with another app'} onPress={p.onOutside} /></View> : null}
         </View>
       )}
+      {readMsg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10 }}>{readMsg}</Text> : null}
+      {p.msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 10 }}>{p.msg}</Text> : null}
+
+      {det ? (
+        <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={close}>
+          <Pressable onPress={close} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.6)', justifyContent: 'flex-end' }}>
+            <Pressable onPress={() => {}} style={{ maxHeight: '88%', borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: '#1c2458', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.25)', overflow: 'hidden' }}>
+              <LinearGradient colors={['#3d3290', '#2b3580', '#1b4d6c']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
+              <View style={{ alignItems: 'center', paddingTop: 10 }}><View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.35)' }} /></View>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 18, paddingTop: 12, paddingBottom: 34 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,.12)' }}>
+                  <Badge r={r} w={46} h={58} />
+                  <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 16, fontWeight: '800' }}>{r.name}</Text><Text style={{ color: dim, fontSize: 12, marginTop: 2 }}>{kindMeta(r.kind).n + ' · ' + bytesText(r.size)}</Text></View>
+                  <RoundBtn k="back" label="Close details" onPress={close} />
+                </View>
+
+                <Text style={{ ...LAB, marginTop: 16 }}>DETAILS</Text>
+                <View style={{ ...card, marginTop: 8 }}>
+                  <Kv k="Type" v={kindMeta(r.kind).n} /><Kv k="Size" v={bytesText(r.size)} /><Kv k="Added" v={dateText(r.at)} />
+                  {folder ? <Kv k="Folder" v={folder.name} /> : null}
+                  {deleted ? <Kv k="In Recently deleted" v={daysLeftIn(r) + (daysLeftIn(r) === 1 ? ' day left' : ' days left')} /> : null}
+                </View>
+
+                <Text style={{ ...LAB, marginTop: 16 }}>USED IN</Text>
+                {used.map((d) => (
+                  <Pressable key={d.id} onPress={() => { close(); p.onOpenDoc(d.id); }} accessibilityLabel={'Open ' + d.title} style={{ marginTop: 8 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                      <QTile g="id" s={38} />
+                      <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{d.title}</Text><Text style={{ color: dim, fontSize: 12 }}>My Documents</Text></View>
+                      <Text style={{ color: 'rgba(255,255,255,.4)', fontSize: 18 }}>{'›'}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+                {p.mods.map((m, i) => { const mm = modMeta(m.mod); return (
+                  <View key={i} style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+                    <QTile g={mm ? mm.icon : 'folder'} s={38} />
+                    <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ color: W, fontSize: 14, fontWeight: '800' }}>{mm ? mm.n : 'A module'}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12 }}>{m.title + (m.sub ? ' · ' + m.sub : '')}</Text></View>
+                  </View>
+                ); })}
+                {!used.length && !p.mods.length ? <Text style={{ color: dim, fontSize: 13, marginTop: 8, lineHeight: 18 }}>Nothing uses this file yet. AI Studio can still use it.</Text> : null}
+                {p.mods.length ? <Text style={{ color: dim, fontSize: 12, marginTop: 8, lineHeight: 17 }}>To remove it, change or remove the picture in that module first.</Text> : null}
+
+                {!deleted && r.kind === 'scan' ? (
+                  <>
+                    <Text style={{ ...LAB, marginTop: 16 }}>{pages.length + (pages.length === 1 ? ' PAGE' : ' PAGES')}</Text>
+                    <View style={{ ...card, paddingVertical: 12, marginTop: 8 }}>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <Btn flex label="Earlier" disabled={p.pg < 1} onPress={() => p.pgMove(r, -1)} />
+                        <Btn flex label="Later" disabled={p.pg >= pages.length - 1} onPress={() => p.pgMove(r, 1)} />
+                        <Btn flex label="Turn" disabled={Platform.OS === 'web'} onPress={() => p.pgTurn(r)} />
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                        <Btn flex label="Add by scan" onPress={() => { close(); p.onScan('scan', r.id); }} />
+                        <Btn flex label="Add from gallery" onPress={() => { close(); p.onFromGallery(r.id); }} />
+                      </View>
+                      <View style={{ marginTop: 8 }}><Btn danger label="Delete this page" onPress={() => p.pgDel(r)} /></View>
+                    </View>
+                  </>
+                ) : null}
+
+                {!deleted ? (
+                  <>
+                    <Text style={{ ...LAB, marginTop: 16 }}>MANAGE</Text>
+                    <View style={{ ...card, marginTop: 8 }}>
+                      <Act g="pencil" t="Rename" onPress={() => setRen(!ren)} />
+                      {ren ? (
+                        <View style={{ paddingBottom: 12 }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <View style={{ flex: 1 }}><Inp value={nm} onChangeText={(x: string) => { setNm(x); setBad(''); }} placeholder="File name" maxLength={80} /></View>
+                            {keepExt ? <Text style={{ color: dim, fontSize: 14, fontWeight: '700' }}>{'.' + keepExt}</Text> : null}
+                          </View>
+                          {bad ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 6 }}>{bad}</Text> : null}
+                          <View style={{ marginTop: 10 }}><Btn main label="Save name" disabled={nm.trim() === baseOf(r.name)} onPress={() => { save(); setRen(false); }} /></View>
+                        </View>
+                      ) : null}
+                      <Act g="star" t={r.fav ? 'Remove from favorites' : 'Add to favorites'} onPress={p.onFav} />
+                      <Act g="eye" t={r.hid ? 'Unhide file' : 'Hide file'} onPress={() => { close(); p.onHide(); }} />
+                      <Act g="folder" t="Move to folder" onPress={() => { close(); p.onMove(); }} />
+                      <Act g="copy" t="Make a copy" onPress={() => { close(); p.onCopy(); }} />
+                      {r.kind !== 'scan' ? <Act g="zip" t="Zip this file" onPress={() => { close(); p.onZip(); }} /> : null}
+                      {r.kind !== 'scan' ? <Act g="save" t="Save to my phone" onPress={() => { close(); p.onDownload(); }} last /> : <Act g="share" t="Make PDF and share" onPress={() => { close(); p.onShare(); }} last />}
+                    </View>
+                    <View style={{ ...card, marginTop: 12, borderColor: 'rgba(255,120,150,.4)' }}>
+                      <Act g="trash" t="Delete" danger last onPress={() => { close(); p.onTrash(); }} />
+                    </View>
+                    <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>{'Save to my phone puts a copy in a folder you choose' + (Platform.OS === 'android' ? '.' : ' (here it opens the share list).') + ' Make a copy keeps another one inside My Life.'}</Text>
+                  </>
+                ) : null}
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      ) : null}
       {bigPic ? (
         <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={() => setBigPic('')}>
           <Pressable onPress={() => setBigPic('')} style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.94)', padding: 16, justifyContent: 'center' }}>

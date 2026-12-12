@@ -2,6 +2,7 @@ import { holdAnim } from '../lib/liveGate';
 import { usePro } from '../lib/pro';
 import { openPaywall } from '../components/Paywall';
 import React, { useState } from 'react';
+import { TurnIcon } from './TurnIcon';
 import { View, Modal, Platform, ActivityIndicator, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
@@ -34,6 +35,11 @@ import { DragPlace, DragPad, type At } from './DragPlace';
 import { DragList } from './DragList';
 import { CropPad, type Margins } from './CropPad';
 import { clearBackground } from '../lib/sigImage';
+import { stampToPng, stampPngOk } from '../lib/stampPng';
+import { qrToPng } from '../lib/qrPng';
+import { useCompany } from '../lib/useCompany';
+import { useMySign } from '../lib/mySign';
+import { stampReady, mergeStamp } from '../lib/stamp';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -79,7 +85,7 @@ export function Btn({ label, onPress, primary = true, disabled }: { label: strin
   );
 }
 /** Small labels that show a tool can use Adobe online or the AI model. */
-export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], summary: ['AI'], translate: ['AI'], ask: ['AI'], details: ['AI'], compare: ['AI'] };
+export const TOOL_TAGS: Record<string, ('Adobe' | 'AI')[]> = { toword: ['Adobe'], toexcel: ['Adobe'], toppt: ['Adobe'], topics: ['Adobe'], ocr: ['Adobe'], word2pdf: ['Adobe'], pdf: ['Adobe'], askdocs: ['AI', 'Adobe'], summary: ['AI'], translate: ['AI'], ask: ['AI'], details: ['AI'], compare: ['AI'] };
 export function ToolTags({ tags }: { tags?: ('Adobe' | 'AI')[] }) {
   if (!tags || !tags.length) return null;
   return (
@@ -99,7 +105,7 @@ export function StartAgain({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress(); }} accessibilityLabel="Start again" style={{ alignItems: 'center', width: 52 }}>
       <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(94,231,223,.2)', borderWidth: 1.2, borderColor: 'rgba(143,233,226,.75)', alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', marginTop: -1 }}>↺</Text>
+        <TurnIcon dir="left" size={22} />
       </View>
       <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '700', marginTop: 3 }}>Clear</Text>
     </Pressable>
@@ -148,10 +154,12 @@ export function Pick({ icon, title, sub, onPress, disabled }: { icon: string; ti
     </Pressable>
   );
 }
+type SItem = { pic: string; page: string; corner: Corner; size: number; at: At; pa: number; pg: number; err: string };
+const mkItem = (size: number): SItem => ({ pic: '', page: '1', corner: 'br', size, at: { x: 0.62, y: 0.88 }, pa: 2, pg: 0.707, err: '' });
 const num = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && +v >= lo && +v <= hi;
 
 /** AI Studio, part 4: PDF tools made on the phone. */
-export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void; start?: string }) {
+export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs: Doc[]; otx: Record<string, string>; onClose: () => void; start?: string; stampCo?: string; qr?: { text: string; color: string } }) {
   const [tool, setTool] = useState(start || ''); const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [out, setOut] = useState<Out | null>(null);
   const [files, setFiles] = useState<PdfPick[]>([]); const [file, setFile] = useState<PdfPick | null>(null); const [n, setN] = useState(0);
   const [rng, setRng] = useState(''); const [err, setErr] = useState('');
@@ -159,34 +167,58 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   const [deg, setDeg] = useState<90 | 180 | 270>(90); const [allp, setAllp] = useState(0);
   const [npos, setNpos] = useState<NumPos>('center'); const [nstart, setNstart] = useState('1'); const [ntot, setNtot] = useState(0);
   const [wm, setWm] = useState('CONFIDENTIAL'); const [wop, setWop] = useState(0.25); const [cp, setCp] = useState(5);
-  const [sat, setSat] = useState<At>({ x: 0.62, y: 0.88 }); const [pgAsp, setPgAsp] = useState(0.707); const [picAsp, setPicAsp] = useState(2);
+  const [pgAsp, setPgAsp] = useState(0.707);
   const corner = (c: Corner, wp: number, pa: number, asp: number): At => { const fw = wp / 100; const fh = (fw / pa) * asp; const mx = 0.04, my = 0.04; return { x: c === 'tl' || c === 'bl' ? mx : Math.max(0, 1 - fw - mx), y: c === 'tl' || c === 'tr' ? my : Math.max(0, 1 - fh - my) }; };
   const [pnAt, setPnAt] = useState<At>({ x: 0.43, y: 0.93 }); const [wmAt, setWmAt] = useState<At>({ x: 0.25, y: 0.46 }); const [hhAt, setHhAt] = useState<At>({ x: 0.3, y: 0.04 }); const [hfAt, setHfAt] = useState<At>({ x: 0.3, y: 0.93 });
   const [cm, setCm] = useState<Margins>({ l: 0.05, t: 0.05, r: 0.05, b: 0.05 });
   const [tText, setTText] = useState(''); const [tSize, setTSize] = useState(14); const [tPage, setTPage] = useState('1'); const [tAt, setTAt] = useState<At>({ x: 0.3, y: 0.45 }); const [ord, setOrd] = useState<number[]>([]);
   const ctr = (a: At, fw: number, fh: number) => ({ x: a.x + fw / 2, y: a.y + fh / 2 });
   const [showPad, setShowPad] = useState(false); const [sigBusy, setSigBusy] = useState(false);
-  const [sig, setSig] = useState(''); const [spage, setSpage] = useState('1'); const [scorner, setScorner] = useState<Corner>('br'); const [ssize, setSsize] = useState(25);
+  // The company stamps and signatures saved in My Life, so they can be put on a PDF without drawing or photographing them again.
+  const [, , cos] = useCompany(); const mySign = useMySign();
+  const myStamps = cos.list.map((c) => ({ id: c.id, name: c.name, def: cos.profileOf(c.id).stamp })).filter((x) => stampReady(x.def));
+  const sigOf = (): string => mySign.sign;
+  const useStamp = async (id: string) => {
+    const x = myStamps.find((y) => y.id === id); if (!x) return;
+    if (!stampPngOk()) { setMsg('Putting your stamp on a PDF needs the Android app.'); return; }
+    reset(); setSigBusy(true); try { upd('stamp', { pic: await stampToPng(mergeStamp(x.def)), err: '' }); setSmode((m) => m || 'stamp'); } catch (e) { setMsg('Could not make the stamp picture. Please try again.'); } setSigBusy(false);
+  };
+  const useSaved = () => { const u = sigOf(); if (u) { reset(); upd('sign', { pic: u, err: '' }); } };
+  const autoDone = React.useRef(false); const qrDone = React.useRef(false);
+  React.useEffect(() => { if (qr && qr.text && start === 'sign' && !qrDone.current) { qrDone.current = true; if (!stampPngOk()) { setMsg('Putting a QR code on a PDF needs the Android app.'); return; } setSigBusy(true); qrToPng(qr.text, qr.color).then((u) => { if (u) { reset(); upd('stamp', { pic: u, err: '' }); setSmode((m) => m || 'stamp'); } else setMsg('This QR code is too long. Make it shorter.'); }).catch(() => setMsg('Could not make the QR picture. Please try again.')).then(() => setSigBusy(false)); } }, [qr && qr.text]);
+  React.useEffect(() => { if (stampCo && start === 'sign' && !autoDone.current && cos.ready && myStamps.some((y) => y.id === stampCo)) { autoDone.current = true; useStamp(stampCo); } }, [stampCo, cos.ready, myStamps.length]);
+  // Sign or stamp: what to put on the PDF (the signature, the stamp, or both). Each one has its own picture, page, place and size.
+  const [smode, setSmode] = useState<'' | 'sign' | 'stamp' | 'both'>('');
+  const [sgn, setSgn] = useState<SItem>(mkItem(20)); const [stp, setStp] = useState<SItem>(mkItem(25));
+  const upd = (k: 'sign' | 'stamp', p: Partial<SItem>) => (k === 'sign' ? setSgn : setStp)((x) => ({ ...x, ...p }));
+  const itemOf = (k: 'sign' | 'stamp') => (k === 'sign' ? sgn : stp);
+  const want: ('sign' | 'stamp')[] = smode === 'sign' ? ['sign'] : smode === 'stamp' ? ['stamp'] : smode === 'both' ? ['sign', 'stamp'] : [];
+  const itemAsp = (it: SItem, k: 'sign' | 'stamp', on: boolean) => {
+    React.useEffect(() => { if (!it.pic) return; let ok = true; Image.getSize(it.pic, (w, h) => { if (ok && w && h) upd(k, { pa: w / h }); }, () => {}); return () => { ok = false; }; }, [it.pic]);
+    React.useEffect(() => { if (!on || !file) return; let ok = true; (async () => { try { const pg = +it.page; const z = await P.pageSizeB64(await P.readB64(file.uri), pg >= 1 ? pg : 1); if (ok && z.w && z.h) upd(k, { pg: z.w / z.h }); } catch (e) { /* keep the last shape */ } })(); return () => { ok = false; }; }, [on, file, it.page]);
+  };
+  itemAsp(sgn, 'sign', tool === 'sign' && (smode === 'sign' || smode === 'both')); itemAsp(stp, 'stamp', tool === 'sign' && (smode === 'stamp' || smode === 'both'));
   const [sev, setSev] = useState(1); const [oop, setOop] = useState<P.OrgOp | 'drag'>('drag'); const [oa, setOa] = useState(''); const [ob, setOb] = useState('');
   const [psz, setPsz] = useState<P.PageSize>('a4'); const [pmg, setPmg] = useState(18); const [hh, setHh] = useState(''); const [hf, setHf] = useState(''); const [hpos, setHpos] = useState<NumPos>('center');
   const [ff, setFf] = useState<P.FormField[] | null>(null); const [fv, setFv] = useState<Record<string, string>>({});
   const [safeFor, setSafeFor] = useState(''); const [fpBusy, setFpBusy] = useState(false);
   const pro = usePro(); const [locked, setLocked] = useState(false); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [zf, setZf] = useState<PdfPick[]>([]);
-  const padTool = tool === 'sign' || tool === 'form' || tool === 'mark' || tool === 'numbers';
-  const padPage = tool === 'sign' ? +spage : tool === 'form' ? +tPage : 1;
+  const padTool = tool === 'form' || tool === 'mark' || tool === 'numbers';
+  const padPage = tool === 'form' ? +tPage : 1;
   const padBg = usePageBg(file ? file.uri : undefined, padPage, padTool && !!file && !locked);
+  const bgS = usePageBg(file ? file.uri : undefined, +sgn.page >= 1 ? +sgn.page : 1, tool === 'sign' && (smode === 'sign' || smode === 'both') && !!file && !locked && !!sgn.pic);
+  const bgT = usePageBg(file ? file.uri : undefined, +stp.page >= 1 ? +stp.page : 1, tool === 'sign' && (smode === 'stamp' || smode === 'both') && !!file && !locked && !!stp.pic);
   const [imode, setImode] = useState(0);
   const [okSend, setOkSend] = useState(false); const [pfmt, setPfmt] = useState<'jpeg' | 'png'>('jpeg'); const [olang, setOlang] = useState('en-US'); const [omode, setOmode] = useState(0); const [meta, setMeta] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [meta0, setMeta0] = useState<P.Meta>({ title: '', author: '', subject: '', keywords: '' }); const [editMeta, setEditMeta] = useState(false); const [pinfo, setPinfo] = useState<P.PdfInfo | null>(null); const [more, setMore] = useState(false); const [fp, setFp] = useState(''); const [cpd, setCpd] = useState('');
   const [fst] = useStored<FileStore>('ml_files', EMPTY_FILES); const [ftx, setFtx] = useStored<Record<string, string>>('ml_filetext', {});
   const wfiles = live(fst || EMPTY_FILES).filter(readableFile);
-  React.useEffect(() => { if (!sig) return; let on = true; Image.getSize(sig, (w, h) => { if (on && w && h) setPicAsp(w / h); }, () => {}); return () => { on = false; }; }, [sig]);
-  React.useEffect(() => { if (!['sign', 'numbers', 'mark', 'crop', 'headfoot', 'form'].includes(tool) || !file) return; let on = true; (async () => { try { const pg = tool === 'sign' ? +spage : tool === 'form' ? +tPage : 1; const z = await P.pageSizeB64(await P.readB64(file.uri), pg >= 1 ? pg : 1); if (on && z.w && z.h) setPgAsp(z.w / z.h); } catch (e) { /* keep the last shape */ } })(); return () => { on = false; }; }, [tool, file, spage, tPage]);
+  React.useEffect(() => { if (!['numbers', 'mark', 'crop', 'headfoot', 'form'].includes(tool) || !file) return; let on = true; (async () => { try { const pg = tool === 'form' ? +tPage : 1; const z = await P.pageSizeB64(await P.readB64(file.uri), pg >= 1 ? pg : 1); if (on && z.w && z.h) setPgAsp(z.w / z.h); } catch (e) { /* keep the last shape */ } })(); return () => { on = false; }; }, [tool, file, tPage]);
   React.useEffect(() => { if (tool === 'organize' && n) setOrd(Array.from({ length: n }, (_, i) => i + 1)); }, [tool, n, file]);
   const [wfile, setWfile] = useState<{ id: number; title: string; text: string } | null>(null); const [wfBusy, setWfBusy] = useState(0); const [wfMsg, setWfMsg] = useState('');
   const web = Platform.OS === 'web'; const withDocs = docs.filter((d) => otx && otx[String(d.id)]); const cur = TOOLS.find((t) => t.k === tool);
 
   const reset = () => { setMsg(''); setOut(null); setErr(''); };
-  const wipe = () => { setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setWfile(null); setWfMsg(''); setWfBusy(0); setSig(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
+  const wipe = () => { setFile(null); setN(0); setFiles([]); setRng(''); reset(); setPics([]); setWd(0); setWfile(null); setWfMsg(''); setWfBusy(0); setSgn(mkItem(20)); setStp(mkItem(25)); setSmode(''); setFf(null); setFv({}); setOa(''); setOb(''); setLocked(false); setPw(''); setPw2(''); setZf([]); setOkSend(false); };
   const open = (k: string) => { light(); setTool(k); wipe(); };
   // Jump to another tool with the same file already chosen.
   const goTool = async (k: string) => { light(); const f0 = file, n0 = n, l0 = locked; open(k); setFile(f0); setN(n0); setLocked(l0); if (k === 'form' && f0 && !l0) { try { const b = await P.readB64(f0.uri); const ff0 = await P.formFieldsB64(b); setFf(ff0); const v: Record<string, string> = {}; ff0.forEach((x) => { v[x.name] = x.value; }); setFv(v); } catch (e) { setFf([]); } } };
@@ -236,7 +268,6 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
   if (!tool) {
     body = (
       <>
-        {web ? <Notice title="PDF tools are not available" text="This device cannot make PDF files." /> : null}
         <TagLegend />
         {GROUPS.map((g) => (
           <View key={g}>
@@ -416,41 +447,95 @@ export function PdfToolsSheet({ docs, otx, onClose, start }: { docs: Doc[]; otx:
       </>
     );
   } else if (tool === 'sign') {
+    const pickPhotoFor = async (k: 'sign' | 'stamp') => {
+      reset(); setSigBusy(true);
+      try {
+        const g = await pickPages();
+        if (g[0]) {
+          const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(g[0]).resize({ width: 700 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG });
+          const clean = clearBackground(await P.readB64(o.uri)); const FS: any = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + k + '-' + Date.now() + '.png';
+          await FS.writeAsStringAsync(to, clean, { encoding: 'base64' }); upd(k, { pic: to, err: '' });
+        }
+      } catch (e) { setMsg('Could not open the picture.'); }
+      setSigBusy(false);
+    };
+    const modeCard = (k: 'sign' | 'stamp' | 'both', icon: string, title: string, sub: string) => {
+      const on = smode === k;
+      return (
+        <Pressable key={k} onPress={() => { setSmode(k); reset(); }} accessibilityLabel={title} style={{ marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.18)', backgroundColor: on ? 'rgba(143,233,226,.12)' : 'rgba(255,255,255,.05)' }}>
+            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(142,168,255,.25)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name={icon as any} c="#fff" size={21} /></View>
+            <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{title}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 2 }}>{sub}</Text></View>
+            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: on ? '#8fe9e2' : 'rgba(255,255,255,.35)', alignItems: 'center', justifyContent: 'center' }}>{on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#8fe9e2' }} /> : null}</View>
+          </View>
+        </Pressable>
+      );
+    };
+    const itemStep = (k: 'sign' | 'stamp', no: number) => {
+      const it = itemOf(k); const isS = k === 'sign'; const bg = isS ? bgS : bgT; const pg = +it.page >= 1 ? +it.page : 1; const other = isS ? stp : sgn; const ghost = smode === 'both' && other.pic && +other.page === +it.page ? other : null;
+      return (
+        <Step n={no} title={isS ? 'Your signature' : 'Your stamp'}>
+          {!it.pic ? (
+            <>
+              <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>{sigBusy ? 'Getting your picture ready…' : isS ? 'How do you want to add your signature?' : 'Which stamp do you want to use?'}</Text>
+              <View style={{ height: 8 }} />
+              {isS ? (
+                <>
+                  <Pick icon="photo" title="Sign with your finger" sub="Draw it in a box. It is made into a see-through picture." disabled={!!busy || sigBusy} onPress={() => { reset(); setShowPad(true); }} />
+                  <View style={{ height: 8 }} />
+                  <Pick icon="photo" title="Choose a photo of your signature" sub="The paper behind it is removed, so only the ink is put on the PDF." disabled={!!busy || sigBusy} onPress={() => pickPhotoFor('sign')} />
+                  {sigOf() ? <View style={{ marginTop: 8 }}><Pick icon="agreement" title="My saved signature" sub="The signature you drew in Receipts, Pay slip or Letters." disabled={!!busy || sigBusy} onPress={useSaved} /></View> : null}
+                </>
+              ) : (
+                <>
+                  {myStamps.map((x) => (<View key={x.id} style={{ marginBottom: 8 }}><Pick icon="certificate" title={myStamps.length > 1 ? 'Stamp: ' + (x.name || 'My company') : 'My company stamp'} sub="Saved in My Life. You can drag it anywhere on the page." disabled={!!busy || sigBusy} onPress={() => useStamp(x.id)} /></View>))}
+                  <Pick icon="photo" title="Choose a photo of a stamp or logo" sub="The paper behind it is removed, so only the ink is put on the PDF." disabled={!!busy || sigBusy} onPress={() => pickPhotoFor('stamp')} />
+                </>
+              )}
+              {isS && showPad ? <SignPad onClose={() => setShowPad(false)} onDone={(u) => { upd('sign', { pic: u, err: '' }); setShowPad(false); }} /> : null}
+            </>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <SafeImage source={{ uri: it.pic }} style={{ width: 120, height: 64, borderRadius: 10, backgroundColor: '#f4f5fb' }} resizeMode="contain" />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16 }}>The light box is only here so you can see it. On the PDF there is no box.</Text>
+                  <Pressable onPress={() => upd(k, { pic: '', err: '' })} accessibilityLabel={'Change the ' + (isS ? 'signature' : 'stamp') + ' picture'} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 8, height: 34, paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>Change picture</Text></Pressable>
+                </View>
+              </View>
+              <Field label="PAGE"><Inp value={it.page} onChangeText={(v: string) => upd(k, { page: v, err: '' })} placeholder="1" keyboardType="number-pad" />{it.err ? <Note warn t={it.err} /> : null}</Field>
+              <Field label="DRAG IT WHERE YOU WANT IT">
+                <DragPlace bg={bg} aspect={it.pg} pic={it.pic} picAspect={it.pa} widthPct={it.size} at={it.at} onAt={(a) => upd(k, { at: a })} label={'Page ' + pg} ghosts={ghost ? [{ pic: ghost.pic, picAspect: ghost.pa, widthPct: ghost.size, at: ghost.at }] : undefined} />
+                <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{(ghost ? 'The faded picture is your ' + (isS ? 'stamp' : 'signature') + '. It is only here to show where it is, so they do not cover each other. ' : '') + 'Hold the picture and move it. ' + (bg ? 'This is the real page, with lines that divide it in three, so you can find the bottom or the middle.' : 'The white box is the page, with lines that divide it in three, so you can find the bottom or the middle. The page words are not drawn here.')}</Text>
+              </Field>
+              <Field label="OR JUMP TO A CORNER"><Chips items={[{ k: 'tl' as const, name: 'Top left' }, { k: 'tr' as const, name: 'Top right' }, { k: 'bl' as const, name: 'Bottom left' }, { k: 'br' as const, name: 'Bottom right' }]} value={it.corner} onChange={(c: Corner) => upd(k, { corner: c, at: corner(c, it.size, it.pa, it.pg) })} /></Field>
+              <Field label="SIZE"><Chips items={[{ k: 15, name: 'Small' }, { k: 25, name: 'Medium' }, { k: 40, name: 'Large' }]} value={it.size} onChange={(v: number) => { const fh = (v / 100 / it.pa) * it.pg; upd(k, { size: v, at: { x: Math.min(it.at.x, Math.max(0, 1 - v / 100)), y: Math.min(it.at.y, Math.max(0, 1 - fh)) } }); }} /></Field>
+            </>
+          )}
+        </Step>
+      );
+    };
+    const missing = !smode ? 'choose what to put on the PDF' : want.filter((k) => !itemOf(k).pic).map((k) => (k === 'sign' ? 'add your signature' : 'add your stamp')).join(' and ');
+    const same = smode === 'both' && sgn.pic && stp.pic && +sgn.page === +stp.page;
     body = (
       <>
         {fileStep()}
         {ready ? (
           <>
-            <Step n={2} title="Choose the picture">
-              <Pick icon="photo" title={sig ? 'Signature ready' : 'Choose a picture'} sub={sigBusy ? 'Clearing the paper behind it…' : 'A photo of your signature, a stamp or a logo. The paper behind it is removed, so only the ink is put on the PDF.'} disabled={!!busy || sigBusy} onPress={async () => {
-                reset(); setSigBusy(true);
-                try {
-                  const g = await pickPages();
-                  if (g[0]) {
-                    const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(g[0]).resize({ width: 700 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG });
-                    const clean = clearBackground(await P.readB64(o.uri)); const FS: any = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'sign-' + Date.now() + '.png';
-                    await FS.writeAsStringAsync(to, clean, { encoding: 'base64' }); setSig(to);
-                  }
-                } catch (e) { setMsg('Could not open the picture.'); }
-                setSigBusy(false);
-              }} />
-              <View style={{ height: 8 }} />
-              <Pick icon="photo" title="Sign with your finger" sub="Draw your signature in a box. It is made into a see-through picture." disabled={!!busy || sigBusy} onPress={() => { reset(); setShowPad(true); }} />
-              {sig ? <View style={{ marginTop: 12 }}><SafeImage source={{ uri: sig }} style={{ width: 160, height: 84, borderRadius: 10, backgroundColor: '#f4f5fb' }} resizeMode="contain" /><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 6 }}>This is how it looks. The light box is only here so you can see it. On the PDF there is no box.</Text></View> : null}
-              {showPad ? <SignPad onClose={() => setShowPad(false)} onDone={(u) => { setSig(u); setShowPad(false); }} /> : null}
+            <Step n={2} title="What do you want to put on it?">
+              {modeCard('sign', 'agreement', 'Signature only', 'Your handwritten signature, on its own.')}
+              {modeCard('stamp', 'certificate', 'Stamp only', 'Your company stamp or a logo, on its own.')}
+              {modeCard('both', 'photo', 'Signature and stamp', 'Both on the same PDF. You set each one in its own step.')}
+              <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>You can change this at any time. Pictures you already chose are kept.</Text>
             </Step>
-            <Step n={3} title="Where to put it">
-              <Field label="PAGE"><Inp value={spage} onChangeText={(v: string) => { setSpage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
-              {sig ? (
-                <Field label="DRAG IT WHERE YOU WANT IT">
-                  <DragPlace bg={padBg} aspect={pgAsp} pic={sig} picAspect={picAsp} widthPct={ssize} at={sat} onAt={setSat} label={'Page ' + (+spage >= 1 ? +spage : 1)} />
-                  <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{'Hold the picture and move it. ' + (padBg ? 'This is the real page, with lines that divide it in three, so you can find the bottom or the middle.' : 'The white box is the page, with lines that divide it in three, so you can find the bottom or the middle. The page words are not drawn here.')}</Text>
-                </Field>
-              ) : null}
-              <Field label="OR JUMP TO A CORNER"><Chips items={[{ k: 'tl' as const, name: 'Top left' }, { k: 'tr' as const, name: 'Top right' }, { k: 'bl' as const, name: 'Bottom left' }, { k: 'br' as const, name: 'Bottom right' }]} value={scorner} onChange={(c: Corner) => { setScorner(c); setSat(corner(c, ssize, picAsp, pgAsp)); }} /></Field>
-              <Field label="SIZE"><Chips items={[{ k: 15, name: 'Small' }, { k: 25, name: 'Medium' }, { k: 40, name: 'Large' }]} value={ssize} onChange={(v: number) => { setSsize(v); setSat((a) => { const fh = (v / 100 / picAsp) * pgAsp; return { x: Math.min(a.x, Math.max(0, 1 - v / 100)), y: Math.min(a.y, Math.max(0, 1 - fh)) }; }); }} /></Field>
-            </Step>
-            {make(4, 'Put it on the page', () => { if (!num(spage, 1, n)) { setErr('Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.')); return; } run('Adding…', async () => { const M = await import('expo-image-manipulator'); const ref = await M.ImageManipulator.manipulate(sig).resize({ width: 800 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG }); const img = { b64: await P.readB64(o.uri), png: true }; return one((b) => P.stampB64(b, img, { page: +spage, corner: scorner, widthPct: ssize, at: sat })); }); }, !sig)}
+            {want.map((k, i) => <React.Fragment key={k}>{itemStep(k, 3 + i)}</React.Fragment>)}
+            {same ? <Note t={'The signature and the stamp are both on page ' + (+sgn.page) + '. Drag them so they do not cover each other.'} /> : null}
+            {smode && missing ? <Note t={'Still to do: ' + missing + '.'} /> : null}
+            {make(3 + want.length, smode === 'both' ? 'Put both on the PDF' : 'Put it on the PDF', () => {
+              let bad = false; want.forEach((k) => { const it = itemOf(k); if (!num(it.page, 1, n)) { bad = true; upd(k, { err: 'Not valid number. This PDF has ' + n + (n === 1 ? ' page.' : ' pages.') }); } }); if (bad) return;
+              const items = want.map(itemOf);
+              run('Adding…', async () => { const M = await import('expo-image-manipulator'); let b = await P.readB64(file!.uri); let pages = n; for (const it of items) { const ref = await M.ImageManipulator.manipulate(it.pic).resize({ width: 800 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.PNG }); const img = { b64: await P.readB64(o.uri), png: true }; const r = await P.stampB64(b, img, { page: +it.page, corner: it.corner, widthPct: it.size, at: it.at }); b = r.b64; pages = r.pages; } return P.savePdf(b, pages); });
+            }, !smode || want.some((k) => !itemOf(k).pic))}
             <Note t="This puts a picture on the page. It is not a legally certified digital signature." />
           </>
         ) : null}

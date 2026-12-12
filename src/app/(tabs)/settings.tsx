@@ -13,6 +13,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { PopCard, BackupIcon, LogoutIcon } from '../../components/PopCard';
+import { TurnIcon } from '../../components/TurnIcon';
 import { Glass } from '../../components/Glass';
 import { MemoriesCard } from '../../components/MemoriesCard';
 import { DashCardPicks } from '../../components/DashCardPicks';
@@ -499,7 +500,7 @@ export default function Settings() {
           </ScrollView></PopCard></Overlay>
         )}
         {dlg === 'confirm' && bk && (
-          <Overlay onClose={close}><PopCard tone="info" sym="⟲">
+          <Overlay onClose={close}><PopCard tone="info" icon={<TurnIcon dir="left" size={28} color="#1a1040" />}>
             <Text style={{ color: W, fontSize: 18, fontWeight: '800' }}>Restore this backup?</Text>
             {bk.created ? <Text style={{ color: '#8fe9e2', fontSize: 12.5, marginTop: 4 }}>Saved {bk.created}</Text> : null}
             <Text style={{ color: DIM, fontSize: 13, lineHeight: 19, marginTop: 8 }}>This backup holds:</Text>

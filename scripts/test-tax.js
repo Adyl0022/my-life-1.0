@@ -40,7 +40,7 @@ const MY = R.packOf('MY');
 
 scen(1, 'Malaysia tax profile', () => {
   ok(MY.currency === 'MYR' && MY.yearOf('2025-07-01') === '2025', 'MY calendar year');
-  const y = MY.year('2025'); ok(y.status === 'partial' && y.ruleVersion === 'MY-YA2025-1', 'MY YA2025 partial with version', y.status);
+  const y = MY.year('2025'); ok(y.status === 'partial' && y.ruleVersion === 'MY-YA2025-2', 'MY YA2025 partial with version', y.status);
   ok(y.categories.find((c) => c.key === 'zakat').treatment === 'rebate', 'Zakat is a rebate');
   ok(y.categories.find((c) => c.key === 'gift_approved').treatment === 'deduction', 'Approved donation is a deduction');
   ok(y.categories.find((c) => c.key === 'lifestyle').limit === 2500, 'Lifestyle limit 2500');
@@ -157,18 +157,20 @@ for (let i = 0; i < 3000; i++) big.push(rec({ merchant: 'Shop ' + i, amount: Str
 const rBig = E.review(big, MY, '2025', 'MY');
 scen(18, 'PDF export (HTML content)', () => {
   const h = Rep.taxSummaryHtml(rBig, { profileName: 'Malaysia profile', residency: 'Likely resident', made: '2026-12-09', retention: MY.retention.text, authority: MY.authority.t });
-  ok(/Annual Tax Summary/.test(h) && h.includes('MY-YA2025-1') && h.includes('Partially supported') && /not a tax return/.test(h), 'Has title, version, status, disclaimer');
+  ok(/Annual Tax Summary/.test(h) && h.includes('MY-YA2025-2') && h.includes('Partially supported') && /not a tax return/.test(h), 'Has title, version, status, disclaimer');
   ok(/size:A4/.test(h) && /page-break-inside:avoid/.test(h), 'A4 and rows kept whole');
   const x = Rep.taxSummaryHtml(E.review([rec({ merchant: '<script>x</script>', amount: '1', pdate: '2025-01-01', taxCat: 'lifestyle' })], MY, '2025', 'MY'), { profileName: 'a', residency: 'b', made: 'c', retention: 'd', authority: 'e' });
   ok(!x.includes('<script>'), 'Text is escaped');
 });
 scen(19, 'CSV export', () => {
   const kinds = Rep.CSV_KINDS.map((k) => k.k); ok(kinds.length === 6 && kinds.includes('payments'), 'Six CSV reports incl. tax payment');
-  kinds.forEach((k) => { const c = Rep.taxCsv(rBig, k, 'P'); ok(c.charCodeAt(0) === 0xfeff && c.includes('MY-YA2025-1'), 'CSV ' + k + ' header'); });
+  kinds.forEach((k) => { const c = Rep.taxCsv(rBig, k, 'P'); ok(c.charCodeAt(0) === 0xfeff && c.includes('Rule version') && c.split('\r\n')[0].includes('Tax year'), 'CSV ' + k + ' header'); });
   const c = Rep.taxCsv(E.review([rec({ merchant: 'A, "B"', amount: '1', pdate: '2025-01-01', taxCat: 'lifestyle', elig: Q })], MY, '2025', 'MY'), 'receipts', 'P');
   ok(c.includes('"A, ""B"""'), 'Commas and quotes quoted');
   const pc = Rep.taxCsv(E.review([inc({ gross: '5000', pcb: '300', payer: 'X', docDate: '2025-01-01' })], MY, '2025', 'MY'), 'payments', 'P');
-  ok(/Total,,,,,,300/.test(pc), 'Tax payment total', pc.slice(-60));
+  ok(/300\.00/.test(pc) && !/Total/.test(pc), 'Tax payment row, no total row', pc.slice(-90));
+  ok(pc.split('\r\n')[0].startsWith('\ufeffTax year,Country'), 'One header row first, nothing above it');
+  ok(Rep.taxCsv(E.review([rec({ merchant: '=HYPERLINK("x")', amount: '1', pdate: '2025-01-01', taxCat: 'lifestyle' })], MY, '2025', 'MY'), 'receipts', 'P').includes("'=HYPERLINK"), 'Formula text is neutralised');
 });
 scen(20, 'Legacy Tax Records', () => {
   const old = [rec({ amount: '500', pdate: '2025-05-05', relief: 'Lifestyle', elig: Q }), rec({ amount: '400', pdate: '2025-05-06', relief: 'Medical and health', elig: Q }), rec({ amount: '100', pdate: '2025-05-07', relief: 'Zakat', elig: Q })];
@@ -211,7 +213,7 @@ scen(25, 'Search, Assistant, What\'s new, Terms and Privacy mention Tax Centre',
   ok(grab('TERMS').some(([h, p]) => /Tax Centre/.test(p) && /not a tax agent/.test(p)), 'Terms (EN) has the tax disclaimer');
   ok(grab('TERMS_MS').some(([h, p]) => /Tax Centre/.test(p) && /bukan ejen cukai/.test(p)), 'Terms (BM) has the tax disclaimer');
   ok(grab('WHATS_NEW').some(([h]) => h === 'Tax Centre'), "What's new has a Tax Centre section");
-  ok(/version: 3,/.test(legal), 'Policy version raised because the wording changed');
+  ok(/version: ([3-9]|\d{2,}),/.test(legal), 'Policy version raised because the wording changed');
   const sync = rd('src/lib/sync.ts'); ok(/'ml_tax_profiles'/.test(sync), 'Profile key is synced');
   const lg = rd('src/lib/legal.ts'); const taxSecs = lg.split('\n').filter((l) => /h: 'Tax Centre'/.test(l) && /residency answers|jawapan residensi/.test(l));
   ok(taxSecs.length >= 2 && taxSecs.every((l) => !/are not synced|tidak di-sync|saved on this phone only|disimpan di telefon ini sahaja/.test(l.split('Laporan')[0].split('A report')[0])), 'Privacy (EN and BM) no longer says the profile stays on the phone only');
@@ -221,6 +223,83 @@ scen(25, 'Search, Assistant, What\'s new, Terms and Privacy mention Tax Centre',
   ok(fs.existsSync(path.join(__dirname, '..', 'src', 'app', 'tax-centre.tsx')), 'Route file exists');
   const br = rd('src/lib/assistantBrain.ts'); ok(/Open Tax Centre/.test(br) && /tax centre/.test(br) && !/standard limits of the 2026/.test(br), 'Assistant explains Tax Centre and drops the old 2026 claim');
   ok(/Tax Centre/.test(rd('public/privacy.html')), 'Website privacy page rebuilt with Tax Centre');
+});
+
+scen(26, 'Tax estimate (YA 2025 rates, rebate, PCB)', () => {
+  const Es = require(path.join(LIB, 'tax', 'estimate.ts')); const rules = MY.year('2025').rates;
+  ok(!!rules && MY.year('2026').rates === undefined, 'Rates only on the checked year');
+  const at = (ci) => Es.taxOn(ci, rules);
+  ok(at(5000) === 0 && at(20000) === 150 && at(35000) === 600 && at(50000) === 1500 && at(70000) === 3700, 'Band tops 5k-70k', [at(5000), at(20000), at(35000), at(50000), at(70000)]);
+  ok(at(100000) === 9400 && at(400000) === 84400 && at(600000) === 136400 && at(2000000) === 528400, 'Band tops 100k-2m');
+  ok(at(48000) === 1380 && at(2100000) === 558400, 'Between bands', [at(48000), at(2100000)]);
+  ok(Es.topRate(48000, rules) === 0.06 && Es.topRate(3000, rules) === 0, 'Top rate');
+  const one = (gross, pcb, extra = []) => { const docs = [inc({ year: '2025', gross: String(gross), pcb: String(pcb), incCat: 'employment', docDate: '2025-12-31' }), ...extra]; const rv = E.review(docs, MY, '2025', 'MY'); return Es.estimate(rv, rules, { resident: true }); };
+  const a = one(60000, 4000);
+  ok(a.ok && a.reliefTotal === 9000 && a.chargeable === 51000 && a.taxBefore === 1610 && a.rebate === 0 && a.balance === 1610 - 4000, 'RM60,000 salary: chargeable, tax, PCB balance', a);
+  const b = one(44000, 0);
+  ok(b.ok && b.chargeable === 35000 && b.rebate === 400 && b.taxDue === 200, 'Rebate applies at exactly RM35,000', b);
+  const c = one(44001, 0);
+  ok(c.ok && c.chargeable === 35001 && c.rebate === 0 && c.taxDue === 600.06, 'No rebate one ringgit over the line (a cliff)', c);
+  ok(c.tips.some((t) => /rebate/.test(t)), 'Cliff tip appears when close to the line');
+  const d = one(12000, 100);
+  ok(d.ok && d.chargeable === 3000 && d.taxDue === 0 && d.balance === -100, 'Low income: no tax, PCB is a refund', d);
+  const noRes = Es.estimate(E.review([inc({ year: '2025', gross: '60000', incCat: 'employment', docDate: '2025-12-31' })], MY, '2025', 'MY'), rules, { resident: null });
+  ok(!noRes.ok, 'No estimate without residency');
+  ok(!Es.estimate(E.review([], MY, '2025', 'MY'), rules, { resident: true }).ok, 'No estimate without income');
+  const e0 = E.review([inc({ year: '2026', gross: '60000', incCat: 'employment', docDate: '2026-12-31' })], MY, '2026', 'MY');
+  ok(!Es.estimate(e0, MY.year('2026').rates, { resident: true }).ok, 'No estimate for a year without checked rates');
+  const rv = E.review([inc({ year: '2025', gross: '60000', incCat: 'employment', docDate: '2025-12-31' })], MY, '2025', 'MY');
+  const sp = Es.estimate(rv, rules, { resident: true, sit: { spouseNoIncome: true, kidsUnder18: 2 } });
+  ok(sp.ok && sp.reliefTotal === 9000 + 4000 + 4000 && sp.chargeable === 43000, 'Situation reliefs add up', sp.ok && sp.reliefTotal);
+  const rent = Es.estimate(E.review([inc({ year: '2025', gross: '60000', incCat: 'rental', docDate: '2025-12-31' })], MY, '2025', 'MY'), rules, { resident: true });
+  ok(rent.ok && rent.rough && rent.warnings.length > 0, 'Non-salary income is flagged as rough');
+});
+
+scen(27, 'Keep until, audit pack', () => {
+  const K = require(path.join(LIB, 'tax', 'keep.ts')); const now = new Date(2026, 11, 11);
+  const a = K.keepUntil('2025', now); ok(a && a.until === '2033-12-31' && a.ifFiledIn === null && K.keepLine(a) === 'Keep until 31 Dec 2033', 'YA 2025 filed in 2026: keep until 31 Dec 2033', a);
+  const b = K.keepUntil('2026', now); ok(b && b.until === '2034-12-31' && b.ifFiledIn === 2027 && /if you file in 2027/.test(K.keepLine(b)), 'YA 2026 is conditional on the filing year', b);
+  ok(K.keepUntil('', now) === null && K.keepUntil('25', now) === null, 'No line without a clear year');
+  const d = [rec({ year: '2025', merchant: 'Guardian', amount: '86.40', relief: 'Medical', taxCat: 'med_check', elig: Q, pdate: '2025-11-12' }, { title: 'Guardian' }), rec({ year: '2025', merchant: 'NoPic', amount: '20.00', relief: 'Medical', taxCat: 'med_check', elig: Q, pdate: '2025-11-13' }, { title: 'NoPic', nophoto: true }), rec({ year: '2025', merchant: 'Maybe', amount: '9.00', taxCat: 'med_check', elig: NC, pdate: '2025-11-14' }, { title: 'Maybe' })];
+  const rv = E.review(d, MY, '2025', 'MY'); const html = Rep.taxAuditHtml(rv, { [d[0].id]: 'data:image/jpeg;base64,AAAA' }, { profileName: 'MY', made: '2026-12-11' });
+  ok(/Audit pack/.test(html) && html.includes('data:image/jpeg;base64,AAAA') && html.includes('Guardian'), 'Audit pack shows the confirmed receipt with its photo');
+  ok(!html.includes('Maybe'), 'A receipt you did not confirm is not listed');
+  ok(/No proof saved/.test(html) && html.includes('NoPic'), 'A confirmed receipt without a photo is listed as no proof saved');
+  ok(/not a tax return/.test(html), 'Audit pack says it is not a tax return');
+});
+
+scen(28, 'Other countries: reminders and audit pack', () => {
+  const Rm = require(path.join(LIB, 'tax', 'remind.ts')); const now = new Date(2026, 11, 11, 9, 0);
+  const my = Rm.yearEndReminders('MY', now); const d = (x) => x.at.getFullYear() + '-' + String(x.at.getMonth() + 1).padStart(2, '0') + '-' + String(x.at.getDate()).padStart(2, '0');
+  ok(my.some((x) => x.id === 'taxrem-2026-20' && d(x) === '2026-12-20') && !my.some((x) => x.id === 'taxrem-2026-1'), 'MY keeps the 20 December reminder and skips the 1 December one already past', my.map((x) => x.id + ' ' + d(x)));
+  ok(my.some((x) => x.id === 'taxrem-2027-1' && /year is almost over/.test(x.body)), 'MY keeps its original words');
+  const gb = Rm.yearEndReminders('GB', now); ok(gb.some((x) => d(x) === '2027-03-06') && gb.some((x) => d(x) === '2027-03-25') && !gb.some((x) => /-12-/.test(d(x))), 'GB is reminded before 5 April, not in December', gb.map(d));
+  ok(gb.every((x) => /2026-27|2027-28/.test(x.title)) && /5 Apr 2027/.test(gb[0].body), 'GB words name the tax year and its end date', gb[0]);
+  const au = Rm.yearEndReminders('AU', now); ok(au.some((x) => d(x) === '2027-05-31') && au.some((x) => d(x) === '2027-06-19'), 'AU is reminded before 30 June', au.map(d));
+  const sg = Rm.yearEndReminders('SG', now); ok(sg.length > 0 && sg.every((x) => x.at.getTime() > now.getTime()), 'SG has only future reminders');
+  ok(Rm.yearEndReminders('ZZ', now).some((x) => x.id.startsWith('taxrem-')), 'A country without a pack still gets calendar-year reminders');
+  const GBp = R.packOf('GB'); const rvG = E.review([rec({ year: '2025', merchant: 'Boots', amount: '12.00', pdate: '2026-01-03', taxCc: 'GB' }, { title: 'Boots' })], GBp, '2025', 'GB');
+  const html = Rep.taxAuditHtml(rvG, {}, { profileName: 'GB', made: '2026-12-11' });
+  ok(/Boots/.test(html) && /no tax rules loaded/.test(html) && !/you confirmed/.test(html), 'Records-only country: receipts listed as saved, nothing claimed as checked', html.slice(0, 80));
+});
+
+scen(29, 'Bad dates, undated receipts and audit parts', () => {
+  const at = Date.UTC(2025, 5, 15);
+  const nodate = { ...rec({ merchant: 'No date shop', amount: '10', taxCat: 'lifestyle', elig: Q }), at };
+  const typo = rec({ merchant: 'Typo date', amount: '10', pdate: '2025-13-45', taxCat: 'lifestyle', elig: Q });
+  const feb30 = rec({ merchant: 'Feb thirty', amount: '10', pdate: '2025-02-30', taxCat: 'lifestyle', elig: Q });
+  const good = rec({ merchant: 'Good', amount: '10', pdate: '2025-02-28', taxCat: 'lifestyle', elig: Q });
+  const r = E.review([nodate, typo, feb30, good], MY, '2025', 'MY');
+  const by = (m) => r.receipts.find((x) => x.title === m);
+  ok(by('No date shop') && by('No date shop').issues.includes('no-date') && !by('No date shop').counted, 'A receipt with no date stays in the year it was saved and is not counted');
+  ok(by('Typo date').issues.includes('no-date') && !by('Typo date').counted, 'A date such as 2025-13-45 is treated as no date');
+  ok(by('Feb thirty').issues.includes('no-date') && !by('Feb thirty').counted, 'A date such as 2025-02-30 is treated as no date');
+  ok(by('Good').counted && r.totals.relief === 10, 'A real date is still counted');
+  ok(Legacy.docYear({ ...nodate, at }) === '2025', 'Tax Records also keeps an undated receipt in its saved year');
+  const many = []; for (let i = 0; i < 5; i++) many.push(rec({ merchant: 'M' + i, amount: '1', pdate: '2025-03-0' + (i + 1), taxCat: 'lifestyle', elig: Q }));
+  const rm = E.review(many, MY, '2025', 'MY'); const ids = rm.receipts.map((x) => x.id);
+  const h = Rep.taxAuditHtml(rm, {}, { profileName: 'p', made: 'm', only: ids.slice(2, 4), part: { n: 2, of: 3, from: 3, to: 4, total: 5 } });
+  ok(/Part 2 of 3/.test(h) && /M2/.test(h) && /M3/.test(h) && !/M0/.test(h) && !/M4/.test(h), 'An audit pack part lists only its own receipts');
 });
 
 console.log('\nScenario results:'); done.forEach(([n, t, g]) => console.log((g ? 'PASS ' : 'FAIL ') + String(n).padStart(2) + '. ' + t));

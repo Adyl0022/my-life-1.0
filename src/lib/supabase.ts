@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { authStorage } from './authStorage';
 import { AppState, Platform } from 'react-native';
 
 // Production. Public values: the publishable key is safe inside the app because every table is protected by row level security.
@@ -37,7 +37,7 @@ export const SUPABASE_KEY = ACTIVE.key;
 if (SUPABASE_TARGET === 'staging') console.warn('[My Life] Using Supabase STAGING: ' + SUPABASE_URL);
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  auth: { storage: authStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 });
 
 if (Platform.OS !== 'web') {

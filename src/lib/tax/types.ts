@@ -33,6 +33,14 @@ export type TaxCat = {
   /** Documents that are usually needed to support a claim. */
   docs?: string[];
 };
+/** Progressive income tax rules for one year, only filled in when they were checked against the official source. */
+export type RateRules = {
+  /** Each band: the top of the band (null = no top) and the rate on income inside it. */
+  brackets: { upTo: number | null; rate: number }[];
+  /** Rebate given when chargeable income is at or under `maxChargeable`. A cliff, not a taper. */
+  rebate?: { amount: number; maxChargeable: number };
+  verifiedOn: string; source: Source;
+};
 export type TaxGroup = { key: string; label: string; limit: number; note?: string };
 
 export type TaxYear = {
@@ -51,6 +59,8 @@ export type TaxYear = {
   categories: TaxCat[];
   groups: TaxGroup[];
   notes: string[];
+  /** Tax rates for a tax estimate. Missing = no estimate for this year. */
+  rates?: RateRules;
 };
 
 export type IncomeCat = { key: string; label: string; note?: string };
@@ -79,12 +89,17 @@ export type CountryPack = {
   filing: { text: string; source?: Source };
 };
 
+/** What an estimate needs besides receipts: reliefs that come from your situation and not from a receipt. */
+export type Situation = { spouseNoIncome?: boolean; kidsUnder18?: number; kidsStudying?: number };
+
 /** A person's tax profile for one country (they can have more than one). */
 export type TaxProfile = {
   id: string; cc: string;
   residence: string; citizenship?: string;
   displayCur: string;
   kind: 'employee' | 'self' | 'both';
+  /** Answers about the person's situation for the tax estimate, per tax year. */
+  sit?: Record<string, Situation>;
   /** Residency answers and the result, kept per tax year. */
   res: Record<string, { in: ResidencyInput; out: ResidencyResult }>;
   made: number;

@@ -1,7 +1,7 @@
 // Malaysia (HASiL / LHDN). Year of assessment (YA) = the calendar year the income was earned (the basis year).
 // Relief categories and limits for YA 2025 were checked on 9 December 2026 against the HASiL tax relief page, which keeps one table per YA.
 // The full YA 2026 list was not on the HASiL portal on that day, so YA 2026 keeps records and categories but shows no limits.
-import type { CountryPack, TaxCat, TaxGroup, TaxYear, ResidencyInput, ResidencyResult } from '../types';
+import type { CountryPack, TaxCat, TaxGroup, TaxYear, RateRules, ResidencyInput, ResidencyResult } from '../types';
 
 const HASIL = 'https://www.hasil.gov.my/';
 const RELIEF_URL = 'https://www.hasil.gov.my/en/individual/individual-life-cycle/income-declaration/tax-reliefs/';
@@ -53,6 +53,13 @@ const YA2025: TaxCat[] = [
   C('levy_umrah', 'Departure levy for umrah or other religious travel', 'rebate', 'receipt', undefined, { note: 'Limited to two trips.' }),
   C('rebate_400', 'Individual rebate RM400', 'rebate', 'status', 400, { note: 'Only when chargeable income is RM35,000 or less.' }),
 ];
+// Resident individual rates. HASiL's rate page does not print the year on the table, but the YA 2025 navigation page of the portal links to it
+// and the bands match the LHDN schedule labelled YA 2023-2025 (checked 2026-12-11). YA 2026 is not published as a table yet, so it has none.
+const RATE_URL = 'https://www.hasil.gov.my/en/individual/individual-life-cycle/income-declaration/tax-rate/';
+const RATES_2025: RateRules = {
+  brackets: [{ upTo: 5000, rate: 0 }, { upTo: 20000, rate: 0.01 }, { upTo: 35000, rate: 0.03 }, { upTo: 50000, rate: 0.06 }, { upTo: 70000, rate: 0.11 }, { upTo: 100000, rate: 0.19 }, { upTo: 400000, rate: 0.25 }, { upTo: 600000, rate: 0.26 }, { upTo: 2000000, rate: 0.28 }, { upTo: null, rate: 0.30 }],
+  rebate: { amount: 400, maxChargeable: 35000 }, verifiedOn: '2026-12-11', source: { t: 'HASiL tax rates', url: RATE_URL },
+};
 const GROUPS_2025: TaxGroup[] = [
   { key: 'MED', label: 'Medical expenses (combined)', limit: 10000, note: 'On the HASiL table the check-up and child learning disability rows have no amount of their own and sit under the RM10,000 medical relief, so they are counted inside it.' },
 ];
@@ -63,7 +70,7 @@ const unverified = (cats: TaxCat[]): TaxCat[] => cats.map((c) => ({ ...c, limit:
 function year(id: string): TaxYear {
   const y = +id;
   const base = { id, label: 'YA ' + id, start: id + '-01-01', end: id + '-12-31', sources: [{ t: 'HASiL tax reliefs', url: RELIEF_URL }, { t: 'HASiL rebates', url: REBATE_URL }, { t: 'HASiL donations and gifts', url: GIFT_URL }] };
-  if (y === 2025) return { ...base, status: 'partial', why: 'Relief, rebate and deduction categories and limits checked with HASiL. Final tax is not calculated.', ruleVersion: 'MY-YA2025-1', verifiedOn: '2026-12-09', categories: YA2025, groups: GROUPS_2025, notes: ['Tax rates and final tax are not calculated in this version.'] };
+  if (y === 2025) return { ...base, status: 'partial', why: 'Relief, rebate and deduction categories and limits checked with HASiL. Tax rates are loaded, so an estimate (not the final tax) can be shown.', ruleVersion: 'MY-YA2025-2', verifiedOn: '2026-12-11', categories: YA2025, groups: GROUPS_2025, rates: RATES_2025, sources: [...base.sources, { t: 'HASiL tax rates', url: RATE_URL }], notes: ['The tax estimate uses the resident rates and the RM400 rebate. It is an estimate only. HASiL works out your real tax.'] };
   if (y === 2026) return { ...base, status: 'partial', why: 'The full YA 2026 relief list was not on the HASiL portal when checked. Records only, limits are not shown.', ruleVersion: 'MY-YA2026-0', verifiedOn: '', categories: unverified(YA2025), groups: [], notes: ['When HASiL publishes the YA 2026 list, the limits will be added in an update.'] };
   return { ...base, status: 'record', why: 'Rules for this year are not loaded. You can keep records.', ruleVersion: 'MY-' + id + '-0', verifiedOn: '', categories: unverified(YA2025), groups: [], notes: [] };
 }

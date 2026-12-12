@@ -1,7 +1,7 @@
 // Tax Centre: one place to see a tax year per country, built on the records already saved in Documents > Tax Records.
 // It reads those records and never changes or deletes them. Each country is shown on its own; amounts of different countries are never added together.
 import React, { useMemo, useRef, useState } from 'react';
-import { View, ScrollView, Linking, LayoutAnimation, Platform, UIManager } from 'react-native';
+import { View, Linking, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -11,6 +11,9 @@ import { InsightsBg } from '../components/PageBg';
 import { Glass } from '../components/Glass';
 import { EqPills } from '../components/TabSlide';
 import { Inp } from '../components/Ui';
+import { SearchField } from '../components/Shine';
+import { KbScroll } from '../components/KbScroll';
+import { confirmDelete } from '../lib/dialog';
 import { PlainWork } from '../components/LiveWork';
 import { LineIcon } from '../components/LineIcon';
 import { TOP } from '../lib/layout';
@@ -20,10 +23,11 @@ import { EMPTY_DOCS, type DocStore } from '../lib/documents';
 import { findCat, catKeyOf } from '../lib/docCats';
 import { deliver, deliverPdf } from '../lib/exporter';
 import { PACKS, packOf, yearsOf } from '../lib/tax/registry';
-import { review, ccOf, yearIdOf, STATUS_LABEL, ISSUE_LABEL, type TaxDoc, type RRow } from '../lib/tax/engine';
-import { taxCsv, taxSummaryHtml, CSV_KINDS, type CsvKind } from '../lib/tax/report';
-import { TAX_KEY, addProfile, removeProfile, saveResidency, activeProfile } from '../lib/tax/profile';
-import { TAX_EMPTY, SUPPORT_LABEL, type TaxStore, type TaxProfile, type ResidencyInput, type Support } from '../lib/tax/types';
+import { review, ccOf, yearIdOf, STATUS_LABEL, ISSUE_LABEL, type TaxDoc, type RRow, type Review } from '../lib/tax/engine';
+import { taxCsv, taxSummaryHtml, taxAuditHtml, CSV_KINDS, type CsvKind } from '../lib/tax/report';
+import { TAX_KEY, addProfile, removeProfile, saveResidency, activeProfile, updateProfile } from '../lib/tax/profile';
+import { estimate } from '../lib/tax/estimate';
+import { TAX_EMPTY, SUPPORT_LABEL, type TaxStore, type TaxProfile, type ResidencyInput, type Support, type TaxCat, type Situation } from '../lib/tax/types';
 
 const W = '#fff'; const DIM = 'rgba(255,255,255,.7)'; const WARN = '#ffd593'; const GOOD = '#5ee7b5'; const BAD = '#ff8fab';
 const BOX = { marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' } as const;
@@ -89,7 +93,7 @@ function Setup({ onDone, onCancel, have }: { onDone: (p: Omit<TaxProfile, 'id' |
       <Cap t="NEW TAX PROFILE" />
       <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>Which country do you file tax in?</Text>
       <Note t="Make one profile for each country. Each one is kept and shown on its own." />
-      <Inp value={q} onChangeText={setQ} placeholder="Search a country" style={{ marginTop: 10 }} maxLength={30} />
+      <View style={{ marginTop: 10 }}><SearchField value={q} onChangeText={setQ} placeholder="Search a country" /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{[...top, ...rest].map((c) => <Chip key={c.cc} t={c.flag + ' ' + c.name} on={cc === c.cc} onPress={() => setCc(c.cc)} />)}</View>
       {!q.trim() ? <Note t="Type to find other countries." /> : null}
       {pk ? (
@@ -182,13 +186,228 @@ function Residency({ prof, yearId, onSave }: { prof: TaxProfile; yearId: string;
   );
 }
 
+// ---------- Compare years ----------
+type CmpSide = { label: string; income: number; withheld: number; relief: number | null; counted: number; pending: number };
+function CompareYears({ cur, other, cands, pick, onPick, C }: { cur: CmpSide; other: CmpSide | null; cands: { id: string; label: string }[]; pick: string; onPick: (id: string) => void; C: string }) {
+  if (!other) return (
+    <View style={BOX}><Cap t="COMPARE YEARS" /><Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 4 }}>Not enough years yet</Text><Note t="Save papers for a second tax year and you can compare the two here. Your records stay as they are." /></View>
+  );
+  const sg = (d: number, money: boolean) => (d === 0 ? 'No change' : (d > 0 ? '+ ' : '− ') + (money ? fm(Math.abs(d), C) : String(Math.abs(d))));
+  const rows: [string, string, string, string][] = [
+    ['Income', fm(other.income, C), fm(cur.income, C), sg(Math.round((cur.income - other.income) * 100) / 100, true)],
+    ['Tax withheld', fm(other.withheld, C), fm(cur.withheld, C), sg(Math.round((cur.withheld - other.withheld) * 100) / 100, true)],
+  ];
+  if (cur.relief != null && other.relief != null) rows.push(['Reliefs counted', fm(other.relief, C), fm(cur.relief, C), sg(Math.round((cur.relief - other.relief) * 100) / 100, true)]);
+  rows.push(['Receipts counted', String(other.counted), String(cur.counted), sg(cur.counted - other.counted, false)], ['Waiting for review', fm(other.pending, C), fm(cur.pending, C), sg(Math.round((cur.pending - other.pending) * 100) / 100, true)]);
+  return (
+    <View style={BOX}>
+      <Cap t="COMPARE YEARS" />
+      <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>{cur.label + ' with ' + other.label}</Text>
+      <Note t="Pick the year to compare with." />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{cands.map((c) => <Chip key={c.id} t={c.label} on={c.id === pick} onPress={() => onPick(c.id)} />)}</View>
+      {rows.map(([l, a, b, d]) => (
+        <View key={l} style={SB}>
+          <View style={{ flexDirection: 'row' }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }}>{l}</Text><Text style={{ color: d === 'No change' ? DIM : W, fontSize: 13.5, fontWeight: '800' }}>{d}</Text></View>
+          <Text style={{ color: DIM, fontSize: 11.5, marginTop: 3 }}>{other.label + ': ' + a + '   →   ' + cur.label + ': ' + b}</Text>
+        </View>
+      ))}
+      <Note t={'Each year uses its own rules and limits. A difference can come from a limit that changed, not only from what you spent. Figures are in ' + C + ' for both years.'} />
+    </View>
+  );
+}
+
+// ---------- Tax estimate ----------
+function TaxEstimate({ rv, resident, sit, onSit, C }: { rv: Review; resident: boolean | null; sit: Situation; onSit: (x: Situation) => void; C: string }) {
+  const [open, setOpen] = useState(false);
+  const rules = rv.year.rates; if (!rules) return null;
+  const e = estimate(rv, rules, { resident, sit });
+  const step = (k: 'kidsUnder18' | 'kidsStudying', d: number) => onSit({ ...sit, [k]: Math.max(0, Math.min(10, (sit[k] || 0) + d)) });
+  const Row = ({ l, v, b }: { l: string; v: string; b?: boolean }) => <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Text style={{ flex: 1, color: b ? W : DIM, fontSize: 13, fontWeight: b ? '800' : '600' }}>{l}</Text><Text style={{ color: W, fontSize: 13, fontWeight: b ? '800' : '700' }}>{v}</Text></View>;
+  const Stp = ({ l, k }: { l: string; k: 'kidsUnder18' | 'kidsStudying' }) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+      <Text style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700' }}>{l}</Text>
+      <Pressable onPress={() => step(k, -1)} accessibilityLabel={'Fewer: ' + l} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 20 }}>−</Text></Pressable>
+      <Text style={{ color: W, fontSize: 16, fontWeight: '800', minWidth: 22, textAlign: 'center' }}>{sit[k] || 0}</Text>
+      <Pressable onPress={() => step(k, 1)} accessibilityLabel={'More: ' + l} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 20 }}>+</Text></Pressable>
+    </View>
+  );
+  return (
+    <View style={BOX}>
+      <Cap t={'TAX ESTIMATE ' + rv.year.label.toUpperCase()} />
+      <Text style={{ color: W, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>Your situation (reliefs that need no receipt)</Text>
+      <Pressable onPress={() => onSit({ ...sit, spouseNoIncome: !sit.spouseNoIncome })} accessibilityLabel="Husband or wife with no income" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, minHeight: 44 }}>
+        <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 2, borderColor: sit.spouseNoIncome ? '#8fe9e2' : 'rgba(255,255,255,.4)', backgroundColor: sit.spouseNoIncome ? '#8fe9e2' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{sit.spouseNoIncome ? <Text style={{ color: '#0f1a33', fontWeight: '900' }}>✓</Text> : null}</View>
+        <Text style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700' }}>My husband or wife has no income</Text>
+      </Pressable>
+      <Stp l="Children under 18" k="kidsUnder18" />
+      <Stp l="Children in approved higher study" k="kidsStudying" />
+      {!e.ok ? <View style={SB}><Text style={{ color: WARN, fontSize: 13, lineHeight: 19 }}>{e.why}</Text></View> : (
+        <>
+          <View style={SB}>
+            <Text style={{ color: DIM, fontSize: 12, fontWeight: '700' }}>{e.balance > 0 ? 'ESTIMATED TAX STILL TO PAY' : e.balance < 0 ? 'ESTIMATED REFUND' : 'ESTIMATED BALANCE'}</Text>
+            <Text style={{ color: e.balance < 0 ? '#8fe9e2' : W, fontSize: 26, fontWeight: '800', marginTop: 4 }}>{fm(Math.abs(e.balance), C)}</Text>
+            <Text style={{ color: DIM, fontSize: 12, marginTop: 4 }}>{'An estimate' + (e.rough ? ' and a rough one' : '') + ', not your tax bill. HASiL works out the real figure.'}</Text>
+          </View>
+          <Row l="Income saved" v={fm(e.gross, C)} />
+          {e.deductions > 0 ? <Row l="Gifts and donations deducted" v={'− ' + fm(e.deductions, C)} /> : null}
+          {e.reliefs.map((x) => <Row key={x.label} l={x.label} v={'− ' + fm(x.amount, C)} />)}
+          <Row l="Chargeable income" v={fm(e.chargeable, C)} b />
+          <Row l="Tax on that income" v={fm(e.taxBefore, C)} />
+          {e.rebate > 0 ? <Row l="Rebate" v={'− ' + fm(e.rebate, C)} /> : null}
+          {e.zakat > 0 ? <Row l="Zakat and other rebates" v={'− ' + fm(e.zakat, C)} /> : null}
+          <Row l="Tax for the year" v={fm(e.taxDue, C)} b />
+          <Row l="Tax already paid (PCB) on your income records" v={'− ' + fm(e.withheld, C)} />
+          {e.warnings.map((w) => <Text key={w} style={{ color: WARN, fontSize: 12, lineHeight: 17, marginTop: 8 }}>{w}</Text>)}
+          {e.tips.map((t) => <View key={t} style={SB}><Text style={{ color: W, fontSize: 12.5, lineHeight: 18 }}>{t}</Text></View>)}
+          <Btn t={open ? 'Hide what is assumed and left out' : 'What is assumed and left out'} onPress={() => { glide(); setOpen(!open); }} />
+          {open ? <View>
+            <Note t="Assumed:" c={W} />{e.assumed.map((x) => <Note key={x} t={'• ' + x} />)}
+            <Note t="Not in this figure:" c={W} />{e.left.map((x) => <Note key={x} t={'• ' + x} />)}
+          </View> : null}
+        </>
+      )}
+      <Note t={'Rates: HASiL resident rates, checked ' + rules.verifiedOn + '. This is a planning estimate, not tax advice or a tax return.'} />
+    </View>
+  );
+}
+
+// ---------- Reliefs without a receipt ----------
+function UnusedReliefs({ cats, used, C, year, more, onMore }: { cats: TaxCat[]; used: Record<string, boolean>; C: string; year: string; more: boolean; onMore: () => void }) {
+  const list = cats.filter((c) => !c.parent && c.basis === 'receipt' && !used[c.key]); if (!list.length) return null;
+  const shown = more ? list : list.slice(0, 6);
+  return (
+    <View style={BOX}>
+      <Cap t="RELIEFS WITHOUT A RECEIPT YET" />
+      <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>{list.length + (list.length === 1 ? ' relief has' : ' reliefs have') + ' no receipt'}</Text>
+      <Note t={'These are in the official ' + year + ' list. You have no receipt saved for them. Some may not apply to you.'} />
+      {shown.map((c) => (
+        <View key={c.key} style={SB}>
+          <Text style={{ color: W, fontSize: 14, lineHeight: 19, fontWeight: '800' }}>{c.label}</Text>
+          {c.limit != null ? <View style={{ alignSelf: 'flex-start', marginTop: 7, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(143,233,226,.12)', borderWidth: 1, borderColor: 'rgba(143,233,226,.4)' }}><Text style={{ color: '#8fe9e2', fontSize: 12, fontWeight: '800' }}>{'Up to ' + fm(c.limit, C)}</Text></View> : null}
+          {c.note ? <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 7 }}>{c.note}</Text> : null}
+        </View>
+      ))}
+      {list.length > 6 ? <Btn t={more ? 'Show fewer' : 'Show all reliefs'} onPress={onMore} /> : null}
+      <Note t="This lists what exists. It is not advice on what you can claim. Check the conditions on the official page." />
+    </View>
+  );
+}
+
+// ---------- Ready to file? ----------
+type Chk = { ok: boolean; t: string; d?: string; go?: () => void; goT?: string };
+function ReadyCheck({ items, year }: { items: Chk[]; year: string }) {
+  const open = items.filter((x) => !x.ok).length;
+  return (
+    <View style={{ ...BOX, borderColor: open ? 'rgba(255,213,147,.5)' : 'rgba(94,231,181,.5)' }}>
+      <Cap t={'READY TO FILE? ' + year.toUpperCase()} />
+      <Text style={{ color: open ? WARN : GOOD, fontSize: 15, fontWeight: '800', marginTop: 4 }}>{open ? open + (open === 1 ? ' thing' : ' things') + ' to check' : 'Nothing left to check'}</Text>
+      {items.map((x) => (
+        <View key={x.t} style={{ ...SB, flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+          <Text style={{ color: x.ok ? GOOD : WARN, fontSize: 15, fontWeight: '800', width: 18 }}>{x.ok ? '✓' : '!'}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: W, fontSize: 13.5, fontWeight: '700', lineHeight: 19 }}>{x.t}</Text>
+            {!x.ok && x.d ? <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{x.d}</Text> : null}
+            {!x.ok && x.go ? <Pressable onPress={x.go} accessibilityLabel={x.goT || 'Show'}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '800', marginTop: 6 }}>{x.goT || 'Show'}</Text></Pressable> : null}
+          </View>
+        </View>
+      ))}
+      <Note t="This only checks your records. It does not say your return is right. Check the official rules before you file." />
+    </View>
+  );
+}
+
+// ---------- Next step ----------
+const STEPS = ['Profile', 'Residency', 'Income', 'Receipts', 'Review', 'Export'];
+function NextStep({ n, title, text, a, b }: { n: number; title: string; text: string; a?: { t: string; on: () => void }; b?: { t: string; on: () => void } }) {
+  return (
+    <View style={{ ...BOX, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }} accessibilityLabel={'Next step ' + n + ' of 6: ' + title}>
+      <Cap t={'NEXT STEP · ' + n + ' OF 6'} />
+      <View style={{ flexDirection: 'row', marginTop: 12 }}>
+        {STEPS.map((l, k) => { const i = k + 1; const done = i < n; const cur = i === n; const G = '#5ee7b5', GR = 'rgba(255,255,255,.2)'; return (
+          <View key={l} style={{ flex: 1, alignItems: 'center' }}>
+            <View style={{ alignSelf: 'stretch', height: 22, alignItems: 'center', justifyContent: 'center' }}>
+              {k ? <View style={{ position: 'absolute', left: 0, right: '50%', marginRight: 11, height: 2, backgroundColor: i <= n ? G : GR }} /> : null}
+              {k < STEPS.length - 1 ? <View style={{ position: 'absolute', left: '50%', right: 0, marginLeft: 11, height: 2, backgroundColor: i + 1 <= n ? G : GR }} /> : null}
+              <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: done || cur ? 0 : 1.5, borderColor: 'rgba(255,255,255,.3)', backgroundColor: done ? G : cur ? '#9b9bff' : 'transparent' }}>
+                <Text style={{ color: done ? '#0a0f2c' : cur ? W : 'rgba(255,255,255,.6)', fontSize: 11, fontWeight: '800' }}>{done ? '✓' : String(i)}</Text>
+              </View>
+            </View>
+            <Text numberOfLines={1} style={{ color: cur ? W : 'rgba(255,255,255,.6)', fontSize: 9.5, marginTop: 5, textAlign: 'center' }}>{l}</Text>
+          </View>
+        ); })}
+      </View>
+      <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 12 }}>{title}</Text>
+      <Note t={text} />
+      {a ? <Btn t={a.t} main onPress={a.on} /> : null}
+      {b ? <Btn t={b.t} onPress={b.on} /> : null}
+    </View>
+  );
+}
+
+// ---------- Plain words ----------
+// Short meanings of the words on a tax paper, checked against the official pages named under each list. A country without a list gets the common words only.
+type WordList = { terms: [string, string][]; src: { t: string; url: string }[] };
+const WORDS: Record<string, WordList> = {
+  MY: { terms: [
+    ['EA Form', 'A yearly statement from your employer with your gross pay for the year. Your employer must give it to you by the end of February.'],
+    ['PCB', 'Tax your employer takes from your salary each month and pays for you, so you do not pay it all at once.'],
+    ['EPF', 'Your retirement savings. Your own contribution can count as a relief, up to a limit.'],
+    ['SOCSO', 'Work insurance for employees. Your contribution can count as a relief, up to RM350 for YA 2025.'],
+    ['Relief', 'An amount you may take off your income before tax is worked out. Each type has a yearly limit set by the tax office.'],
+    ['Year of Assessment (YA)', 'The year your income was earned, not the year you file. YA 2026 is filed in 2027.'],
+  ], src: [{ t: 'HASiL: tax reliefs', url: 'https://www.hasil.gov.my/en/individu/pelepasan-cukai/' }, { t: 'HASiL: EA form procedure', url: 'https://www.hasil.gov.my/wp-content/uploads/T2025_prosedur-pengisian-ea-n-ee-tt2024-lhdnm.pdf' }] },
+  US: { terms: [
+    ['Form W-2', 'A yearly form your employer files. It reports your wages, tips and other pay, and the income tax withheld.'],
+    ['Social Security and Medicare (FICA)', 'Payroll taxes that are also reported on your W-2.'],
+  ], src: [{ t: 'IRS: About Form W-2', url: 'https://www.irs.gov/forms-pubs/about-form-w-2' }] },
+  GB: { terms: [
+    ['P60', 'Shows the tax you paid on your salary in the tax year. You get one for each job. Your employer must give it to you by 31 May.'],
+    ['P45', 'Given when you leave a job. It shows your pay and tax up to that day.'],
+    ['P11D', 'Details of expenses and benefits your employer gave you. Your employer must send the details by 6 July.'],
+    ['Tax year', '6 April to 5 April.'],
+  ], src: [{ t: 'GOV.UK: P60', url: 'https://www.gov.uk/paye-forms-p45-p60-p11d/p60' }, { t: 'HMRC: employment notes 2026', url: 'https://assets.publishing.service.gov.uk/media/6a9ea0015a0c25165ae469d3/SA102_-Notes_2026.pdf' }] },
+  SG: { terms: [
+    ['Form IR8A', 'The yearly pay statement from your employer. If your employer is not on AIS, you should get it by 1 March.'],
+    ['Auto-Inclusion Scheme (AIS)', 'Your employer sends your pay straight to IRAS by 1 March, and it is filled in for you.'],
+    ['Notice of Assessment (NOA)', 'Your tax bill from IRAS. It shows the income taxed, the deductions claimed and whether you owe tax or get a refund.'],
+  ], src: [{ t: 'IRAS: tax season 2026', url: 'https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/understanding-my-income-tax-filing/tax-season-2026---all-you-need-to-know' }, { t: 'IRAS: understanding my tax assessment', url: 'https://www.iras.gov.sg/taxes/individual-income-tax/basics-of-individual-income-tax/receive-tax-bill-pay-tax-check-refunds/understanding-my-tax-assessment' }] },
+  AU: { terms: [
+    ['Income statement', 'Shows your gross payments and the total tax your employer withheld. Some payers still give a PAYG payment summary.'],
+    ['Gross payments', 'Your pay before tax.'],
+    ['Total tax withheld', 'Tax your employer already paid to the ATO for you.'],
+  ], src: [{ t: 'ATO: income questions', url: 'https://www.ato.gov.au/api/public/content/0-aba8df60-8981-4ce4-83aa-e55aa853fbef' }] },
+  CA: { terms: [
+    ['T4 slip', 'A yearly statement from your employer with your employment income and deductions.'],
+    ['Box 14 and Box 22', 'Box 14 is your employment income. Box 22 is the income tax already deducted.'],
+    ['Notice of assessment (NOA)', 'What the CRA sends after you file. It can show your RRSP deduction limit.'],
+    ['RRSP deduction limit', 'The RRSP contributions you can deduct for the next tax year.'],
+  ], src: [{ t: 'CRA: T4 slip', url: 'https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/tax-slips/understand-your-tax-slips/t4-slips/t4-statement-remuneration-paid.html' }, { t: 'CRA: notices of assessment', url: 'https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/notice-assessment-understand.html' }] },
+};
+const WORDS_ANY: WordList = { terms: [
+  ['Income record', 'A paper that shows what you earned, like a payslip or a yearly statement from your employer.'],
+  ['Receipt', 'Proof of something you paid for. Some countries let you claim part of it.'],
+  ['Tax withheld', 'Tax already taken from your pay or income before you received it.'],
+  ['Tax year', 'The 12 months that one tax return covers. It is not always the calendar year.'],
+], src: [] };
+function Words({ cc, name }: { cc: string; name: string }) {
+  const w = WORDS[cc] || WORDS_ANY;
+  return (
+    <View>
+      {w.terms.map(([t, d]) => <View key={t} style={SB}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{d}</Text></View>)}
+      {!WORDS[cc] ? <Note t={'Terms and limits for ' + name + ' are not added yet. You can still keep your records here.'} /> : <Note t="Meanings are short guides. Check the official page for your case." />}
+      {w.src.map((x) => <Pressable key={x.url} onPress={() => Linking.openURL(x.url).catch(() => {})} accessibilityLabel={'Open ' + x.t}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700', marginTop: 8, textDecorationLine: 'underline' }}>{x.t}</Text></Pressable>)}
+    </View>
+  );
+}
+
 // ---------- Main screen ----------
 export default function TaxCentre() {
   const router = useRouter();
   const [ts, setTs] = useStored<TaxStore>(TAX_KEY, TAX_EMPTY); const s: TaxStore = { ...TAX_EMPTY, ...(ts || {}) };
   const [st] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
-  const [adding, setAdding] = useState(false); const [yi, setYi] = useState(0); const [filter, setFilter] = useState(0); const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [learn, setLearn] = useState(false); const [exp, setExp] = useState(false); const [guide, setGuide] = useState(false); const [older, setOlder] = useState(false); const scrollRef = useRef<any>(null); const learnY = useRef(0);
+  const [adding, setAdding] = useState(false); const [yiSel, setYi0] = useState<number | null>(null); const [filter, setFilter] = useState(0); const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [learn, setLearn] = useState(false); const [exp, setExp] = useState(false); const [guide, setGuide] = useState(false); const [older, setOlder] = useState(false); const [auditPart, setAuditPart] = useState(0); const scrollRef = useRef<any>(null); const learnY = useRef(0); const resY = useRef(0); const recY = useRef(0); const expY = useRef(0); const [noRec, setNoRec] = useState(''); const [words, setWords] = useState(false);
+  const goTo = (y: number) => setTimeout(() => scrollRef.current && scrollRef.current.scrollTo({ y: Math.max(0, y - 12), animated: true }), 60);
   const toggleLearn = () => { glide(); const n = !learn; setLearn(n); if (n) setTimeout(() => scrollRef.current && scrollRef.current.scrollTo({ y: Math.max(0, learnY.current - 12), animated: true }), 120); };
   const prof = activeProfile(s); const legacyCc = regionCountry().cc;
   const pack = prof ? packOf(prof.cc, countryOf(prof.cc).name, countryOf(prof.cc).cur) : null;
@@ -200,15 +419,42 @@ export default function TaxCentre() {
     return Array.from(all).sort((a, b) => +b - +a);
   }, [pack, taxDocs, legacyCc]);
   const yearCount = useMemo(() => { const m: Record<string, number> = {}; if (!pack) return m; taxDocs.forEach((d) => { if (ccOf(d, legacyCc) === pack.cc) { const y = yearIdOf(d, pack); if (y) m[y] = (m[y] || 0) + 1; } }); return m; }, [pack, taxDocs, legacyCc]);
+  // Open on the newest year that has a record. In January to April the year that holds today is usually still empty, and last year is the one you file.
+  const defYi = useMemo(() => { const i = years.findIndex((y) => (yearCount[y] || 0) > 0); return i < 0 ? 0 : i; }, [years, yearCount]);
+  const yi = yiSel == null ? defYi : yiSel; const setYi = (n: number) => setYi0(n);
   const yearId = years[Math.min(yi, Math.max(0, years.length - 1))] || '';
   const rv = useMemo(() => (pack && yearId ? review(taxDocs, pack, yearId, legacyCc) : null), [taxDocs, pack, yearId, legacyCc]);
 
-  const add = (p: Omit<TaxProfile, 'id' | 'made' | 'res'>) => { setTs(addProfile(s, p, Date.now())); setAdding(false); setYi(0); };
-  const goAdd = (kind: string) => router.push({ pathname: '/documents', params: { taxNew: kind, taxCc: prof ? prof.cc : '', year: yearId } } as any);
+  const add = (p: Omit<TaxProfile, 'id' | 'made' | 'res'>) => { setTs(addProfile(s, p, Date.now())); setAdding(false); setYi0(null); };
+  const goAdd = (kind: string) => router.push({ pathname: '/documents', params: { taxNew: kind, taxCc: prof ? prof.cc : '', year: yearId, from: 'tax-centre' } } as any);
   const exportPdf = async () => {
     if (!rv || !prof || !pack || busy) return; setBusy('pdf'); setMsg('');
     const r = prof.res[yearId]; const res = r ? (r.out.status === 'resident' ? 'Likely resident' : r.out.status === 'nonresident' ? 'Likely non-resident' : 'Needs a closer look') + ' (' + r.out.basis + ')' : 'Not answered';
-    try { const ok = await deliverPdf(taxSummaryHtml(rv, { profileName: pack.name + ' profile', residency: res, made: today(), retention: pack.retention.text, authority: pack.authority.t }), 'tax-summary-' + prof.cc + '-' + yearId + '.pdf', { width: 595, height: 842 }); if (!ok) setMsg('Could not share the file. Try again.'); } catch (e) { setMsg('Could not make the PDF. Try again.'); }
+    try { const ok = await deliverPdf(taxSummaryHtml(rv, { profileName: pack.name + ' profile', residency: res, made: today(), retention: pack.retention.text, authority: pack.authority.t, est: rv.year.rates ? estimate(rv, rv.year.rates, { resident: prof.res[yearId] ? prof.res[yearId].out.status === 'resident' : null, sit: (prof.sit && prof.sit[yearId]) || {} }) : undefined }), 'tax-summary-' + prof.cc + '-' + yearId + '.pdf', { width: 595, height: 842 }); if (!ok) setMsg('Could not share the file. Try again.'); } catch (e) { setMsg('Could not make the PDF. Try again.'); }
+    setBusy('');
+  };
+  // Audit pack: a small copy of each confirmed receipt's photo is put in the PDF, one at a time so the phone does not run out of memory.
+  // A PDF with photos holds a limited number of receipts, so a large year is made in parts. Each photo is shrunk and added one at a time.
+  const AUDIT_MAX = 80;
+  // With rules loaded the pack holds the receipts you confirmed. For a country with records only it holds every receipt that is not a duplicate.
+  const counted = useMemo(() => (rv ? (rv.support === 'full' || rv.support === 'partial' ? rv.receipts.filter((y) => y.counted) : rv.receipts.filter((y) => !y.issues.includes('duplicate'))) : []), [rv]);
+  const auditParts = Math.max(1, Math.ceil(counted.length / AUDIT_MAX)); const part = Math.min(auditPart, auditParts - 1);
+  const exportAudit = async () => {
+    if (!rv || !prof || !pack || busy) return; setBusy('audit'); setMsg('');
+    try {
+      const M = await import('expo-image-manipulator'); const photos: Record<number, string> = {};
+      const mine = counted.slice(part * AUDIT_MAX, (part + 1) * AUDIT_MAX); const byId: Record<number, TaxDoc> = {}; taxDocs.forEach((t) => { byId[t.id] = t; });
+      let i = 0;
+      for (const x of mine) {
+        i++; setMsg('Preparing photo ' + i + ' of ' + mine.length + '…');
+        const d = byId[x.id]; const uri = d ? ((d.photos && d.photos[0]) || d.photo || '') : ''; if (!uri) continue;
+        try { const ref = await M.ImageManipulator.manipulate(uri).resize({ width: 520 }).renderAsync(); const o = await ref.saveAsync({ format: M.SaveFormat.JPEG, compress: 0.55, base64: true }); if (o.base64) photos[x.id] = 'data:image/jpeg;base64,' + o.base64; } catch (e) { /* this receipt is listed as no proof saved */ }
+      }
+      setMsg('');
+      const html = taxAuditHtml(rv, photos, { profileName: pack.name + ' profile', made: today(), only: mine.map((y) => y.id), part: auditParts > 1 ? { n: part + 1, of: auditParts, from: part * AUDIT_MAX + 1, to: part * AUDIT_MAX + mine.length, total: counted.length } : undefined });
+      const ok = await deliverPdf(html, 'audit-pack-' + prof.cc + '-' + yearId + (auditParts > 1 ? '-part-' + (part + 1) : '') + '.pdf', { width: 595, height: 842 });
+      if (!ok) setMsg('Could not share the file. Try again.');
+    } catch (e) { setMsg('Could not make the audit pack. Try again.'); }
     setBusy('');
   };
   const exportCsv = async (k: CsvKind) => {
@@ -217,6 +463,41 @@ export default function TaxCentre() {
     setBusy('');
   };
 
+  const stepOf = () => {
+    if (!rv || !prof || !pack) return null;
+    const hasRes = !!prof.res[yearId]; const nInc = rv.income.length; const nRec = rv.receipts.length; const toRev = rv.receipts.filter((r) => r.status === 'unreviewed' || r.status === 'review').length;
+    const incKind = pack.cc === 'MY' ? 'EA form' : 'Income statement'; const skip = noRec === prof.id + yearId;
+    if (!hasRes) return { n: 2, title: 'Answer the residency questions', text: 'It decides which rules apply to you. It takes about a minute.', a: { t: 'Answer now', on: () => goTo(resY.current) } };
+    if (!nInc) return { n: 3, title: nRec ? 'Add your income record' : 'Add your first paper', text: 'Start with the paper your employer gives you, like an EA form. Papers already saved in Tax Records show here on their own.', a: { t: '+ Income record', on: () => goAdd(incKind) }, b: { t: '+ Receipt', on: () => goAdd('Receipt') } };
+    if (!nRec && !skip) return { n: 4, title: 'Add a receipt', text: 'Add receipts you want to claim. No receipts this year? You can skip this step.', a: { t: '+ Receipt', on: () => goAdd('Receipt') }, b: { t: 'I have no receipts', on: () => setNoRec(prof.id + yearId) } };
+    if (toRev) return { n: 5, title: 'Review ' + toRev + (toRev === 1 ? ' receipt' : ' receipts'), text: 'They are not counted until you check them. It takes about a minute.', a: { t: 'Review receipts', on: () => { setFilter(1); goTo(recY.current); } } };
+    return { n: 6, title: 'Ready to export', text: 'Check the figures above, then make your summary.', a: { t: 'Go to export', on: () => goTo(expY.current) } };
+  };
+  const [cmpSel, setCmpSel] = useState(''); const [moreRel, setMoreRel] = useState(false);
+  const withRec = years.filter((y) => (yearCount[y] || 0) > 0); const cands = withRec.filter((y) => y !== yearId);
+  const cmpId = cands.includes(cmpSel) ? cmpSel : (cands.find((y) => +y < +yearId) || cands[0] || '');
+  const rv2 = useMemo(() => (pack && cmpId ? review(taxDocs, pack, cmpId, legacyCc) : null), [taxDocs, pack, cmpId, legacyCc]);
+  const side = (r: typeof rv, id: string): CmpSide | null => (!r || !pack ? null : { label: pack.year(id).label, income: r.totals.income, withheld: r.totals.withheld, relief: r.support === 'full' || r.support === 'partial' ? r.totals.relief : null, counted: r.receipts.filter((x) => x.counted).length, pending: r.totals.pending });
+  const nextStep = stepOf();
+  const checks: Chk[] = (!rv || !prof || !pack) ? [] : (() => {
+    const t = rv.totals; const n = (k: number, one: string, many: string) => k + (k === 1 ? one : many);
+    const showRec = () => { setFilter(1); goTo(recY.current); }; const showAll = () => { setFilter(2); goTo(recY.current); };
+    const noEA = rv.hints.some((h) => h.startsWith('You have employment income but no EA'));
+    const l: Chk[] = [
+      { ok: !!prof.res[yearId], t: 'Residency answered', d: 'It decides which rules apply to you.', go: () => goTo(resY.current), goT: 'Answer now' },
+      { ok: rv.income.length > 0, t: 'Income saved', d: 'No income record for this year yet.' },
+    ];
+    if (pack.cc === 'MY') l.push({ ok: !noEA, t: 'EA form saved', d: 'You have employment income but no EA or EC form for this year.' });
+    l.push(
+      { ok: t.incomeUnconverted + t.needsRate === 0, t: 'Exchange rates entered', d: n(t.incomeUnconverted + t.needsRate, ' record is', ' records are') + ' in another currency without a rate, so not counted.' },
+      { ok: t.awaiting === 0, t: 'All receipts reviewed', d: n(t.awaiting, ' receipt is', ' receipts are') + ' not reviewed, so not counted.', go: showRec, goT: 'Show them' },
+      { ok: t.incomplete === 0, t: 'Nothing incomplete', d: n(t.incomplete, ' record is', ' records are') + ' missing an amount, date or category.', go: showAll, goT: 'Show receipts not counted' },
+      { ok: t.duplicates === 0, t: 'No duplicates', d: n(t.duplicates, ' receipt looks', ' receipts look') + ' like a duplicate. Each is counted once.' },
+      { ok: t.missingDocs === 0, t: 'Proof attached', d: n(t.missingDocs, ' record has', ' records have') + ' no photo or file. Keep the paper safe in case the tax office asks.' },
+    );
+    if (rv.support !== 'full' && rv.support !== 'partial') l.push({ ok: false, t: 'Limits not worked out', d: 'Limits for this country or year are not added yet, so your records are shown as they are.' });
+    return l;
+  })();
   const rows: RRow[] = rv ? rv.receipts.filter((r) => (filter === 0 || (filter === 1 && (r.status === 'unreviewed' || r.status === 'review')) || (filter === 2 && !r.counted) || (filter === 3 && r.counted)) && (!q.trim() || (r.title + ' ' + r.catLabel + ' ' + r.date).toLowerCase().includes(q.trim().toLowerCase()))) : [];
   const C = rv ? rv.currency : '';
   return (
@@ -224,7 +505,7 @@ export default function TaxCentre() {
       <LinearGradient colors={['#0a0f2c', '#1a1048', '#0c2b4d']} locations={[0, 0.48, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <InsightsBg noStars />
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 70 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <KbScroll scrollRef={scrollRef} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 70 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Tax Centre</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 5 }}>Your tax records, one country and year at a time</Text></View>
@@ -240,6 +521,12 @@ export default function TaxCentre() {
                   <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{d}</Text></View>
                 </View>
               ))}
+              {regionCountry().cc === 'MY' ? (
+                <View style={{ marginTop: 14 }}>
+                  <Cap t="HOW A TAX YEAR WORKS" />
+                  {(() => { const y = new Date().getFullYear(); return ([['During ' + y, 'You earn income and keep payslips, PCB records and receipts. This is YA ' + y + '.'], ['Early ' + (y + 1), 'Your employer gives you the EA Form for ' + y + '. Add it to finish your income record.'], ['In ' + (y + 1) + ', when you file', 'Use your records to file for YA ' + y + '.']] as const).map(([t, d]) => <View key={t} style={SB}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{d}</Text></View>); })()}
+                </View>
+              ) : null}
               <Btn t="Set up my tax profile" main onPress={() => setAdding(true)} />
               <Note t="Everything stays on this phone. This is a personal record, not tax advice, and it does not file anything for you." />
             </View>
@@ -249,7 +536,7 @@ export default function TaxCentre() {
 
           {prof && pack && rv && !adding ? (<>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
-              {s.profiles.map((p) => <Chip key={p.id} t={countryOf(p.cc).flag + ' ' + countryOf(p.cc).name} on={p.id === prof.id} onPress={() => { setTs({ ...s, active: p.id }); setYi(0); }} />)}
+              {s.profiles.map((p) => <Chip key={p.id} t={countryOf(p.cc).flag + ' ' + countryOf(p.cc).name} on={p.id === prof.id} onPress={() => { setTs({ ...s, active: p.id }); setYi0(null); }} />)}
               <Chip t="+ Add country" on={false} onPress={() => setAdding(true)} />
             </View>
             {years.length > 1 ? (
@@ -258,7 +545,7 @@ export default function TaxCentre() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(143,233,226,.1)' }}>
                     <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(143,233,226,.2)', alignItems: 'center', justifyContent: 'center' }}><LineIcon name="cal" c="#8fe9e2" size={20} /></View>
                     <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>{pack.year(yearId).label}</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 1 }}>{'Older year · ' + (yearCount[yearId] || 0) + (yearCount[yearId] === 1 ? ' record' : ' records')}</Text></View>
-                    <Pressable onPress={() => { glide(); setYi(0); setOlder(false); }} accessibilityLabel="Back to latest years"><View style={{ height: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>‹ Latest years</Text></View></Pressable>
+                    <Pressable onPress={() => { glide(); setYi0(0); setOlder(false); }} accessibilityLabel="Back to latest years"><View style={{ height: 36, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>‹ Latest years</Text></View></Pressable>
                   </View>
                 )}
                 {years.length > 4 ? (
@@ -288,6 +575,8 @@ export default function TaxCentre() {
               </View>
             ) : null}
 
+            {nextStep ? <NextStep n={nextStep.n} title={nextStep.title} text={nextStep.text} a={nextStep.a} b={nextStep.b} /> : null}
+
             <View style={BOX}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ flex: 1 }}><Cap t={pack.name.toUpperCase()} /><Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>{rv.year.label}</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 2 }}>{rv.year.start + ' to ' + rv.year.end}</Text></View>
@@ -306,7 +595,7 @@ export default function TaxCentre() {
               {rv.hints.map((h) => <Note key={h} c={WARN} t={h} />)}
             </View>
 
-            <Residency key={prof.id + yearId} prof={prof} yearId={yearId} onSave={(x) => setTs(saveResidency(s, prof.id, yearId, x, pack))} />
+            <View onLayout={(e) => { resY.current = e.nativeEvent.layout.y; }}><Residency key={prof.id + yearId} prof={prof} yearId={yearId} onSave={(x) => setTs(saveResidency(s, prof.id, yearId, x, pack))} /></View>
 
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
               <Btn t="+ Income record" flex onPress={() => goAdd(pack.cc === 'MY' ? 'EA form' : 'Income statement')} />
@@ -375,10 +664,10 @@ export default function TaxCentre() {
               </View>
             ) : null}
 
-            <View style={BOX}>
+            <View style={BOX} onLayout={(e) => { recY.current = e.nativeEvent.layout.y; }}>
               <Cap t="YOUR RECEIPTS" />
               <View style={{ marginTop: 10 }}><EqPills tabs={['All', 'Review', 'Left out', 'Counted']} index={filter} onChange={setFilter} colors={['#7c9cff', '#b794ff']} fontSize={11.5} /></View>
-              <Inp value={q} onChangeText={setQ} placeholder="Search shop, category or date" style={{ marginTop: 10 }} maxLength={40} />
+              <View style={{ marginTop: 10 }}><SearchField value={q} onChangeText={setQ} placeholder="Search shop, category or date" /></View>
               {rows.slice(0, 60).map((r) => (
                 <Pressable key={r.id} onPress={() => router.push({ pathname: '/documents', params: { openDoc: String(r.id) } } as any)} accessibilityLabel={'Receipt ' + r.title} style={SB}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ flex: 1, color: W, fontSize: 13.5, fontWeight: '800' }} numberOfLines={1}>{r.title}</Text><Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{r.conv ? (r.conv.converted !== null ? fm(r.conv.converted, C) : r.conv.currency + ' ' + r.conv.amount) : '-'}</Text></View>
@@ -403,14 +692,36 @@ export default function TaxCentre() {
               </View>
             ) : null}
 
-            <View style={BOX}>
+            {withRec.length > 0 && rv ? <CompareYears cur={side(rv, yearId) as CmpSide} other={cmpId ? side(rv2, cmpId) : null} cands={cands.map((y) => ({ id: y, label: pack.year(y).label }))} pick={cmpId} onPick={setCmpSel} C={C} /> : null}
+
+            {rv.year.rates && (rv.support === 'full' || rv.support === 'partial') ? <TaxEstimate rv={rv} resident={prof.res[yearId] ? prof.res[yearId].out.status === 'resident' : null} sit={(prof.sit && prof.sit[yearId]) || {}} onSit={(x) => setTs(updateProfile(s, prof.id, { sit: { ...(prof.sit || {}), [yearId]: x } }))} C={C} /> : null}
+
+            {rv.support === 'full' || rv.support === 'partial' ? <UnusedReliefs cats={pack.year(yearId).categories} used={Object.fromEntries(rv.lines.map((l) => [l.key, true]))} C={C} year={rv.year.label} more={moreRel} onMore={() => { glide(); setMoreRel(!moreRel); }} /> : null}
+
+            {checks.length ? <ReadyCheck items={checks} year={rv.year.label} /> : null}
+
+            <View style={BOX} onLayout={(e) => { expY.current = e.nativeEvent.layout.y; }}>
               <Cap t={'EXPORT ' + rv.year.label.toUpperCase()} />
               {busy ? <PlainWork label="Making the file…" /> : null}
               <Btn t="Annual summary (PDF)" main onPress={exportPdf} />
+              <Btn t={busy === 'audit' ? 'Making the audit pack…' : 'Audit pack (PDF with receipt photos)'} onPress={exportAudit} />
+              {auditParts > 1 ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                  <Pressable onPress={() => part > 0 && setAuditPart(part - 1)} accessibilityLabel="Previous part" style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center', opacity: part > 0 ? 1 : 0.35 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>‹</Text></Pressable>
+                  <Text style={{ color: W, fontSize: 13, fontWeight: '700', textAlign: 'center', flex: 1 }}>{'Part ' + (part + 1) + ' of ' + auditParts + ': receipts ' + (part * AUDIT_MAX + 1) + ' to ' + Math.min((part + 1) * AUDIT_MAX, counted.length) + ' of ' + counted.length}</Text>
+                  <Pressable onPress={() => part < auditParts - 1 && setAuditPart(part + 1)} accessibilityLabel="Next part" style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center', opacity: part < auditParts - 1 ? 1 : 0.35 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>›</Text></Pressable>
+                </View>
+              ) : null}
+              <Note t={auditParts > 1 ? 'A PDF with photos holds up to ' + AUDIT_MAX + ' receipts, so a large year is made in parts. Choose a part, make it, then choose the next. Nothing is sent from the app.' : 'The audit pack lists the receipts you confirmed, group by group, each with its photo. You choose where it goes. Nothing is sent from the app.'} />
               <Btn t={exp ? 'Hide CSV files' : 'CSV files'} onPress={() => { glide(); setExp(!exp); }} />
               {exp ? CSV_KINDS.map((k) => <Btn key={k.k} t={k.l} onPress={() => exportCsv(k.k)} />) : null}
               {msg ? <Note c={WARN} t={msg} /> : null}
               <Note t="Files carry the country, tax year and rule version. They stay on this phone until you share them." />
+            </View>
+
+            <View style={BOX}>
+              <Pressable onPress={() => { glide(); setWords(!words); }} accessibilityLabel="What these words mean"><View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>What these words mean</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 2 }}>Short, plain answers</Text></View><Text style={{ color: DIM, fontSize: 18 }}>{words ? '−' : '+'}</Text></View></Pressable>
+              {words ? <Words cc={pack.cc} name={pack.name} /> : null}
             </View>
 
             <View style={BOX} onLayout={(e) => { learnY.current = e.nativeEvent.layout.y; }}>
@@ -421,13 +732,13 @@ export default function TaxCentre() {
                 <Note t={'Keeping records: ' + pack.retention.text + ' My Life never deletes your records by itself.'} />
                 <Note t={'Rules version ' + rv.trace.ruleVersion + (rv.trace.verifiedOn ? ', checked ' + rv.trace.verifiedOn : '') + '.'} />
                 {[...rv.trace.sources, pack.retention.source].filter((x, i, a) => x && a.findIndex((y) => y && y.url === x.url) === i).map((x) => <Pressable key={x.url} onPress={() => Linking.openURL(x.url).catch(() => {})} accessibilityLabel={'Open ' + x.t}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700', marginTop: 8, textDecorationLine: 'underline' }}>{x.t}</Text></Pressable>)}
-                <Btn t={'Remove the ' + pack.name + ' profile'} onPress={() => { setTs(removeProfile(s, prof.id)); setYi(0); }} />
+                <Btn t={'Remove the ' + pack.name + ' profile'} onPress={() => confirmDelete('the ' + pack.name + ' profile', () => { setTs(removeProfile(s, prof.id)); setYi0(null); }, { title: 'Remove the ' + pack.name + ' profile?', message: 'This removes your Tax Centre answers for this country, such as residency. Your receipts and papers in Documents stay as they are.', yes: 'Remove' })} />
                 <Note t="Removing a profile keeps all your records in Documents." />
               </>) : null}
             </View>
             <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, lineHeight: 17, marginTop: 18, marginHorizontal: 4 }}>A personal record worked out on this phone. It is not tax advice and does not file anything. Check the official rules or ask a tax professional before you file.</Text>
           </>) : null}
-        </ScrollView>
+        </KbScroll>
       </SafeAreaView>
     </View>
   );

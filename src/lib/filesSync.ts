@@ -25,7 +25,7 @@ async function loadSig(): Promise<Sig> { try { const j = JSON.parse((await Async
 async function saveSig(s: Sig) { try { await AsyncStorage.setItem(SIGKEY, JSON.stringify({ m: s.m, gone: s.gone.slice(-2000) })); } catch (e) { /* ignore */ } }
 
 /** Phone to cloud: uploads one file once. Returns the cloud name, or '' when it cannot go (missing, too big, or no signal). */
-async function upFile(uid: string, key: string, uri: string, mime: string, tag: string): Promise<string> {
+export async function upFile(uid: string, key: string, uri: string, mime: string, tag: string): Promise<string> {
   if (!uri) return '';
   if (uri.startsWith('sb:')) return uri;
   if (!/^(file:|\/)/.test(uri)) return '';
@@ -41,7 +41,7 @@ async function upFile(uid: string, key: string, uri: string, mime: string, tag: 
   return 'sb:' + name;
 }
 /** Cloud to phone: downloads one file into the app's own storage (once). Returns the phone path, or '' when it cannot be fetched now. */
-async function downFile(ref: string): Promise<string> {
+export async function downFile(ref: string): Promise<string> {
   if (!ref.startsWith('sb:')) return ref;
   try {
     const FS: any = await import('expo-file-system/legacy'); const name = ref.slice(3); const dir = (FS.documentDirectory || '') + 'files/'; const to = dir + name.replace(/\//g, '_');

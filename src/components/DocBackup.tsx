@@ -3,7 +3,11 @@ import { View, ActivityIndicator, Platform } from 'react-native';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { W } from './Ui';
-import { shareBackup, addFromBackup } from '../lib/docBackup';
+import { shareBackup, addFromBackup, mergeTax, mergeFiles } from '../lib/docBackup';
+import { useStored } from '../lib/store';
+import { TAX_KEY } from '../lib/tax/profile';
+import { TAX_EMPTY, type TaxStore } from '../lib/tax/types';
+import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { pickAnyFiles, readB64 } from '../lib/pdfTools';
 import type { DocStore } from '../lib/documents';
 import type { CatStore } from '../lib/docCats';
@@ -20,9 +24,10 @@ const B = ({ t, f, d }: { t: string; f: () => void; d?: boolean }) => (
 export function DocBackup({ st, setSt, cs, box }: { st: DocStore; setSt: (x: DocStore) => void; cs: CatStore; box: any }) {
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState(''); const [bad, setBad] = useState(false); const web = Platform.OS === 'web';
   const docs = (st && st.docs) || [];
+  const [tax, setTax] = useStored<TaxStore>(TAX_KEY, TAX_EMPTY); const [lib, setLib] = useStored<FileStore>('ml_files', EMPTY_FILES);
   const back = async () => {
     if (busy) return; setBusy('Making the file…'); setMsg(''); setBad(false);
-    try { const r = await shareBackup(docs, cs); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setMsg(r.count + (r.count === 1 ? ' paper' : ' papers') + ' and ' + r.photos + (r.photos === 1 ? ' picture' : ' pictures') + ' are in the file.' + (r.skipped ? ' ' + r.skipped + ' pictures did not fit or could not be read, so they are left out.' : '')); }
+    try { const r = await shareBackup(docs, cs, { tax: { ...TAX_EMPTY, ...(tax || {}) }, files: { ...EMPTY_FILES, ...(lib || {}) } }); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); setMsg(r.count + (r.count === 1 ? ' paper' : ' papers') + ' and ' + r.photos + (r.photos === 1 ? ' picture' : ' pictures') + ' are in the file.' + (r.skipped ? ' ' + r.skipped + ' pictures did not fit or could not be read, so they are left out.' : '')); }
     catch (e: any) { setBad(true); setMsg(e && e.message === 'share' ? 'Sharing is not available on this phone.' : 'Could not make the backup file. Please try again.'); }
     setBusy('');
   };
@@ -32,6 +37,9 @@ export function DocBackup({ st, setSt, cs, box }: { st: DocStore; setSt: (x: Doc
       const got = await pickAnyFiles(); const f = got.find((x) => /\.zip$/i.test(x.name)); if (!f) { if (got.length) { setBad(true); setMsg('Choose a backup file that ends in .zip.'); } return; }
       setBusy('Adding the papers…'); const r = await addFromBackup(await readB64(f.uri), st);
       if (r.added) setSt({ ...st, docs: [...docs, ...r.docs], next: r.next });
+      // Tax answers for countries not set up here yet, and the folders in Files, come back too. What is already here stays as it is.
+      const t2 = mergeTax({ ...TAX_EMPTY, ...(tax || {}) }, r.tax); if (r.tax && t2.profiles.length !== ((tax && tax.profiles) || []).length) setTax(t2);
+      if (r.placed.length || r.folders.length) setLib(mergeFiles({ ...EMPTY_FILES, ...(lib || {}) }, r.folders, r.placed));
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       setMsg(r.added + (r.added === 1 ? ' paper was added.' : ' papers were added.') + (r.skipped ? ' ' + r.skipped + ' were already here, so they were not doubled.' : ''));
     } catch (e: any) { setBad(true); setMsg(e && e.message === 'bad' ? 'This is not a backup made by My Life 1.0.' : 'Could not add the papers. Please try again.'); }
@@ -40,7 +48,7 @@ export function DocBackup({ st, setSt, cs, box }: { st: DocStore; setSt: (x: Doc
   return (
     <View style={box}>
       <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Back up my papers</Text>
-      <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Makes one ZIP file of your papers and their pictures. Save it where you like from the share menu, such as your own Google Drive, Dropbox or OneDrive.</Text>
+      <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Makes one ZIP file of your papers, their pictures, the folders they sit in under Files and your Tax Centre answers. Save it where you like from the share menu, such as your own Google Drive, Dropbox or OneDrive.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         <B t="Back up now" f={back} d={web || !docs.length || !!busy} />
         <B t="Add from a backup" f={add} d={web || !!busy} />

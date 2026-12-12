@@ -17,8 +17,7 @@ export function PopCard({ tone = 'info', sym, badge = true, icon, pad = 22, ring
   return (
     <View style={[rings ? { flexShrink: 1 } : { borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, shadowColor: t.c, shadowOpacity: flat ? 0 : 0.28, shadowRadius: 22, shadowOffset: { width: 0, height: 0 }, elevation: flat ? 0 : 12, flexShrink: 1 }, style]}>
       {/* rings: the same glow drawn as see-through rings (no Android shadow), for a popup that fades in and out, where the real shadow would flash black */}
-      {rings ? <View pointerEvents="none" style={{ position: 'absolute', left: -12, right: -12, top: -12, bottom: -12, borderRadius: 40, backgroundColor: t.c, opacity: 0.05 }} /> : null}
-      {rings ? <View pointerEvents="none" style={{ position: 'absolute', left: -6, right: -6, top: -6, bottom: -6, borderRadius: 34, backgroundColor: t.c, opacity: 0.09 }} /> : null}
+      {rings ? Array.from({ length: 16 }, (_, i) => <View key={i} pointerEvents="none" style={{ position: 'absolute', left: -(1.5 + i * 1.5), right: -(1.5 + i * 1.5), top: -(1.5 + i * 1.5), bottom: -(1.5 + i * 1.5), borderRadius: 29.5 + i * 1.5, backgroundColor: t.c, opacity: 0.016 }} />) : null}
       <View style={rings ? { borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: t.edge, flexShrink: 1 } : { flexShrink: 1 }}>
       <LinearGradient colors={['#2b3180', '#1a2058', '#141a4a']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
       <LinearGradient colors={[t.c + '47', t.c + '00']} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 130 }} />

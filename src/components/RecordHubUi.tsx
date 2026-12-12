@@ -15,6 +15,7 @@ import { Sky } from './AuthScreen';
 import { W } from './Ui';
 import { TOP } from '../lib/layout';
 import { useReduceMotion } from './artMotion';
+import { FilesLive, FilesPackets, FolderLive, ChevLive, useFilesClock } from './FilesLive';
 
 
 // Slow, quiet motion for the My Record screens.
@@ -52,24 +53,6 @@ function Sheen({ delay = 0 }: { delay?: number }) {
   );
 }
 
-// Documents: a thin light line goes down the card like a scanner, then rests.
-function ScanBeam() {
-  const [h, setH] = useState(0); const calm = useReduceMotion();
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (calm) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 2600, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: true }), Animated.delay(9000)]));
-    const t = setTimeout(() => a.start(), 6000); return () => { clearTimeout(t); a.stop(); };
-  }, [calm]);
-  return (
-    <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden', zIndex: 1 }}>
-      {h > 0 ? <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 26, opacity: v.interpolate({ inputRange: [0, 0.1, 0.9, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-26, h] }) }] }}>
-        <LinearGradient colors={['rgba(190,235,255,0)', 'rgba(190,235,255,.2)']} style={{ flex: 1 }} />
-        <View style={{ height: 1.5, backgroundColor: 'rgba(225,248,255,.8)' }} />
-      </Animated.View> : null}
-    </View>
-  );
-}
 // Personal Collection: a few tiny stars that fade in and out one after another.
 function Twinkles() {
   const spots: [number, number, number, number][] = [[0.22, 0.2, 0, 4200], [0.7, 0.3, 2500, 4800], [0.4, 0.62, 5000, 4400]];
@@ -86,15 +69,15 @@ function Star({ x, y, delay, dur }: { x: number; y: number; delay: number; dur: 
 // A bright dash that runs along one circuit line of the My Vehicle card.
 // It can only be drawn on the JS side, so it runs only while My Record is the page in front: opening Documents stops it at once,
 // and the page you open gets the phone's full attention.
-function Run({ d, len, dur, delay }: { d: string; len: number; dur: number; delay: number }) {
+function Run({ d, len, dur, delay, color = '#fff1dc', gap = 2.2 }: { d: string; len: number; dur: number; delay: number; color?: string; gap?: number }) {
   const v = useRef(new Animated.Value(0)).current; const calm = useReduceMotion(); const front = useIsFocused();
   useEffect(() => {
     if (calm || !front) return;
-    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * 2.2)]));
+    const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: dur, easing: Easing.inOut(Easing.quad), useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: false }), Animated.delay(dur * gap)]));
     const t = setTimeout(() => a.start(), delay); return () => { clearTimeout(t); a.stop(); };
   }, [calm, front]);
   if (calm) return null;
-  return <AnimPath d={d} stroke="#fff1dc" strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
+  return <AnimPath d={d} stroke={color} strokeWidth={1.8} strokeLinecap="round" fill="none" strokeDasharray={[12, 1000] as any} strokeDashoffset={v.interpolate({ inputRange: [0, 1], outputRange: [12, -len] }) as any} />;
 }
 function Spin({ dur, children, style }: { dur: number; children: React.ReactNode; style?: any }) {
   const v = useCycle(dur, 0, false);
@@ -117,7 +100,7 @@ function Gate({ children }: { children: React.ReactNode }) {
   return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: fade }}>{children}</Animated.View> : null;
 }
 
-export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead }: { lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
+export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead, noHead }: { noHead?: boolean; lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   // The phone's top and bottom gaps are read from the app's own measurements (ready from the first frame). The native SafeAreaView measured them
   // only after its first frame on Android, so a page that had just opened was drawn one frame too high (the flash above the title, top left).
@@ -137,14 +120,14 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       </Gate>
       <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
         <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {noHead ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, marginTop: 1 }}>{sub}</Text>
             </View>
             {right}
-          </View>
+          </View>}
           {onBack ? <View style={{ height: 18 }} /> : null}
           <Reveal cascade={cascade} lead={lead}>{children}</Reveal>
         </KbScroll>
@@ -309,14 +292,14 @@ export function PicCard({ e, title, sub, colors, pat, onPress, sheen = 0 }: { sh
 }
 
 // Documents and Personal Collection sit side by side, so each one is a tall half-width card.
-export function HalfCard({ e, title, sub, colors, pat, onPress, sheen = 0, live }: { e: string; title: string; sub: string; colors: [string, string]; pat: 'dots' | 'lines' | 'rings' | 'grid'; onPress: () => void; sheen?: number; live?: 'scan' | 'stars' }) {
+export function HalfCard({ e, title, sub, colors, pat, onPress, sheen = 0, live }: { e: string; title: string; sub: string; colors: [string, string]; pat: 'dots' | 'lines' | 'rings' | 'grid'; onPress: () => void; sheen?: number; live?: 'stars' }) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={'Open ' + title} style={({ pressed }) => ({ flex: 1, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <View style={{ borderRadius: 26, shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.26, shadowRadius: 8, elevation: 5 }}>
         <View style={{ borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
           <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 160, padding: 14, justifyContent: 'space-between' }}>
             <Sheen delay={sheen} />
-            {live === 'scan' ? <ScanBeam /> : live === 'stars' ? <Twinkles /> : null}
+            {live === 'stars' ? <Twinkles /> : null}
             <LinearGradient colors={['rgba(255,255,255,.1)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44 }} />
             <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.12)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 }} />
             <Pat kind={pat} />
@@ -387,5 +370,46 @@ export function TipStrip({ text }: { text: string }) {
         <Text style={{ color: W, fontSize: 12.5, fontWeight: '700', marginTop: 2, lineHeight: 17 }}>{text}</Text>
       </View>
     </View>
+  );
+}
+
+/** The door to Files: same size as My Vehicle. Traces run across the whole card into a small chip. A light travels along them and the chip glows when it arrives. */
+export function FilesCard({ onPress, sheen = 0 }: { onPress: () => void; sheen?: number }) {
+  const ice = '#d6fbf8'; const clock = useFilesClock();
+  const TRACES = ['M0 16H70l8 8H150', 'M0 26H56l8 -8H190l10 10H238', 'M0 66H60l8 8H130', 'M0 78H90l8 -8H200l10 -10H238', 'M0 8H120l8 8H210', 'M0 86H150l8 -8H260', 'M280 38H320l8 -8H350', 'M280 47H350', 'M280 56H320l8 8H350', 'M268 20V31', 'M268 74V63'];
+  const NODES: [number, number][] = [[150, 24], [238, 28], [238, 60], [130, 74], [210, 16], [260, 78], [350, 30], [350, 47], [350, 64], [268, 20], [268, 74]];
+  return (
+    <Pressable onPress={onPress} accessibilityLabel="Open Files" style={({ pressed }) => ({ marginTop: 12, marginBottom: 2, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <View style={{ borderRadius: 28, shadowColor: '#000', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.26, shadowRadius: 8, elevation: 5 }}>
+        <View style={{ borderRadius: 28, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}>
+          <LinearGradient colors={['#3a8196', '#2d5a9c', '#2c2a78']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 94, paddingHorizontal: 16, justifyContent: 'center' }}>
+            <LinearGradient colors={['rgba(255,255,255,.1)', 'rgba(255,255,255,0)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 44 }} />
+            <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,.12)']} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30 }} />
+            <Svg width="100%" height="100%" viewBox="0 0 350 94" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+              <Defs>
+                <SvgGrad id="fc" x1="0" y1="0" x2="350" y2="0" gradientUnits="userSpaceOnUse"><Stop offset="0" stopColor={ice} stopOpacity={0.16} /><Stop offset="0.35" stopColor={ice} stopOpacity={0.12} /><Stop offset="0.7" stopColor={ice} stopOpacity={0.55} /><Stop offset="1" stopColor={ice} stopOpacity={0.7} /></SvgGrad>
+              </Defs>
+              <G stroke="url(#fc)" strokeWidth={1.2} fill="none">{TRACES.map((d, i) => <Path key={i} d={d} />)}</G>
+              <G fill="url(#fc)">{NODES.map((n, i) => <Circle key={i} cx={n[0]} cy={n[1]} r={2.4} />)}</G>
+              <Rect x={238} y={30} width={42} height={34} rx={6} fill="rgba(214,251,248,.1)" stroke={ice} strokeOpacity={0.7} strokeWidth={1.3} />
+              <Rect x={249} y={39} width={20} height={16} rx={3} fill="none" stroke={ice} strokeOpacity={0.6} strokeWidth={1} />
+              {[0, 1, 2].map((k) => <G key={k} stroke={ice} strokeOpacity={0.7} strokeWidth={1}><Line x1={246 + k * 13} y1={30} x2={246 + k * 13} y2={26} /><Line x1={246 + k * 13} y1={64} x2={246 + k * 13} y2={68} /></G>)}
+              {clock ? <FilesLive t={clock} /> : null}
+            </Svg>
+            {clock ? <FilesPackets t={clock} /> : null}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, zIndex: 2, elevation: 2 }}>
+              <GlassTile size={46} radius={16} rim="rgba(214,251,248,.55)">
+                <FolderLive t={clock} />
+              </GlassTile>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: W, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>Files</Text>
+                <Text numberOfLines={1} style={{ color: 'rgba(225,245,250,.88)', fontSize: 12, marginTop: 3, maxWidth: 130 }}>Pictures and files</Text>
+              </View>
+              <ChevLive t={clock}><Chev /></ChevLive>
+            </View>
+          </LinearGradient>
+        </View>
+      </View>
+    </Pressable>
   );
 }

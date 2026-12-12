@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import { getSession } from './auth';
 import { getText, applyRemote, clearMine, readPlain } from './store';
 import { syncLogo, restoreLogo } from './cardLogos';
+import { CREATE_KEYS, packCreate, unpackCreate } from './createSync';
 import { isSensitiveKey, sensitiveSyncAllowed, retryCloudDelete, reconcileConsent, SERVER_KEY as CONSENT_KEY } from './consent';
 
 // Data that follows the account. Lock/PIN, keys, caches and per-phone switches stay on the phone.
@@ -26,6 +27,8 @@ async function keepMyPhotos(k: string, remote: any): Promise<any> {
 // Photos can go online only for accounts on this list (they are stored in a private Supabase bucket that the server also locks to the same account).
 const PHOTO_OWNERS = ['adlisyahmi324@gmail.com'];
 const BUCKET = 'my-photos';
+// CREATE records (CV, letters, receipts, agreements, pay slips) follow the account for the same owner accounts only.
+const wanted = (k: string) => SYNC_KEYS.includes(k) || (CREATE_KEYS.includes(k) && photoSyncOn());
 export function photoSyncOn(): boolean { const s = getSession(); const e = ((s && s.user && s.user.email) || '').toLowerCase(); return !!e && PHOTO_OWNERS.includes(e); }
 const b64Bytes = (b: string): Uint8Array => {
   const T = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; const clean = b.replace(/[^A-Za-z0-9+/]/g, '');
@@ -123,7 +126,7 @@ async function saveMeta() { try { await AsyncStorage.setItem(META, JSON.stringif
 // Called by setItem after every local save.
 export async function markDirty(k: string) {
   if (k === 'ml_files') { if (getSession() && photoSyncOn()) { clearTimeout(timer); timer = setTimeout(() => { syncNow(); }, 4000); } return; }
-  if (!SYNC_KEYS.includes(k) || !getSession()) return;
+  if (!wanted(k) || !getSession()) return;
   stamp[k] = Date.now(); dirty.add(k);
   try { const m = await loadMeta(); m[k] = Math.max(m[k] || 0, stamp[k]); delete stamp[k]; await saveMeta(); } catch (e) {}
   clearTimeout(timer); timer = setTimeout(() => { syncNow(); }, 2500);
@@ -136,6 +139,7 @@ async function pushKeys(uid: string, keys: string[]) {
     const t = await getText(k); if (t == null) continue;
     let v: any; try { v = JSON.parse(t); } catch (e) { continue; }
     if (NO_PHOTO_KEYS.includes(k)) v = photoSyncOn() ? await mapPhotos(v, (u) => upPhoto(uid, u)) : noPhotos(v);
+    if (CREATE_KEYS.includes(k)) { if (!photoSyncOn()) continue; v = await packCreate(uid, k, v); }
     rows.push({ user_id: uid, key: k, value: v, updated_at: new Date(m[k] || Date.now()).toISOString() });
   }
   if (!rows.length) return;
@@ -169,7 +173,7 @@ export async function syncNow(): Promise<boolean> {
     const { data, error } = await supabase.from('user_data').select('key,value,updated_at').eq('user_id', uid);
     if (error) throw error;
     const remote = new Map<string, { v: any; t: number }>();
-    (data || []).forEach((r: any) => { if (SYNC_KEYS.includes(r.key)) remote.set(r.key, { v: r.value, t: new Date(r.updated_at).getTime() }); });
+    (data || []).forEach((r: any) => { if (wanted(r.key)) remote.set(r.key, { v: r.value, t: new Date(r.updated_at).getTime() }); });
     if (!remote.has('ml_name') && (await getText('ml_name')) == null) {
       const nm = (s.user.user_metadata as any)?.name;
       if (typeof nm === 'string' && nm.trim()) await applyRemote('ml_name', nm.trim());
@@ -179,10 +183,11 @@ export async function syncNow(): Promise<boolean> {
     const toPush: string[] = [];
     // A "no" (or no answer yet) to the health and faith question: those records are neither sent nor loaded.
     const sens = sensitiveSyncAllowed();
-    for (const k of SYNC_KEYS) {
+    for (const k of photoSyncOn() ? [...SYNC_KEYS, ...CREATE_KEYS] : SYNC_KEYS) {
       if (!sens && isSensitiveKey(k)) continue;
       const r = remote.get(k); const lt = m[k] || 0;
-      if (r && (r.t > lt || first)) { let nv = await keepMyPhotos(k, r.v); if (NO_PHOTO_KEYS.includes(k) && photoSyncOn()) nv = await mapPhotos(nv, downPhoto); await applyRemote(k, nv); m[k] = r.t; dirty.delete(k); }
+      if (r && (r.t > lt || first)) { let nv = await keepMyPhotos(k, r.v); if (NO_PHOTO_KEYS.includes(k) && photoSyncOn()) nv = await mapPhotos(nv, downPhoto);
+        if (CREATE_KEYS.includes(k)) nv = await unpackCreate(nv); await applyRemote(k, nv); m[k] = r.t; dirty.delete(k); }
       else if (r && lt > r.t) toPush.push(k);
       else if (!r && (dirty.has(k) || (await getText(k)) != null)) { if (!m[k]) m[k] = Date.now(); toPush.push(k); }
     }
