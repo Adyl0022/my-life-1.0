@@ -76,6 +76,9 @@ export async function setConsent(answer: 'granted' | 'declined'): Promise<boolea
   const s = getSession(); if (!s) return false;
   const uid = s.user.id;
   if (answer === 'granted') {
+    // Before the "yes" is saved: the phone's health and faith records are joined with the online copy at the next sync,
+    // never written over it.
+    try { await (await import('./sync')).markSensitiveJoin(); } catch (e) { /* ignore */ }
     await save({ s: 'granted', t: Date.now(), u: uid, v: CONSENT_VERSION, p: 1 });
     await sendRecord();
     import('./sync').then((m) => m.syncNow()).catch(() => {});
