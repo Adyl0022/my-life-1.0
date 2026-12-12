@@ -6,6 +6,14 @@ import { Text } from './Txt';
 import { onDialog, DialogState, DialogButton } from '../lib/dialog';
 import { PopCard } from './PopCard';
 
+// A small drawn padlock for the badge of a box about something that is locked.
+const LockMark = () => (
+  <View style={{ alignItems: 'center', marginTop: -1 }}>
+    <View style={{ width: 14, height: 11, borderWidth: 3, borderBottomWidth: 0, borderColor: '#06242a', borderTopLeftRadius: 8, borderTopRightRadius: 8 }} />
+    <View style={{ width: 22, height: 15, borderRadius: 4, backgroundColor: '#06242a' }} />
+  </View>
+);
+
 // One nice confirmation box for the whole app: dark card, rounded, with the app's buttons (pink-gold, red for delete).
 export function DialogHost() {
   const [d, setD] = useState<DialogState | null>(null);
@@ -30,9 +38,11 @@ export function DialogHost() {
         {/* While it fades in, the box is drawn as one picture and that picture fades. Otherwise Android fades each layer on its own and the
             card's glow shows through the half-clear card as a dark box. The 24 px margin keeps the glow inside the picture. */}
         <Animated.View needsOffscreenAlphaCompositing={fading} renderToHardwareTextureAndroid={fading} style={{ width: '100%', maxWidth: 380 + 48, padding: 24, margin: -24, opacity: a, transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
-          <Pressable fx={false} onPress={() => {}}><PopCard tone={d.buttons.some((b) => b.style === 'destructive') ? 'danger' : 'info'}>
+          <Pressable fx={false} onPress={() => {}}><PopCard tone={d.buttons.some((b) => b.style === 'destructive') ? 'danger' : 'info'} icon={d.lock ? <LockMark /> : undefined}>
             <Text style={{ color: '#fff', fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{d.title}</Text>
+            {d.pill ? <View style={{ alignSelf: 'center', marginTop: 10, paddingVertical: 4, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(111,214,200,.16)', borderWidth: 1, borderColor: 'rgba(111,214,200,.4)' }}><Text style={{ color: '#9fe8de', fontSize: 13, fontWeight: '800' }}>{d.pill}</Text></View> : null}
             {d.message ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 14, lineHeight: 21, marginTop: 8, textAlign: 'center' }}>{d.message}</Text> : null}
+            {d.more ? <Text style={{ color: '#fff', fontSize: 14, lineHeight: 21, marginTop: 6, textAlign: 'center' }}>{d.more}</Text> : null}
             <View style={{ flexDirection: stack ? 'column-reverse' : 'row', gap: 10, marginTop: 22 }}>
               {d.buttons.map((b, i) => {
                 const main = b.style !== 'cancel' && b.style !== 'destructive'; const red = b.style === 'destructive';

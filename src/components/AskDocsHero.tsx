@@ -6,6 +6,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSway, useReduceMotion } from './artMotion';
+import { ProTag } from './Paywall';
 
 const LINES = [0.86, 0.7, 0.8, 0.55, 0.74, 0.62];
 function Sheet({ x, y, rot, size, tint, lines, children }: { x: number; y: number; rot: number; size: [number, number]; tint: string; lines?: boolean; children?: React.ReactNode }) {
@@ -63,7 +64,7 @@ function MiniPapers() {
 }
 
 /** The big card at the top of AI Studio. It is the one tool that is bigger than the rest, the way the Assistant stands out on Home. */
-export function AskDocsCard({ onPress }: { onPress: () => void }) {
+export function AskDocsCard({ onPress, pro }: { onPress: () => void; pro?: boolean }) {
   const glow = useSway(2.8);
   return (
     <Pressable onPress={onPress} accessibilityLabel="Open Ask Documents" style={{ marginTop: 14 }}>
@@ -77,7 +78,10 @@ export function AskDocsCard({ onPress }: { onPress: () => void }) {
               <Text numberOfLines={1} style={{ flexShrink: 1, color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }}>Ask Documents</Text>
             </View>
             <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Ask anything. Let your document assistant help you.</Text>
-            <LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ alignSelf: 'flex-start', marginTop: 12, height: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center' }}><Text style={{ color: '#0b2b33', fontSize: 14, fontWeight: '800' }}>Start chat</Text></LinearGradient>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+              <LinearGradient colors={['#2dd4bf', '#7fe3ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 36, paddingHorizontal: 18, borderRadius: 18, justifyContent: 'center' }}><Text style={{ color: '#0b2b33', fontSize: 14, fontWeight: '800' }}>Start chat</Text></LinearGradient>
+              {pro ? <ProTag s={10} /> : null}
+            </View>
           </View>
         </View>
       </View>

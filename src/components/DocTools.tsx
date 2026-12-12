@@ -415,12 +415,16 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
 
   return (
     <>
-      <AskDocsCard onPress={() => open('askdocs')} />
-      {fg.note ? <View style={{ marginTop: 12, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{fg.note}</Text></View> : null}
+      <AskDocsCard onPress={() => open('askdocs')} pro={!pro} />
       {howto}
       {TGROUPS.map((g) => (
         <View key={g}>
-          <Lab t={g} />
+          {g === 'UNDERSTAND' && fg.note ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Lab t={g} />
+              <View style={{ marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{fg.note}</Text></View>
+            </View>
+          ) : <Lab t={g} />}
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
             {TOOLS.filter((t) => t.g === g && t.k !== 'askdocs').map((t, ix) => (
               <Pressable key={t.k} onPress={() => (t.k === 'lockhub' ? (light(), setHub('home')) : open(t.k))} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>

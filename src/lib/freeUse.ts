@@ -33,10 +33,10 @@ export function useFreeGate(openPaywall: () => void) {
     if (pro) return true;
     const r = await takeFree();
     if (r.ok) { setLeft(r.left); return true; }
-    if (r.why === 'none') { setLeft(0); showAlert('You used your 3 free tries', 'They come back on the first day of next month. Go Pro to use every tool without a limit.', [{ text: 'Not now', style: 'cancel' }, { text: 'See Pro', tone: 'teal', onPress: openPaywall }]); return false; }
+    if (r.why === 'none') { setLeft(0); showAlert('Free tries used up', 'They start again on the 1st of next month.', [{ text: 'Not now', style: 'cancel' }, { text: 'See Pro', tone: 'teal', onPress: openPaywall }], { lock: true, pill: '0 of 3 left this month', more: 'Or go Pro and use every tool with no limit.' }); return false; }
     showAlert(MSG[r.why][0], MSG[r.why][1]); return false;
   }, [pro, openPaywall]);
-  const note = pro ? '' : left == null ? '' : left === 0 ? 'No free tries left this month' : left === 1 ? 'Last free try this month' : left + ' of ' + FREE_PER_MONTH + ' free tries left this month';
+  const note = pro ? '' : left == null ? '' : left === 0 ? 'No free tries left' : left === 1 ? 'Last free try' : left + ' of ' + FREE_PER_MONTH + ' free tries left';
   return { pro, left, note, use, refresh };
 }
 
@@ -44,7 +44,7 @@ export function useFreeGate(openPaywall: () => void) {
 export async function freeUse(): Promise<boolean> {
   if (isProNow()) return true;
   const r = await takeFree(); if (r.ok) return true;
-  if (r.why === 'none') { const { openPaywall } = await import('../components/Paywall'); showAlert('You used your 3 free tries', 'They come back on the first day of next month. Go Pro to use every tool without a limit.', [{ text: 'Not now', style: 'cancel' }, { text: 'See Pro', tone: 'teal', onPress: openPaywall }]); }
+  if (r.why === 'none') { const { openPaywall } = await import('../components/Paywall'); showAlert('Free tries used up', 'They start again on the 1st of next month.', [{ text: 'Not now', style: 'cancel' }, { text: 'See Pro', tone: 'teal', onPress: openPaywall }], { lock: true, pill: '0 of 3 left this month', more: 'Or go Pro and use every tool with no limit.' }); }
   else showAlert(MSG[r.why][0], MSG[r.why][1]);
   return false;
 }
