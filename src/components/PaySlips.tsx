@@ -1,4 +1,5 @@
 // AI Studio > CREATE > Pay slip. Part of the screens: the home list, the form and the preview. Everything the person types stays on this phone.
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -113,6 +114,7 @@ function SlipView({ slip, all, profile, onChange, onProfile, onEdit, onNext, onB
   const run = async (what: 'pdf' | 'img' | 'files') => {
     setNote(''); setBad('');
     if (web) { setBad('Making files works in the Android app. The preview above is a web view.'); return; }
+    if (!(await freeUse())) return;
     setBusy(true);
     try {
       const name = slipFileName(slip, '.pdf'); const pdf = await makePdf(await build(), { width: 595, height: 842 }, name);

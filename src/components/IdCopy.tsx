@@ -1,4 +1,5 @@
 // AI Studio > CREATE > ID copy. Front and back of an IC or card on one A4 page with a "for this use only" band. Nothing is saved or sent.
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform, Image } from 'react-native';
 import { Pressable } from './Press';
@@ -124,7 +125,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
   const run = async (what: 'pdf' | 'img' | 'files') => {
     setNote(''); setBad('');
     if (web) { setBad('Making files works in the Android app.'); return; }
-    if (!have || issues.length) return; setBusy(true);
+    if (!have || issues.length) return; if (!(await freeUse())) return; setBusy(true);
     try {
       const name = idFileName('.pdf'); const pdf = await makeIt(name);
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }

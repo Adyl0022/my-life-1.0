@@ -1,4 +1,5 @@
 // AI Studio > CREATE > CV. A resume typed in simple boxes and printed as one clean A4 page. Stays on this phone (ml_cvs).
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -53,6 +54,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
     setNote(''); setBad('');
     if (issues.length) { setTried(true); return; }
     if (web) { setBad('Making files works in the Android app. The preview below is a web view.'); return; }
+    if (!(await freeUse())) return;
     setBusy(true);
     try {
       const name = cvFileName('.pdf'); const pdf = await makePdf(renderCv(c), { width: 595, height: 842 }, name);

@@ -1,5 +1,6 @@
 // Pay slip for many people: the staff list (with import from a CSV file), slips for everyone in one go, and the monthly summary with files to share.
 // Everything stays on this phone.
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -175,7 +176,7 @@ export function SummarySheet({ slips, profile, onClose }: { slips: PaySlip[]; pr
   const list = slipsOfMonth(slips, month);
   useEffect(() => { setNote(''); setBad(''); }, [month]);
   const out = async (what: 'summary' | 'all' | 'zip', how: 'share' | 'files') => {
-    setNote(''); setBad(''); if (web) { setBad('Making files works in the Android app.'); return; } if (!list.length) return; stop.current = false;
+    setNote(''); setBad(''); if (web) { setBad('Making files works in the Android app.'); return; } if (!list.length) return; if (!(await freeUse())) return; stop.current = false;
     try {
       const pics = await picsOf(profile); const opt = (s: PaySlip) => optFor(s, profile, pics, slips, ACCENTS); const size = { width: 595, height: 842 };
       if (what === 'zip') {

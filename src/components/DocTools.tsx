@@ -1,4 +1,5 @@
 import { readWithAi, aiReadNote, askAiNotice } from '../lib/aiRead';
+import { freeUse, useFreeGate } from '../lib/freeUse';
 import { usePro } from '../lib/pro';
 import { openPaywall, ProTag } from '../components/Paywall';
 import { useStored } from '../lib/store';
@@ -182,6 +183,8 @@ const TOOLS: { k: Tool; name: string; sub: string; icon: string; c: string; g: s
   { k: 'unlockzip', name: 'Unlock a ZIP', sub: 'Open a locked ZIP', icon: 'unlock', c: '#d9a62e', mark: 'ul-zip', g: 'UNLOCK', custom: true },
   { k: 'unlockml', name: 'Unlock My Life 1.0', sub: 'Word, Excel, PowerPoint, picture', icon: 'unlock', c: '#b07cf0', mark: 'ul-ml', g: 'UNLOCK', custom: true },
 ];
+/** Tools only for subscribers in the Play edition. Ask Documents has no PRO tag on its big card (the owner's choice) but still opens the unlock sheet. */
+const FULL_LOCK: string[] = ['askdocs', 'fileinfo', 'stamp', 'qr'];
 const TGROUPS = ['UNDERSTAND', 'CREATE', 'LANGUAGE', 'CAPTURE', 'PROTECT', 'EXPORT', 'LOCK & UNLOCK'];
 /** Cuts long words into parts the phone voice can read one after the other. */
 
@@ -206,7 +209,7 @@ function Working({ on, label }: { on: boolean; label: string }) {
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void; howto?: React.ReactNode }) {
-  const pro = usePro();
+  const pro = usePro(); const fg = useFreeGate(openPaywall);
   const [pdfStamp, setPdfStamp] = useState(''); const [pdfQr, setPdfQr] = useState<{ text: string; color: string } | undefined>(undefined); const [qrPdfOpen, setQrPdfOpen] = useState(false);
   const [hub, setHub] = useState<'' | 'home' | 'lock' | 'unlock'>(''); const [tool, setTool] = useState<Tool>(''); const [q, setQ] = useState(''); const [sel, setSel] = useState<number[]>([]); const [ans, setAns] = useState<null | ReturnType<typeof findAll>>(null);
   const [asked, setAsked] = useState(''); const [cmp, setCmp] = useState(false);
@@ -248,10 +251,10 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
   } };
   const words = (d: Doc) => (otx && otx[String(d.id)]) || '';
   const editWords = (d: Doc | undefined) => (d && d.id < 0 ? (t: string) => { setFresh((p) => p.map((x) => (x.id === d.id ? { ...x, text: t } : x))); setDone(false); setCmp(false); setAi(null); setTr(''); setAns(null); setXo(null); } : undefined);
-  const open = (t: Tool) => { light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); setFresh([]); setShowFiles(false); setSmsg(''); setXo(null); };
+  const open = (t: Tool) => { if (!pro && FULL_LOCK.includes(t)) { light(); openPaywall(); return; } light(); setTool(t); setQ(''); setSel([]); setAns(null); setAsked(''); setCmp(false); setAi(null); setTr(''); setTrMsg(''); setXo(null); setXmsg(''); setSaved(false); setDone(false); setSumMode('rules'); setFresh([]); setShowFiles(false); setSmsg(''); setXo(null); };
   useEffect(() => () => { tidyTemp(); }, []);
   const dirtyD = !!(q || sel.length || ans || ai || tr || xo || cmp || done || fresh.length || showFiles);
-  const close = () => { setTool(''); setTimeout(() => { tidyTemp(); }, 150000); tidyTemp(); };
+  const close = () => { fg.refresh(); setTool(''); setTimeout(() => { tidyTemp(); }, 150000); tidyTemp(); };
   const found = useMemo(() => {
     const n = q.trim().toLowerCase(); if (!n) return [];
     return docs.map((d) => ({ d, inWords: snippetFor(words(d), q), inTitle: (d.title + ' ' + (d.number || '')).toLowerCase().includes(n) })).filter((x) => x.inWords || x.inTitle);
@@ -286,6 +289,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
   const need = [from, to].filter((c) => c !== 'en' && packs.have.indexOf(c) < 0);
   const lname = (c: string) => (LANGS.find((x) => x.code === c) || { name: c }).name;
   const runTr = async (d: Doc) => {
+    if (!(await freeUse())) return;
     setTrBusy(true); setTr(''); setTrMsg('');
     try { const out = await xlText(words(d), from, to); setTr(out); } catch (e) { setTrMsg('Could not translate. Please try again.'); }
     setTrBusy(false);
@@ -412,6 +416,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
   return (
     <>
       <AskDocsCard onPress={() => open('askdocs')} />
+      {fg.note ? <View style={{ marginTop: 12, alignSelf: 'flex-start', paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{fg.note}</Text></View> : null}
       {howto}
       {TGROUPS.map((g) => (
         <View key={g}>
@@ -421,7 +426,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
               <Pressable key={t.k} onPress={() => (t.k === 'lockhub' ? (light(), setHub('home')) : open(t.k))} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13, paddingHorizontal: 14, borderTopWidth: ix ? 1 : 0, borderTopColor: 'rgba(255,255,255,.09)' }}>
                   <View style={{ width: 42, height: 42, borderRadius: 14, borderWidth: 1, borderColor: t.c + 'aa', backgroundColor: t.c + '30', alignItems: 'center', justifyContent: 'center' }}>{t.custom ? <PdfIcon k={t.icon} size={25} /> : <LineIcon name={t.icon as any} c="#fff" size={22} />}</View>
-                  <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
+                  <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text numberOfLines={1} style={{ flexShrink: 1, color: W, fontSize: 15, fontWeight: '800' }}>{t.name}</Text>{!pro && FULL_LOCK.includes(t.k) ? <ProTag s={9} /> : null}</View><Text numberOfLines={1} style={{ color: dim, fontSize: 12, marginTop: 2 }}>{t.sub}</Text></View>
                   <ToolTags tags={TOOL_TAGS[t.k]} />
                   <Chevron dir="right" />
                 </View>
@@ -479,7 +484,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                           <View pointerEvents="none" style={{ position: 'absolute', right: -14, bottom: -14, opacity: 0.08 }}><PdfIcon k={t.mark || t.icon} size={96} /></View>
                           <View style={{ flex: 1, padding: 14, justifyContent: 'space-between' }}>
                             <Tile icon={'gadget' as any} c={t.c} size={46} breathe node={<PdfIcon k={t.icon} size={28} />} />
-                            <View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{t.sub}</Text></View>
+                            <View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1, color: W, fontSize: 15.5, fontWeight: '800' }}>{t.name}</Text>{!pro && FULL_LOCK.includes(t.k) ? <ProTag s={9} /> : null}</View><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{t.sub}</Text></View>
                           </View>
                         </View>
                       </Pressable>
@@ -500,7 +505,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
       {tool === 'agreement' ? <AgreementsSheet onClose={close} /> : null}
       {tool === 'cv' ? <CvSheet onClose={close} /> : null}
       {tool === 'idcopy' ? <IdCopySheet onClose={close} /> : null}
-      {tool === 'askdocs' ? <AskDocuments onClose={close} docs={docs0} otx={otx0 || {}} files={fileList} onTool={(k) => { setTool(k as Tool); }} /> : null}
+      {tool === 'askdocs' ? <AskDocuments onClose={close} docs={docs0} otx={otx0 || {}} files={fileList} onTool={(k) => { if (!pro && FULL_LOCK.includes(k)) { openPaywall(); return; } setTool(k as Tool); }} /> : null}
       {tool === 'passport' ? <PassportSheet onClose={close} /> : null}
       {tool === 'qr' ? <QrSheet onClose={close} onPutOnPdf={(text: string, color: string) => { setPdfQr({ text, color }); setQrPdfOpen(true); }} /> : null}
       {tool === 'qr' && qrPdfOpen ? <PdfToolsSheet start="sign" qr={pdfQr} docs={docs0} otx={otx0 || {}} onClose={() => setQrPdfOpen(false)} /> : null}
@@ -523,7 +528,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{xf === 'doc' ? 'The Word file opens in Word and Google Docs. It holds the plain words only, not the layout of the paper.' : 'A plain text file with every word.'}</Text>
               </Step>
               <Step n={3} title="Make the file">
-                <Go label="Make the file" onPress={async () => { light(); setXmsg(''); setXo(null); try { setXo(await PT.saveText(one.title, words(one), xf)); } catch (e) { setXmsg('Could not make the file on this device.'); } }} />
+                <Go label="Make the file" onPress={async () => { light(); setXmsg(''); setXo(null); if (!(await freeUse())) return; try { setXo(await PT.saveText(one.title, words(one), xf)); } catch (e) { setXmsg('Could not make the file on this device.'); } }} />
                 {xmsg ? <Notice kind="error" title="Could not finish" text={xmsg} /> : null}
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>The file holds every word, including private numbers. Use Hide sensitive info first if you need to hide them.</Text>
               </Step>
@@ -559,7 +564,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{!aiMode ? 'Picks the most important lines by simple rules. Every line is copied from the paper, so nothing is made up. Works on every phone.' : 'An AI model on this phone rewrites the paper in simple words. It only works if you downloaded the AI model in My Life Assistant. Nothing is sent online.'}</Text>
               </Step>
               <Step n={3} title="Make the summary">
-                {aiMode && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (!pro) { openPaywall(); return; } if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={() => { light(); if (aiMode) writeAi(one); else setDone(true); }} />}
+                {aiMode && aiState ? (<View><Text style={{ color: '#ffd593', fontSize: 12.5, lineHeight: 18 }}>{aiState}</Text>{smartOk || gemmaOk ? <Go label="Download the AI model" onPress={() => { if (!pro) { openPaywall(); return; } if (dlAi) return; light(); setDlAi(true); }} /> : null}{smartOk || gemmaOk ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>The model is saved on this phone once. It opens the same download page as My Life Assistant, where you can see the size first.</Text> : null}</View>) : <Go label={aiBusy ? 'The AI model is writing…' : 'Make the summary'} disabled={aiBusy} onPress={async () => { light(); if (aiMode) { writeAi(one); return; } if (!(await freeUse())) return; setDone(true); }} />}
                 {aiBusy ? <PlainWork label="The AI model is writing the summary…" /> : null}
               </Step>
               {!aiMode && done ? (
@@ -663,7 +668,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
           {one ? (
             <>
               <Step n={2} title="Find the details">
-                <Go label="Find the details" onPress={() => { light(); setDone(true); }} />
+                <Go label="Find the details" onPress={async () => { light(); if (!(await freeUse())) return; setDone(true); }} />
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Looks for dates, amounts, emails and phone numbers in the words. This is not a written summary.</Text>
               </Step>
               {done ? (() => { const kd = keyDetails(words(one)); return (
@@ -693,7 +698,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                 <Inp value={q} onChangeText={(v: string) => { setQ(v); setAns(null); }} placeholder="e.g. When does it end?" />
               </Step>
               <Step n={3} title="Find the answer">
-                <Go label="Find it" disabled={!q.trim()} onPress={() => { light(); setAsked(q.trim()); setAns(findAll(words(one), q)); }} />
+                <Go label="Find it" disabled={!q.trim()} onPress={async () => { light(); if (!(await freeUse())) return; setAsked(q.trim()); setAns(findAll(words(one), q)); }} />
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Finds every place your words appear in the paper, highlights them, and shows how many times and on which line. It works the same for a photo, an upload or typed text. It does not understand the paper or make up answers.</Text>
               </Step>
               {ans ? (
@@ -732,7 +737,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
           {paper(1, sel.length === 1 ? 'Choose the second paper' : 'Choose two papers', 2, () => {})}
           {sel.length >= 2 && one && two ? (
             <>
-              <Step n={2} title="Compare them"><Go label="Compare" onPress={() => { light(); setCmp(true); setDone(true); }} /></Step>
+              <Step n={2} title="Compare them"><Go label="Compare" onPress={async () => { light(); if (!(await freeUse())) return; setCmp(true); setDone(true); }} /></Step>
               {cmp ? (
                 <Step n="✓" title="Result" tone="#5ee7b5">
                   <Proc rows={['Read both papers', 'Compared the details side by side', diff ? 'Compared ' + plural(nLines(words(one)), 'line') + ' with ' + plural(nLines(words(two)), 'line') : 'Words are not saved for both, so only the details were compared']} />

@@ -1,4 +1,5 @@
 // One finished document: look, signature, preview, and sharing as PDF or picture.
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -60,6 +61,7 @@ export function BizDocView({ doc, profile, onChange, onProfile, onEdit, onConver
   const run = async (what: 'pdf' | 'img' | 'files') => {
     setNote(''); setBad('');
     if (web) { setBad('Making files works in the Android app. The preview above is a web view.'); return; }
+    if (!(await freeUse())) return;
     setBusy(true);
     try {
       const pdf = await full();

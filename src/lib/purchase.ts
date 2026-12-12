@@ -6,7 +6,7 @@ import { refreshLicense } from './license';
 
 // The yearly subscription that opens every feature. It renews each year until the person cancels in Google Play.
 // Google Play handles the payment. RevenueCat only keeps track of who has an active subscription.
-export const PRICE = 'RM15';
+export const PRICE = 'RM39.90';
 export const PER = 'a year';
 // Shown until Google Play tells us the price for this person's country (for example S$5.99 or Rp 49.000).
 let shownPrice = PRICE; let priceAsked = false;

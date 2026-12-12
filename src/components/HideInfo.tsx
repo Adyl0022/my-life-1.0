@@ -1,4 +1,5 @@
 import { holdAnim } from '../lib/liveGate';
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -69,7 +70,7 @@ export function HideInfoSheet({ docs, onClose }: { docs: Doc[]; onClose: () => v
   const toggle = (i: number) => { light(); setOut(''); setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i]); };
   const k = size ? Math.min(1, MAXPX / Math.max(size.w, size.h)) : 1; const sc = size ? cw / size.w : 1;
   const make = async () => {
-    if (!size || web) return; let made = ''; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
+    if (!size || web) return; if (!(await freeUse())) return; let made = ''; setBusy('Painting over…'); setMsg(''); setOut(''); setCapt(true); await new Promise((r) => setTimeout(r, 160));
     try { const VS = await import('react-native-view-shot'); const f = await VS.captureRef(ref.current, { format: 'jpg', quality: 0.92, result: 'tmpfile', width: Math.round(size.w * k), height: Math.round(size.h * k) });
       const FS = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '-' + Date.now() + '.jpg'; await FS.deleteAsync(to, { idempotent: true }); await FS.copyAsync({ from: f, to }); made = to;
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});

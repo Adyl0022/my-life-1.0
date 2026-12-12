@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { freeUse } from '../lib/freeUse';
 import { PlainWork } from './LiveWork';
 import { View, Modal, Platform, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -56,7 +57,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
   };
   const bad = !c.name.trim() || !emailOk(c.email) || !phoneOk(c.phone);
   const save = async () => {
-    setTried(true); if (bad) return;
+    setTried(true); if (bad) return; if (!(await freeUse())) return;
     try {
       const FS = await import('expo-file-system/legacy'); const SH = await import('expo-sharing');
       const uri = (FS.cacheDirectory || '') + 'Document-my-life-contact-' + fileStamp() + '.vcf';

@@ -1,5 +1,6 @@
 // AI Studio > CREATE > Letters. Resignation, leave, complaint, refund and cancel-a-service letters in English or Bahasa Melayu.
 // The wording comes from fixed templates filled with what the person types. Everything stays on this phone.
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -144,6 +145,7 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
   const run = async (what: 'pdf' | 'img' | 'files') => {
     setNote(''); setBad('');
     if (web) { setBad('Making files works in the Android app. The preview above is a web view.'); return; }
+    if (!(await freeUse())) return;
     setBusy(true);
     try {
       const name = letterFileName(letter, '.pdf'); const pdf = await makePdf(await build(), { width: 595, height: 842 }, name);

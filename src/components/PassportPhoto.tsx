@@ -1,4 +1,5 @@
 // AI Studio > CREATE > Passport photo. Cut a photo to the size an office asks for and print several copies on one sheet. Nothing is saved or sent.
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Modal, Platform, Image, PanResponder } from 'react-native';
 import { Pressable } from './Press';
@@ -79,7 +80,7 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
   const run = async (what: 'pdf' | 'img' | 'one' | 'files' | 'show') => {
     setNote(''); setBad('');
     if (web) { setBad('Making files works in the Android app.'); return; }
-    if (!pic || lay.max < 1) return; setBusy(true);
+    if (!pic || lay.max < 1) return; if (what !== 'show' && !(await freeUse())) return; setBusy(true);
     try {
       const name = photoFileName('.pdf');
       if (what === 'one') { const src = await cutPhoto(); const FS: any = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Passport-photo-my-life-export.jpg'; await FS.writeAsStringAsync(to, src.split(',')[1], { encoding: 'base64' }); if (!(await shareUri(to, 'image/jpeg', 'Passport-photo-my-life-export.jpg'))) setBad('Sharing is not available on this phone.'); }

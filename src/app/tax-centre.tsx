@@ -22,6 +22,8 @@ import { COUNTRIES, CURRENCIES, regionCountry, countryOf } from '../lib/region';
 import { EMPTY_DOCS, type DocStore } from '../lib/documents';
 import { findCat, catKeyOf } from '../lib/docCats';
 import { deliver, deliverPdf } from '../lib/exporter';
+import { usePro } from '../lib/pro';
+import { UnlockPage } from '../components/Paywall';
 import { PACKS, packOf, yearsOf } from '../lib/tax/registry';
 import { review, ccOf, yearIdOf, STATUS_LABEL, ISSUE_LABEL, type TaxDoc, type RRow, type Review } from '../lib/tax/engine';
 import { taxCsv, taxSummaryHtml, taxAuditHtml, CSV_KINDS, type CsvKind } from '../lib/tax/report';
@@ -401,7 +403,7 @@ function Words({ cc, name }: { cc: string; name: string }) {
 }
 
 // ---------- Main screen ----------
-export default function TaxCentre() {
+function TaxCentreMain() {
   const router = useRouter();
   const [ts, setTs] = useStored<TaxStore>(TAX_KEY, TAX_EMPTY); const s: TaxStore = { ...TAX_EMPTY, ...(ts || {}) };
   const [st] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
@@ -742,4 +744,11 @@ export default function TaxCentre() {
       </SafeAreaView>
     </View>
   );
+}
+
+/** Tax Centre is for subscribers in the Play edition. Saved tax records stay free in Documents and are never locked or deleted. */
+export default function TaxCentre() {
+  const pro = usePro();
+  if (!pro) return <UnlockPage title="Tax Centre" text="Totals, limits and reports for your tax papers. Your saved tax records stay free in Documents, and are never locked or deleted." />;
+  return <TaxCentreMain />;
 }

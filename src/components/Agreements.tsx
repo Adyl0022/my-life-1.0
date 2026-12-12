@@ -1,5 +1,6 @@
 // AI Studio > CREATE > Agreement. A simple money agreement (acknowledgment of debt or loan) in Bahasa Melayu or English, with two signatures and two witnesses.
 // Written from a template. It is not legal advice. Everything stays on this phone (ml_agreements).
+import { freeUse } from '../lib/freeUse';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Image, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -59,6 +60,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
     setNote(''); setBad('');
     if (issues.length) { setTried(true); return; }
     if (web) { setBad('Making files works in the Android app. The preview below is a web view.'); return; }
+    if (!(await freeUse())) return;
     setBusy(true);
     try {
       const name = agFileName('.pdf'); const pdf = await makePdf(renderAgreement(a), { width: 595, height: 842 }, name);

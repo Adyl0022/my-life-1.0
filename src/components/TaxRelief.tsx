@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { usePro } from '../lib/pro';
+import { openPaywall, ProTag } from './Paywall';
 import { View } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,7 +19,7 @@ const BOX = { marginTop: 14, padding: 14, borderRadius: 20, borderWidth: 1, bord
 /** Tax Records: a short list-side summary of the receipts you saved (how many, how many are not reviewed) and the CSV file.
  *  It adds up no money on purpose. Totals, limits and reports are worked out in one place only, the Tax Centre. */
 export function TaxRelief({ receipts }: { receipts: Doc[]; onOpen?: (d: Doc) => void }) {
-  const router = useRouter();
+  const router = useRouter(); const pro = usePro();
   const [busy, setBusy] = useState(''); const [exMsg, setExMsg] = useState('');
   const years = useMemo(() => Array.from(new Set(receipts.map(docYear).filter(Boolean))).sort().reverse().slice(0, 4), [receipts]);
   const [yi, setYi] = useState(0); const year = years[Math.min(yi, Math.max(years.length - 1, 0))] || '';
@@ -25,11 +27,11 @@ export function TaxRelief({ receipts }: { receipts: Doc[]; onOpen?: (d: Doc) => 
   const todo = inYear.filter((d) => ((d.fx || {}).elig || '') !== 'I checked, it qualifies' && ((d.fx || {}).elig || '') !== 'I checked, it does not qualify').length;
   return (
     <>
-    <Pressable onPress={() => router.push('/tax-centre' as any)} accessibilityLabel="Open Tax Centre" style={{ ...BOX, marginTop: 14, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }}>
+    <Pressable onPress={() => { if (!pro) { openPaywall(); return; } router.push('/tax-centre' as any); }} accessibilityLabel="Open Tax Centre" style={{ ...BOX, marginTop: 14, borderColor: 'rgba(142,168,255,.5)', backgroundColor: 'rgba(142,168,255,.1)' }}>
       <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>TAX CENTRE</Text>
       <Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 4 }}>Totals, limits and reports</Text>
       <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>See what you earned, what is counted and what to file. It is built from the papers saved here.</Text>
-      <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Open Tax Centre</Text></LinearGradient>
+      <LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: 12 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Open Tax Centre</Text>{!pro ? <ProTag s={9} /> : null}</View></LinearGradient>
     </Pressable>
     <View style={BOX}>
       <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>YOUR RECEIPTS</Text>

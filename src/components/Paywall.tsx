@@ -102,6 +102,7 @@ function Btn({ t, onPress, solid, k = 1 }: { t: string; onPress: () => void; sol
 // Everything the yearly plan includes, grouped. Tapping a tile opens this list at that tile's group.
 const FEATURES: { g: string; items: [string, string][] }[] = [
   { g: 'AI', items: [['Assistant', 'Talk to your app'], ['Read with AI', 'Reads a scanned paper online'], ['Simple words (AI)', 'Plain summary of a paper'], ['Online PDF tools', 'Convert PDF, Word and more online']] },
+  { g: 'Documents', items: [['Ask Documents', 'Ask questions about your papers'], ['Tax Centre', 'Tax relief, records and checklist in one place'], ['File info', 'Details about any file'], ['Company stamp', 'Make a stamp for your documents'], ['QR code', 'Cards and posters with your own QR'], ['Unlimited AI Studio tools', 'Free plan: 3 tries a month in total']] },
   { g: 'Money', items: [['Spending by category', 'See where money goes'], ['Income trend', 'Month by month'], ['Where your income goes', 'Split of every ringgit']] },
   { g: 'Health', items: [['Body hologram', 'Your week on a 3D body'], ['Pattern Finder', 'Habits that move your energy'], ['Experiments', 'Test one habit at a time'], ['Insights: Show more', 'The full list']] },
   { g: 'Reports', items: [['Monthly report PDF', 'Your month, ready to share'], ['Vehicle report and categories', 'PDF and your own categories'], ['Collection PDF', 'Export a personal collection']] },
