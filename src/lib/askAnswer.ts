@@ -1,7 +1,7 @@
 // Ask Documents: the written answers (rules only, on the phone, nothing sent anywhere). One builder for each kind of question, so
 // "summarise" and "explain" are different answers, "find" quotes the places, and a direct question (when, how much, who to call)
 // gets a direct answer. Every line is copied from the paper or counted from it, so nothing can be made up.
-import { kindByWords, keyDetails, datesIn, summarize, askText, findAll, detectLang, headingsOf, leadsOf, unwrap, isHeading, sentencesOf, denoise, slideOutline } from './docAi';
+import { kindByWords, keyDetails, datesIn, summarize, askText, findAll, detectLang, headingsOf, leadsOf, unwrap, isHeading, sentencesOf, denoise, slideOutline, findPhrase, pagesIn } from './docAi';
 // Capital letters in a heading are made small, but short names that the paper writes in capitals inside its sentences (PDPA, DPO) stay as they are.
 const acrOf = (raw: string) => { const set = new Set<string>(); raw.split(/\r?\n/).forEach((l) => { if (/[a-z]{3}/.test(l)) (l.match(/\b[A-Z]{2,6}\b/g) || []).forEach((w) => set.add(w)); }); return set; };
 const nice = (h: string, acr?: Set<string>) => { const x = h.replace(/^(\d{1,2}(\.\d{1,2}){0,2}\.?|[A-Z][.)]|\d{1,2}[.)])\s+/, '').trim(); let y = /[a-z]/.test(x) ? x : x.toLowerCase(); if (acr && acr.size) y = y.replace(/\b[a-z]{2,6}\b/g, (w) => (acr.has(w.toUpperCase()) ? w.toUpperCase() : w)); return y.charAt(0).toUpperCase() + y.slice(1); };
@@ -170,10 +170,18 @@ export function buildOverview(docs: Doc[], ms: boolean): string {
 /** Find: how many times the words appear and the first places, each with its line number. */
 export function buildFind(docs: Doc[], q: string, ms: boolean): string {
   const w = cleanQuery(q); if (!w) return buildOverview(docs, ms);
+  const phrase = w.split(' ').filter(Boolean).length >= 2;
   return docs.map((d) => {
+    // Two or more words: the whole phrase is looked for first, so "design process" is not counted every time "design" appears.
+    if (phrase) {
+      const ph = findPhrase(d.text, w);
+      if (ph.total) return head(d, docs.length > 1) + (ms ? 'Frasa "' + w + '" ditemui ' + ph.total + ' kali. Tempat pertama:\n' : 'Found the phrase "' + w + '" ' + ph.total + (ph.total === 1 ? ' time. ' : ' times. ') + 'First places:\n')
+        + ph.lines.slice(0, 5).map((l) => '• ' + (ms ? 'Baris ' : 'Line ') + l.no + ': ' + clip(one(l.text), 130)).join('\n') + (ph.lines.length > 5 ? '\n' + (ms ? '…dan ' : '…and ') + (ph.lines.length - 5) + (ms ? ' baris lagi.' : ' more lines.') : '');
+    }
     const f = findAll(d.text, w);
     if (!f.total) return head(d, docs.length > 1) + (ms ? 'Tiada "' + w + '" dalam dokumen ini. Cuba perkataan lain atau ejaan lain.' : 'No "' + w + '" in this paper. Try another word or spelling.');
-    return head(d, docs.length > 1) + (ms ? 'Ditemui "' + w + '" ' + f.total + ' kali. Tempat pertama:\n' : 'Found "' + w + '" ' + f.total + (f.total === 1 ? ' time. ' : ' times. ') + 'First places:\n')
+    return head(d, docs.length > 1) + (phrase ? (ms ? 'Frasa penuh "' + w + '" tiada. Baris di bawah ada sebahagian perkataannya.\n' : 'The whole phrase "' + w + '" is not in this paper. These lines have some of its words.\n') : '')
+      + (ms ? 'Ditemui "' + w + '" ' + f.total + ' kali. Tempat pertama:\n' : 'Found "' + w + '" ' + f.total + (f.total === 1 ? ' time. ' : ' times. ') + 'First places:\n')
       + f.lines.slice(0, 5).map((l) => '• ' + (ms ? 'Baris ' : 'Line ') + l.no + ': ' + clip(one(l.text), 130)).join('\n') + (f.lines.length > 5 ? '\n' + (ms ? '…dan ' : '…and ') + (f.lines.length - 5) + (ms ? ' baris lagi.' : ' more lines.') : '');
   }).join('\n\n');
 }
@@ -186,7 +194,7 @@ const QCONTACT = /\b(contact|\w*hubung\w*|phone|telefon|tel|email|emel|call|what
 const QTYPE = /(what (?:kind|type|sort) of|what is this (?:document|paper|file)?|what paper|apa jenis|jenis (?:dokumen|kertas)|dokumen apa|kertas apa|ini apa|ini dokumen apa|document type)/;
 const QABOUT = /(what is (?:this|it|the (?:document|paper|report|file)) about|what(?:'s| is) in (?:this|it)|what does (?:this|it|the (?:document|paper|report)) (?:say|contain|cover)|about what|tentang apa|mengenai apa|berkenaan apa|apa (?:isi|kandungan)|isi (?:dokumen|kandungan)|apa (?:yang )?(?:dinyatakan|ada) (?:dalam|di)|kandungan dokumen)/;
 const QLANG = /\b(language|bahasa apa|which language|bahasa)\b/;
-const QSIZE = /(how many (?:words|lines)|berapa (?:banyak )?(?:perkataan|patah|baris)|word count)/;
+const QSIZE = /(how many (?:words|lines|pages)|berapa (?:banyak )?(?:halaman|muka surat)|page count|number of pages|bilangan halaman|berapa (?:banyak )?(?:perkataan|patah|baris)|word count)/;
 const QCOUNT = /(how many (?:items|checks|points|sections|parts|questions)|berapa (?:banyak )?(?:item|semakan|bahagian|soalan))/;
 const QWHO = /(who (?:signed|checked|verified|approved|prepared|filled|is the supervisor|is the name)|siapa (?:yang )?(?:tandatangan|semak|sahkan|lulus|sediakan|penyelia)|name on (?:it|this))/;
 export function qtype(q: string): QT {
@@ -208,8 +216,8 @@ export function buildDirect(docs: Doc[], q: string, ms: boolean): { text: string
     } else if (k === 'contact') {
       det.filter((x) => x.label === 'Phone' || x.label === 'Email').slice(0, 5).forEach((x) => lines.push('• ' + lab(x.label, ms) + ': ' + x.value));
     } else if (k === 'type') {
-      const fm = formInfo(d.raw || d.text); const ty = fm ? (ms ? 'borang senarai semak' : 'a checklist (an inspection form)') : typeOf(d.text, ms); const t = title(d.raw || d.text); const hs = headingsOf(d.raw || d.text, 6); const ln = langName(d.text, ms);
-      const lead = leadsOf(d.text, 1, 200)[0];
+      const fm = formInfo(d.raw || d.text); const ty = fm ? (ms ? 'borang senarai semak' : 'a checklist (an inspection form)') : typeOf(d.text, ms); const dt = tidy(d); const t = title(dt.raw || dt.text); const hs = headingsOf(dt.raw || dt.text, 6); const ln = langName(d.text, ms);
+      const lead = leadsOf(dt.text, 1, 200)[0];
       lines.push((ty ? (ms ? 'Ini nampak seperti ' + ty + '.' : 'This looks like ' + ty + '.') : (ms ? 'Saya tidak pasti jenisnya dengan tepat.' : 'I am not sure exactly what kind it is.'))
         + (t ? '\n' + (ms ? 'Tajuk: ' : 'Title: ') + t : '')
         + (ln ? '\n' + (ms ? 'Bahasa: ' : 'Language: ') + ln : '')
@@ -225,7 +233,8 @@ export function buildDirect(docs: Doc[], q: string, ms: boolean): { text: string
       const fm = formInfo(d.raw || d.text); if (fm && fm.total) lines.push((ms ? 'Kira-kira ' + fm.total + ' semakan dalam ' : 'About ' + fm.total + ' checks in ') + fm.sections.filter((x) => x.n).length + (ms ? ' bahagian.' : ' parts.') + '\n' + fm.sections.filter((x) => x.n).map((x) => '• ' + x.head + ' (' + x.n + ')').join('\n'));
     } else if (k === 'size') {
       const w = d.text.split(/\s+/).filter(Boolean).length; const ln = d.text.split(/\r?\n/).filter((x) => x.trim()).length;
-      lines.push(ms ? w + ' perkataan, ' + ln + ' baris.' : w + ' words, ' + ln + ' lines.');
+      const np = d.raw ? pagesIn(d.raw) : 1;
+      lines.push((np > 1 ? (ms ? np + ' halaman, ' : np + ' pages, ') : '') + (ms ? w + ' perkataan, ' + ln + ' baris.' : w + ' words, ' + ln + ' lines.'));
     }
     if (lines.length) parts.push(head(d, docs.length > 1) + lines.join('\n'));
     if (k === 'when' || k === 'money' || k === 'contact') askText(d.text, q).slice(0, 2).forEach((p) => refs.push({ doc: d.name, snippet: clip(p.text, 160) }));

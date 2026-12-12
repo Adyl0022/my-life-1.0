@@ -28,5 +28,5 @@ export async function deepPdfText(uri: string, b64: string, onPage?: (done: numb
       try { await FS.deleteAsync(out, { idempotent: true }); } catch (e) { /* ignore */ }
     }
   }
-  return pages.map((p) => p.trim()).filter(Boolean).join('\n\n');
+  return pages.map((p) => p.trim()).filter(Boolean).join('\n\f\n');
 }

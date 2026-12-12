@@ -81,8 +81,8 @@ const ACTS: { act: ActKind; re: RegExp }[] = [
 ];
 const ASKS: { kind: AskKind; re: RegExp }[] = [
   { kind: 'compare', re: W("compare|comparison|difference|differences|different|same or|versus|vs|banding\\w*|bezakan|beza|perbezaan|sama tak|sama ke|sama ke tak") },
-  { kind: 'details', re: W("key details?|important (?:dates?|details?|points?|info)|all dates?|dates? (?:in|from)|all amounts?|amounts? (?:in|from)|butiran penting|tarikh penting|maklumat penting|semua tarikh|semua jumlah") },
-  { kind: 'summary', re: W("summar\\w*|sum up|tl;?dr|short version|in short|brief\\w*|overview|gist|main points?|key points?|highlights?|rumus\\w*|ringkas\\w*|intisari|inti|garis besar|poin penting|pasal apa|tentang apa|about what|what is (?:this|it) about") },
+  { kind: 'details', re: W("key details?|important (?:dates?|details?|points?|info)|list (?:the |all )?(?:dates?|amounts?|names?)|senarai\\w* (?:semua )?(?:tarikh|jumlah|nama)|phone numbers?|nombor (?:telefon|tel|fon)|e-?mails?|emel|alamat|addresses|all dates?|dates? (?:in|from)|all amounts?|amounts? (?:in|from)|butiran penting|tarikh penting|maklumat penting|semua tarikh|semua jumlah") },
+  { kind: 'summary', re: W("summar\\w*|sum up|tl ?dr|short version|in short|brief\\w*|overview|gist|main points?|key points?|highlights?|rumus\\w*|ringkas\\w*|intisari|inti|garis besar|poin penting|pasal apa|tentang apa|about what|what is (?:this|it) about") },
   { kind: 'explain', re: W("explain\\w*|simple words|simply|easy words?|easy way|in plain|what does (?:this|it|that) mean|meaning of|break (?:it )?down|walk me through|terang\\w*|jelas\\w*|maksud\\w*|apa maksud|senang|mudah|faham\\w*|fahamkan|bagi tahu|ceritakan|cerita") },
   { kind: 'find', re: W("find|search|look for|locate|where (?:is|does|do|can)|which page|cari\\w*|mana (?:ada|dia|satu)|kat mana|dekat mana|di mana|ada tak|ada tulis|ada sebut|mention\\w*") },
 ];

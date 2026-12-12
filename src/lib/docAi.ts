@@ -176,6 +176,29 @@ export function findAll(text: string, q: string): FindAll {
   return { words, total, lines };
 }
 
+/** The whole phrase (words next to each other, in order), not each word on its own. Line numbers count the lines that are not blank, the same as findAll. */
+export function findPhrase(text: string, phrase: string): FindAll {
+  const norm1 = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, ' ').trim();
+  const p = ' ' + norm1(phrase) + ' '; const lines: FindLine[] = []; let total = 0; let no = 0;
+  if (p.trim().length < 2 || !text.trim()) return { words: [], total, lines };
+  text.split(/\r?\n/).forEach((raw) => {
+    if (!raw.trim()) return; no++; const ln = ' ' + norm1(raw) + ' '; let n = 0; let at = ln.indexOf(p);
+    while (at >= 0) { n++; at = ln.indexOf(p, at + p.length - 1); }
+    if (n) { total += n; lines.push({ no, text: raw.replace(/\s+$/, ''), count: n, marks: [] }); }
+  });
+  return { words: [], total, lines };
+}
+/** The page (counted from 1) of a paper that holds a passage, when the paper keeps its pages apart with a form feed. 0 when the paper has one page or the place is not found. */
+export function pageOfSnippet(raw: string, snippet: string): number {
+  if (raw.indexOf('\f') < 0) return 0;
+  const squash = (x: string) => x.replace(/\s+/g, ' ').trim().toLowerCase();
+  const key = squash(snippet.replace(/…$/, '')).slice(0, 48); if (key.length < 8) return 0;
+  const pages = raw.split('\f'); for (let i = 0; i < pages.length; i++) if (squash(pages[i]).indexOf(key) >= 0) return i + 1;
+  return 0;
+}
+/** The number of pages a paper keeps apart (1 when it does not). */
+export const pagesIn = (raw: string): number => raw.split('\f').filter((x) => x.trim()).length || 1;
+
 // ---- Reading a long paper: lines that were wrapped by the page are joined back into paragraphs, and headings are told apart from sentences ----
 const endsSentence = (x: string) => /[.!?:;]["')\]]?$/.test(x);
 /** A heading: a short line in capitals, or a short numbered line without a full stop at the end. */

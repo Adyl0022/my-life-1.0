@@ -27,7 +27,7 @@ import { EMPTY_FILES, pickFiles, uriList, type FileStore, type FileRec } from '.
 import { shareUri, pictureOf, imageOk } from '../lib/bizDocOut';
 import type { Doc } from '../lib/documents';
 import { readIntent, planIssue, ONLINE_STEPS, stepText, IDEAS, MAX_DOCS, type Step, type AskKind } from '../lib/askDocs';
-import { srcFromFile, srcFromDoc, srcFromPicked, checkLocked, wordsOf, infoOf, runSteps, saveToFiles, answer, sizeText, StepError, type Src, type Out } from '../lib/askDocsRun';
+import { srcFromFile, srcFromDoc, srcFromPicked, checkLocked, wordsOf, infoOf, runSteps, saveToFiles, answer, sizeText, tooBig, StepError, type Src, type Out, type TextCache } from '../lib/askDocsRun';
 import { detectLang } from '../lib/docAi';
 import { runTranslate } from '../lib/translateCmd';
 import { onlineOn, useOnlineAi } from '../lib/onlineAi';
@@ -36,7 +36,7 @@ import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
 const hap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-type Msg = { id: number; me?: boolean; assist?: boolean; model?: string; text: string; refs?: { doc: string; snippet: string }[]; via?: string; note?: string; plan?: { steps: Step[]; also?: AskKind; q: string; online: boolean }; outs?: (Out & { shot?: string; saved?: boolean })[]; opts?: { label: string; say: string }[]; tool?: { k: string; name: string }; wait?: boolean; type?: boolean; at?: string };
+type Msg = { id: number; me?: boolean; assist?: boolean; model?: string; text: string; refs?: { doc: string; snippet: string; page?: number }[]; warn?: string; weak?: string; via?: string; note?: string; plan?: { steps: Step[]; also?: AskKind; q: string; online: boolean }; outs?: (Out & { shot?: string; saved?: boolean })[]; opts?: { label: string; say: string }[]; tool?: { k: string; name: string }; wait?: boolean; type?: boolean; at?: string };
 const BADGE: Record<string, string> = { pdf: 'PDF', word: 'DOC', image: 'IMG', scan: 'IMG', text: 'TXT' };
 const badgeOf = (k: string) => BADGE[k] || 'FILE';
 const SUG_ICON = ['text', 'convert', 'wand', 'search', 'merge', 'image'];
@@ -143,15 +143,26 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
   };
 
   // ---- the words of the papers ----
+  // Words that were read once are kept on this phone for the next question (never for a locked paper), so asking again is quick.
+  const [tcache, setTcache] = useStored<Record<string, { t: string; at: number }>>('ml_askdocs_text', {}); const tref = useRef(tcache); useEffect(() => { tref.current = tcache; }, [tcache]);
+  const cache: TextCache = {
+    get: (k) => (tref.current[k] ? tref.current[k].t : undefined),
+    set: (k, t) => { const n = { ...tref.current, [k]: { t, at: Date.now() } }; Object.keys(n).sort((a, b) => n[b].at - n[a].at).slice(8).forEach((x) => { delete n[x]; }); tref.current = n; setTcache(n); },
+  };
+  const stopRef = useRef(false); const stopped = () => { if (stopRef.current) throw new Error('stop'); };
   const texts = async () => {
     const out: { name: string; text: string }[] = []; let i = 0;
-    for (const s of srcs) { setProg('Reading ' + s.name + ' (' + (++i) + ' of ' + srcs.length + ')…'); let t = ''; try { t = await wordsOf(s); } catch (e) { t = ''; } out.push({ name: s.name, text: t }); }
-    return out;
+    for (const s of srcs) {
+      stopped(); const lead = 'Reading ' + s.name + (srcs.length > 1 ? ' (' + (++i) + ' of ' + srcs.length + ')' : ''); setProg(lead + '…'); let t = '';
+      if (!s.locked && !tooBig(s)) { try { t = await wordsOf(s, { cache, onPage: (pg, tot) => { stopped(); setProg(lead + ' — page ' + pg + ' of ' + tot + '…'); } }); } catch (e) { if (stopRef.current) throw e; t = ''; } }
+      out.push({ name: s.name, text: t });
+    }
+    stopped(); return out;
   };
 
   // ---- the person sends a line ----
   const send = async (line?: string) => {
-    const text = (line ?? q).trim(); if (!text || busy) return; hap(); setQ(''); Keyboard.dismiss(); add({ me: true, text }); setBusy(true);
+    const text = (line ?? q).trim(); if (!text || busy) return; hap(); setQ(''); Keyboard.dismiss(); add({ me: true, text }); setBusy(true); stopRef.current = false;
     try {
       let lang = detectLang(text); let en = text;
       if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') {
@@ -187,11 +198,15 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
           const tx = await texts(); setProg('Thinking…'); const wid = add({ text: '', wait: true, type: true });
           const a = await answer(it.type === 'ask' ? it.kind : 'ask', en, tx, { lang: lang === 'ms' ? 'ms' : 'en', online: online && onlineOn(), onPart: (p) => patch(wid, { text: p }) });
           let t = a.text; if (lang !== 'en' && lang !== 'ms' && Platform.OS !== 'web') { const r = await runTranslate(t, 'en', lang); if (r.ok) t = r.text; }
-          patch(wid, { text: t, wait: false, type: a.via !== 'phone', refs: a.refs, via: a.assist ? 'chat' : a.via, note: a.note, assist: a.assist, model: a.model });
-          if (!tx.some((d) => d.text.trim()) && srcs.some((s) => s.fkind === 'pdf') && !ocrTried.current) { ocrTried.current = true; ai('This PDF has no words in it, so it may be a scan. Say "make it searchable" and I will read the words on this phone.'); }
+          const lk = ms0 ? 'Semak dokumen asal untuk tarikh, jumlah dan perkara undang-undang.' : 'Check the original paper for dates, amounts and legal matters.';
+          const wk = a.weak ? (ms0 ? 'Sebahagian tulisan dalam dokumen ini tidak dapat dibaca dengan jelas, jadi jawapan mungkin salah. Fail atau gambar yang lebih jelas membantu.' : 'Some words in this paper could not be read well, so the answer may be wrong. A clearer file or photo helps.') : undefined;
+          patch(wid, { text: t, wait: false, type: a.via !== 'phone', refs: a.refs, via: a.assist ? 'chat' : a.via, note: a.note, assist: a.assist, model: a.model, warn: lk, weak: wk });
+          const big = srcs.filter((s) => tooBig(s));
+          if (big.length) ai(ms0 ? big.map((s) => s.name).join(', ') + ' terlalu besar (lebih 25 MB) untuk dibaca di telefon ini. Cuba kecilkan dahulu (Make it smaller) atau pilih bahagian yang kecil.' : (big.length === 1 ? big[0].name + ' is too big' : big.length + ' papers are too big') + ' (over 25 MB) to read on this phone. Make it smaller first, or split it into parts.');
+          else if (!tx.some((d) => d.text.trim()) && srcs.some((s) => s.fkind === 'pdf' && !s.locked) && !ocrTried.current) { ocrTried.current = true; ai('This PDF has no words in it, so it may be a scan. Say "make it searchable" and I will read the words on this phone.'); }
         }
       }
-    } catch (e) { ai('Something went wrong. Please try again.'); }
+    } catch (e) { if (stopRef.current) ai('Stopped. Ask again when you are ready.'); else ai('Something went wrong. Please try again.'); }
     setBusy(false); setProg('');
   };
 
@@ -331,9 +346,10 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                           {typing ? <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', height: 22 }}><Dot i={0} /><Dot i={1} /><Dot i={2} /></View>
                             : m.wait ? <ShimmerText text={m.text} /> : <Typed text={m.text} run={!!m.type} onTick={down} onWrite={(b) => setWr((o) => (!!o[m.id] === b ? o : { ...o, [m.id]: b }))} />}
                           {m.refs && m.refs.length ? <View style={{ marginTop: 10, gap: 6 }}><Text style={{ color: dim, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 }}>FROM YOUR PAPERS</Text>{m.refs.slice(0, 3).map((r, i) => (
-                            <View key={i} style={{ flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(45,212,191,.1)' }}><View style={{ width: 3, backgroundColor: '#2dd4bf' }} /><View style={{ flex: 1, padding: 9 }}><Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{r.doc}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, lineHeight: 17, marginTop: 1 }}>{r.snippet}</Text></View></View>))}</View> : null}
+                            <View key={i} style={{ flexDirection: 'row', borderRadius: 12, overflow: 'hidden', backgroundColor: 'rgba(45,212,191,.1)' }}><View style={{ width: 3, backgroundColor: '#2dd4bf' }} /><View style={{ flex: 1, padding: 9 }}><Text numberOfLines={1} style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '800' }}>{r.doc}{r.page ? ' · page ' + r.page : ''}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, lineHeight: 17, marginTop: 1 }}>{r.snippet}</Text></View></View>))}</View> : null}
                           {m.via ? <View style={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: m.via === 'online' ? 'rgba(183,148,255,.18)' : 'rgba(143,233,226,.14)', borderWidth: 1, borderColor: m.via === 'online' ? 'rgba(183,148,255,.45)' : 'rgba(143,233,226,.4)' }}><Text style={{ fontSize: 11, fontWeight: '700', color: m.via === 'online' ? '#d9c8ff' : '#8fe9e2' }}>{(m.via === 'online' ? '☁ Online AI · free model' : m.via === 'phone' ? '▣ AI on this phone' + (m.model ? ' · ' + m.model : '') : m.via === 'chat' ? '▣ Built-in reply on this phone' : '▣ Written rules on this phone · from your papers')}</Text></View> : null}
-                          {m.via ? <Text style={{ color: dim, fontSize: 11, lineHeight: 15, marginTop: 6 }}>It may be wrong. Check the paper for anything important.</Text> : null}
+                          {m.via && m.via !== 'chat' ? <Text style={{ color: dim, fontSize: 11, lineHeight: 15, marginTop: 6 }}>{m.warn || 'It may be wrong. Check the original paper for dates, amounts and legal matters.'}</Text> : null}
+                          {m.weak ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>{m.weak}</Text> : null}
                           {m.note ? <Text style={{ color: '#ffd37e', fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>{m.note}</Text> : null}
                           {m.plan ? (
                             <View style={{ marginTop: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(143,233,226,.4)', backgroundColor: 'rgba(45,212,191,.08)', padding: 12 }}>
@@ -367,7 +383,7 @@ export function AskDocuments({ onClose, docs, otx, files, onTool }: { onClose: (
                   </View>
                 </Enter>);
             })}
-            {busy && prog && msgs.length ? <Enter><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 40 }}><Text style={{ color: dim, fontSize: 12.5, flexShrink: 1 }}>{prog}</Text></View></Enter> : null}
+            {busy && prog && msgs.length ? <Enter><View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 40 }}><Text style={{ color: dim, fontSize: 12.5, flexShrink: 1 }}>{prog}</Text><Pressable onPress={() => { hap(); stopRef.current = true; setProg('Stopping…'); }} style={{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>Stop</Text></Pressable></View></Enter> : null}
           </ScrollView>
 
           {/* the input bar: the papers in use and the + button live inside the message box, so nothing sits on top of the chat */}
