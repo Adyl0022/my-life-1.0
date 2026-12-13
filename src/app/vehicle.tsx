@@ -11,6 +11,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { Inp, DateField, Sheet, SBtn, todayStr, W } from '../components/Ui';
+import { AmountField } from '../components/AmountField';
 import { useStored } from '../lib/store';
 import { Locked, openPaywall } from '../components/Paywall';
 import { usePro } from '../lib/pro';
@@ -24,6 +25,7 @@ import { cs, cu, useRegion } from '../lib/region';
 
 import { confirmDelete } from '../lib/dialog';
 import { pn, pi, tryForm } from '../lib/num';
+import { numLoc } from '../lib/numLoc';
 type Rd = { id: number; date: string; odo: number };
 type Ex = { id: number; name: string; amt: number; date: string };
 type Veh = Ext & { readings: Rd[]; yreadings: Rd[]; exps: Ex[] };
@@ -31,8 +33,8 @@ type Data = { cats: string[]; sel: number; data: Record<string, Veh>; nextId: nu
 const EMPTY: Data = { cats: ['Motorcycle'], sel: 0, data: {}, nextId: 1 };
 const blank = (): Veh => ({ readings: [], yreadings: [], exps: [] });
 const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const num = (n: number) => n.toLocaleString('en-MY', { maximumFractionDigits: 0 });
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const num = (n: number) => n.toLocaleString(numLoc(), { maximumFractionDigits: 0 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pad = (n: number) => String(n).padStart(2, '0');
 const fmtDate = (s: string) => { const p = (s || '').split('-'); return p.length === 3 ? parseInt(p[2], 10) + ' ' + M[parseInt(p[1], 10) - 1] + ' ' + p[0] : s; };
 const byDate = (a: Rd, b: Rd) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -457,10 +459,10 @@ function Record() {
             })() : null}
             <DateField value={eDate} onChange={setEDate} style={{ marginTop: 12 }} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
-              <Inp style={{ flex: 1.3 }} value={eName} onChangeText={setEName} placeholder="e.g. Engine oil" />
-              <Inp form="exp" need="an amount" style={{ flex: 0.8 }} keyboardType="decimal-pad" value={eAmt} onChangeText={setEAmt} placeholder={cu()} onSubmitEditing={addExp} />
-              <AddB t="+ Add" onPress={addExp} w={14} />
+              <Inp style={{ flex: 1 }} value={eName} onChangeText={setEName} placeholder="e.g. Engine oil" />
             </View>
+            <View style={{ marginTop: 8 }}><AmountField form="exp" label="Amount" value={eAmt} onChangeText={setEAmt} /></View>
+            <View style={{ marginTop: 8, alignItems: 'flex-end' }}><AddB t="+ Add" onPress={addExp} w={14} /></View>
             {d.exps.length === 0 ? <Text style={{ marginTop: 10, color: dim, fontSize: 12 }}>No spending recorded yet.</Text> : null}
             {(() => {
               const sorted = d.exps.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
@@ -494,7 +496,7 @@ function Record() {
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 8 }}>Used for Monthly and Yearly Mileage. Any date from 2024 works.</Text>
               </>) : (<>
                 <Inp style={{ marginTop: 12 }} value={quick.name} onChangeText={(v: string) => setQuick({ ...quick, name: v })} placeholder="e.g. Engine oil" />
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><DateField value={quick.date} onChange={(v) => setQuick({ ...quick, date: v })} style={{ flex: 1 }} /><Inp style={{ flex: 1 }} keyboardType="decimal-pad" value={quick.amt} onChangeText={(v: string) => setQuick({ ...quick, amt: v })} placeholder={cu()} /></View>
+                <DateField value={quick.date} onChange={(v) => setQuick({ ...quick, date: v })} style={{ marginTop: 8 }} /><View style={{ marginTop: 8 }}><AmountField label="Amount" value={quick.amt} onChangeText={(v: string) => setQuick({ ...quick, amt: v })} /></View>
               </>)}
               <Pressable onPress={saveQuick} style={{ marginTop: 16, opacity: qOk ? 1 : 0.5 }}><LinearGradient colors={PG} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{quick.type === 'exp' ? 'Add spending' : 'Add reading'}</Text></LinearGradient></Pressable>
             </PopCard>

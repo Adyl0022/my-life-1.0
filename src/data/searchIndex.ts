@@ -17,8 +17,8 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "event acara reminder peringatan birthday hari lahir tarikh date overdue tertunggak"
  },
  {
-  "t": "Malaysia events",
-  "s": "Hari Raya, Deepavali and other big Malaysian dates, updated automatically",
+  "t": "Public holidays and big dates",
+  "s": "Public holidays and big dates for your country, updated automatically",
   "m": "Planner",
   "c": "#ffd27d",
   "h": "Planner.dc.html",
@@ -735,6 +735,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "c": "#ffc46b",
   "h": "Finance.dc.html",
   "k": "money left baki tinggal duit left to spend gaji income belanja sehari per day month end projection akhir bulan careful can spend more than accounts amaran boleh belanja akaun"
+ },
+ {
+  "t": "Finance Rewind",
+  "s": "Compare any two months of your money, and see how this month may end",
+  "m": "Finance",
+  "c": "#7c9cff",
+  "h": "Rewind.dc.html",
+  "k": "finance rewind compare banding bulan month last month bulan lepas income pendapatan spent belanja savings simpanan accounts akaun commitments komitmen categories kategori trend future ramalan forecast estimate anggaran end of month hujung bulan hologram"
  },
  {
   "t": "Subscriptions",

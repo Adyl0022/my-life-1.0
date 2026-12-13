@@ -23,12 +23,16 @@ import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { cs, useRegion } from '../lib/region';
 import { FreeAfterBills } from '../components/FreeAfterBills';
+import { freeAfterBills } from '../lib/freeAfter';
+import { Fit } from '../components/rewind/Fit';
+import { useSubsG } from '../lib/subs';
 import { TransferDone, type TransferInfo } from '../components/TransferDone';
 import { takePhoto } from '../lib/photo';
 import { DEBT_EMPTY, DebtData, type Debt, remaining, monthsLeft, yearsMonths, payoffLabel, ymOf, dueDay, isActive, amountDue } from '../lib/debts';
-import { ACC_EMPTY, type AccDebt, type Feeds, incomeFeed, commitTotal, GROUPS, groupOf, isLiab, refOf, balanceOf, keepOf, reservedTotal, linesOf, totals, type Acc, type AccData, type AccGroup, type AccSpend, type Move } from '../lib/accounts';
+import { ACC_EMPTY, type AccDebt, type Feeds, incomeFeed, commitTotal, GROUPS, groupOf, isLiab, refOf, balanceOf, keepOf, warnOf, reservedTotal, linesOf, totals, type Acc, type AccData, type AccGroup, type AccSpend, type Move } from '../lib/accounts';
+import { numLoc } from '../lib/numLoc';
 
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const nice = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : ''; };
 const buzz = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -80,13 +84,14 @@ function AccountForm({ ctx, edit, onClose }: { ctx: Ctx; edit?: Acc; onClose: ()
   const { data, setData } = ctx;
   const [name, setName] = useState(edit ? edit.name : ''); const [g, setG] = useState<AccGroup>(edit ? edit.g : 'bank');
   const [photo, setPhoto] = useState(edit && edit.photo ? edit.photo : ''); const [pmsg, setPmsg] = useState('');
-  const [keep, setKeep] = useState(edit && edit.keep ? String(edit.keep) : ''); const [start, setStart] = useState(edit ? String(edit.start || '') : ''); const [since, setSince] = useState(edit ? edit.since : todayStr()); const [tried, setTried] = useState(false);
+  const [keep, setKeep] = useState(edit && edit.keep ? String(edit.keep) : ''); const [warn, setWarn] = useState(edit && edit.warn ? String(edit.warn) : ''); const [start, setStart] = useState(edit ? String(edit.start || '') : ''); const [since, setSince] = useState(edit ? edit.since : todayStr()); const [tried, setTried] = useState(false);
   const liab = groupOf(g).liab; const n = start.trim() === '' ? 0 : pn(start);
   const save = () => {
     setTried(true); if (!name.trim()) return; if (start.trim() !== '' && !(n >= 0)) { tryForm('acc'); return; }
     const kp = liab || keep.trim() === '' ? 0 : pn(keep); if (!liab && keep.trim() !== '' && !(kp >= 0)) { tryForm('acc'); return; }
-    if (edit) setData({ ...data, accs: data.accs.map((a) => a.id === edit.id ? { ...a, name: name.trim(), g, start: n, since, photo: photo || undefined, keep: kp > 0 ? kp : undefined } : a) });
-    else setData({ ...data, accs: [...data.accs, { id: data.nextId, name: name.trim(), g, start: n, since, photo: photo || undefined, ...(kp > 0 ? { keep: kp } : {}) }], nextId: data.nextId + 1 });
+    const wn = liab || warn.trim() === '' ? 0 : pn(warn); if (!liab && warn.trim() !== '' && !(wn >= 0)) { tryForm('acc'); return; } if (wn > 0 && wn <= kp) return;
+    if (edit) setData({ ...data, accs: data.accs.map((a) => a.id === edit.id ? { ...a, name: name.trim(), g, start: n, since, photo: photo || undefined, keep: kp > 0 ? kp : undefined, warn: wn > 0 ? wn : undefined } : a) });
+    else setData({ ...data, accs: [...data.accs, { id: data.nextId, name: name.trim(), g, start: n, since, photo: photo || undefined, ...(kp > 0 ? { keep: kp } : {}), ...(wn > 0 ? { warn: wn } : {}) }], nextId: data.nextId + 1 });
     onClose();
   };
   return (
@@ -115,6 +120,10 @@ function AccountForm({ ctx, edit, onClose }: { ctx: Ctx; edit?: Acc; onClose: ()
         <Lab t="AS OF" />
         <DateField value={since} onChange={setSince} />
         {!liab ? (<>
+          <Lab t="WARN ME WHEN LESS THAN (OPTIONAL)" />
+          <AmountField form="acc" zeroOk value={warn} onChangeText={setWarn} label="Warn me when this is left after its bills (leave empty for no warning)" />
+          {tried && warn.trim() !== '' && pn(warn) > 0 && pn(warn) <= (keep.trim() === '' ? 0 : pn(keep)) ? <Err t="Please enter an amount bigger than the minimum to keep." /> : null}
+          <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Optional. In Free after payments, this account turns yellow ("Getting tight") when the money left in it after its bills would be below this amount. Leave it empty and no yellow warning shows. The red warning still shows if it falls below the minimum to keep.</Text>
           <Lab t="MINIMUM TO KEEP (OPTIONAL)" />
           <AmountField form="acc" zeroOk value={keep} onChangeText={setKeep} label="Amount your bank wants left (leave empty if none)" />
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Many banks need a small amount to stay in the account. It is kept out of the money you can spend, and you will see it as Reserved. Each bank is different, so type the amount your bank asks for. Saved with your account data and synced like your other finance entries.</Text>
@@ -298,7 +307,9 @@ export default function Accounts() {
   const [form, setForm] = useState<null | { edit?: Acc }>(null); const [mv, setMv] = useState<null | MoveMode>(null); const [open, setOpen] = useState(0);
   const [col] = useStored<ColStore>('ml_collection', EMPTY_COL); const [withThings, setWithThings] = useStored<number>('ml_acc_things', 1); const tv = thingsValue((col && col.items) || []);
   const cms = ((dbt && dbt.debts) || []).filter((x) => !x.fixed && remaining(x) > 0);
-  const t = totals(data, spends, commitTotal((dbt && dbt.debts) || []), feeds); const [nwMode, setNwMode] = useStored<number>('ml_nw_mode', 0); const [incFixed, setIncFixed] = useStored<number>('ml_acc_cover_fixed', 0); const [availView, setAvailView] = useStored<number>('ml_acc_avail', 0); const [nwOpen, setNwOpen] = useStored<number>('ml_acc_nw', 0); const [keepOpen, setKeepOpen] = useState(false); const resv = reservedTotal(data); const shownTotal = availView === 1 && resv > 0 ? t.assets - resv : t.assets; const [fold, setFold] = useStored<string[]>('ml_acc_fold', []); const [cmInfo, setCmInfo] = useState<Debt | null>(null);
+  const t = totals(data, spends, commitTotal((dbt && dbt.debts) || []), feeds); const [nwMode, setNwMode] = useStored<number>('ml_nw_mode', 0); const [incFixed, setIncFixed] = useStored<number>('ml_acc_cover_fixed', 0); const [availView, setAvailView] = useStored<number>('ml_acc_avail', 0); const [nwOpen, setNwOpen] = useStored<number>('ml_acc_nw', 0); const [keepOpen, setKeepOpen] = useState(false); const resv = reservedTotal(data); const [fSubsOn] = useStored<number>('ml_free_subs', 1); useSubsG(); const fa = freeAfterBills(t.assets - resv, dbt, new Date(), data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100, keep: keepOf(a), warn: warnOf(a) })), fSubsOn !== 0); const toPay = fa.total; const canTab = resv > 0 || toPay > 0;
+  // Can spend: all your money, minus what you keep in your accounts, minus every payment still to come this month (commitments, fixed bills and subscriptions not paid yet).
+  const shownTotal = availView === 1 && canTab ? fa.result : t.assets; const [fold, setFold] = useStored<string[]>('ml_acc_fold', []); const [cmInfo, setCmInfo] = useState<Debt | null>(null);
   // Net worth is saved once a month, so the card can say how it changed since last month.
   const [nwH, setNwH, nwOk] = useStored<Record<string, NwSnap | number>>('ml_nw_hist', {}); const [nwTab, setNwTab] = React.useState(0); const [hw, setHw] = React.useState(0); const [nwYr, setNwYr] = React.useState(''); const nwNet = Math.round((t.assets + (withThings ? tv.total : 0) - t.liab) * 100) / 100; const nwYm = ymOf(new Date());
   React.useEffect(() => {
@@ -332,14 +343,59 @@ export default function Accounts() {
 
           <Glass radius={24} style={{ marginTop: 14, padding: 16 }}>
             <LinearGradient colors={['rgba(255,196,107,.4)', 'rgba(255,143,171,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
-            <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>TOTAL MONEY</Text>
+            <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '800', letterSpacing: 1.2 }}>{availView === 1 && canTab ? 'CAN SPEND THIS MONTH' : 'TOTAL MONEY'}</Text>
             <Text style={{ color: shownTotal < 0 ? PINK : W, fontSize: 30, fontWeight: '800', marginTop: 4 }}>{(shownTotal < 0 ? '-' : '') + cs() + money(Math.abs(shownTotal))}</Text>
-            {resv > 0 ? <View style={{ marginTop: 10 }}><EqPills tabs={['All my money', 'Can spend']} index={availView === 1 ? 1 : 0} onChange={(i) => setAvailView(i)} colors={['#ffc46b', '#ff8fab']} fontSize={12} /></View> : null}
+            {canTab ? <View style={{ marginTop: 10 }}><EqPills tabs={['All my money', 'Can spend']} index={availView === 1 ? 1 : 0} onChange={(i) => setAvailView(i)} colors={['#ffc46b', '#ff8fab']} fontSize={12} /></View> : null}
+            {availView === 1 && canTab ? (() => {
+              const live = data.accs.filter((a) => !isLiab(a)), keepN = live.filter((a) => keepOf(a) > 0).length;
+              const names = fa.bills.map((x) => x.name); const billTxt = !names.length ? 'Everything for this month is paid' : names.slice(0, 2).join(', ') + (names.length > 2 ? ' and ' + (names.length - 2) + ' more' : '');
+              const endTxt = 'Until ' + new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][new Date().getMonth()];
+              const neg = fa.result < 0, rc = neg ? PINK : '#5ee7b5';
+              const tot = Math.max(1, t.assets), w = (n: number) => Math.max(0, Math.min(100, (n / tot) * 100));
+              const rows: { n: number; title: string; sub: string; v: string; c: string }[] = [
+                { n: 1, title: 'All your money', sub: 'In ' + live.length + (live.length === 1 ? ' account' : ' accounts'), v: cs() + money(t.assets), c: '#ffffff' },
+                ...(resv > 0 ? [{ n: 2, title: 'Kept in your accounts', sub: 'Minimum kept in ' + keepN + (keepN === 1 ? ' account' : ' accounts'), v: '−' + cs() + money(resv), c: '#ffc46b' }] : []),
+                { n: resv > 0 ? 3 : 2, title: 'Still to pay this month', sub: billTxt, v: '−' + cs() + money(toPay), c: '#ff8fab' },
+              ];
+              return (
+                <View style={{ marginTop: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.18)', backgroundColor: 'rgba(20,10,40,.22)', overflow: 'hidden' }}>
+                  <View style={{ paddingHorizontal: 14, paddingTop: 4 }}>
+                    {rows.map((r, i) => (
+                      <View key={r.title} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                        <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1.2, borderColor: r.c === '#ffffff' ? 'rgba(255,255,255,.5)' : r.c, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: r.c, fontSize: 11, fontWeight: '800' }}>{r.n}</Text></View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{r.title}</Text>
+                          <Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.58)', fontSize: 11, marginTop: 2, lineHeight: 15 }}>{r.sub}</Text>
+                        </View>
+                        <Text style={{ color: r.c === '#ffffff' ? W : r.c, fontSize: 13.5, fontWeight: '800' }}>{r.v}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  <View style={{ marginHorizontal: 14, borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,.3)' }} />
+                  <View style={{ margin: 10, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: neg ? 'rgba(255,143,171,.16)' : 'rgba(94,231,181,.14)', borderWidth: 1, borderColor: neg ? 'rgba(255,143,171,.45)' : 'rgba(94,231,181,.4)' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{neg ? 'Short this month' : 'You can spend'}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11 }}>{endTxt}</Text>
+                    </View>
+                    <Fit t={(neg ? '-' : '') + cs() + money(Math.abs(fa.result))} size={24} min={14} weight="800" color={rc} box={{ marginTop: 4 }} />
+                    <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.12)', marginTop: 12 }}>
+                      <View style={{ width: (w(Math.max(0, fa.result)) + '%') as any, backgroundColor: '#5ee7b5' }} />
+                      {resv > 0 ? <View style={{ width: (w(resv) + '%') as any, backgroundColor: '#ffc46b' }} /> : null}
+                      <View style={{ width: (w(toPay) + '%') as any, backgroundColor: '#ff8fab' }} />
+                    </View>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+                      {[['#5ee7b5', 'Can spend'], ...(resv > 0 ? [['#ffc46b', 'Kept']] : []), ['#ff8fab', 'To pay']].map((k) => <View key={k[1]} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: k[0] }} /><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5 }}>{k[1]}</Text></View>)}
+                    </View>
+                  </View>
+                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10.5, lineHeight: 15, paddingHorizontal: 14, paddingBottom: 12 }}>{'To pay counts the commitments, fixed bills' + (fSubsOn !== 0 ? ' and subscriptions' : '') + ' of this month that are not paid yet.'}</Text>
+                </View>
+              );
+            })() : null}
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
               <Stat l="Liabilities" v={cs() + money(t.liab)} vc={PINK} /><Stat l="After debts" v={(t.total < 0 ? '-' : '') + cs() + money(Math.abs(t.total))} vc={t.total < 0 ? PINK : '#9fb6ff'} />
             </View>
             {resv > 0 ? (() => { const kl = data.accs.filter((a) => keepOf(a) > 0); const nm = kl.length === 1 ? kl[0].name : kl.length === 2 ? kl[0].name + ' and ' + kl[1].name : kl.length + ' accounts'; return (<View style={{ marginTop: 8 }}>
-              <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17 }}>{(availView === 1 ? 'Takes off ' : 'Includes ') + cs() + money(resv) + ' kept in ' + nm}</Text>
+              {availView === 1 ? null : <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17 }}>{'Includes ' + cs() + money(resv) + ' kept in ' + nm}</Text>}
               <Tap onPress={() => setKeepOpen(!keepOpen)} label={keepOpen ? 'Hide the minimum balances' : 'Show the minimum balances'} style={{ alignSelf: 'flex-start', marginTop: 8, marginBottom: 2, flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.34)', backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '800' }}>{keepOpen ? 'Hide accounts' : 'See accounts'}</Text><Text style={{ color: W, fontSize: 10 }}>{keepOpen ? '▲' : '▼'}</Text></Tap>
               {keepOpen ? (<View style={{ marginTop: 8, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.1)', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4 }}>
                 <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1, marginBottom: 2 }}>MINIMUM KEPT</Text>
@@ -663,7 +719,7 @@ export default function Accounts() {
               </Glass>
             );
           })() : null;
-            return (<>{block(SECS[0], false)}<FreeAfterBills canSpend={t.assets - resv} kept={resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100 }))} />{nwEl || block(SECS[1], false)}</>);
+            return (<>{block(SECS[0], false)}<FreeAfterBills canSpend={t.assets - resv} kept={resv} debts={dbt} minKept={resv > 0} accs={data.accs.filter((a) => !isLiab(a)).map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, data, spends, feeds) - keepOf(a)) * 100) / 100, keep: keepOf(a), warn: warnOf(a) }))} />{nwEl || block(SECS[1], false)}</>);
           })()}
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 17, marginTop: 16 }}>Balances are worked out on your phone and synced like your other finance entries. My Life 1.0 never connects to your bank.</Text>
         </ScrollView>

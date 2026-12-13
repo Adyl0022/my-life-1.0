@@ -1,0 +1,37 @@
+<html><body style="margin:0;background:transparent">
+<svg id="base" viewBox="0 0 316 424" width="948" height="1272" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+var CX=158,BC=345,OY=138,RYO=24,K=.175,RX=98,TOP=14;
+var d='<defs>'
++'<linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5ee7df" stop-opacity="0"/><stop offset=".22" stop-color="#5ee7df" stop-opacity=".10"/><stop offset=".5" stop-color="#7c9cff" stop-opacity=".22"/><stop offset=".78" stop-color="#b794ff" stop-opacity=".10"/><stop offset="1" stop-color="#b794ff" stop-opacity="0"/></linearGradient><linearGradient id="skf" gradientUnits="userSpaceOnUse" x1="0" y1="345" x2="0" y2="40"><stop offset="0" stop-color="#7fe9de" stop-opacity="1"/><stop offset="1" stop-color="#7fe9de" stop-opacity="0"/></linearGradient><radialGradient id="fl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#5ee7df" stop-opacity=".30"/><stop offset=".55" stop-color="#7c9cff" stop-opacity=".12"/><stop offset="1" stop-color="#7c9cff" stop-opacity="0"/></radialGradient>'
++'<radialGradient id="tp" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#5ee7df" stop-opacity=".14"/><stop offset=".7" stop-color="#7c9cff" stop-opacity=".08"/><stop offset="1" stop-color="#7c9cff" stop-opacity=".02"/></radialGradient>'
++'<linearGradient id="bm" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6fe3d8" stop-opacity=".30"/><stop offset=".45" stop-color="#7f98e8" stop-opacity=".07"/><stop offset="1" stop-color="#a58fe0" stop-opacity="0"/></linearGradient>'
++'<radialGradient id="cr" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f2fffe"/><stop offset=".3" stop-color="#7fe9de" stop-opacity=".8"/><stop offset="1" stop-color="#52d1c4" stop-opacity="0"/></radialGradient>'
++'<filter id="gl" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="4"/></filter>'
++'<pattern id="lt" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="scale(1,.175)"><path d="M0 0L9 9M9 0L0 9" stroke="#52d1c4" stroke-opacity=".35" stroke-width="1" vector-effect="non-scaling-stroke"/></pattern>'
++'<clipPath id="wl"><ellipse cx="'+CX+'" cy="'+BC+'" rx="84" ry="14.7"/></clipPath></defs>';
+var L={bottom:'',mid:'',top:''};
+var b='<ellipse cx="'+CX+'" cy="'+(BC+30)+'" rx="170" ry="46" fill="url(#fl)"/>';
+b+='<polygon points="'+(CX-70)+','+BC+' '+(CX+70)+','+BC+' '+(CX+150)+','+TOP+' '+(CX-150)+','+TOP+'" fill="url(#bm)"/>';
+b+='<polygon points="'+(CX-34)+','+BC+' '+(CX+34)+','+BC+' '+(CX+96)+','+(TOP+40)+' '+(CX-96)+','+(TOP+40)+'" fill="url(#bm)" fill-opacity=".8"/>';
+function tier(cy,rx,h){var ry=rx*K;return '<path d="M'+(CX-rx)+','+cy+' L'+(CX-rx)+','+(cy+h)+' A'+rx+','+ry+' 0 0 0 '+(CX+rx)+','+(cy+h)+' L'+(CX+rx)+','+cy+' Z" fill="url(#sw)"/><ellipse cx="'+CX+'" cy="'+cy+'" rx="'+rx+'" ry="'+ry+'" fill="url(#tp)" stroke="#5ee7df" stroke-opacity=".5"/>'}
+b+=tier(BC+34,156,13)+tier(BC+18,146,13);
+for(var a1=0;a1<180;a1+=12){var an=a1*Math.PI/180,x1=CX+Math.cos(an)*156,y1=BC+34+Math.sin(an)*156*K;b+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x1+'" y2="'+(y1+13)+'" stroke="#5ee7df" stroke-opacity=".10"/>'}
+b+='<path d="M'+(CX-146)+','+(BC+25)+' A146,'+(146*K)+' 0 0 0 '+(CX+146)+','+(BC+25)+'" fill="none" stroke="#5ee7df" stroke-opacity=".22"/>';
+b+=tier(BC,134,15);
+b+='<path d="M'+(CX-134)+','+(BC+8)+' A134,'+(134*K)+' 0 0 0 '+(CX+134)+','+(BC+8)+'" fill="none" stroke="#5ee7df" stroke-opacity=".25"/>';
+for(var v=14;v<=166;v+=9){var av=v*Math.PI/180,sn=Math.sin(av),xv=CX+Math.cos(av)*134,yv=BC+sn*134*K,w=1.5+5.5*sn;var lit=(v%27==5||v%27==14);b+='<rect x="'+(xv-w/2)+'" y="'+(yv+9)+'" width="'+w+'" height="3.4" rx="1" fill="'+(lit?'#7fe9de':'#8aa0ff')+'" fill-opacity="'+(lit?.9:.28)+'"/>'}
+for(var rv=0;rv<48;rv++){var ar=rv/48*Math.PI*2;b+='<circle cx="'+(CX+Math.cos(ar)*127)+'" cy="'+(BC+Math.sin(ar)*127*K)+'" r=".9" fill="#b9c8ff" fill-opacity=".6"/>'}
+b+='<ellipse cx="'+CX+'" cy="'+BC+'" rx="120" ry="'+(120*K)+'" fill="none" stroke="#7c9cff" stroke-opacity=".35"/>';
+L.bottom=b;
+var m='<ellipse cx="'+CX+'" cy="'+BC+'" rx="84" ry="14.7" fill="#0a1a3a" fill-opacity=".55" stroke="#52d1c4" stroke-opacity=".9" stroke-width="1.4"/>';
+m+='<rect x="'+(CX-84)+'" y="'+(BC-15)+'" width="168" height="30" fill="url(#lt)" clip-path="url(#wl)"/>';
+L.mid=m;
+var t='<ellipse cx="'+CX+'" cy="'+BC+'" rx="80" ry="16" fill="#52d1c4" fill-opacity=".3" filter="url(#gl)"/>';
+t+='<ellipse cx="'+CX+'" cy="'+BC+'" rx="46" ry="8.5" fill="url(#cr)"/>';
+t+='<ellipse cx="'+CX+'" cy="'+BC+'" rx="22" ry="3.8" fill="#f2fffe"/>';
+for(var i=0;i<13;i++){var fr=i/12;t+='<line x1="'+(CX-62+fr*124)+'" y1="'+BC+'" x2="'+(CX-140+fr*280)+'" y2="'+(TOP+4)+'" stroke="url(#skf)" stroke-opacity="'+(0.10+0.16*(Math.sin(i*.9)+1)/2).toFixed(2)+'"/>'}
+for(var lr=0;lr<16;lr++){var al=lr/16*Math.PI*2;t+='<circle cx="'+(CX+Math.cos(al)*108)+'" cy="'+(BC+Math.sin(al)*108*K)+'" r="1.7" fill="#7fe9de" fill-opacity="'+(0.25+0.75*(Math.sin(lr*0.7)+1)/2).toFixed(2)+'"/>'}
+L.top=t;
+window.show=function(k){document.getElementById('base').innerHTML=d+L[k];};
+</script></body></html>

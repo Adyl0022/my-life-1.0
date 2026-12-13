@@ -7,8 +7,9 @@ import { W, todayStr } from './Ui';
 import { useStored } from '../lib/store';
 import { cs } from '../lib/region';
 import { Sp } from '../lib/moneyLeft';
+import { numLoc } from '../lib/numLoc';
 
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dim = 'rgba(255,255,255,.7)';
 
 // Everything spent today in My Finance (all categories except Savings, so Health and Bills count),
@@ -52,11 +53,11 @@ export function TodaySpend({ spends }: { spends: Sp[] }) {
           {rows.map((x, i) => (
             <View key={x.k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.08)' }}>
               <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: x.v ? '#ff9f6b' : '#ffc46b', marginRight: 10 }} />
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flex: 1, minWidth: 0, marginRight: 16 }}>
                 <Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>{x.name}</Text>
                 <Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }} numberOfLines={1}>{x.sub}</Text>
               </View>
-              <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{cs() + money(x.amt)}</Text>
+              <Text style={{ color: W, fontSize: 13.5, fontWeight: '800', flexShrink: 0 }}>{cs() + money(x.amt)}</Text>
             </View>
           ))}
         </View>

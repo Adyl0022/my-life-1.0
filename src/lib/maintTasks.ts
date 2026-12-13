@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getItem, setItem } from './store';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
+import { numLoc } from './numLoc';
 
 // Repeating maintenance tasks for a vehicle (spray the chain, check tyre pressure, oil level ...).
 // A task is due after a number of days, or after a number of km if you set one, whichever comes first.
@@ -42,7 +43,7 @@ export function taskState(t: Tk, latest: number, est = false): TkState {
   const frac = Math.min(1, Math.max(hasDays ? since / Math.max(1, t.days as number) : 0, kmLeft != null && t.km ? (t.km - kmLeft) / t.km : 0));
   const parts: string[] = [];
   if (!hasDays) { /* km only */ } else if (dueIn < 0) parts.push('Late ' + -dueIn + (dueIn === -1 ? ' day' : ' days')); else if (dueIn === 0) parts.push('Due today'); else parts.push('Due in ' + dueIn + (dueIn === 1 ? ' day' : ' days'));
-  if (kmLeft != null) parts.push((est ? '~' : '') + (kmLeft < 0 ? (-kmLeft).toLocaleString('en-MY') + ' km over' : kmLeft.toLocaleString('en-MY') + ' km left'));
+  if (kmLeft != null) parts.push((est ? '~' : '') + (kmLeft < 0 ? (-kmLeft).toLocaleString(numLoc()) + ' km over' : kmLeft.toLocaleString(numLoc()) + ' km left'));
   if (!parts.length) parts.push(t.km ? 'Needs an odometer reading' : 'No schedule');
   return { level: late ? 2 : soon ? 1 : 0, since, dueIn, kmLeft, frac, text: parts.join(' · ') };
 }

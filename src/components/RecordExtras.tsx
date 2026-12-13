@@ -13,10 +13,13 @@ import { Glass } from './Glass';
 import { buildRecordHtml } from '../lib/recordPdf';
 import { useName } from '../lib/store';
 import { Inp, DateField, todayStr, W } from './Ui';
+import { AmountField } from './AmountField';
 import { cs, cu } from '../lib/region';
 
 import { confirmDelete } from '../lib/dialog';
+import { editBoxStyle, useSlideState, EaseIn } from './EditBox';
 import { pn, pi, tryForm } from '../lib/num';
+import { numLoc } from '../lib/numLoc';
 export type Fu = { id: number; date: string; liters: number; amt: number; odo: number };
 export type Pt = { id: number; name: string; date: string; odo: number; life: number };
 export type Dc = { id: number; title: string; date: string; uri: string };
@@ -27,8 +30,8 @@ type P<T> = { d: T; upd: (fn: (x: any) => any) => void };
 
 const PG = ['#ff8fab', '#b794ff'] as [string, string];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const num = (n: number) => n.toLocaleString('en-MY', { maximumFractionDigits: 0 });
-const dec = (n: number, k = 2) => n.toLocaleString('en-MY', { minimumFractionDigits: k, maximumFractionDigits: k });
+const num = (n: number) => n.toLocaleString(numLoc(), { maximumFractionDigits: 0 });
+const dec = (n: number, k = 2) => n.toLocaleString(numLoc(), { minimumFractionDigits: k, maximumFractionDigits: k });
 const fd = (s: string) => { const p = (s || '').split('-'); return p.length === 3 ? parseInt(p[2], 10) + ' ' + MO[parseInt(p[1], 10) - 1] + ' ' + p[0] : s; };
 const dim = 'rgba(255,255,255,.65)';
 const f = (s: string) => pn(s || '');
@@ -87,7 +90,8 @@ export const renewStatus = (s?: string) => {
   return { txt: n + ' days left', col: '#7df0c6', bg: 'rgba(94,231,181,.18)', n };
 };
 export function RenewRows({ d, upd }: P<Ext>) {
-  const [ek, setEk] = useState<keyof Ren | ''>(''); const [ev, setEv] = useState(todayStr());
+  const [ek, setEk] = useSlideState<keyof Ren | ''>(''); const [ev, setEv] = useState(todayStr());
+
   const r = d.renew || {};
   return (
     <View>
@@ -95,10 +99,10 @@ export function RenewRows({ d, upd }: P<Ext>) {
         {RK.map(([k, label], i) => {
           const s = renewStatus(r[k]);
           if (ek === k) return (
-            <View key={k} style={{ paddingVertical: 8, gap: 8, borderBottomWidth: i === 2 ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' }}>
+            <View key={k} style={{ ...editBoxStyle, paddingVertical: 12 }}><EaseIn style={{ gap: 8 }}>
               <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{label} expires on</Text>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><DateField value={ev} onChange={setEv} style={{ flex: 1 }} /><Btn t="Save" onPress={() => { upd((x) => ({ ...x, renew: { ...(x.renew || {}), [k]: ev } })); setEk(''); }} /><Sq t="✕" label="Cancel" onPress={() => setEk('')} /></View>
-            </View>
+            </EaseIn></View>
           );
           return (
             <Row key={k} last={i === 2}>
@@ -191,9 +195,9 @@ function TopUpPanel({ d, upd, lastPrice }: { d: Ext; upd: (fn: (x: any) => any) 
       <View style={{ marginTop: 14 }}><EqPills tabs={['Bars on my gauge', 'Percent']} index={pm} onChange={setPm} colors={PG} /></View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <View style={{ flex: 1 }}><Lbl t="Tank size (L)" /><Inp form="topup" need="the tank size" keyboardType="decimal-pad" value={tank} onChangeText={setTank} placeholder="e.g. 36" /></View>
-        <View style={{ flex: 1 }}><Lbl t="Price per litre" /><Inp form="topup" need="the price" keyboardType="decimal-pad" value={price} onChangeText={setPrice} placeholder={cu()} /></View>
         {!pm ? <View style={{ flex: 0.8 }}><Lbl t="Gauge bars" /><Inp form="topup" need="the bars" keyboardType="number-pad" value={bars} onChangeText={setBars} placeholder="8" /></View> : null}
       </View>
+      <View style={{ marginTop: 8 }}><AmountField form="topup" label="Price per litre" value={price} onChangeText={setPrice} /></View>
       {ready && !full ? <Text style={{ color: W, fontSize: 12.5, textAlign: 'center', marginTop: 12 }}>{dec(litres, 1) + ' L to add at ' + cs() + dec(pr) + ' per litre'}</Text> : null}
       {ready && !full ? (() => { const hf = pm ? 0.05 : 0.5 / n; const lo = tk * Math.max(0, 1 - Math.min(1, frac + hf)) * pr, hi = tk * Math.min(1, 1 - Math.max(0, frac - hf)) * pr; return <View style={{ alignItems: 'center', marginTop: 4 }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{'Likely between ' + cs() + dec(lo) + ' and ' + cs() + dec(hi)}</Text><Text style={{ color: dim, fontSize: 11, marginTop: 2 }}>{pm ? 'Allows for 5% either way' : 'Allows for half a bar either way'}</Text></View>; })() : null}
       {lastPrice && !t.price ? <Text style={{ color: dim, fontSize: 11, marginTop: 6 }}>{'Price filled from your last fill-up: ' + cs() + dec(lastPrice) + ' per litre.'}</Text> : null}
@@ -246,9 +250,9 @@ export function FuelCard({ d, upd }: P<Ext>) {
       </View>
       <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 11.5, marginTop: 6 }}>{eff.length ? 'Based on ' + eff.length + ' fill-up' + (eff.length > 1 ? 's' : '') + '. This month ' + cs() + num(sp(cur)) + ', last month ' + cs() + num(sp(prev)) + '.' : 'Add at least two fill-ups with odometer readings to see km per litre. Fill the tank each time for the best result.'}</Text>
       <DateField value={dt} onChange={setDt} style={{ marginTop: 12 }} />
+      <View style={{ marginTop: 8 }}><AmountField form="fuel" label="Amount paid" value={rm} onChangeText={setRm} /></View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         <Inp form="fuel" need="the litres" style={{ flex: 1 }} keyboardType="decimal-pad" value={li} onChangeText={setLi} placeholder="Litres" />
-        <Inp form="fuel" need="the amount" style={{ flex: 1 }} keyboardType="decimal-pad" value={rm} onChangeText={setRm} placeholder={cu()} />
         <Inp style={{ flex: 1.2 }} keyboardType="number-pad" value={od} onChangeText={setOd} placeholder="Odometer" />
       </View>
       <View style={{ marginTop: 8, alignItems: 'flex-end' }}><Btn t="+ Add fill-up" onPress={add} /></View>

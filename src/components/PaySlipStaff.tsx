@@ -23,6 +23,8 @@ import { renderSlip, renderSlips, renderSummary, optFor } from '../lib/paySlipHt
 import { picsOf, makePdf, shareUri, keepInFiles } from '../lib/bizDocOut';
 import { DEDUCTION_MORE, EARNING_PRESETS, calcSlip, periodText, shiftMonth, slipFileName, thisMonth, type PaySlip } from '../lib/paySlip';
 import { MAX_STAFF, STAFF_CSV_EXAMPLE, STAFF_CSV_HEADER, allSlipsFileName, bulkPlan, mergeStaff, monthSummary, monthsWithSlips, newStaff, parseStaffCsv, samePerson, searchStaff, staffFromSlip, staffIssues, staffSorted, summaryFileName, slipsOfMonth, type CsvResult, type Staff } from '../lib/paySlipStaff';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
+import { FieldNote } from './FieldNote';
 
 const sal = (s: Staff) => s.earnings.reduce((t, l) => t + toCents(l.amount), 0);
 const rowBox = { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' } as const;
@@ -55,9 +57,9 @@ function StaffForm({ staff, isNew, cur, onSave, onDelete, onBack }: { staff: Sta
           </View>
           <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={s.idNo} onChangeText={(v: string) => put({ idNo: v.slice(0, 20) })} placeholder="Printed on the slip if you type it" accessibilityLabel="IC or passport number" />
             <Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" />
-            <Lab t="ACCOUNT NUMBER (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 34) })} placeholder="Account number or IBAN" autoCapitalize="characters" accessibilityLabel="Bank account number" />
+            <Lab t="ACCOUNT NUMBER (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: cleanAccount(v) })} placeholder="Account number or IBAN" autoCapitalize="characters" maxLength={34} accessibilityLabel="Bank account number" /><FieldNote t={accountProblem(s.bankNo)} />
           <Lab t="DEPARTMENT" /><Inp value={s.dept} onChangeText={(v: string) => put({ dept: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Department" />
-          <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example EPF or tax number" accessibilityLabel="Other number" />
+          <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example a tax or pension number" accessibilityLabel="Other number" />
           <Lab t="PAID BY" /><Inp value={s.method} onChangeText={(v: string) => put({ method: v.slice(0, 30) })} placeholder="Bank transfer" accessibilityLabel="Paid by" />
         </View>
         <Lines title="Usual earnings" hint="Used when you make a slip for this person. You can change any slip afterwards." lines={s.earnings} gross={gross} cur={cur} pctOk={false} more={EARNING_PRESETS} onChange={(l) => put({ earnings: l })} />
@@ -116,7 +118,7 @@ export function StaffSheet({ staff, setStaff, slips, cur, onClose }: { staff: St
             <Text style={{ color: dim, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{imp.staff.length + (imp.staff.length === 1 ? ' person' : ' people') + (imp.skipped ? ', ' + imp.skipped + ' rows skipped (no name)' : '') + '. ' + impNew + ' new, ' + (imp.staff.length - impNew) + ' already on your list.'}</Text>
             {imp.staff.slice(0, 5).map((x) => <View key={x.id} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}><Text numberOfLines={1} style={{ color: W, fontSize: 13.5, fontWeight: '700', flex: 1 }}>{x.name}</Text><Text style={{ color: dim, fontSize: 13 }}>{sal(x) ? money(sal(x), cur) : 'No salary'}</Text></View>)}
             {imp.staff.length > 5 ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>{'and ' + (imp.staff.length - 5) + ' more'}</Text> : null}
-            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Deduction lines (EPF, SOCSO, EIS, tax) start empty. Open a person to type theirs.</Text>
+            <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Deduction lines (such as pension, social security and tax) start empty. Open a person to type theirs.</Text>
             <Btn label={'Add ' + impNew + (impNew === 1 ? ' person' : ' people')} onPress={addImported} disabled={!impNew} />
             <Pressable onPress={() => { hap(); setImp(null); }} accessibilityLabel="Cancel import" style={{ height: 44, justifyContent: 'center' }}><Text style={{ color: dim, fontSize: 13.5, fontWeight: '700' }}>Cancel</Text></Pressable>
           </View>

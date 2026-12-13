@@ -8,7 +8,7 @@ import { Inp, W } from './Ui';
 import { AmountField } from './AmountField';
 import { confirmDelete } from '../lib/dialog';
 import { money } from '../lib/bizDocs';
-import { newLine, lineCents, type PayLine } from '../lib/paySlip';
+import { newLine, lineCents, pctError, type PayLine } from '../lib/paySlip';
 import * as Haptics from '../lib/haptics';
 
 export const dim = 'rgba(255,255,255,.62)';
@@ -61,10 +61,10 @@ export function Lines({ title, hint, lines, gross, cur, pctOk, more, onChange }:
       {lines.map((l) => (
         <View key={l.id} style={{ marginTop: 12, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.14)', backgroundColor: 'rgba(255,255,255,.05)' }}>
           <Inp value={l.label} onChangeText={(v: string) => set(l.id, { label: v.slice(0, 40) })} placeholder="Name of this line" accessibilityLabel="Name of this line" />
-          <View style={{ marginTop: 8 }}>{l.pct && pctOk
+          <View style={{ marginTop: 8 }}>{l.pct && pctOk && !pctError(l.pct)
             ? <View style={{ height: 52, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', alignItems: 'center', flexDirection: 'row', paddingHorizontal: 14 }}><Text style={{ flex: 1, color: dim, fontSize: 13 }}>Worked out from the percent</Text><Text style={{ color: W, fontSize: 16, fontWeight: '800' }}>{money(lineCents(l, gross), cur)}</Text></View>
             : <AmountField label="Amount" value={l.amount} onChangeText={(v) => set(l.id, { amount: v })} zeroOk />}</View>
-          {pctOk ? <View style={{ marginTop: 8 }}><Inp value={l.pct || ''} onChangeText={(v: string) => set(l.id, { pct: v.replace(/[^0-9.,]/g, '') })} placeholder="Or a percent of total earnings, e.g. 11" keyboardType="decimal-pad" maxLength={6} noCheck accessibilityLabel="Percent of total earnings" /></View> : null}
+          {pctOk ? <View style={{ marginTop: 8 }}><Inp value={l.pct || ''} onChangeText={(v: string) => set(l.id, { pct: v.replace(/[^0-9.,]/g, '') })} placeholder="Or a percent of total earnings, e.g. 11" keyboardType="decimal-pad" maxLength={6} noCheck bad={pctError(l.pct || '') || undefined} accessibilityLabel="Percent of total earnings" />{pctError(l.pct || '') ? <Text style={{ color: '#ff8fa3', fontSize: 11.5, fontWeight: '700', marginTop: 4, marginLeft: 4 }}>{pctError(l.pct || '')}</Text> : null}</View> : null}
           <Pressable onPress={() => { hap(); confirmDelete('this line', () => onChange(lines.filter((x) => x.id !== l.id)), { title: 'Remove this line?', message: 'The name and amount are removed from this pay slip.', yes: 'Remove' }); }} accessibilityLabel="Remove this line" style={{ height: 38, justifyContent: 'center' }}><Text style={{ color: '#ffb4b4', fontSize: 13, fontWeight: '700' }}>Remove this line</Text></Pressable>
         </View>
       ))}

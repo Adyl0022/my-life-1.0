@@ -7,10 +7,11 @@ import { calcLeft, commitFor, ymKey } from './moneyLeft';
 import { cs } from './region';
 import { mergeVeh, VEH_KEY } from './vehicleSpend';
 import { ensureHandler, setup } from './adhan';
+import { numLoc } from './numLoc';
 
 export type BudgetCfg = { on: boolean; sent: Record<string, number> };
 export const BUDGET_EMPTY: BudgetCfg = { on: true, sent: {} };
-const rm = (n: number) => cs() + Math.round(n).toLocaleString('en-MY');
+const rm = (n: number) => cs() + Math.round(n).toLocaleString(numLoc());
 
 // Looks at this month after any spending or income is saved and sends one alert for each warning, once.
 export async function checkBudget(): Promise<void> {

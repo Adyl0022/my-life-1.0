@@ -27,6 +27,7 @@ import { stampReady, stampUri, stampDims, mergeStamp } from '../lib/stamp';
 import { StampPlacer, SignPlacer } from './StampPlacer';
 import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, previewPage } from '../lib/bizDocOut';
 import { FORMATS, GROUPS, KINDS, layoutsFor, layoutOf, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
 type Me = { name: string; idNo: string; address: string; phone: string; email: string; sign: string };
 const EMPTY_ME: Me = { name: '', idNo: '', address: '', phone: '', email: '', sign: '' };
@@ -76,7 +77,7 @@ function LetterForm({ letter, isNew, me, onSave, onDelete, onBack }: { letter: L
           <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={l.idNo} onChangeText={(v: string) => put({ idNo: v.slice(0, 20) })} placeholder="Printed under your name if you type it" accessibilityLabel="IC or passport number" />
           <Lab t="ADDRESS (OPTIONAL)" /><Inp value={l.address} onChangeText={(v: string) => put({ address: v.slice(0, 200) })} placeholder="Address" multiline accessibilityLabel="Your address" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Lab t="PHONE (OPTIONAL)" /><Inp value={l.phone} onChangeText={(v: string) => put({ phone: v.slice(0, 30) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel="Phone" /></View>
+            <View style={{ flex: 1 }}><Lab t="PHONE (OPTIONAL)" /><Inp value={l.phone} onChangeText={(v: string) => put({ phone: cleanPhone(v) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel="Phone" /></View>
             <View style={{ flex: 1 }}><Lab t="E-MAIL (OPTIONAL)" /><Inp value={l.email} onChangeText={(v: string) => put({ email: v.slice(0, 80) })} placeholder="E-mail" keyboardType="email-address" autoCapitalize="none" accessibilityLabel="E-mail" /></View>
           </View>
         </View>

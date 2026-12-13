@@ -16,6 +16,7 @@ import { Detected } from './Detected';
 import { holdAnim } from '../lib/liveGate';
 import { fileStamp } from '../lib/exporter';
 import * as Haptics from '../lib/haptics';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', marginTop: 12 } as const;
@@ -87,7 +88,7 @@ export function BizCardSheet({ onClose }: { onClose: () => void }) {
           {tried && !c.name.trim() ? err('Please enter a name.') : null}
           <Lab t="JOB TITLE (OPTIONAL)" /><Inp value={c.title} onChangeText={set('title')} placeholder="e.g. Sales manager" maxLength={60} />
           <Lab t="COMPANY (OPTIONAL)" /><Inp value={c.company} onChangeText={set('company')} placeholder="Company name" maxLength={80} />
-          <Lab t="PHONE (OPTIONAL)" /><Inp value={c.phone} onChangeText={set('phone')} placeholder="e.g. +60 12 345 6789" keyboardType="phone-pad" maxLength={24} />
+          <Lab t="PHONE (OPTIONAL)" /><Inp value={c.phone} onChangeText={(v: string) => set('phone')(cleanPhone(v))} placeholder="e.g. +60 12 345 6789" keyboardType="phone-pad" maxLength={24} />
           {tried && !phoneOk(c.phone) ? err('Not valid. Type a phone number, like +60 12 345 6789.') : null}
           <Lab t="E-MAIL (OPTIONAL)" /><Inp value={c.email} onChangeText={set('email')} placeholder="name@mail.com" keyboardType="email-address" autoCapitalize="none" maxLength={80} />
           {tried && !emailOk(c.email) ? err('Not valid. Type an e-mail, like name@mail.com.') : null}

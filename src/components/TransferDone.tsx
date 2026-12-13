@@ -9,8 +9,9 @@ import { Glass } from './Glass';
 import { Blob } from './Bg';
 import * as Haptics from '../lib/haptics';
 import { cs } from '../lib/region';
+import { numLoc } from '../lib/numLoc';
 
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export type TransferInfo = { amt: number; from: string; to: string; date: string; ref: string; pay: boolean; fromC?: string; toC?: string; fromBal?: number; toBal?: number; fromAfter?: number; toAfter?: number };
 
 // The same look as before: a braided stream of light between two account orbs, a burst, a tick and a receipt.
