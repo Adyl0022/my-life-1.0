@@ -1,5 +1,5 @@
 import { readWithAi, aiReadNote, askAiNotice } from '../lib/aiRead';
-import { freeUse, freeBack, useFreeGate } from '../lib/freeUse';
+import { freeUse, freeBack, useFreeGate, FREE_PER_MONTH } from '../lib/freeUse';
 import { usePro } from '../lib/pro';
 import { openPaywall, ProTag } from '../components/Paywall';
 import { useStored } from '../lib/store';
@@ -208,6 +208,28 @@ function Working({ on, label }: { on: boolean; label: string }) {
 }
 
 /** AI Studio, part 2: tools that work on the papers you already saved. Plain rules on this phone, no chat AI and nothing sent online. */
+// A quiet line at the end of the Understand list: how many free tries are left this month and when they come back.
+// It sits with the tools it is about, instead of a badge beside the heading, and only offers Pro once the tries are used up.
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function FreeTries({ left }: { left: number }) {
+  const n = new Date(); const back = '1 ' + MON3[(n.getMonth() + 1) % 12];
+  const none = left <= 0;
+  return (
+    <Pressable onPress={none ? () => { light(); openPaywall(); } : undefined} disabled={!none} accessibilityLabel={none ? 'No free tries left this month. See Pro' : left + ' of ' + FREE_PER_MONTH + ' free tries left this month'}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.09)', backgroundColor: 'rgba(255,255,255,.03)' }}>
+        <View style={{ flexDirection: 'row', gap: 5, width: 42, justifyContent: 'center' }}>
+          {Array.from({ length: FREE_PER_MONTH }, (_, i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i < left ? '#5ee7df' : 'transparent', borderWidth: 1, borderColor: i < left ? '#5ee7df' : 'rgba(255,255,255,.35)' }} />)}
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: 'rgba(255,255,255,.88)', fontSize: 13, fontWeight: '700' }}>{none ? 'No free tries left this month' : left + ' of ' + FREE_PER_MONTH + ' free tries left this month'}</Text>
+          <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 2 }}>{none ? 'They come back on ' + back + '. Pro has no limit.' : 'Resets on ' + back + '.'}</Text>
+        </View>
+        {none ? <Text style={{ color: '#5ee7df', fontSize: 12.5, fontWeight: '800' }}>See Pro</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs: Doc[]; cats: Cat[]; otx: Record<string, string>; onOpen: (d: Doc) => void; howto?: React.ReactNode }) {
   const pro = usePro(); const fg = useFreeGate(openPaywall);
   const [pdfStamp, setPdfStamp] = useState(''); const [pdfQr, setPdfQr] = useState<{ text: string; color: string } | undefined>(undefined); const [qrPdfOpen, setQrPdfOpen] = useState(false);
@@ -419,12 +441,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
       {howto}
       {TGROUPS.map((g) => (
         <View key={g}>
-          {g === 'UNDERSTAND' && fg.note ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Lab t={g} />
-              <View style={{ marginTop: 8, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{fg.note}</Text></View>
-            </View>
-          ) : <Lab t={g} />}
+          <Lab t={g} />
           <View style={{ borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.07)', overflow: 'hidden' }}>
             {TOOLS.filter((t) => t.g === g && t.k !== 'askdocs').map((t, ix) => (
               <Pressable key={t.k} onPress={() => (t.k === 'lockhub' ? (light(), setHub('home')) : open(t.k))} accessibilityLabel={t.name} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
@@ -436,6 +453,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                 </View>
               </Pressable>
             ))}
+            {g === 'UNDERSTAND' && !pro && fg.left != null ? <FreeTries left={fg.left} /> : null}
           </View>
         </View>
       ))}
