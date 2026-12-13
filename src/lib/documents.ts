@@ -90,34 +90,48 @@ const MON: Record<string, number> = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, ME
 const mk = (y: number, m: number, d: number) => { if (y < 100) y += 2000; const s = y + '-' + pad(m) + '-' + pad(d); return validDate(s) ? s : ''; };
 export function readPaper(text: string): Read | null {
   const T = text.toUpperCase(); const found: { s: string; near: boolean }[] = [];
-  const add = (s: string, idx: number) => { if (s) found.push({ s, near: /EXP|VALID|TAMAT|SEHINGGA|UNTIL|END|LUPUT|GOOD THRU|THRU/.test(T.slice(Math.max(0, idx - 28), idx)) }); };
+  const add = (s: string, idx: number, card = false) => { if (s) found.push({ s, near: card || /EXP|VALID|TAMAT|SEHINGGA|UNTIL|END|LUPUT|GOOD THRU|THRU/.test(T.slice(Math.max(0, idx - 28), idx)) }); };
   let m: RegExpExecArray | null;
   const r1 = /\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\b/g; while ((m = r1.exec(T))) add(mk(+m[3], +m[2], +m[1]), m.index);
   const r2 = /\b(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})\b/g; while ((m = r2.exec(T))) add(mk(+m[1], +m[2], +m[3]), m.index);
   const r3 = /\b(\d{1,2})\s*(JAN|FEB|MAR|APR|MAY|MEI|JUN|JUL|AUG|OGOS|SEPT?|OCT|OKT|NOV|DEC|DIS)[A-Z]*\.?,?\s*(\d{4})\b/g; while ((m = r3.exec(T))) add(mk(+m[3], MON[m[2]], +m[1]), m.index);
-  const r4 = /\b(0[1-9]|1[0-2])\s*\/\s*(\d{2})\b/g; while ((m = r4.exec(T))) { const y = 2000 + +m[2], mo = +m[1]; add(ymd(new Date(y, mo, 0)), m.index + 40); }
+  const r4 = /\b(0[1-9]|1[0-2])\s*\/\s*(\d{2})\b/g; while ((m = r4.exec(T))) { const b = T[m.index - 1] || ' ', a = T[m.index + m[0].length] || ' '; if (/[\d\/.\-]/.test(b) || /[\d\/.\-]/.test(a)) continue; const y = 2000 + +m[2], mo = +m[1]; add(ymd(new Date(y, mo, 0)), m.index, true); }
   const good = found.filter((f) => f.s); if (!good.length) return null;
-  const near = good.filter((f) => f.near); const pick = (near.length ? near : good).map((f) => f.s).sort().pop() as string;
+  // Only a date that has an end-date word before it (or a card's MM/YY) is taken. A paper's latest date is not a guess worth filling in: it can be a bill date, an invoice date or a birth date.
+  const near = good.filter((f) => f.near); if (!near.length) return null; const pick = near.map((f) => f.s).sort().pop() as string;
   return { expiry: pick, sure: false, kind: 'paper' };
 }
 const luhn = (d: string) => { let t = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } t += n; } return t % 10 === 0; };
 /** A bank card number found in the text. Only the last 4 digits are kept. */
 const cardTail = (text: string) => { const m = text.replace(/[Oo]/g, '0').match(/\b(?:\d[ -]?){15,18}\d\b/g) || []; for (const x of m) { const d = x.replace(/\D/g, ''); if (d.length >= 15 && d.length <= 19 && luhn(d)) return d.slice(-4); } return ''; };
 /** Guess what kind of paper it is from its words. Best effort: returns null when it cannot tell. */
+// A long form, a pay paper or a receipt has fields like "No. Pasport", "No. Kad Pengenalan", an IC number, a masked card number or a shop name.
+// Those words must never decide that the photo is a passport, an IC or a card. Only a short paper with no such form words can be a card.
+const PAPERISH = /BORANG|PENYATA|SARAAN|SLIP\s+GAJI|PAYSLIP|STATEMENT|POTONGAN\s+CUKAI|\bPCB\b|\bKWSP\b|\bEPF\b|\bSOCSO\b|\bPERKESO\b|CUKAI\s+PENDAPATAN|INCOME\s+TAX|INVOIS|INVOICE|RESIT|RECEIPT|\bGST\b|\bSST\b|\bTOTAL\b|\bJUMLAH\b|\bSUBTOTAL\b|CHANGE|BAKI|\bBIL\b|\bBILL\b|\bCAJ\b|\bAKAUN\b|\bACCOUNT\b|PEMBAYARAN|PAYMENT|DIBAYAR|\bCASH\b|\bTUNAI\b/;
+// Papers that are not an ID or a card even when they hold an IC number: licences and letters from a clinic.
+const NOTID = /LESEN|LICEN[CS]E|MEMANDU|DRIVING|SURAT|LETTER|CUTI|KLINIK|CLINIC|PESAKIT|PATIENT|HOSPITAL|MEDICAL|PERUBATAN|PRESCRIPTION|UBAT/;
+const looksLikeCard = (text: string, T: string) => !PAPERISH.test(T) && !NOTID.test(T) && text.split(/\r?\n/).filter((l) => l.trim()).length <= 25 && text.length <= 800;
+/** Guesses what kind of paper a photo shows. `sure` is true only when the words leave no real doubt. A weak guess never moves a record by itself. */
 export function guessType(text: string): { type: string; sure: boolean } | null {
   const T = text.toUpperCase();
   if (readPassport(text)) return { type: 'passport', sure: true };
-  if (/\bP[<«]\s*[A-Z]{3}/.test(T.replace(/\s+/g, ''))) return { type: 'passport', sure: false };
-  if (/\bPASSPORT\b|\bPASPOT\b|\bPASPORT\b/.test(T)) return { type: 'passport', sure: false };
-  if (/KAD PENGENALAN|MYKAD|WARGANEGARA/.test(T) || /\b\d{6}[-\s]\d{2}[-\s]\d{4}\b/.test(T)) return { type: 'mykad', sure: /KAD PENGENALAN|MYKAD/.test(T) };
-  if (/\bCIDB\b|PEMBANGUNAN INDUSTRI BINAAN|GREEN CARD|KAD HIJAU/.test(T)) return { type: 'cidb', sure: true };
-  if (/WARRANTY|WARANTI|JAMINAN|PROOF OF PURCHASE/.test(T)) return { type: 'warranty', sure: true };
-  if (/INSURANCE|INSURANS|TAKAFUL|POLICY NO|POLISI/.test(T)) return { type: 'insurance', sure: false };
-  if (/PERMIT|ENTRY VISA|PAS LAWATAN|PEKERJA ASING|WORK PASS/.test(T)) return { type: 'permit', sure: false };
-  if (/CERTIFICATE|SIJIL|DIPLOMA/.test(T)) return { type: 'certificate', sure: false };
-  if (/AGREEMENT|PERJANJIAN|TENANCY|SEWA/.test(T)) return { type: 'agreement', sure: false };
-  if (cardTail(text) || /\b(VISA|MASTERCARD|MAESTRO|AMEX|DEBIT|CREDIT|MYDEBIT)\b/.test(T)) return { type: 'bank', sure: !!cardTail(text) };
-  if (/MEMBER|AHLI|LOYALTY|REWARDS|POINTS|MATAWANG|WATSONS|AEON|MYDIN|GUARDIAN|BIG\b|TESCO|LOTUS/.test(T)) return { type: 'member', sure: false };
+  const card = looksLikeCard(text, T);
+  if (card && /\bP[<«]\s*[A-Z]{3}/.test(T.replace(/\s+/g, ''))) return { type: 'passport', sure: false };
+  if (card && /\bPASSPORT\b|\bPASPOT\b|\bPASPORT\b/.test(T)) return { type: 'passport', sure: false };
+  const ic = (T.match(/\b(\d{6})[-\s]\d{2}[-\s]\d{4}\b/) || [])[1]; const icOk = !!ic && !!yymmdd(ic, false);
+  if (card && (/KAD PENGENALAN|MYKAD/.test(T) || (icOk && /WARGANEGARA|LELAKI|PEREMPUAN/.test(T)))) return { type: 'mykad', sure: /KAD PENGENALAN|MYKAD/.test(T) && icOk };
+  if (card && /\bCIDB\b|PEMBANGUNAN INDUSTRI BINAAN|GREEN CARD|KAD HIJAU/.test(T)) return { type: 'cidb', sure: true };
+  // Money papers (bills, receipts, statements, invoices) and clinic letters can mention these words in passing.
+  // For them a type word counts only in the heading (first two lines), never in the body. Warranty, permit and certificate are not taken from a money paper or a clinic letter at all.
+  const head = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 2).join(' ').toUpperCase();
+  const money = PAPERISH.test(T), paperish = money || NOTID.test(T); const W = paperish ? head : T;
+  if (!money && /WARRANTY|WARANTI|JAMINAN|PROOF OF PURCHASE/.test(W)) return { type: 'warranty', sure: true };
+  if (/INSURANCE|INSURANS|TAKAFUL|POLICY NO|POLISI/.test(W)) return { type: 'insurance', sure: false };
+  if (!money && /PERMIT|ENTRY VISA|PAS LAWATAN|PEKERJA ASING|WORK PASS/.test(W)) return { type: 'permit', sure: false };
+  if (!paperish && /CERTIFICATE|SIJIL|DIPLOMA/.test(W)) return { type: 'certificate', sure: false };
+  if (/AGREEMENT|PERJANJIAN|TENANCY|\bSEWA\b/.test(W)) return { type: 'agreement', sure: false };
+  if (card && (cardTail(text) || /\b(VISA|MASTERCARD|MAESTRO|AMEX|DEBIT|CREDIT|MYDEBIT)\b/.test(T))) return { type: 'bank', sure: !!cardTail(text) };
+  if (card && /MEMBER|AHLI|LOYALTY|REWARDS|POINTS|MATAWANG|WATSONS|AEON|MYDIN|GUARDIAN|BIG\b|TESCO|LOTUS/.test(T)) return { type: 'member', sure: false };
   return null;
 }
 export function readText(type: string, text: string): Read | null {
@@ -153,4 +167,11 @@ export async function scanPhoto(uri: string, script?: string, keepLayout?: boole
     const r = await (M.default || M).recognize(uri, script || 'Latin');
     return r && r.text ? (keepLayout ? layoutText(r) : '') || String(r.text) : '';
   } catch (e) { return null; }
+}
+/** Reads a picture in any writing the phone can read: Latin letters first, and when that finds almost nothing, Chinese, Japanese, Korean and Hindi. Keeps the longest result. */
+export async function scanAuto(uri: string, keepLayout = true): Promise<string | null> {
+  const solid = (t: string | null) => (t ? t.replace(/\s+/g, '').length : 0);
+  let best = await scanPhoto(uri, 'Latin', keepLayout); if (best == null || solid(best) >= 15) return best;
+  for (const sc of ['Chinese', 'Japanese', 'Korean', 'Devanagari']) { const t = await scanPhoto(uri, sc, keepLayout); if (solid(t) > solid(best)) best = t; }
+  return best;
 }

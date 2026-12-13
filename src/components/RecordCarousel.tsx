@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Animated, Easing, PanResponder } from 'react-native';
+import { View, Animated, Easing, PanResponder , Platform } from 'react-native';
+const ND_BAR = Platform.OS !== 'web';
 import { Pressable } from './Press';
-import { useRouter } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
 import { W } from './Ui';
@@ -102,7 +103,7 @@ export function RecordCarousel() {
   useEffect(() => { if (cur === 'tip') setTipI((i) => (i + 7) % TIPS.length); }, [cur]);
   const fade = useRef(new Animated.Value(1)).current;
   const tx = useRef(new Animated.Value(0)).current;
-  const prog = useRef(new Animated.Value(0)).current;
+  const prog = useRef(new Animated.Value(0)).current; const focused = useIsFocused();
   const [held, setHeld] = useState(false);
   const busy = useRef(false);
   const swap = (dir: number) => {
@@ -115,11 +116,11 @@ export function RecordCarousel() {
   const swapRef = useRef(swap); swapRef.current = swap;
   useEffect(() => {
     prog.setValue(0);
-    if (held) return;
-    const a = Animated.timing(prog, { toValue: 1, duration: 10000, easing: Easing.linear, useNativeDriver: false });
+    if (held || !focused) return; // paused while another screen is on top, so it never swaps slides behind the page you are opening
+    const a = Animated.timing(prog, { toValue: 1, duration: 10000, easing: Easing.linear, useNativeDriver: ND_BAR });
     a.start(({ finished }) => { if (finished) swapRef.current(1); });
     return () => a.stop();
-  }, [held, slide]);
+  }, [held, slide, focused]);
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
     onPanResponderRelease: (_e, g) => { if (g.dx < -40) swapRef.current(1); else if (g.dx > 40) swapRef.current(-1); },
@@ -186,7 +187,7 @@ export function RecordCarousel() {
         </Animated.View>
         </Glass></Pressable>
       </Animated.View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 6 }}>{kinds.map((_k, i) => (<View key={i} style={{ flex: 1, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.2)' }}>{slide === i ? <Animated.View style={{ height: 3, borderRadius: 2, backgroundColor: '#5ee7df', width: prog.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /> : null}</View>))}</View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: 10, flexDirection: 'row', gap: 6 }}>{kinds.map((_k, i) => (<View key={i} style={{ flex: 1, height: 3, borderRadius: 2, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,.2)' }}>{slide === i ? <Animated.View style={{ height: 3, borderRadius: 2, backgroundColor: '#5ee7df', width: '100%', transformOrigin: 'left', transform: [{ scaleX: prog }] }} /> : null}</View>))}</View>
     </View>
   );
 }

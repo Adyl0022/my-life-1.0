@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useWhenShown } from './Late';
 import { View, Animated, Easing } from 'react-native';
 import Svg, { Path, Rect, Circle, Line, Defs, RadialGradient, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Pressable } from './Press';
@@ -22,11 +23,14 @@ function Ring({ score, color }: { score: number | null; color: string }) {
   const breathe = useRef(new Animated.Value(0)).current; const beat = useRef(new Animated.Value(0)).current; const rip = useRef(new Animated.Value(0)).current;
   const [n, setN] = useState(0);
   const SZ = 190, M = SZ / 2, R = 62, C = 2 * Math.PI * R;
+  const shown = useWhenShown(); // starts when this card has appeared on screen
   useEffect(() => {
-    const id = v.addListener(({ value }) => setN(value * 100));
-    Animated.timing(v, { toValue: score == null ? 0 : score / 100, duration: 3600, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start();
+    if (!shown) return;
+    // The number counts up quickly and the ring is redrawn only when the whole number changes, so opening the page stays smooth.
+    let last = -1; const id = v.addListener(({ value }) => { const r = Math.round(value * 100); if (r !== last) { last = r; setN(r); } });
+    Animated.timing(v, { toValue: score == null ? 0 : score / 100, duration: 1600, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
     return () => v.removeListener(id);
-  }, [score]);
+  }, [score, shown]);
   // Alive: the whole ring slowly breathes in and out, it gives a soft double heartbeat every couple of seconds, and a thin ripple spreads out from it.
   useEffect(() => {
     const nd = { useNativeDriver: true } as const;
@@ -66,7 +70,8 @@ function Ring({ score, color }: { score: number | null; color: string }) {
 
 function Bar({ label, v, color, delay, trend, on, onPress }: { label: string; v: number | null; color: string; delay: number; trend: number | null; on: boolean; onPress: () => void }) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 2800, delay, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(); }, [v]);
+  const shown = useWhenShown();
+  useEffect(() => { if (!shown) return; Animated.timing(a, { toValue: v == null ? 0 : v / 100, duration: 1400, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [v, shown]);
   const tc = trend == null || trend === 0 ? DIM : trend > 0 ? '#7df0c6' : '#ff8fab';
   return (
     <Pressable onPress={onPress} accessibilityLabel={label + ' ' + (v == null ? 'no data' : v + ' percent') + ', tap to see how it is worked out'} style={{ flex: 1 }}>

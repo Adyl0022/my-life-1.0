@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { Text } from './Txt';
 import Svg, { Defs, RadialGradient, LinearGradient as LG, Stop, Circle, Ellipse, Path, ClipPath, G } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -76,7 +77,9 @@ export function OrbSvg({ size, uid, spin }: { size: number; uid: string; spin?: 
 
 export function Orb({ size = 42, badge = true, onPress }: { size?: number; badge?: boolean; onPress?: () => void }) {
   const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 1400, useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 1400, useNativeDriver: false })])); a.start(); return () => a.stop(); }, [v]);
+  // The glow colour can only be animated on the JS side, so it pulses only while its screen is in front; it stops the moment you open another page.
+  const front = useIsFocused();
+  useEffect(() => { if (!front) return; const a = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 1400, useNativeDriver: false }), Animated.timing(v, { toValue: 0, duration: 1400, useNativeDriver: false })])); a.start(); return () => a.stop(); }, [v, front]);
   const spin = useRef(new Animated.Value(0)).current;
   useEffect(() => { const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 7000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [spin]);
   const tw = useRef(new Animated.Value(0)).current;

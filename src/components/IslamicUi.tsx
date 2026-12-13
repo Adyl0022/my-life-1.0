@@ -144,7 +144,8 @@ export const ReadBg = () => (
   </>
 );
 
-export const IslamicBg = ({ a = 'rgba(52,211,153,.4)', b = 'rgba(124,156,255,.35)', deco = false }: { a?: string; b?: string; deco?: boolean }) => (
+// Memo: the page behind it re-renders on every tab change, and redrawing this art each time made the tab switch stall.
+export const IslamicBg = React.memo(({ a = 'rgba(52,211,153,.4)', b = 'rgba(124,156,255,.35)', deco = false }: { a?: string; b?: string; deco?: boolean }) => (
   <>
     <LinearGradient colors={['#0a0f2c', '#0f1f3d', '#0c3a3f']} locations={[0, 0.5, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
     <Blob size={320} color={a} style={{ right: -100, top: -40 }} />
@@ -171,7 +172,7 @@ export const IslamicBg = ({ a = 'rgba(52,211,153,.4)', b = 'rgba(124,156,255,.35
       </>
     )}
   </>
-);
+));
 export function Header({ title, sub, right }: { title: string; sub?: string; right?: React.ReactNode }) {
   const router = useRouter();
   return (

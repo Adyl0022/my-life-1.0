@@ -1,4 +1,5 @@
-import { Platform, Alert } from 'react-native';
+import { Platform } from 'react-native';
+import { showAlert } from './dialog';
 // Picks or takes a photo and keeps a copy in the app's own storage. Camera permission is asked only when the camera is used.
 // With square: true the phone's own crop screen opens so you pick the square part (for a logo or icon), and the result is made small (192 px) so it stays light.
 export async function takePhoto(camera: boolean, o: { square?: boolean; crop?: boolean } = {}): Promise<string | null> {
@@ -32,7 +33,7 @@ async function toIcon(uri: string): Promise<string> {
   } catch (e) { return uri; }
 }
 // Keeps a copy of a picture in the app's own storage, so it is still there after the camera clears its cache.
-async function keepCopy(uri: string): Promise<string> {
+export async function keepCopy(uri: string): Promise<string> {
   const FS = await import('expo-file-system/legacy');
   const dir = (FS.documentDirectory || '') + 'docs/';
   const to = dir + Date.now() + '.' + ((uri.split('.').pop() || 'jpg').split('?')[0]);
@@ -50,6 +51,18 @@ async function keepCopy(uri: string): Promise<string> {
 /** Scans a paper like a scanner app: the phone finds the edges, straightens and crops the page and clears up the colours.
  *  This is Google's document scanner and it works on the phone, nothing is uploaded. If it is not available (the web, or a phone without Google Play services), the normal camera opens instead. */
 export async function scanDocument(gallery = false): Promise<string | null> {
+  if (gallery || Platform.OS !== 'android') return autoScan(gallery);
+  // On Android the person chooses: the automatic scanner, or their own photo that they cut by hand.
+  return new Promise((resolve, reject) => {
+    showAlert('Take a picture of the paper', 'The auto scanner finds the edges and cleans the page for you. Or use your own camera and cut the photo by hand.', [
+      { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
+      { text: 'My own camera', tone: 'teal', onPress: () => { import('./ownPhoto').then((m) => m.ownPhoto(true)).then(resolve, reject); } },
+      { text: 'Auto scanner', tone: 'violet', onPress: () => { autoScan(false).then(resolve, reject); } },
+    ], { stack: true });
+  });
+}
+/** The automatic scanner on its own, without asking. */
+export async function autoScan(gallery = false): Promise<string | null> {
   if (Platform.OS !== 'android') return takePhoto(true, { crop: true });
   let DS: any = null;
   try { DS = require('react-native-document-scanner-plugin').default; } catch (e) { DS = null; }
@@ -67,11 +80,11 @@ export async function scanDocument(gallery = false): Promise<string | null> {
 export function docFromGallery(): Promise<string | null> {
   if (Platform.OS !== 'android') return takePhoto(false);
   return new Promise((resolve, reject) => {
-    Alert.alert('Photo from your gallery', 'The scanner opens next. Tap its gallery button to choose your photo, then crop it and pick a filter (Auto clean, Colour, Grey or Black and white).', [
-      { text: 'Open scanner', onPress: () => { scanDocument(true).then(resolve, reject); } },
-      { text: 'Add as it is', onPress: () => { takePhoto(false).then(resolve, reject); } },
+    showAlert('Photo from your gallery', 'Auto scanner: tap its gallery button to choose your photo, then crop it and pick a filter. Or choose your photo here and cut it by hand.', [
       { text: 'Cancel', style: 'cancel', onPress: () => resolve(null) },
-    ], { cancelable: true, onDismiss: () => resolve(null) });
+      { text: 'Crop it myself', tone: 'teal', onPress: () => { import('./ownPhoto').then((m) => m.ownPhoto(false)).then(resolve, reject); } },
+      { text: 'Auto scanner', tone: 'violet', onPress: () => { autoScan(true).then(resolve, reject); } },
+    ], { stack: true });
   });
 }
 /** Scans several pages in one go (up to 30). The phone's scanner shows the filters (auto clean, colour, grey, black and white) before the pages are kept.

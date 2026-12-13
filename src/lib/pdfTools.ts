@@ -333,11 +333,12 @@ export async function saveFile(b64: string, ext: string, mime: string, label: st
   const info: any = await FS.getInfoAsync(uri); return { uri, pages: 0, bytes: Number(info && info.size) || Math.round((b64.length * 3) / 4), mime, label };
 }
 /** The words of a paper as a text file or a Word file. The Word file is a simple page that Word and Google Docs open. */
-export async function saveText(title: string, text: string, fmt: 'txt' | 'doc'): Promise<PdfOut> {
+let textSeq = 0;
+export async function saveText(title: string, text: string, fmt: 'txt' | 'doc', prefix = 'Document-my-life-export-'): Promise<PdfOut> {
   if (Platform.OS === 'web') throw new Error('web');
   const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const body = fmt === 'txt' ? title + '\n\n' + text : '<html><head><meta charset="utf-8"><title>' + esc(title) + '</title></head><body><h2>' + esc(title) + '</h2><p style="white-space:pre-wrap">' + esc(text) + '</p></body></html>';
-  const FS = await import('expo-file-system/legacy'); const uri = (FS.cacheDirectory || '') + 'Document-my-life-export-' + fileStamp() + '.' + fmt;
+  const FS = await import('expo-file-system/legacy'); const uri = (FS.cacheDirectory || '') + prefix + fileStamp() + '-' + (++textSeq) + '.' + fmt;
   await FS.writeAsStringAsync(uri, body);
   const info: any = await FS.getInfoAsync(uri); return { uri, pages: 0, bytes: Number(info && info.size) || body.length, mime: fmt === 'txt' ? 'text/plain' : 'application/msword', label: fmt === 'txt' ? 'Text file' : 'Word file' };
 }

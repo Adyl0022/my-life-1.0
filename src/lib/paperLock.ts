@@ -18,6 +18,7 @@ export async function allowLockingPaper(): Promise<'ok' | 'nolock' | 'cancel'> {
   if (!(await canLockPaper())) return 'nolock';
   try { const r = await LocalAuth.authenticateAsync({ promptMessage: 'Lock this paper', cancelLabel: 'Cancel' }); return r.success ? 'ok' : 'cancel'; } catch (e) { return 'cancel'; }
 }
+export const markOpen = (id: number) => { open.add(id); emit(); };
 export const relockPapers = () => { open.clear(); emit(); };
 export function usePaperLock() {
   const [, tick] = useState(0);

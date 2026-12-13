@@ -224,7 +224,7 @@ export default function Relax() {
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
                 <Chip on={tab === 'b'} t="Breathe" onPress={() => setTab('b')} /><Chip on={tab === 'm'} t="Meditate" onPress={() => setTab('m')} /><Chip on={tab === 'r'} t="Record" onPress={() => setTab('r')} />
               </View>
-              <Animated.View style={slide}>
+              <Animated.View style={slide.style} {...slide.layer}>
               {tab === 'b' ? (
                 <>
                   {h.cyOn && dayKind(h, 0) !== 'other' ? <Glass radius={20} style={{ marginTop: 14, padding: 12 }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{dayKind(h, 0) === 'period' ? 'On your period?' : 'Your period may be close.'}</Text><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12, lineHeight: 17, marginTop: 4 }}>Slow breathing such as Deep belly or Calm 4-7-8 can feel soothing. A warm drink, some water and a little rest help too.</Text></Glass> : null}

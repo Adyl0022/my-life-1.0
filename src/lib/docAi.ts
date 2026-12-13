@@ -68,7 +68,7 @@ const CAT_WORDS: Record<string, RegExp> = {
   tax: /\bLHDN\b|INCOME TAX|TAX RETURN|CUKAI PENDAPATAN|BORANG BE|BORANG EA|\bEA FORM\b|\bCP58\b|ZAKAT|TAX RELIEF|FORM 1040|\bW-?2\b|\b1099\b|\bHMRC\b|\bP60\b|\bP45\b|SELF ASSESSMENT|\bIRS\b|NOTICE OF ASSESSMENT|\bVAT\b|\bGST\b|IMP[OÕ]T|STEUER|DECLARACI[OÓ]N DE LA RENTA|\bNPWP\b|\bSPT\b/,
   insurance: /INSURANCE|INSURANS|TAKAFUL|POLICY NO|POLICY NUMBER|POLISI|PREMIUM|COVERAGE|INSURED|ASSURANCE|SEGURO|VERSICHERUNG|ASURANSI/,
   property: /GERAN|TITLE DEED|DEED OF|SALE AND PURCHASE|\bS&P\b|QUIT RENT|CUKAI TANAH|CUKAI PINTU|ASSESSMENT TAX|STRATA|MORTGAGE|LEASE AGREEMENT|PROPERTY TAX|COUNCIL TAX|ESCRITURA|GRUNDBUCH|SERTIFIKAT TANAH/,
-  medical: /HOSPITAL|KLINIK|CLINIC|DISCHARGE|PRESCRIPTION|VACCIN|IMMUNI[SZ]ATION|MEDICAL|PATIENT|DIAGNOSIS|M[EÉ]DICO|ARZT|RUMAH SAKIT/,
+  medical: /HOSPITAL|KLINIK|CLINIC|DISCHARGE (?:SUMMARY|LETTER|NOTE|CERTIFICATE)|PRESCRIPTION|VACCIN|IMMUNI[SZ]ATION|MEDICAL|PATIENT|DIAGNOSIS|M[EÉ]DICO|ARZT|RUMAH SAKIT/,
   employment: /PAY ?SLIP|PAY STUB|SALARY SLIP|SLIP GAJI|OFFER LETTER|SURAT TAWARAN|EMPLOYMENT (CONTRACT|LETTER)|OFFER OF EMPLOYMENT|\bEPF\b|\bKWSP\b|\bSOCSO\b|\bPERKESO\b|\bPAYE\b|BULLETIN DE PAIE|N[OÓ]MINA|GEHALTSABRECHNUNG|SLIP GAJI/,
   education: /TRANSCRIPT|TRANSKRIP|UNIVERSIT|COLLEGE|\bSIJIL\b|CERTIFICATE OF|DIPLOMA|\bDEGREE\b|BACHELOR|\bSPM\b|\bSTPM\b|\bGCSE\b|\bA-LEVEL\b|IJAZAH/,
   financial: /BANK STATEMENT|STATEMENT OF ACCOUNT|PENYATA|ACCOUNT NO|ACCOUNT NUMBER|NO\.? AKAUN|\bIBAN\b|\bSWIFT\b|SORT CODE|ROUTING NUMBER|LOAN|PINJAMAN|CREDIT CARD STATEMENT|MAYBANK|CIMB|PUBLIC BANK|RHB|HONG LEONG/,
@@ -80,6 +80,10 @@ const CAT_WORDS: Record<string, RegExp> = {
 /** A second try at telling what a paper is, from its words, when the first guess found nothing. Returns the category and how many of its words matched. */
 export function kindByWords(text: string): { key: string; n: number } | null {
   const T = text.toUpperCase(); let best: { key: string; n: number } | null = null;
+  // A tax paper also lists EPF, SOCSO and PCB, which are pay words. Its own name decides, not the count of pay words.
+  if (/BORANG\s+(EA|BE|EC)\b|\bC\.?P\.?\s?8A\b|\bEA FORM\b|\bCP58\b|\bFORM 1040\b|\bP60\b/.test(T)) return { key: 'tax', n: 99 };
+  // A bill from a utility company also has an account number, so the bank words would win. The bill's own name decides.
+  if (/\bBIL\s+(ELEKTRIK|AIR|GAS|TELEFON|INTERNET)|UTILITY BILL|TENAGA NASIONAL|\bTNB\b|SYABAS|AIR SELANGOR/.test(T)) return { key: 'address', n: 99 };
   Object.keys(CAT_WORDS).forEach((k) => { const m = T.match(new RegExp(CAT_WORDS[k].source, 'g')); const n = m ? new Set(m).size : 0; if (n && (!best || n > best.n)) best = { key: k, n }; });
   return best;
 }
@@ -105,7 +109,8 @@ export function suggestFrom(text: string, cats: Cat[]): Suggest | null {
 // finding a table. None of it is a chat AI, and the screens say so.
 // ---------------------------------------------------------------------------------------------
 const STOP = new Set(('the and for are was were with that this from have has had you your what when where which who whom how why does did can could will would shall should about into onto than then them they their there here been being its not but any all our out per via of in on at to is it be as by or an a ' +
-  'yang dan untuk dengan ini itu dari ada adalah apa bila mana siapa macam mana berapa kah tak tidak pada akan atau juga satu saya aku kita kami awak anda dalam oleh kepada tentang').split(' '));
+  'yang dan untuk dengan ini itu dari ada adalah apa bila mana siapa macam mana berapa kah tak tidak pada akan atau juga satu saya aku kita kami awak anda dalam oleh kepada tentang ' +
+  'perlu boleh mesti patut adakah kenapa mengapa bagaimana tolong sila dokumen kertas document paper please tell show give need must').split(' '));
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const terms = (q: string) => Array.from(new Set(norm(q).replace(/[^a-z0-9À-ɏ ]/g, ' ').split(' ').filter((w) => w.length >= 2 && !STOP.has(w)).map((w) => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w))));
 
@@ -130,10 +135,12 @@ const SYN: string[][] = [
 ];
 const synOf = (w: string): string[] => { let g = SYN.find((x) => x.includes(w)); if (!g) { const b = w.replace(/^(se|di|ber|mem|men|me|ter|per)/, ''); if (b.length >= 3 && b !== w) g = SYN.find((x) => x.includes(b)); } return g || [w]; };
 const wordsOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f ]/g, ' ').split(/\s+/).filter(Boolean);
-const same = (tok: string, m: string) => tok === m || (m.length >= 3 && tok.startsWith(m) && tok.length <= m.length + 4) || (m.length >= 4 && tok.length >= 4 && m.startsWith(tok));
+// A word cut down to its root (Bahasa Malaysia prefixes and endings, English endings), so "dilantik" finds "pelantikan" and "paying" finds "paid".
+const stems = (w: string): string[] => { let x = w; if (x.length < 5) return [x]; x = x.replace(/^(meny|meng|mem|men|me|peny|peng|pem|pen|pe|ber|ter|per|di|ke|se)(?=[a-z]{4})/, ''); const out = [x]; for (const suf of ['kannya', 'annya', 'kan', 'an', 'nya', 'lah', 'kah', 'ing', 'ed', 'es', 's', 'i']) if (x.endsWith(suf) && x.length - suf.length >= 4) out.push(x.slice(0, -suf.length)); return out; };
+const same = (tok: string, m: string) => tok === m || (m.length >= 3 && tok.startsWith(m) && tok.length <= m.length + 4) || (m.length >= 4 && tok.length >= 4 && m.startsWith(tok)) || (m.length >= 5 && tok.length >= 5 && stems(tok).some((x) => stems(m).includes(x)));
 /** Finds the lines of a paper that best match a question (BM25 ranking, with Bahasa Malaysia and English words treated as the same).
  *  It only quotes what is written, and returns nothing when the words are not there. */
-export function askText(text: string, q: string): Passage[] {
+export function askText(text: string, q: string, top = 3): Passage[] {
   const ts = terms(q); if (!ts.length || !text.trim()) return [];
   const groups = ts.map(synOf);
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -150,7 +157,7 @@ export function askText(text: string, q: string): Passage[] {
     if (hits) out.push({ text: w, hits, score });
   });
   const need = groups.length >= 3 ? 2 : 1;
-  return out.filter((p) => p.hits >= need).sort((a, b) => b.score - a.score).filter((p, i, arr) => arr.findIndex((x) => x.text === p.text) === i).slice(0, 3).map((p) => ({ text: p.text, hits: p.hits }));
+  return out.filter((p) => p.hits >= need).sort((a, b) => (b.hits - a.hits) || (b.score - a.score)).filter((p, i, arr) => arr.findIndex((x) => x.text === p.text) === i).slice(0, top).map((p) => ({ text: p.text, hits: p.hits }));
 }
 
 export type FindLine = { no: number; text: string; count: number; marks: [number, number][] };
@@ -169,16 +176,162 @@ export function findAll(text: string, q: string): FindAll {
   return { words, total, lines };
 }
 
+/** The whole phrase (words next to each other, in order), not each word on its own. Line numbers count the lines that are not blank, the same as findAll. */
+export function findPhrase(text: string, phrase: string): FindAll {
+  const norm1 = (x: string) => x.toLowerCase().replace(/[^a-z0-9\u00c0-\u024f]+/g, ' ').trim();
+  const p = ' ' + norm1(phrase) + ' '; const lines: FindLine[] = []; let total = 0; let no = 0;
+  if (p.trim().length < 2 || !text.trim()) return { words: [], total, lines };
+  text.split(/\r?\n/).forEach((raw) => {
+    if (!raw.trim()) return; no++; const ln = ' ' + norm1(raw) + ' '; let n = 0; let at = ln.indexOf(p);
+    while (at >= 0) { n++; at = ln.indexOf(p, at + p.length - 1); }
+    if (n) { total += n; lines.push({ no, text: raw.replace(/\s+$/, ''), count: n, marks: [] }); }
+  });
+  return { words: [], total, lines };
+}
+/** The page (counted from 1) of a paper that holds a passage, when the paper keeps its pages apart with a form feed. 0 when the paper has one page or the place is not found. */
+export function pageOfSnippet(raw: string, snippet: string): number {
+  if (raw.indexOf('\f') < 0) return 0;
+  const squash = (x: string) => x.replace(/\s+/g, ' ').trim().toLowerCase();
+  const key = squash(snippet.replace(/…$/, '')).slice(0, 48); if (key.length < 8) return 0;
+  const pages = raw.split('\f'); for (let i = 0; i < pages.length; i++) if (squash(pages[i]).indexOf(key) >= 0) return i + 1;
+  return 0;
+}
+/** The number of pages a paper keeps apart (1 when it does not). */
+export const pagesIn = (raw: string): number => raw.split('\f').filter((x) => x.trim()).length || 1;
+
+// ---- Reading a long paper: lines that were wrapped by the page are joined back into paragraphs, and headings are told apart from sentences ----
+const endsSentence = (x: string) => /[.!?:;]["')\]]?$/.test(x);
+/** A heading: a short line in capitals, or a short numbered line without a full stop at the end. */
+export function isHeading(l: string): boolean {
+  const x = l.trim(); if (x.length < 4 || x.length > 90) return false;
+  const letters = (x.match(/[A-Za-zÀ-ɏ]/g) || []).length; if (letters < 3) return false;
+  if (/^[•\-*–]\s/.test(x) || /[.!?,;]$/.test(x)) return false;
+  if (!/[a-zß-ÿ]/.test(x) && /[A-Z]{3}/.test(x)) return true; // CAPITALS
+  if (/^(\d{1,2}(\.\d{1,2}){1,2}\.?|\d{1,2}[.)]|[A-Z][.)])\s+[A-ZÀ-Þ]/.test(x) && x.length <= 70 && x.split(/\s+/).length <= 9 && !/[\[\]]|:$|,.*,|https?:/.test(x)) return true; // 1. Purpose
+  if (/^(bab|chapter|seksyen|section|bahagian|part|lampiran|appendix)\s+\w+/i.test(x) && x.length <= 70) return true;
+  return false;
+}
+/** The text with page-wrapped lines joined into paragraphs (one paragraph per line). Short lines, headings and list items are left alone. */
+export function unwrap(text: string): string {
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const l = raw.replace(/\s+/g, ' ').trim();
+    if (!l) { if (out.length && out[out.length - 1] !== '') out.push(''); continue; }
+    const prev = out.length ? out[out.length - 1] : '';
+    const bullet = /^([•\-*–]|\d{1,2}[.)]\s|[A-Za-z][.)]\s)/.test(l);
+    if (prev && prev.length >= 55 && !endsSentence(prev) && !isHeading(prev) && !isHeading(l) && !bullet) out[out.length - 1] = prev + ' ' + l; else out.push(l);
+  }
+  return out.join('\n').trim();
+}
+/** Some PDFs give one word per line. When nearly every line is one or two words, the lines are joined back (blank lines are kept). */
+export function reflow(text: string): string {
+  const ls = text.split(/\r?\n/).filter((x) => x.trim()); if (ls.length < 30) return text;
+  const short = ls.filter((x) => x.trim().split(/\s+/).length <= 2).length;
+  if (short / ls.length < 0.7) return text;
+  return text.split(/\n{2,}/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join('\n\n');
+}
+// ---- Words that were read badly (a scan whose built-in text layer is wrong, or a picture of a slide) are told apart from real words ----
+const trimTok = (w: string) => w.replace(/^[("'“‘\[]+|[.,;:!?)"'”’\]%]+$/g, '');
+/** true: looks like a real word, false: looks misread, null: a number, a mark or something that is not judged. */
+function tokenOk(w0: string): boolean | null {
+  const w = trimTok(w0); if (!/[A-Za-zÀ-ɏ]/.test(w)) return null;
+  if (/@|https?:|www\./i.test(w) || /^([A-Za-z]\.){2,}$/.test(w)) return null;
+  if (/\d/.test(w)) return /^\d+(st|nd|rd|th)$/i.test(w) || w.length <= 3 ? null : false;
+  if (!/^[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ'’-]*$/.test(w)) return false;
+  if (w.length >= 4 && !/[aeiouyàáâãäåèéêëìíîïòóôõöùúûü]/i.test(w)) return false;
+  if (/[bcdfghjklmnpqrstvwxz]{5,}/i.test(w)) return false;
+  return true;
+}
+/** 0 to 1: the share of words that look real. Short texts with fewer than three judged words count as fine. */
+export function textQuality(t: string): number {
+  let ok = 0, bad = 0; for (const w of t.split(/\s+/)) { if (!w) continue; const r = tokenOk(w); if (r === true) ok++; else if (r === false) bad++; }
+  return ok + bad < 3 ? 1 : ok / (ok + bad);
+}
+/** A line made of misread letters (symbols inside words, or mostly words that do not look real). */
+export function noisyLine(l: string): boolean {
+  const x = l.trim(); if (!x) return false;
+  if (/[{}$^~\\<>]/.test(x) || /[A-Za-zÀ-ɏ]\*[A-Za-zÀ-ɏ]/.test(x)) return true;
+  const toks = x.split(/\s+/).filter((w) => tokenOk(w) !== null); if (toks.length >= 3) return textQuality(x) < 0.6;
+  return toks.length > 0 && toks.every((w) => tokenOk(w) === false);
+}
+/** The text without the lines that were misread, so a summary is not built from rubbish. Blank lines are kept. */
+export const denoise = (text: string): string => text.split(/\r?\n/).filter((l) => !noisyLine(l)).join('\n');
+
+/** Slides and short notes: headings written in capitals with a few short lines under each. Returns the outline, or an empty list when the paper is not like that. */
+export function slideOutline(text: string, max = 10): { head: string; points: string[] }[] {
+  const ls = text.split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x && !noisyLine(x));
+  const isCaps = (x: string) => x.length >= 5 && x.length <= 70 && (x.match(/[A-Za-zÀ-ɏ]/g) || []).length >= 4 && !/[a-zß-ÿ]/.test(x) && !/^\d+$/.test(x) && !/^(page|halaman)\b/i.test(x);
+  const heads = ls.filter(isCaps); if (new Set(heads.map((h) => h.replace(/[^A-Z]/g, ''))).size < 4) return [];
+  const avg = ls.reduce((a, l) => a + l.length, 0) / Math.max(1, ls.length); if (avg > 60) return [];
+  const out: { head: string; points: string[] }[] = []; let cur: { head: string; points: string[] } | null = null;
+  for (const l of ls) {
+    if (isCaps(l)) { const k = l.replace(/[^A-Z]/g, ''); const same = out.find((o) => o.head.replace(/[^A-Z]/g, '') === k); if (same) { cur = same; continue; } cur = { head: l.replace(/^[•\-*–·.\s]+/, '').replace(/\s*\?$/, ''), points: [] }; out.push(cur); continue; }
+    if (cur && cur.points.length < 2 && l.length >= 12 && /[a-z]{3}/.test(l) && !/^\d+$/.test(l)) cur.points.push(l.replace(/^[•\-*–·.]\s*/, '').replace(/[.;,]$/, '').slice(0, 90));
+  }
+  return out.filter((o) => o.points.length || out.length <= max).slice(0, max);
+}
+/** The headings of a paper, in order (the title lines at the very top are left out). */
+export function headingsOf(text: string, max = 14): string[] {
+  const out: string[] = []; const ls = text.split(/\r?\n/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  ls.forEach((l, i) => { if (i < 3 || !isHeading(l) || out.includes(l) || /^\d+$/.test(l) || /^(page|halaman|muka surat)\b/i.test(l)) return; out.push(l); });
+  return out.slice(0, max);
+}
+/** Cuts a paragraph into sentences at a full stop, ? or ! followed by a space and a capital letter or a number (so 1.0 and Bil. 2 stay whole). */
+export function sentencesOf(par: string): string[] {
+  const out: string[] = []; let start = 0; const re = /[.!?]+["')\]]?\s+(?=[A-Z0-9"'(\[À-Þ])/g; let m: RegExpExecArray | null;
+  while ((m = re.exec(par))) {
+    const before = par.slice(start, m.index + 1); const last = (before.match(/(\S+)\.$/) || [])[1] || '';
+    if (/^(Bil|No|Dr|Mr|Mrs|Ms|Prof|Tn|Pn|Hj|Dato|Datuk|St|Jln|Kg|Sdn|Bhd|vs|etc|e\.g|i\.e)$/i.test(last)) continue;
+    out.push(par.slice(start, m.index + m[0].length).trim()); start = m.index + m[0].length;
+  }
+  if (start < par.length) out.push(par.slice(start).trim());
+  return out.filter((x) => x.length >= 12);
+}
+/** A few short passages that show what a long paper is about: the first sentences after each heading, or evenly spread paragraphs when there are no headings. */
+export function leadsOf(text: string, max = 12, each = 230): { head: string; text: string }[] {
+  const u = unwrap(text).split('\n'); const out: { head: string; text: string }[] = [];
+  const hd = u.map((l, i) => (isHeading(l) && i >= 3 ? i : -1)).filter((i) => i >= 0);
+  if (hd.length >= 2) {
+    hd.forEach((i, hi) => {
+      if (out.length >= max) return; const stop = hd[hi + 1] !== undefined ? hd[hi + 1] : u.length; let par = '';
+      // the first real paragraph under the heading (rows of a table and other short lines are passed over)
+      for (let j = i + 1; j < stop; j++) { const x = u[j]; if (x && x.length >= 50 && (endsSentence(x) || x.length >= 90)) { par = x; break; } }
+      if (!par) return;
+      const ss = sentencesOf(par); let t = ''; for (const x of ss) { if ((t + ' ' + x).length > each) break; t = (t + ' ' + x).trim(); if (t.length > each * 0.5) break; }
+      out.push({ head: u[i], text: t || par.slice(0, each) });
+    });
+    return out;
+  }
+  const pars = u.filter((l) => l.length >= 50 && !isHeading(l)); if (!pars.length) return [];
+  const n = Math.min(max, pars.length);
+  for (let k = 0; k < n; k++) { const par = pars[Math.floor((k * pars.length) / n)]; const ss = sentencesOf(par); out.push({ head: '', text: (ss[0] || par).slice(0, each) }); }
+  return out;
+}
+
+/** The paper as short passages (one per line, about 300 letters at most), so a question can point to the right place in a long paper. */
+export function passagesText(text: string): string {
+  const out: string[] = [];
+  for (const par of unwrap(text).split('\n')) {
+    if (par.length <= 300) { out.push(par); continue; }
+    let cur = ''; for (const x of sentencesOf(par)) { if (cur && (cur + ' ' + x).length > 300) { out.push(cur); cur = x; } else cur = (cur ? cur + ' ' : '') + x; } if (cur) out.push(cur);
+  }
+  return out.join('\n');
+}
 /** The main sentences of a paper, picked by simple scoring (how often its words repeat, where the line sits, whether it holds a date or an amount).
- *  Every sentence is copied exactly as written, so nothing can be made up. */
+ *  A long paper is covered from start to end: the best sentence is taken from each part. Every sentence is copied exactly as written, so nothing can be made up. */
 export function summarize(text: string, n = 4): string[] {
-  const sents = text.split(/\r?\n/).reduce((a: string[], l) => a.concat(l.match(/.+?(?:[.!?]+(?=\s|$)|$)/g) || [l]), []).map((x) => x.trim()).filter((x) => x.length >= 12 && /[A-Za-z\u00c0-\u024f]{3}/.test(x));
+  const sents = unwrap(text).split(/\n/).filter((l) => l && !isHeading(l)).reduce((a: string[], l) => a.concat(sentencesOf(l)), []).map((x) => x.trim()).filter((x) => x.length >= 12 && /[A-Za-zÀ-ɏ]{3}/.test(x) && (x.match(/\|/g) || []).length < 2 && !/^(page|halaman)\s+\d/i.test(x) && (/[.!?]["')\]]?$/.test(x) || x.length >= 70));
   if (!sents.length) return [];
-  const freq: Record<string, number> = {}; sents.forEach((x) => wordsOf(x).forEach((w) => { if (w.length > 2 && !STOP.has(w)) freq[w] = (freq[w] || 0) + 1; }));
-  const KEY = /agreement|perjanjian|total|jumlah|amount|rent|sewa|expiry|expire|valid|tamat|luput|deposit|policy|polisi|warranty|waranti|certificate|sijil|licence|lesen|due|bayar|payment/i;
-  const scored = sents.map((x, i) => { const ws = wordsOf(x).filter((w) => w.length > 2 && !STOP.has(w)); const base = ws.reduce((a, w) => a + (freq[w] > 1 ? freq[w] : 0.3), 0) / Math.sqrt(Math.max(4, ws.length));
-    return { x, i, sc: base + (i < 3 ? 0.9 - i * 0.25 : 0) + (/\d/.test(x) && /(RM|\$|\d{1,2}[\/.\-]\d{1,2}|\b20\d\d\b)/i.test(x) ? 1.3 : 0) + (KEY.test(x) ? 0.8 : 0) }; });
-  return scored.sort((a, b) => b.sc - a.sc).slice(0, n).sort((a, b) => a.i - b.i).map((s) => (s.x.length > 220 ? s.x.slice(0, 217) + '…' : s.x));
+  const freq: Record<string, number> = {}; sents.forEach((x) => new Set(wordsOf(x)).forEach((w) => { if (w.length > 2 && !STOP.has(w)) freq[w] = (freq[w] || 0) + 1; }));
+  const KEY = /agreement|perjanjian|total|jumlah|amount|rent|sewa|expiry|expire|valid|tamat|luput|deposit|policy|polisi|warranty|waranti|certificate|sijil|licence|lesen|due|bayar|payment|laporan|report|kesimpulan|conclusion|cadangan|recommend|penting|important|risiko|risk|objektif|objective|tujuan|purpose|ringkasan|summary|dapatan|finding/i;
+  const scored = sents.map((x, i) => { const ws = Array.from(new Set(wordsOf(x))).filter((w) => w.length > 2 && !STOP.has(w)); const base = ws.reduce((a, w) => a + (freq[w] > 1 ? Math.min(freq[w], 6) : 0.3), 0) / Math.sqrt(Math.max(4, ws.length));
+    return { x, i, sc: base + (i < 3 ? 0.9 - i * 0.25 : 0) + (/\d/.test(x) && /(RM|\$|\d{1,2}[\/.\-]\d{1,2}|\b20\d\d\b)/i.test(x) ? 1.3 : 0) + (KEY.test(x) ? 0.8 : 0) + (x.length > 60 ? 0.4 : 0) }; });
+  let pick: typeof scored;
+  if (sents.length > n * 3) {
+    pick = []; const per = sents.length / n;
+    for (let b = 0; b < n; b++) { const part = scored.filter((s) => s.i >= b * per && s.i < (b + 1) * per).sort((p, q) => q.sc - p.sc)[0]; if (part) pick.push(part); }
+  } else pick = scored.slice().sort((a, b) => b.sc - a.sc).slice(0, n);
+  return pick.sort((a, b) => a.i - b.i).map((s) => (s.x.length > 220 ? s.x.slice(0, 217) + '…' : s.x));
 }
 /** One line built from the details found in the words: what it is, when it ends, the amounts and who to contact. */
 export function overviewLine(catName: string, text: string): string {
@@ -196,7 +349,7 @@ export function unsupported(made: string, source: string): string[] {
 export function detectLang(text: string): string {
   const sl = /[\u3040-\u30FF]/.test(text) ? 'ja' : /[\uAC00-\uD7AF]/.test(text) ? 'ko' : /[\u4E00-\u9FFF]/.test(text) ? 'zh' : /[\u0E00-\u0E7F]/.test(text) ? 'th' : /[\u0600-\u06FF]/.test(text) ? 'ar' : /[\u0900-\u097F]/.test(text) ? 'hi' : /[\u0400-\u04FF]/.test(text) ? 'ru' : '';
   if (sl) return sl;
-  const w = wordsOf(text); const ms = w.filter((x) => ['yang', 'dan', 'untuk', 'dengan', 'adalah', 'tarikh', 'bayaran', 'perjanjian', 'sewa', 'tidak', 'pada', 'dari', 'kepada', 'oleh'].includes(x)).length;
+  const w = wordsOf(text); const ms = w.filter((x) => ['yang', 'dan', 'untuk', 'dengan', 'adalah', 'tarikh', 'bayaran', 'perjanjian', 'sewa', 'tidak', 'pada', 'dari', 'kepada', 'oleh', 'saya', 'awak', 'tak', 'boleh', 'apa', 'bila', 'berapa', 'siapa', 'tolong', 'ini', 'itu', 'nak', 'kesihatan', 'ringkaskan', 'terangkan'].includes(x)).length;
   const en = w.filter((x) => ['the', 'and', 'for', 'with', 'is', 'are', 'of', 'to', 'date', 'payment', 'agreement', 'this', 'that', 'from', 'by'].includes(x)).length;
   return ms > en ? 'ms' : 'en';
 }

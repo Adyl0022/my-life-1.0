@@ -1,0 +1,44 @@
+// Test for the ID copy maker. Run: node scripts/test-idcopy.js
+const fs = require('fs'); const path = require('path'); const ts = require('typescript'); const Module = require('module');
+const LIB = path.join(__dirname, '..', 'src', 'lib');
+const stubs = { 'react-native': { Platform: { OS: 'android' } }, 'expo-file-system/legacy': { getInfoAsync: async () => ({ size: 100 }) } };
+const origResolve = Module._resolveFilename; const origLoad = Module._load;
+Module._load = function (req, ...a) { if (stubs[req]) return stubs[req]; return origLoad.call(this, req, ...a); };
+Module._resolveFilename = function (req, parent, ...rest) { if (stubs[req]) return req; if ((req.startsWith('./') || req.startsWith('../')) && parent && parent.filename && parent.filename.includes(path.join('src', 'lib'))) { const f = path.join(path.dirname(parent.filename), req + '.ts'); if (fs.existsSync(f)) return f; } return origResolve.call(this, req, parent, ...rest); };
+require.extensions['.ts'] = (m, filename) => m._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }).outputText, filename);
+const I = require(path.join(LIB, 'idCopy.ts'));
+let pass = 0, fail = 0; const ok = (c, n, x) => { if (c) pass++; else { fail++; console.log('FAIL: ' + n + (x !== undefined ? ' -> ' + JSON.stringify(x) : '')); } };
+const two = I.idSlots('ic', [1.586, 1.586], false); ok(two.length === 2 && two[0].w === 85.6 && Math.abs(two[0].h - 54) < 0.1, 'IC: two cards at real size', two);
+ok(two[0].y < two[1].y && Math.abs(two[0].x - (210 - 85.6) / 2) < 0.01 && two[0].x === two[1].x, 'front on top, back below, centred');
+ok(two[1].y + two[1].h <= 297 - 14 && two[0].y >= 14, 'everything inside the page');
+ok(!(two[0].y + two[0].h + 20 > two[1].y), 'the cards do not touch');
+ok(I.idSlots('ic', [1.5], false).length === 1 && I.idSlots('ic', [1.5, 1.5, 1.5], false).length === 2, 'sides limited to 1 or 2');
+ok(I.idSlots('passport', [1.4, 1.4], false).length === 1, 'passport is one picture');
+ok(I.idSlots('ic', [1.586, 1.586], true)[0].w === 120 && I.idSlots('ic', [1.586, 1.586], true)[1].y + I.idSlots('ic', [1.586, 1.586], true)[1].h < 283, 'bigger size still fits');
+ok(I.idSlots('paper', [0.7], false)[0].h === 150 && I.kindOfId('zzz').k === 'ic', 'paper and unknown kind');
+const ms = I.DEFAULT_MARK; const b = I.bandHtml(ms, two[0]); ok(b.includes('FOR PRIVATE USE ONLY') && b.includes('rotate(-35deg)') && !b.includes('overflow:hidden'), 'band is turned and runs past the edges');
+ok(I.bandHtml({ ...ms, on: false }, two[0]) === '' && I.bandHtml({ ...ms, text: '   ' }, two[0]) === '', 'no band when off or empty');
+ok(I.bandHtml({ ...ms, text: '<b>&"x' }, two[0]).includes('&lt;b&gt;&amp;&quot;x') && !I.bandHtml({ ...ms, text: '<script>' }, two[0]).includes('<script>'), 'words are escaped');
+ok(I.bandHtml({ ...ms, color: 'red;x' }, two[0]).includes('#111111'), 'unknown colour falls back');
+ok(I.markText('a   b\n c') === 'a b c' && I.markText('x'.repeat(99)).length === 60, 'words are tidied and limited');
+ok(I.idIssues({ ...ms, text: '' }).length === 1 && I.idIssues({ ...ms, on: false, text: '' }).length === 0 && I.idIssues(ms).length === 0, 'issues');
+const img = 'data:image/jpeg;base64,/9j/AAAA'; const h = I.renderIdCopy([img, img], two, ms);
+ok((h.match(/<img /g) || []).length === 2 && (h.match(/rotate\(-35deg\)/g) || []).length === 2 && h.includes('size:210mm 297mm'), 'page has two pictures and two bands');
+ok(!I.renderIdCopy(['x" onerror="y'], [two[0]], ms).includes('<img'), 'bad picture address is never printed');
+for (const pl of ['middle', 'corner', 'low']) ok(I.bandHtml({ ...ms, place: pl }, two[0]).includes('mm;top:'), 'band place ' + pl);
+ok(I.idFileName('.pdf') === 'ID-copy-my-life-export.pdf', 'file name');
+// free crop
+{ const r0 = { x: 0.2, y: 0.2, w: 0.5, h: 0.4 };
+  const s1 = I.startRect(4000, 3000, 85.6 / 54); ok(Math.abs(I.rectAspect(s1, 4000, 3000) - 85.6 / 54) < 0.01 && s1.w <= 0.85 + 1e-9 && s1.x > 0, 'start rectangle has the card shape', s1);
+  const s2 = I.startRect(3000, 4000, 85.6 / 54); ok(Math.abs(I.rectAspect(s2, 3000, 4000) - 85.6 / 54) < 0.01 && s2.x >= 0 && s2.x + s2.w <= 1 && s2.y >= 0 && s2.y + s2.h <= 1, 'start rectangle fits a tall photo', s2);
+  ok(I.startRect(100, 100, 0).w > 0.9, 'paper starts as almost the whole photo');
+  const m = I.moveRect(r0, 5, 5); ok(m.x + m.w === 1 && m.y + m.h === 1 && m.w === 0.5, 'moving stops at the photo edge', m);
+  const m2 = I.moveRect(r0, -5, -5); ok(m2.x === 0 && m2.y === 0, 'moving stops at the top left');
+  const d = I.dragCorner(r0, 'br', 0.1, 0.1); ok(Math.abs(d.x - 0.2) < 1e-9 && Math.abs(d.w - 0.6) < 1e-9 && Math.abs(d.h - 0.5) < 1e-9, 'bottom right corner grows, top left stays', d);
+  const d2 = I.dragCorner(r0, 'tl', -9, -9); ok(d2.x === 0 && d2.y === 0 && Math.abs(d2.x + d2.w - 0.7) < 1e-9 && Math.abs(d2.y + d2.h - 0.6) < 1e-9, 'top left corner stops at the edge, far corner stays', d2);
+  const d3 = I.dragCorner(r0, 'tr', -9, 9); ok(d3.w >= I.MIN_SHARE - 1e-9 && d3.h >= I.MIN_SHARE - 1e-9 && d3.x === 0.2, 'cannot become smaller than the minimum', d3);
+  const d4 = I.dragCorner(r0, 'bl', 0.9, -0.9); ok(d4.w >= I.MIN_SHARE - 1e-9 && d4.y >= 0, 'bottom left drag is kept sane', d4);
+  const px = I.rectPx({ x: 0.25, y: 0.5, w: 0.5, h: 0.25 }, 4000, 3000); ok(px.x === 1000 && px.y === 1500 && px.w === 2000 && px.h === 750, 'pixels of the cut', px);
+  const sl = I.idSlots('ic', [3, 0.5], false); ok(sl[0].h < sl[0].w && sl[1].h >= sl[1].w && sl[1].y + sl[1].h < 283 && sl[0].y + sl[0].h < sl[1].y, 'each picture keeps the shape that was cut', sl);
+  const tall = I.idSlots('ic', [0.2, 0.2], true); ok(tall.every((x) => x.h <= 100 + 0.01) && tall[1].y + tall[1].h < 283, 'a very tall cut is kept inside the page', tall); }
+console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

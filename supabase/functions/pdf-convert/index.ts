@@ -36,26 +36,32 @@ async function convert(id: string, secret: string, pdf: Uint8Array, kind: Kind, 
   const ar = await fetch(API + '/assets', { method: 'POST', headers: H, body: JSON.stringify({ mediaType: kind.inMime || 'application/pdf' }) });
   if (!ar.ok) throw new Error('asset');
   const asset = await ar.json();
-  const up = await fetch(asset.uploadUri, { method: 'PUT', headers: { 'Content-Type': kind.inMime || 'application/pdf' }, body: pdf });
-  if (!up.ok) throw new Error('upload');
-  const jr = await fetch(API + '/operation/' + kind.op, { method: 'POST', headers: H, body: JSON.stringify({ assetID: asset.assetID, ...kind.body(opts) }) });
-  const loc = jr.headers.get('location');
-  if (!jr.ok || !loc) throw new Error('job');
-  for (let i = 0; i < 55; i++) {
-    await sleep(2000);
-    const pr = await fetch(loc, { headers: { Authorization: 'Bearer ' + token, 'x-api-key': id } });
-    if (!pr.ok) throw new Error('poll');
-    const p = await pr.json();
-    if (p.status === 'done') {
-      const uri = (p.asset && p.asset.downloadUri) || (Array.isArray(p.assets) && p.assets[0] && p.assets[0].downloadUri);
-      if (!uri) throw new Error('result');
-      const dr = await fetch(uri);
-      if (!dr.ok) throw new Error('download');
-      return new Uint8Array(await dr.arrayBuffer());
+  // Adobe keeps uploaded and made files for 24 hours. We delete both as soon as we are done (or the job fails), so nothing waits there.
+  const gone: string[] = [asset.assetID];
+  const drop = async () => { for (const a of gone) { if (!a) continue; try { await fetch(API + '/assets/' + encodeURIComponent(a), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token, 'x-api-key': id } }); } catch (e) { /* Adobe removes it after 24 hours anyway */ } } };
+  try {
+    const up = await fetch(asset.uploadUri, { method: 'PUT', headers: { 'Content-Type': kind.inMime || 'application/pdf' }, body: pdf });
+    if (!up.ok) throw new Error('upload');
+    const jr = await fetch(API + '/operation/' + kind.op, { method: 'POST', headers: H, body: JSON.stringify({ assetID: asset.assetID, ...kind.body(opts) }) });
+    const loc = jr.headers.get('location');
+    if (!jr.ok || !loc) throw new Error('job');
+    for (let i = 0; i < 55; i++) {
+      await sleep(2000);
+      const pr = await fetch(loc, { headers: { Authorization: 'Bearer ' + token, 'x-api-key': id } });
+      if (!pr.ok) throw new Error('poll');
+      const p = await pr.json();
+      if (p.status === 'done') {
+        const outs = p.asset ? [p.asset] : Array.isArray(p.assets) ? p.assets : []; outs.forEach((x: any) => { if (x && x.assetID) gone.push(x.assetID); });
+        const uri = (p.asset && p.asset.downloadUri) || (Array.isArray(p.assets) && p.assets[0] && p.assets[0].downloadUri);
+        if (!uri) throw new Error('result');
+        const dr = await fetch(uri);
+        if (!dr.ok) throw new Error('download');
+        return new Uint8Array(await dr.arrayBuffer());
+      }
+      if (p.status === 'failed') throw new Error('failed');
     }
-    if (p.status === 'failed') throw new Error('failed');
-  }
-  throw new Error('slow');
+    throw new Error('slow');
+  } finally { await drop(); }
 }
 
 Deno.serve(async (req) => {

@@ -29,15 +29,17 @@ export async function syncDebtAlerts(data: DebtData): Promise<boolean> {
     const now = Date.now(); const base = new Date();
     for (const d of data.debts) {
       if (!d.remind || (!d.fixed && remaining(d) <= 0)) continue;
-      let left = d.fixed ? 99 : monthsLeft(d);
-      for (let i = 0; i < 6 && left > 0; i++) {
+      // What is still owed, worked down month by month, so the last payment shows only what is left (not a full month).
+      let rem = d.fixed ? Infinity : remaining(d);
+      for (let i = 0; i < 6 && rem > 0.005; i++) {
         const t = new Date(base.getFullYear(), base.getMonth() + i, 1); const ym = ymOf(t);
         if (ym < d.since) continue;
         if ((d.paid || {})[ym] > 0) continue;
-        left--;
+        const due = d.fixed ? d.monthly : Math.round(Math.min(d.monthly, rem) * 100) / 100;
+        if (!d.fixed) rem -= due;
         const at = new Date(t.getFullYear(), t.getMonth(), dueDay(d, t.getFullYear(), t.getMonth()) - (data.ahead || 0), 9, 0, 0);
         if (at.getTime() <= now + 5000) continue;
-        const amt = cs() + (d.fixed ? d.monthly : Math.min(d.monthly, remaining(d))).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const amt = cs() + due.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         await Notifications.scheduleNotificationAsync({
           identifier: 'debt-' + d.id + '-' + ym,
           content: { title: d.name + (data.ahead === 0 ? ' is due today' : data.ahead === 1 ? ' is due tomorrow' : ' is due in ' + data.ahead + ' days'), body: 'Payment of ' + amt + '. Open My Finance to mark it paid.', sound: true },

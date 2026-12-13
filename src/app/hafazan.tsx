@@ -348,7 +348,7 @@ export default function Hafazan() {
               ))}
             </View>
 
-            <Animated.View style={[slide, { gap: 16 }]}>
+            <Animated.View style={[slide.style, { gap: 16 }]} {...slide.layer}>
             {/* how to use this mode */}
             {(() => {
               const H: Record<string, { ic: string; t: string; sub: string; steps: string[]; tip: string }> = {

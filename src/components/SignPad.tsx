@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { W } from './Ui';
+import { PopCard } from './PopCard';
 import * as Haptics from '../lib/haptics';
 
 const INKS = [['#111111', 'Black'], ['#1d3fbf', 'Blue']] as const;
@@ -32,7 +33,7 @@ export function SignPad({ onClose, onDone }: { onClose: () => void; onDone: (uri
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.72)', justifyContent: 'center', padding: 18 }}>
-        <View style={{ borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: '#1a2150', padding: 18 }}>
+        <PopCard tone="info" badge={false} rings pad={18}>
           <Text style={{ color: W, fontSize: 19, fontWeight: '800' }}>Sign here</Text>
           <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>Draw your signature with your finger. Only the ink is put on the PDF, with no box around it.</Text>
           <View style={{ marginTop: 14, borderRadius: 16, backgroundColor: '#f4f5fb', overflow: 'hidden' }} onLayout={(e) => setSz({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}>
@@ -61,7 +62,7 @@ export function SignPad({ onClose, onDone }: { onClose: () => void; onDone: (uri
             <Pressable onPress={onClose} accessibilityLabel="Cancel" style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Cancel</Text></View></Pressable>
             <Pressable onPress={save} disabled={busy} accessibilityLabel="Use this signature" style={{ flex: 1.4, opacity: busy ? 0.6 : 1 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{busy ? 'Saving…' : 'Use this signature'}</Text></LinearGradient></Pressable>
           </View>
-        </View>
+        </PopCard>
       </View>
     </Modal>
   );

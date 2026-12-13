@@ -3,6 +3,7 @@ import { AmountField } from '../components/AmountField';
 import { photoSyncOn } from '../lib/sync';
 import { View, Platform, ScrollView, Image } from 'react-native';
 import { Pressable } from '../components/Press';
+import { HoldMenu, holdBuzz } from '../components/HoldMenu';
 import { curCode, useRegion } from '../lib/region';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from '../components/Txt';
@@ -185,11 +186,11 @@ function Pane({ style, children }: { style?: any; children?: React.ReactNode }) 
   );
 }
 
-function Row({ s, today, onPress }: { s: Sub; today: string; onPress: () => void }) {
+function Row({ s, today, onPress, onHold }: { s: Sub; today: string; onPress: () => void; onHold?: () => void }) {
   const d = dueOf(s, today); const on = live(s); const t = on ? tone(d) : stTone(s.status);
   const per = unitOf(s.cycle);
   return (
-    <Pressable onPress={onPress} accessibilityLabel={'Open ' + s.name} style={({ pressed }) => ({ marginTop: 9, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+    <Pressable onPress={onPress} onLongPress={onHold} accessibilityLabel={'Open ' + s.name} style={({ pressed }) => ({ marginTop: 9, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <Pane style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 13, paddingVertical: 12, opacity: on ? 1 : 0.62 }}>
         <TileL name={s.name} cat={s.cat} photo={s.photo} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -230,6 +231,7 @@ export default function Screen() {
   const [fin] = useStored<{ spends?: Sp[]; inc?: Record<string, Record<string, number>> }>('ml_finance', {});
   const subs = (st && st.subs) || []; const no = (st && st.no) || [];
   const today = ymd(new Date()); const [f, setF] = useState<Form | null>(null);
+  const [held, setHeld] = useState(0);
   const found = useMemo(() => detect((fin && fin.spends) || [], subs, no, today), [fin, st]);
   const list = useMemo(() => subs.slice().sort((a, b) => (live(a) === live(b) ? dueOf(a, today).days - dueOf(b, today).days : live(a) ? -1 : 1)), [st]);
   const act = subs.filter(live);
@@ -242,7 +244,8 @@ export default function Screen() {
     if (s.id) setSt({ ...st, subs: subs.map((x) => (x.id === s.id ? s : x)) }); else setSt({ ...st, subs: [...subs, { ...s, id: st.next }], next: st.next + 1 });
     setF(null);
   };
-  const del = () => { if (!f || !f.id) return; confirmDelete(f.name || 'this subscription', () => { setSt({ ...st, subs: subs.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this subscription?', message: 'It will be removed from your list. This cannot be undone.' }); };
+  const delOf = (f: any) => { if (!f || !f.id) return; confirmDelete(f.name || 'this subscription', () => { setSt({ ...st, subs: subs.filter((x) => x.id !== f.id) }); setF(null); }, { title: 'Delete this subscription?', message: 'It will be removed from your list. This cannot be undone.' }); };
+  const del = () => delOf(f);
   const addFound = (x: ReturnType<typeof detect>[number]) => setSt({ ...st, subs: [...subs, fromFound(x, today, st.next)], next: st.next + 1 });
   const notThis = (x: ReturnType<typeof detect>[number]) => confirmDelete(x.name, () => setSt({ ...st, no: [...no, x.key] }), { title: 'Not a subscription?', message: x.name + ' will not be suggested again.', yes: 'Hide it' });
   const stat = (icon: string, v: string, l: string, last?: boolean) => <View style={{ flex: 1, alignItems: 'center', gap: 4, borderRightWidth: last ? 0 : 1, borderRightColor: 'rgba(255,255,255,.12)' }}><LineIcon name={icon} c={VIO} size={22} /><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: INK, fontSize: 14.5, fontWeight: '800' }}>{v}</Text><Text style={{ color: INK2, fontSize: 11 }}>{l}</Text></View>;
@@ -280,7 +283,7 @@ export default function Screen() {
           ))}
 
           {list.length ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 20, marginHorizontal: 2 }}><Text style={{ color: INK, fontSize: 16, fontWeight: '800' }}>My Subscriptions</Text><Text style={{ color: VIO, fontSize: 12, fontWeight: '700' }}>{act.length} active</Text></View> : null}
-          {list.map((s) => <Row key={s.id} s={s} today={today} onPress={() => setF({ ...s })} />)}
+          {list.map((s) => <Row key={s.id} s={s} today={today} onPress={() => setF({ ...s })} onHold={() => { holdBuzz(); setHeld(s.id); }} />)}
           {!list.length && !found.length ? <Pane style={{ marginTop: 14, padding: 22, alignItems: 'center' }}><LineIcon name="repeat" c={VIO} size={34} /><Text style={{ color: INK, fontSize: 16, fontWeight: '800', marginTop: 10 }}>No subscriptions yet</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 6 }}>Tap Add Subscription, or scan a bill. When the same payment shows up in your spending month after month, it will appear here for you to add.</Text></Pane> : null}
 
           {act.length ? <>
@@ -292,6 +295,7 @@ export default function Screen() {
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 18, right: 18, bottom: 18 }}>
           <Pressable onPress={() => setF(blank())} accessibilityLabel="Add subscription"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: '#6a4bd8', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}><Text style={{ color: '#1a1040', fontSize: 22, marginTop: -2 }}>+</Text><Text style={{ color: '#1a1040', fontSize: 16, fontWeight: '800' }}>Add Subscription</Text></LinearGradient></Pressable>
         </View>
+      {held && subs.find((y) => y.id === held) ? (() => { const x = subs.find((y) => y.id === held)!; return <HoldMenu head={String(x.name)} sub={String('Subscription')} what="this subscription" onOpen={() => { setF({ ...x }); }} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
       {f ? <Sheet f={f} setF={setF} onSave={() => save()} onSaveNow={(x) => { save(x); showAlert('Marked as cancelled', x.name.trim() + ' is now marked as cancelled. It stays in your list, but it is left out of your totals, reminders and Money Left.'); }} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </View>
   );

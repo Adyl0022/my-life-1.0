@@ -5,6 +5,7 @@ import { cu, cs, useRegion } from '../lib/region';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Image, Platform, Linking } from 'react-native';
 import { Pressable } from '../components/Press';
+import { HoldMenu, holdBuzz } from '../components/HoldMenu';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
@@ -36,7 +37,7 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
   const check = (on: boolean, t: string, fn: () => void) => (
     <Pressable onPress={fn} accessibilityLabel={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
       <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)', backgroundColor: on ? 'rgba(94,231,223,.5)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
-      <Text style={{ color: W, fontSize: 14 }}>{t}</Text>
+      <Text style={{ color: W, fontSize: 14, flex: 1, lineHeight: 19 }}>{t}</Text>
     </Pressable>
   );
   return (
@@ -125,7 +126,9 @@ export default function Screen() {
   const cat: ItemCat = c === 'lifestyle' || c === 'property' || c === 'vehicle' ? c : 'gadget';
   const [st] = useStored<ColStore>('ml_collection', EMPTY_COL);
   const n = ((st && st.items) || []).filter((x) => x.cat === cat).length;
-  return <Late shell={<RecordPage title={CATS[cat].title} sub={n + (n === 1 ? ' item' : ' items')} bg={<ColArt />}><SkelPage /></RecordPage>}><Inner /></Late>;
+  // The light copy shows the same + button (drawn only), so nothing pops in next to the title when the real page takes over.
+  const plusLook = <LinearGradient colors={BTN} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 28, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient>;
+  return <Late shell={<RecordPage title={CATS[cat].title} sub={n + (n === 1 ? ' item' : ' items')} right={plusLook} bg={<ColArt />}><SkelPage /></RecordPage>}><Inner /></Late>;
 }
 
 function Inner() {
@@ -141,6 +144,7 @@ function Inner() {
   const [views, setViews] = useStored<Record<string, string>>('ml_colview', {}); const grid = (views && views[cat]) === 'grid';
   const all = (st && st.items) || [];
   const [q, setQ] = useState(''); const [f, setF] = useState<Form | null>(null); const [det, setDet] = useState(0);
+  const [held, setHeld] = useState(0);
   const mine = all.filter((x) => x.cat === cat);
   const list = useMemo(() => { const n = q.trim().toLowerCase(); return mine.filter((x) => !n || (x.name + ' ' + x.kind + ' ' + x.note).toLowerCase().includes(n)).sort((a, b) => b.id - a.id); }, [all, q, cat]);
   const total = mine.reduce((t, x) => t + num(x.price), 0);
@@ -150,12 +154,12 @@ function Inner() {
   const show = (arr: Item[]) => (grid ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
           {arr.map((x) => { const s = wStatus(x); return <GridCard key={x.id} a11y={'Open ' + x.name} tile={<Tile icon={kindIcon(cat, x.kind)} line={kindEmoji(cat, x.kind) as any} c={ac} />} photo={photosOf(x)[0]} label={x.kind.toUpperCase()} title={x.name} sub={x.price ? rm(num(x.price)) : undefined}
-            status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />; })}
+            status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} onHold={() => { holdBuzz(); setHeld(x.id); }} />; })}
         </View>
       ) : arr.map((x) => {
         const s = wStatus(x);
         return <ItemRow key={x.id} a11y={'Open ' + x.name} tile={<Tile icon={kindIcon(cat, x.kind)} line={kindEmoji(cat, x.kind) as any} c={ac} />} photo={photosOf(x)[0]} label={x.kind.toUpperCase()} title={x.name} sub={[x.bought ? 'Bought ' + dmy(x.bought) : '', x.price ? rm(num(x.price)) : ''].filter(Boolean).join(' · ') || undefined}
-          status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} />;
+          status={C.warranty && s ? (s.n != null && s.n < 0 ? 'Warranty ended' : 'Warranty ' + s.txt) : undefined} statusCol={s ? s.col : undefined} onPress={() => setDet(x.id)} onHold={() => { holdBuzz(); setHeld(x.id); }} />;
       }));
   const inW = mine.filter((x) => { const s = wStatus(x); return s && s.n != null && s.n >= 0; }).length;
   const openNew = () => setF(blank(cat));
@@ -168,7 +172,8 @@ function Inner() {
     else setSt({ ...st, items: [...all, { ...it, id: st.next }], next: st.next + 1 });
     setF(null);
   };
-  const del = () => { if (!f || !f.id) return; confirmDelete('this ' + C.one, () => { setSt({ ...st, items: all.filter((x) => x.id !== f.id) }); setF(null); setDet(0); }, { title: 'Delete this ' + C.one + '?', message: 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
+  const delOf = (f: any) => { if (!f || !f.id) return; confirmDelete('this ' + C.one, () => { setSt({ ...st, items: all.filter((x) => x.id !== f.id) }); setF(null); setDet(0); }, { title: 'Delete this ' + C.one + '?', message: 'The details and the photo on this phone will be removed. This cannot be undone.' }); };
+  const del = () => delOf(f);
   const plus = <Pressable onPress={openNew} accessibilityLabel={'Add ' + C.one}><LinearGradient colors={g} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 28, fontWeight: '300', marginTop: -2 }}>+</Text></LinearGradient></Pressable>;
   const cur = all.find((x) => x.id === det);
   const ws = cur ? wStatus(cur) : null;
@@ -232,6 +237,7 @@ function Inner() {
           <BigBtn t="Edit" onPress={() => { setDet(0); openEdit(cur); }} a11y="Edit item" />
         </Detail>
       ) : null}
+      {held && all.find((y) => y.id === held) ? (() => { const x = all.find((y) => y.id === held)!; return <HoldMenu head={String(x.name)} sub={String(x.kind)} what="this item" onOpen={() => { setDet(x.id); }} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
       {f ? <Sheet loans={allDebts.filter((d) => remaining(d) > 0 || (f && f.loan === d.id)).map((d) => ({ id: d.id, name: d.name, left: remaining(d) }))} vehs={vehs} docs={docs} f={f} setF={setF} onSave={save} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
     </RecordPage>
   );

@@ -40,9 +40,9 @@ export const Tile = ({ icon, c, size = 54, breathe, line, node }: { icon: ColIco
 };
 
 /** A list row: tile, small label, title, one line, and a coloured status. */
-export function ItemRow({ tile, label, title, sub, status, statusCol, hot, photo, onPress, a11y }: { tile: React.ReactNode; label: string; title: string; sub?: string; status?: string; statusCol?: string; hot?: boolean; photo?: string; onPress: () => void; a11y: string }) {
+export function ItemRow({ tile, label, title, sub, status, statusCol, hot, photo, onPress, onHold, a11y }: { onHold?: () => void; tile: React.ReactNode; label: string; title: string; sub?: string; status?: string; statusCol?: string; hot?: boolean; photo?: string; onPress: () => void; a11y: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityLabel={a11y} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+    <Pressable onPress={onPress} onLongPress={onHold} accessibilityLabel={a11y} style={({ pressed }) => ({ marginTop: 10, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
       <View style={{ borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: hot ? 'rgba(255,107,129,.6)' : 'rgba(255,255,255,.22)' }}>
         <LinearGradient colors={hot ? ['rgba(255,107,129,.3)', 'rgba(255,107,129,.08)'] : ['rgba(255,255,255,.12)', 'rgba(255,255,255,.03)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13 }}>
@@ -267,9 +267,9 @@ export function PhotoStrip({ photos }: { photos: string[] }) {
 }
 
 /** Two-column card used by the grid view. */
-export function GridCard({ tile, photo, label, title, sub, status, statusCol, onPress, a11y }: { tile: React.ReactNode; photo?: string; label: string; title: string; sub?: string; status?: string; statusCol?: string; onPress: () => void; a11y?: string }) {
+export function GridCard({ tile, photo, label, title, sub, status, statusCol, onPress, onHold, a11y }: { onHold?: () => void; tile: React.ReactNode; photo?: string; label: string; title: string; sub?: string; status?: string; statusCol?: string; onPress: () => void; a11y?: string }) {
   return (
-    <Pressable onPress={onPress} accessibilityLabel={a11y} style={({ pressed }) => ({ width: '48.5%', marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+    <Pressable onPress={onPress} onLongPress={onHold} accessibilityLabel={a11y} style={({ pressed }) => ({ width: '48.5%', marginTop: 10, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)' }}>
         {photo ? <SafeImage source={{ uri: photo }} style={{ width: '100%', height: 110, backgroundColor: 'rgba(255,255,255,.1)' }} resizeMode="cover" /> : <View style={{ height: 110, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.05)' }}>{tile}</View>}
         <View style={{ padding: 11 }}>
