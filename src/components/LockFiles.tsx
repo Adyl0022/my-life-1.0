@@ -76,7 +76,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
   const [dev, setDev] = useState<null | boolean>(null);
   useEffect(() => { let on = true; setDev(null); if (lk || !forgot || !file) return; (async () => { try { const u = P.b64ToU8(await P.readB64(file.uri)); const inf = K.mylifeInfo(u); if (on) setDev(!!(inf && inf.owner)); } catch (e) { if (on) setDev(false); } })(); return () => { on = false; }; }, [forgot, file && file.uri]);
   const shareLocked = async () => { light(); try { const SH: any = await import('expo-sharing'); if (file && (await SH.isAvailableAsync())) await SH.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Send the locked file to the developer' }); } catch (e) { setErr('Could not open the share sheet.'); } };
-  const mailDev = () => { light(); Linking.openURL('mailto:' + SUPPORT_EMAIL2 + '?cc=' + SUPPORT_EMAIL + '&subject=' + encodeURIComponent('Help to recover my locked file') + '&body=' + encodeURIComponent('Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. I am attaching the locked file (.mlk). Please send me the helper key.\n\n')).catch(() => setErr('Could not open your email app.')); };
+  const mailDev = () => { light(); Linking.openURL('mailto:' + SUPPORT_EMAIL + '?cc=' + SUPPORT_EMAIL2 + '&subject=' + encodeURIComponent('Help to recover my locked file') + '&body=' + encodeURIComponent('Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. I am attaching the locked file (.mlk). Please send me the helper key.\n\n')).catch(() => setErr('Could not open your email app.')); };
   // One tap: the email app opens with both addresses, the subject, the text and the locked file already attached (Android). Elsewhere it opens a plain email and the person attaches the file.
   const emailDev = async () => {
     light();
@@ -84,7 +84,7 @@ export function LockSheet({ mode, variant = 'any', onClose }: { mode: 'lock' | '
       try {
         const MC: any = await import('expo-mail-composer');
         if (await MC.isAvailableAsync()) {
-          await MC.composeAsync({ recipients: [SUPPORT_EMAIL2], ccRecipients: [SUPPORT_EMAIL], subject: 'Help to recover my locked file', body: 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', attachments: [file.uri] });
+          await MC.composeAsync({ recipients: [SUPPORT_EMAIL], ccRecipients: [SUPPORT_EMAIL2], subject: 'Help to recover my locked file', body: 'Hello, I forgot the password and the recovery code of a My Life 1.0 locked file. I allowed the developer to help when I locked it. The locked file (.mlk) is attached. Please send me the helper key.\n\n', attachments: [file.uri] });
           return;
         }
       } catch (e) { /* fall back to a plain email below */ }

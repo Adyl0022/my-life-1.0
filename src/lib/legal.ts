@@ -122,7 +122,7 @@ export const PRIVACY: Sec[] = [
   { h: 'How long we keep your data', p: 'On your phone, your data stays until you delete it, reset the app or remove the app. Your online copy is kept only while your account exists, so you can use other phones. If you reset all your data in Settings, the online copy is erased. If you delete your account in Settings, your account and everything saved online, including photos and a family you own, are permanently deleted straight away, and we keep no copy afterwards. We do not delete accounts automatically, so you decide how long your data stays. You can also ask us to delete your account and data by email at adlisyahmi324@gmail.com or mylifeapp.support@gmail.com. Data you exported yourself is a file on your phone, so you control it.' },
   { h: 'Health and wellbeing data', p: 'Sleep, steps, water, mood, energy, pulse and blood pressure, weight, your own habits and ticks, workout notes, relax sessions, fasting and the private cycle tracker are saved like the rest of your data: encrypted on your phone and, when you are signed in, in your online copy. They are used only to show you your own records, charts and tips. They are never sold, never used for ads and never shared with anyone. Health Connect is read only when you allow it, and only to fill your steps and your pulse.' },
   { h: 'Your control', p: 'In Settings you can export everything (choose which modules, including ones you turned off), reset all your data (this also erases the online copy), or delete your account, which permanently removes it and everything saved online. If you own a family, it is deleted too. Removing the app removes only the data on that phone.' },
-  { h: 'Contact', p: 'Questions about privacy go to the developer, Adli Syahmi. Email adlisyahmi324@gmail.com or mylifeapp.support@gmail.com.' },
+  { h: 'Contact', p: 'Questions about privacy go to the developer. Email mylifeapp.support@gmail.com or adlisyahmi324@gmail.com.' },
 ];
 export const TERMS: Sec[] = [
   { h: 'Using My Life 1.0', p: 'A personal organiser for your own use. Keep your phone and PIN private. You are responsible for what is done on your device.' },
@@ -136,8 +136,8 @@ export const LICENCES: Sec[] = [
   { h: 'Open-source software', p: 'My Life 1.0 is built with React Native, Expo (including expo-router, expo-notifications, expo-location, SheetJS (xlsx), expo-secure-store, expo-local-authentication and expo-crypto), react-native-svg, react-native-reanimated, AsyncStorage, aes-js and noble-hashes. They are released under the MIT licence.' },
 ];
 
-export const SUPPORT_EMAIL = 'adlisyahmi324@gmail.com';
-export const SUPPORT_EMAIL2 = 'mylifeapp.support@gmail.com';
+export const SUPPORT_EMAIL = 'mylifeapp.support@gmail.com';
+export const SUPPORT_EMAIL2 = 'adlisyahmi324@gmail.com';
 export const PRIVACY_URL = 'https://adyl0022.github.io/my-life-1.0/privacy.html';
 export const HOWTO: Sec[] = [
   { h: '1. Start on Home', p: 'The Dashboard shows your day: next prayer, tasks, spending and habits. Use the bottom bar to move between Home, Stats, Insights and Settings.' },
@@ -184,5 +184,5 @@ export const COPYRIGHT: Sec[] = [
   { h: 'Third-party software', p: 'My Life 1.0 uses open-source software that stays under its own licences. Quran recitations and translations are provided by alquran.cloud (Islamic Network) and are not owned by My Life 1.0. See Open-source licences in this screen. These licences do not give you rights over the My Life 1.0 code, design or name.' },
   { h: 'No warranty', p: 'The app is provided as it is, without any promise that it is free of mistakes or will always be available. Use the figures and reminders as a helper and not as professional financial, medical or religious advice.' },
   { h: 'Breaking these terms', p: 'If you break these terms your licence ends automatically, and the developer may take action to protect the app, including under copyright law.' },
-  { h: 'Contact', p: 'For permission or questions about copyright and licence, contact the developer, Adli Syahmi, at adlisyahmi324@gmail.com or mylifeapp.support@gmail.com.' },
+  { h: 'Contact', p: 'For permission or questions about copyright and licence, contact the developer at mylifeapp.support@gmail.com or adlisyahmi324@gmail.com.' },
 ];
