@@ -29,6 +29,7 @@ import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache, useHolFix, holFixKey } from 
 import { usePrayer } from '../lib/prayer';
 import { useHidden } from '../lib/hidden';
 import { HData, HEMPTY, getDay, cupsGoal, keyOfDate, dateOf } from '../lib/habit';
+import { rhythm, meals, lightTip, chooseTips, tipWhen, orderLine, showFew, nowLabel, Tip } from '../lib/todayLine';
 import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
@@ -424,11 +425,11 @@ const Expand = ({ open, children, swap }: { open: boolean; children: React.React
   );
 };
 // One stop on the day line. The "now" stop pulses softly.
-const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far'; ic: string }) => {
+const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far' | 'late'; ic: string }) => {
   const p = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (s !== 'now') return; const a = Animated.loop(Animated.timing(p, { toValue: 1, duration: 1700, easing: Easing.out(Easing.quad), useNativeDriver: true })); a.start(); return () => a.stop(); }, [s]);
   const bg = s === 'done' ? '#2dd4bf' : s === 'now' ? '#8ea8ff' : '#10153a';
-  const bd = s === 'done' ? '#2dd4bf' : s === 'now' ? '#c7d2ff' : s === 'next' ? 'rgba(142,168,255,.55)' : 'rgba(255,255,255,.3)';
+  const bd = s === 'done' ? '#2dd4bf' : s === 'now' ? '#c7d2ff' : s === 'next' ? 'rgba(142,168,255,.55)' : s === 'late' ? '#ff6b81' : 'rgba(255,255,255,.3)';
   return (
     <View style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>
       {s === 'now' ? <AC pointerEvents="none" style={{ position: 'absolute', width: 26, height: 26, borderRadius: 13, backgroundColor: '#8ea8ff', opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }] }} /> : null}
@@ -590,6 +591,9 @@ export default function Planner() {
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 1800); };
   const [today, setToday] = useState(todayStr());
   useEffect(() => { const i = setInterval(() => { const t = todayStr(); setToday((p) => (p === t ? p : t)); }, 15000); return () => clearInterval(i); }, []);
+  // When the date changes while this screen is open (past midnight), a day that was showing today moves on to the new today. A day you picked yourself stays.
+  const prevDay = useRef(today);
+  useEffect(() => { const p = prevDay.current; if (p === today) return; prevDay.current = today; setSel((s) => (s === p ? today : s)); setCalSel((s) => (s === p ? today : s)); setCalM((m) => (m === p.slice(0, 7) ? today.slice(0, 7) : m)); }, [today]);
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
   const openAdd = () => { setEdit(null); setStepIn(''); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'None', steps: [], repeat: 'none', time: '' }); };
@@ -880,12 +884,8 @@ export default function Planner() {
   ];
   const dueToday = ahead.filter((a) => a.days === 0);
   // Your daily rhythm, worked out from when you woke up (used by Right Now and the tips).
-  let wk0 = 7 * 60, bd0 = -1;
-  for (let k = 0; k >= -6; k--) { const z = getDay(hd, k); if (/^\d{1,2}:\d{2}$/.test(z.wake || '')) { wk0 = +(z.wake as string).split(':')[0] * 60 + +(z.wake as string).split(':')[1]; if (/^\d{1,2}:\d{2}$/.test(z.bed || '')) bd0 = +(z.bed as string).split(':')[0] * 60 + +(z.bed as string).split(':')[1]; break; } }
-  let bed = wk0 + 16 * 60;
-  if (bd0 >= 0) { let b = bd0; while (b < wk0 + 10 * 60) b += 1440; if (b <= wk0 + 20 * 60) bed = b; }
-  // Shift work: when your bedtime is after midnight (or you sleep in the morning), the early hours still belong to the day you woke up in. nowA counts on past midnight so wind down and the tips stay in order.
-  const nowA = nowM < wk0 && nowM + 1440 <= bed + 120 ? nowM + 1440 : nowM;
+  // Your daily rhythm, worked out from when you woke up (see src/lib/todayLine.ts).
+  const { wk0, bed, nowA } = rhythm([0, -1, -2, -3, -4, -5, -6].map((k) => getDay(hd, k)), nowM);
   // Right Now: scores everything that could be done next and picks the best for this moment.
   type Sug = { key: string; title: string; body: string; task?: Tk; ev?: Ev; go?: string; score: number; kind?: 'soon' | 'wind'; med?: { id: string; name: string; dose: string; time: string }; medLate?: boolean };
   const ctx = (extra: string) => [nextP && toNext <= 240 ? nextP.name + ' in ' + durTxt(toNext) + '.' : '', nextP && toNext > 15 && toNext <= 240 ? durTxt(toNext - 10) + ' free.' : '', extra].filter(Boolean).join(' ');
@@ -924,15 +924,15 @@ export default function Planner() {
   const mood = overNow ? MOODS.urgent : soon ? MOODS.prayer : sug && sug.kind === 'soon' ? MOODS.prayer : sug && sug.kind === 'wind' ? MOODS.night : sug && sug.task && isP(sug.task.prio) ? MOODS.urgent : sug && sug.task && sug.task.due < today ? MOODS.late : !sug ? MOODS.clear : nowD.getHours() >= 21 ? MOODS.night : sug && (sug.key === 'water' || sug.key === 'steps' || (sug.task && (sug.task.auto === 'water' || sug.task.auto === 'steps'))) ? MOODS.health : nowD.getHours() >= 5 && nowD.getHours() < 11 ? MOODS.morning : MOODS.normal;
   const coming = ahead.filter((a) => (a.days >= 1 && a.days <= 7) || (a.key[0] === 'd' && a.days >= 1 && a.days <= 30)).sort((a, b) => a.days - b.days).slice(0, 3);
   // The day line: finished and passed things first, then what is left to do, then the prayers still to come.
-  type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void };
+  type TI = { key: string; cap: string; name: string; sub?: string; ic: string; tag?: string; tagc?: string; done: boolean; passed?: boolean; check?: () => void; edit?: () => void; go?: string; prog?: { v: number; t: string }; tap?: () => void; min?: number; sug?: boolean; dismiss?: () => void; late?: boolean; missed?: boolean };
   const head: TI[] = [], mid: TI[] = [], tail: TI[] = [], miss: TI[] = [];
   if (isToday) solat.forEach((t) => { const it: TI = { key: 'p' + t.key, cap: t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: t.h * 60 + t.m, passed: t.h * 60 + t.m <= nowM }; (it.passed ? head : tail).push(it); });
   // When your day runs past midnight (shift work), the prayers after midnight, such as Subuh, still belong to this day, so they sit in the line too.
   if (isToday && bed > 1440 && nowA < 1440 && hid.on('islamic')) pr.tomorrow.filter((t) => t.key !== 'syuruk' && 1440 + t.h * 60 + t.m <= bed).forEach((t) => { const mn = 1440 + t.h * 60 + t.m; tail.push({ key: 'pn' + t.key, cap: 'TOMORROW ' + t.time12.toUpperCase(), name: t.name, ic: '🕌', tag: 'Prayer', tagc: '#8ea8ff', done: false, min: mn, passed: mn <= nowA }); });
   // Events that passed without being ticked in the last 14 days stay on Today as Missed, until you tick or move them.
-  if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date < p2.date ? -1 : 1)).forEach((x) => miss.push({ key: 'm' + x.id, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
-  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
-  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => doneTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  if (isToday) d.events.filter((x) => !x.done && x.date < today && x.date >= addDays(today, -14)).sort((p1, p2) => (p1.date + (p1.time || '')).localeCompare(p2.date + (p2.time || ''))).forEach((x) => miss.push({ key: 'e' + x.id, missed: true, cap: (+x.date.slice(8, 10)) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+x.date.slice(5, 7) - 1].toUpperCase() + ' ' + x.date.slice(0, 4), name: x.name, sub: x.time ? time12(x.time) : undefined, ic: '📌', tag: 'Missed', tagc: '#ff6b81', done: false, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }));
+  dayEv.forEach((x) => { const it: TI = { key: 'e' + x.id, cap: x.done ? 'DONE' : 'EVENT', name: x.name, sub: remText(x.remind) === 'None' ? undefined : 'Reminder ' + remText(x.remind).toLowerCase(), ic: '📌', tag: isP(x.prio || '') && !x.done ? 'Priority' : undefined, tagc: PC, done: x.done, check: () => doneEv(x), edit: () => setEdit({ id: x.id, kind: 'event', name: x.name, note: '', prio: x.prio || 'Normal', date: x.date, remind: x.remind, time: x.time || '' }) }; if (x.time && !x.done) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; it.late = true; } } (x.done ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
+  dayTk.forEach((x) => { const dn = x.status === 'done'; const it: TI = { key: 't' + x.id, cap: dn ? 'DONE' : x.auto ? 'ALL DAY' : 'TASK', name: x.name, sub: x.auto ? undefined : x.cat !== 'Tasks' ? x.cat : x.note || undefined, ic: '📝', tag: x.auto ? 'Auto' : isP(x.prio) ? 'Priority' : undefined, tagc: x.auto ? '#5eead4' : PC, done: dn, check: () => doneTk(x), prog: x.auto && !dn ? autoProg(x.auto) : undefined, edit: () => setEdit(editOf(x)) }; if (x.time && !dn) { it.cap = time12(x.time); it.min = +x.time.slice(0, 2) * 60 + +x.time.slice(3); if (isToday && it.min < nowM) { it.tag = 'Overdue'; it.tagc = '#ff6b81'; it.late = true; } } (dn ? head : isToday && it.min != null && it.min > nowM ? tail : mid).push(it); });
   if (isToday) dueToday.forEach((a) => mid.push({ key: a.key, cap: 'DUE TODAY', name: a.name, sub: a.sub, ic: a.ic, tag: a.tag, tagc: '#ffb36b', done: false, go: a.go }));
   // Daily tips, worked out from when you woke up. They never sit within an hour of something you planned for a time.
   const [tipSt, setTipSt] = useStored<{ off: boolean; hide: string[] }>('ml_plan_tips', { off: false, hide: [] });
@@ -940,11 +940,18 @@ export default function Planner() {
   let tipsPassed = 0; // tips that were due earlier today or were dismissed: they count as settled on the day bar
   if (tipsOn) {
     const left = sg - hx.steps;
-    const tips: { id: string; at: number; ic: string; name: string; sub: string }[] = [
-      { id: 'wake', at: wk0 + 15, ic: '☀️', name: 'Water and morning light', sub: 'A glass of water, then a few minutes outside in daylight.' },
-      { id: 'brk', at: wk0 + 75, ic: '🍳', name: 'Breakfast', sub: 'A good time to eat, based on when you woke up.' },
-      { id: 'lun', at: wk0 + 300, ic: '🍽️', name: 'Lunch', sub: 'A proper meal keeps your energy steady through the afternoon.' },
+    const ml = meals(wk0); const lt = lightTip(wk0);
+    const noPr = pend.length >= 2 && !pend.some((z) => isP(z.prio));
+    const wkEnd = (weekStart() + 6) % 7 === parseD(today).getDay();
+    const tips: Tip[] = [
+      { id: 'wake', at: wk0 + 15, ic: '☀️', name: lt.name, sub: lt.sub },
+      ...(noPr ? [{ id: 'top', at: wk0 + 45, ic: '🎯', name: 'Pick your one key task', sub: 'You have ' + pend.length + ' tasks today. Mark the one that matters most as a priority, so Right Now puts it first.' }] : []),
+      { id: 'brk', at: wk0 + 75, ic: ml.i1, name: ml.n1, sub: ml.s1 },
+      ...(late.length ? [{ id: 'lat', at: wk0 + 120, ic: '⏰', name: late.length === 1 ? 'Clear your late task' : 'Clear one late task', sub: late.length === 1 ? '"' + (late[0].name.length > 40 ? late[0].name.slice(0, 39).trim() + '…' : late[0].name) + '" is still waiting. Do it now, or move it to a day that works.' : 'You have ' + late.length + ' late tasks. Do one now and move the rest to new days.' }] : []),
+      { id: 'eye', at: wk0 + 180, ic: '👀', name: 'Rest your eyes', sub: 'Every 20 minutes on a screen, look at something far away for 20 seconds.' },
+      { id: 'lun', at: wk0 + 300, ic: ml.i2, name: ml.n2, sub: ml.s2 },
       { id: 'wlk', at: wk0 + 330, ic: '🚶', name: 'Short walk', sub: 'Ten minutes after a meal is an easy way to add steps.' },
+      ...(tired ? [{ id: 'nap', at: wk0 + 420, ic: '😌', name: 'Short nap if you can', sub: 'You slept under 6 hours. A 15 to 20 minute nap helps. Longer naps can leave you groggy.' }] : []),
       ...(left > 500 ? [{ id: 'stp', at: wk0 + 600, ic: '👟', name: left.toLocaleString() + ' steps to your goal', sub: 'Two short walks are enough to get there.' }] : []),
       { id: 'caf', at: bed - 480, ic: '☕', name: 'Last coffee or tea', sub: 'Caffeine stays in your body for hours. Stop about 8 hours before bed.' },
       { id: 'din', at: bed - 180, ic: '🍲', name: 'Last big meal', sub: 'Finish heavy meals a few hours before you sleep.' },
@@ -953,6 +960,7 @@ export default function Planner() {
       { id: 'exr', at: wk0 + 480, ic: '🏃', name: 'A good time to exercise', sub: 'Walk, or do some strength work like squats and push-ups. Finish hard workouts a few hours before bed.' },
       ...(hx.cups < cg ? [{ id: 'wt2', at: wk0 + 660, ic: '💧', name: (cg - hx.cups) + (cg - hx.cups === 1 ? ' glass of water to go' : ' glasses of water to go'), sub: 'Spread them out so you are not drinking a lot right before bed.' }] : []),
       ...(hid.on('finance') && spentToday.length === 0 ? [{ id: 'spd', at: bed - 240, ic: '🧾', name: 'Log today\'s spending', sub: 'Nothing logged yet today. It takes under a minute.' }] : []),
+      ...(wkEnd ? [{ id: 'wkr', at: bed - 150, ic: '🗓️', name: 'Look back at your week', sub: 'See what you finished, then put the important things for next week in the planner.' }] : []),
       { id: 'pln', at: bed - 90, ic: '📝', name: 'Plan tomorrow', sub: (() => { const n = d.tasks.filter((z) => z.due === tmr && z.status !== 'done').length; return n ? n + (n === 1 ? ' task is planned for tomorrow.' : ' tasks are planned for tomorrow.') : 'Nothing is planned for tomorrow yet. Add a few things so you can switch off.'; })() },
       { id: 'wnd', at: bed - 60, ic: '🌙', name: 'Wind down', sub: 'Dim the lights and lower the screen brightness.' },
       { id: 'phn', at: bed - 30, ic: '📵', name: 'Phone away from the bed', sub: 'Keep screens out of the bedroom so you fall asleep more easily.' },
@@ -960,34 +968,24 @@ export default function Planner() {
     ];
     const busy = [...dayEv, ...dayTk].filter((x: any) => x.time && !(x.done || x.status === 'done')).map((x: any) => +x.time.slice(0, 2) * 60 + +x.time.slice(3));
     const hidden = new Set(tipSt.hide.filter((h) => h.slice(0, 10) === today).map((h) => h.slice(11)));
-    const fut = tips.sort((x, y) => x.at - y.at).filter((t) => t.at > nowA && !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
-    // The tips are spread over the day (blocks of 4 hours from when you wake up), at most two a block, the most useful first. The sleep tips are always kept.
-    const PR: Record<string, number> = { wnd: 100, phn: 100, slp: 100, stp: 80, pln: 75, wtr: 70, wt2: 70, spd: 60, exr: 55, wake: 50, din: 50, caf: 45, lun: 45, brk: 40, wlk: 40, mov: 35 };
-    const per: Record<number, number> = {}; const keepT = new Set<string>();
-    [...fut].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepT.size >= 9) return; if (sleepy || (per[sl] || 0) < 2) { keepT.add(t.id); if (!sleepy) per[sl] = (per[sl] || 0) + 1; } });
-    { const allT = [...tips].sort((x, y) => x.at - y.at).filter((t) => !hidden.has(t.id) && !busy.some((b) => Math.abs(b - t.at) < 60 || Math.abs(b + 1440 - t.at) < 60)).filter((t, i, arr) => !arr.slice(0, i).some((q) => Math.abs(q.at - t.at) < 25));
-      const perA: Record<number, number> = {}; const keepA = new Set<string>();
-      [...allT].sort((x, y) => (PR[y.id] || 40) - (PR[x.id] || 40) || x.at - y.at).forEach((t) => { const sl = Math.floor((t.at - wk0) / 240); const sleepy = t.id === 'wnd' || t.id === 'phn' || t.id === 'slp'; if (keepA.size >= 9) return; if (sleepy || (perA[sl] || 0) < 2) { keepA.add(t.id); if (!sleepy) perA[sl] = (perA[sl] || 0) + 1; } });
-      tipsPassed = allT.filter((t) => t.at <= nowA && keepA.has(t.id)).length + hidden.size; }
-    fut.filter((t) => keepT.has(t.id)).forEach((t) => {
-      const ro = t.at - (nowA >= 1440 ? 1440 : 0); tail.push({ key: 'tip' + t.id, cap: (ro >= 1440 ? 'TOMORROW ' : '') + time12((String(Math.floor((ro % 1440) / 60)).padStart(2, '0')) + ':' + String(ro % 60).padStart(2, '0')), name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: ro, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
+    const ch = chooseTips(tips, { wk0, nowA, busy, hidden });
+    tipsPassed = ch.passed;
+    ch.future.forEach((t) => {
+      const w = tipWhen(t.ro); tail.push({ key: 'tip' + t.id, cap: (w.tomorrow ? 'TOMORROW ' : '') + time12(w.hhmm), name: t.name, sub: t.sub, ic: t.ic, tag: 'Tip', tagc: '#5eead4', done: false, min: t.ro, sug: true, dismiss: () => setTipSt({ ...tipSt, hide: [...tipSt.hide.filter((h) => h.slice(0, 10) === today), today + '|' + t.id] }) });
     });
   }
   tail.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
   mid.sort((a, b) => (a.min == null ? 99999 : a.min) - (b.min == null ? 99999 : b.min));
   const line: TI[] = [...miss, ...head, ...mid, ...tail];
-  const real = line.filter((x) => !x.sug);
   // What is shown: finished and passed things fold into one row, and a long list shows the next few things plus the nearest tip.
   const [doneOpen, setDoneOpen] = useState(false); const [moreOpen, setMoreOpen] = useState(false);
   const headShow: TI[] = head.length >= 2 && !doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: head.length + (head.length === 1 ? ' item' : ' items') + ' finished or passed', sub: 'Tap to show them', ic: '✓', done: true, tap: () => setDoneOpen(true) }] : head.length >= 2 && doneOpen ? [{ key: 'fold', cap: 'EARLIER TODAY', name: 'Hide earlier items', sub: 'Tap to fold them away', ic: '↑', done: true, tap: () => setDoneOpen(false) }, ...head] : head;
-  // Everything after now sits in one time order, so a tip that falls after midnight never jumps in before the evening prayers.
-  const body: TI[] = [...mid, ...tail].map((x, i) => ({ x, i })).sort((a, b) => (a.x.min == null ? -1 : a.x.min) - (b.x.min == null ? -1 : b.x.min) || a.i - b.i).map((z) => z.x);
-  let bodyShow = body;
-  if (body.length > 5 && !moreOpen) bodyShow = body.slice(0, 5);
+  // Everything after now sits in one time order, so a tip that falls after midnight never jumps in before the evening prayers. Late things come first, things with no time sit half an hour from now, so something that starts in the next few minutes is never pushed down.
+  const body: TI[] = orderLine([...mid, ...tail], nowM);
+  const bodyShow = showFew(body, moreOpen, (z) => z.ic === '🕌', (z) => !!z.sug);
   const hiddenN = body.length - bodyShow.length;
   const view: TI[] = [...miss, ...headShow, ...bodyShow];
   const nowIdx = isToday ? (() => { const k = view.findIndex((z, i) => i >= miss.length + headShow.length); return k < 0 ? -1 : k; })() : -1;
-  const doneN = real.filter((x) => x.done).length; const lineN = real.filter((x) => x.ic !== '🕌').length;
   // The day bar counts everything on the day line (tasks, events, prayers and tips): done or passed things are settled, and the rest are still ahead.
   const daySettled = head.length + tipsPassed; const dayAll = line.length + tipsPassed;
   // Story day: after midnight on a late waking day it summarises the day that is still going on (yesterday's date), otherwise today.
@@ -1236,7 +1234,7 @@ export default function Planner() {
                 {fold ? null : line.length === 0 ? <View style={{ marginTop: 10, marginBottom: 6 }}><Empty t="Nothing planned. Use the quick add bar above, or tap +." /></View> : (
                   <View style={{ marginTop: 10 }}>
                     {view.map((x, i) => {
-                      const st = x.done ? 'done' : i === nowIdx ? 'now' : x.passed ? 'far' : 'next';
+                      const st = x.done ? 'done' : i === nowIdx ? 'now' : x.late ? 'late' : x.passed ? 'far' : 'next';
                       const fillTop = nowIdx >= 0 && i <= nowIdx, fillBot = nowIdx >= 0 && i < nowIdx;
                       const dim = x.done || x.passed;
                       return (
@@ -1250,12 +1248,12 @@ export default function Planner() {
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 0, paddingVertical: 11, paddingHorizontal: 12, borderRadius: 16, backgroundColor: x.sug ? 'rgba(94,234,212,.07)' : st === 'now' ? 'rgba(142,168,255,.18)' : 'rgba(255,255,255,.06)', borderWidth: x.sug || st === 'now' ? 1 : 0, borderStyle: x.sug ? 'dashed' : 'solid', borderColor: x.sug ? 'rgba(94,234,212,.4)' : 'rgba(142,168,255,.5)' }}>
                               {x.check ? <Check on={x.done || snap === x.key} onPress={x.check} /> : null}
                               <View style={{ flex: 1, minWidth: 0 }}>
-                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>{i === nowIdx && !x.done && !String(x.key).startsWith('m') ? (x.min != null && x.min - nowM > 20 ? 'NEXT' : 'NOW') + (x.min != null && x.cap && x.cap !== 'EVENT' && x.cap !== 'TASK' ? ' · ' + x.cap : '') : x.cap}</Text>
+                                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, fontWeight: '800', letterSpacing: 0.8 }}>{i === nowIdx && !x.done && !x.missed ? nowLabel(x, nowM) + (x.min != null && x.cap && x.cap !== 'EVENT' && x.cap !== 'TASK' ? ' · ' + x.cap : '') : x.cap}</Text>
                                 <Text style={{ color: W, fontSize: 15, fontWeight: '700', marginTop: 2, opacity: dim ? 0.55 : 1, textDecorationLine: x.done && !x.tap ? 'line-through' : 'none' }}>{x.name}</Text>
-                                {x.sub ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: String(x.key).startsWith('m') ? 5 : 3 }}>{x.sub}</Text> : null}
+                                {x.sub ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 17, marginTop: x.missed ? 5 : 3 }}>{x.sub}</Text> : null}
                                 {x.prog ? <View style={{ marginTop: 6 }}><View style={{ height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.14)' }}><View style={{ width: Math.round(x.prog.v * 100) + '%', height: 4, borderRadius: 2, backgroundColor: '#2dd4bf' }} /></View><Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 3 }}>{x.prog.t}</Text></View> : null}
                               </View>
-                              {x.tag ? <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: (x.tagc || '#8ea8ff') + '30' }}><Text numberOfLines={1} style={{ color: x.tagc || '#8ea8ff', fontSize: 10.5, fontWeight: '800' }}>{x.tag}</Text></View> : null}
+                              {x.tag ? <View style={{ flexShrink: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: (x.tagc || '#8ea8ff') + '30' }}><Text numberOfLines={1} style={{ color: x.tagc || '#8ea8ff', fontSize: 10.5, fontWeight: '800' }}>{x.tag}</Text></View> : null}
                               {x.edit ? <Ic t="✎" label="Edit" onPress={x.edit} /> : null}
                               {x.dismiss ? <Ic t="✕" label="Hide this tip" onPress={x.dismiss} /> : null}
                             </View>

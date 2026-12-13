@@ -205,7 +205,7 @@ page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="q" type="search" placeholder="Search the policy" autocomplete="off"></label>
 <div id="out"><noscript>{noscript}</noscript></div>
 <section class="contact" id="contact"><h2>Questions?</h2><p>Write to the developer about privacy, a problem or an idea.</p><a class="btn" href="mailto:{email}">{email}</a></section>
-<footer>© 2026 Adli Syahmi. All rights reserved.</footer></div>
+<footer>© 2026 My Life 1.0. All rights reserved.</footer></div>
 <script id="d" type="application/json">{data_json}</script><script>{JS}</script></body></html>"""
 open('public/privacy.html', 'w').write(page)
 print(len(page))
