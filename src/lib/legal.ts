@@ -88,7 +88,7 @@ export const PRIVACY: Sec[] = [
   { h: 'Your rights', p: 'Under Malaysia\'s Personal Data Protection Act 2010 you can: see your data (Settings, Export shows everything saved); correct it (edit any entry in the app, or ask us); take a copy (Export as Excel, PDF, CSV or a JSON backup); stop a use of your data by turning off the feature, Health Connect, location, Online AI or the module in Settings; and delete your data or your account (Settings, or by email). To make a request or a complaint, email us from the address you signed up with. We reply to a request within 21 days. You may also contact the Personal Data Protection Department (pdp.gov.my). If a breach of your personal data happens that is likely to cause you serious harm, we will tell you directly, and tell the Personal Data Protection Commissioner, within the time the law requires.' },
   { h: 'Your control', p: 'In Settings you can export everything (choose which modules, including ones you turned off), reset all your data (this also erases the online copy), or delete your account, which permanently removes it and your synced data. If you own a family with other members, it passes to one of them; if you are alone in it, it is deleted. Removing the app removes only the data on that phone.' },
   { h: 'Changes to this policy', p: 'When we change this policy, the updated version appears in the app and on our website, and important changes are noted in What\'s new.' },
-  { h: 'Contact', p: 'Questions about privacy go to the developer.\nEmail:\n•  adlisyahmi324@gmail.com\n•  mylifeapp.support@gmail.com' },
+  { h: 'Contact', p: 'Questions about privacy go to the developer.\nEmail:\n•  mylifeapp.support@gmail.com\n•  adlisyahmi324@gmail.com' },
 ];
 export const TERMS: Sec[] = [
   { h: 'Using My Life 1.0', p: 'A personal organiser for your own use. Keep your phone and PIN private. You are responsible for what is done on your device.' },
@@ -174,8 +174,8 @@ export const LICENCES: Sec[] = [
   { h: 'Open-source software', p: 'My Life 1.0 is built with React Native, Expo (including expo-router, expo-notifications, expo-location, SheetJS (xlsx), expo-secure-store, expo-local-authentication and expo-crypto), react-native-svg, react-native-reanimated, AsyncStorage, aes-js and noble-hashes. They are released under the MIT licence.' },
 ];
 
-export const SUPPORT_EMAIL = 'adlisyahmi324@gmail.com';
-export const SUPPORT_EMAIL2 = 'mylifeapp.support@gmail.com';
+export const SUPPORT_EMAIL = 'mylifeapp.support@gmail.com';
+export const SUPPORT_EMAIL2 = 'adlisyahmi324@gmail.com';
 export const PRIVACY_URL = 'https://adyl0022.github.io/my-life-1.0/privacy.html';
 export const HOWTO: Sec[] = [
   { h: '1. Start on Home', p: 'The Dashboard shows your day: next prayer, tasks, spending and habits. Use the bottom bar to move between Home, Stats, Insights and Settings.' },
@@ -224,5 +224,5 @@ export const COPYRIGHT: Sec[] = [
   { h: 'Third-party software', p: 'My Life 1.0 uses open-source software that stays under its own licences. Quran recitations and translations are provided by alquran.cloud (Islamic Network) and are not owned by My Life 1.0. See Open-source licences in this screen. These licences do not give you rights over the My Life 1.0 code, design or name.' },
   { h: 'No warranty', p: 'The app is provided as it is, without any promise that it is free of mistakes or will always be available. Use the figures and reminders as a helper and not as professional financial, medical or religious advice.' },
   { h: 'Breaking these terms', p: 'If you break these terms your licence ends automatically, and the developer may take action to protect the app, including under copyright law.' },
-  { h: 'Contact', p: 'For permission or questions about copyright and licence, contact the developer, Adli Syahmi, at adlisyahmi324@gmail.com or mylifeapp.support@gmail.com.' },
+  { h: 'Contact', p: 'For permission or questions about copyright and licence, contact the developer at mylifeapp.support@gmail.com or adlisyahmi324@gmail.com.' },
 ];
