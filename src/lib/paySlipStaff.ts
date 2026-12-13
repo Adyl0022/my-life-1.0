@@ -1,7 +1,7 @@
 // Pay slips for many people: the staff list, slips for everyone in one go, importing a list from a CSV file, the monthly summary and year-to-date totals.
 // Everything is typed or imported by the person and stays on this phone. No tax, EPF, SOCSO or EIS rates are built in.
 import { toCents } from './bizDocs';
-import { DEDUCTION_PRESETS, EMPLOYER_PRESETS, calcSlip, newLine, newSlip, periodText, shiftMonth, validMonth, type PayLine, type PaySlip } from './paySlip';
+import { DEDUCTION_PRESETS, EMPLOYER_PRESETS, calcSlip, pctError, newLine, newSlip, periodText, shiftMonth, validMonth, type PayLine, type PaySlip } from './paySlip';
 
 export type Staff = {
   id: string; name: string; empId: string; position: string; dept: string; idNo: string; bank: string; bankNo: string; otherNo: string; method: string;
@@ -38,6 +38,7 @@ export function staffIssues(s: Staff): string[] {
   const out: string[] = [];
   if (!s.name.trim()) out.push('Type the employee name.');
   if (s.earnings.reduce((t, l) => t + toCents(l.amount), 0) <= 0) out.push('Type the basic salary or another amount earned.');
+  if ([...s.deductions, ...s.employer].some((l) => pctError(l.pct || ''))) out.push('A percent is not valid. Please check it.');
   return out;
 }
 

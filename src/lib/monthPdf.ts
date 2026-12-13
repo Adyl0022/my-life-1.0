@@ -1,6 +1,7 @@
 import { escHtml as esc, deliverPdf } from './exporter';
 import { scoreTone, MIN_HEALTH, MIN_SPEND_DAYS, MIN_HABIT_DAYS, MIN_PLAN_ITEMS, MIN_PARTS, type MSum, type MSec, type MRow } from './monthSummary';
 import { cs, curCode } from './region';
+import { numLoc } from './numLoc';
 
 // "Your month" as a formal PDF report, built on this phone from the same summary shown on screen.
 //
@@ -56,7 +57,7 @@ const CSS = '*{-webkit-print-color-adjust:exact;print-color-adjust:exact;box-siz
 
 const G = '#1a9d6f', R = '#d6456b', P = '#7a50e6', T = '#2fa8c9', N = '#26337a';
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const fm = (n: number) => (n < 0 ? '-' : '') + cs() + Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fm = (n: number) => (n < 0 ? '-' : '') + cs() + Math.abs(n).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const list = (a: string[]) => (a.length <= 1 ? a[0] || '' : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 const pct = (d: number) => (d > 0 ? '+' : '') + d + '%';
 const col = (txt: string, good: boolean | null) => '<span style="color:' + (good === null ? '#667' : good ? G : R) + ';font-weight:700">' + esc(txt) + '</span>';

@@ -38,6 +38,7 @@ import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from '../components/Toggle';
 import { Cascade } from '../components/Late';
+import { numLoc } from '../lib/numLoc';
 const T = '#5ee7df';
 // Slowly fades and slides in when shown, and slowly fades out (then frees its space) when hidden.
 function SoftShow({ show, children }: { show: boolean; children: React.ReactNode }) {
@@ -344,13 +345,13 @@ export default function Habit() {
           <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Ttl k="steps" t="Steps & Distance" />
-              <Pressable onPress={() => { setEdit(!edit); setGv(String(goal)); }}><View style={{ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>Goal {goal.toLocaleString('en-MY')} ✎</Text></View></Pressable>
+              <Pressable onPress={() => { setEdit(!edit); setGv(String(goal)); }}><View style={{ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>Goal {goal.toLocaleString(numLoc())} ✎</Text></View></Pressable>
             </View>
             {edit && (
               <View style={{ marginTop: 10, padding: 10, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.22)' }}>
                 <Lbl t="Daily step goal" />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  {[5000, 8000, 10000, 12000].map((n) => <Pressable key={n} onPress={() => { setH({ ...h, goal: n }); setEdit(false); }} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: goal === n ? T : 'rgba(255,255,255,.12)' }}><Text style={{ color: goal === n ? '#0d1030' : W, fontSize: 12, fontWeight: '700' }}>{n.toLocaleString('en-MY')}</Text></Pressable>)}
+                  {[5000, 8000, 10000, 12000].map((n) => <Pressable key={n} onPress={() => { setH({ ...h, goal: n }); setEdit(false); }} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: goal === n ? T : 'rgba(255,255,255,.12)' }}><Text style={{ color: goal === n ? '#0d1030' : W, fontSize: 12, fontWeight: '700' }}>{n.toLocaleString(numLoc())}</Text></Pressable>)}
                 </View>
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
                   <Inp min={500} max={100000} value={gv} onChangeText={setGv} keyboardType="number-pad" placeholder="Custom (500 – 100,000)" style={{ flex: 1 }} />
@@ -359,7 +360,7 @@ export default function Habit() {
               </View>
             )}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 18, marginTop: 10 }}>
-              <View><Text style={{ color: W, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 }}>{t.steps.toLocaleString('en-MY')}</Text><Lbl t="steps" /></View>
+              <View><Text style={{ color: W, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 }}>{t.steps.toLocaleString(numLoc())}</Text><Lbl t="steps" /></View>
               <View><Text style={{ color: W, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 }}>{km}</Text><Lbl t="km" /></View>
             </View>
             <View style={{ height: 10, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 10, overflow: 'hidden' }}><LinearGradient colors={['#7c9cff', T]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 10, width: (stepPct * 100 + '%') as any }} /></View>
@@ -466,7 +467,7 @@ export default function Habit() {
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
               {([['Water', (x: HDay) => x.cups, 'glasses', 1], ['Sleep', (x: HDay) => x.sleep, 'h', 1], ['Steps', (x: HDay) => x.steps, 'steps', 0]] as [string, (x: HDay) => number, string, number][]).map((r) => (
                 <View key={r[0]} style={{ flex: 1, padding: 10, borderRadius: 14, backgroundColor: 'rgba(255,255,255,.08)' }}>
-                  <Lbl t={r[0]} /><Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 2 }}>{r[3] ? cur7(r[1]).toFixed(1) : Math.round(cur7(r[1])).toLocaleString('en-MY')}</Text>
+                  <Lbl t={r[0]} /><Text style={{ color: W, fontSize: 17, fontWeight: '800', marginTop: 2 }}>{r[3] ? cur7(r[1]).toFixed(1) : Math.round(cur7(r[1])).toLocaleString(numLoc())}</Text>
                   <Delta a={cur7(r[1])} b={prev7(r[1])} u={r[2]} d={r[3]} />
                 </View>))}
             </View>

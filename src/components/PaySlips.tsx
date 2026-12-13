@@ -36,6 +36,8 @@ import { thisMonth, DEDUCTION_MORE, EARNING_PRESETS, SLIP_DESIGNS, designOf, cal
 import * as Haptics from '../lib/haptics';
 
 import { dim, box, hap, Lab, Btn, Act, Chip, Lines, DelBtn } from './PaySlipUi';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
+import { FieldNote } from './FieldNote';
 
 function SlipForm({ slip, isNew, profile, onSave, onDelete, onBack }: { slip: PaySlip; isNew: boolean; profile: BizProfile; onSave: (s: PaySlip) => void; onDelete: () => void; onBack: () => void }) {
   const [s, setS] = useState<PaySlip>(slip); const [tried, setTried] = useState(false); const [orig] = useState(JSON.stringify(slip)); const cur = profile.cur.trim();
@@ -54,9 +56,9 @@ function SlipForm({ slip, isNew, profile, onSave, onDelete, onBack }: { slip: Pa
           </View>
           <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={s.idNo} onChangeText={(v: string) => put({ idNo: v.slice(0, 20) })} placeholder="Printed on the slip if you type it" accessibilityLabel="IC or passport number" />
           <Lab t="BANK (OPTIONAL)" /><Inp value={s.bank} onChangeText={(v: string) => put({ bank: v.slice(0, 30) })} placeholder="Bank name" accessibilityLabel="Bank" />
-          <Lab t="BANK ACCOUNT (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: v.replace(/[^0-9A-Za-z -]/g, '').slice(0, 34) })} placeholder="Account number or IBAN" autoCapitalize="characters" accessibilityLabel="Bank account number" />
+          <Lab t="BANK ACCOUNT (OPTIONAL)" /><Inp value={s.bankNo} onChangeText={(v: string) => put({ bankNo: cleanAccount(v) })} placeholder="Account number or IBAN" autoCapitalize="characters" maxLength={34} accessibilityLabel="Bank account number" /><FieldNote t={accountProblem(s.bankNo)} />
           <Lab t="DEPARTMENT" /><Inp value={s.dept} onChangeText={(v: string) => put({ dept: v.slice(0, 40) })} placeholder="Optional" autoCapitalize="words" accessibilityLabel="Department" />
-          <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example EPF or tax number" accessibilityLabel="Other number" />
+          <Lab t="OTHER NUMBER (OPTIONAL)" /><Inp value={s.otherNo} onChangeText={(v: string) => put({ otherNo: v.slice(0, 30) })} placeholder="For example a tax or pension number" accessibilityLabel="Other number" />
         </View>
         <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>Pay for</Text>
@@ -195,7 +197,7 @@ export function PaySlipsSheet({ onClose }: { onClose: () => void }) {
             <Lab t="COMPANY NAME" /><Inp value={emp.name} onChangeText={(v: string) => { setMsg(''); setEmp({ ...emp, name: v.slice(0, 80) }); }} placeholder="Company name" accessibilityLabel="Company name" />
             <Lab t="REGISTRATION NUMBER (OPTIONAL)" /><Inp value={emp.reg} onChangeText={(v: string) => setEmp({ ...emp, reg: v.slice(0, 40) })} placeholder="SSM 202001012345" accessibilityLabel="Registration number" />
             <Lab t="ADDRESS (OPTIONAL)" /><Inp value={emp.address} onChangeText={(v: string) => setEmp({ ...emp, address: v.slice(0, 200) })} placeholder="Address" multiline accessibilityLabel="Address" />
-            <Lab t="PHONE (OPTIONAL)" /><Inp value={emp.phone} onChangeText={(v: string) => setEmp({ ...emp, phone: v.slice(0, 30) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel="Phone" />
+            <Lab t="PHONE (OPTIONAL)" /><Inp value={emp.phone} onChangeText={(v: string) => setEmp({ ...emp, phone: cleanPhone(v) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel="Phone" />
             {msg ? <Text style={{ color: '#ffb4b4', fontSize: 12.5, marginTop: 10 }}>{msg}</Text> : null}
             <Btn label="Save company details" onPress={saveEmp} />
             <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>These are the same details as in Receipts & Invoices. The logo, signature and stamp come from there and from Company stamp.</Text>

@@ -12,17 +12,18 @@ import { useStored } from '../lib/store';
 import { askShortAlert, testShortAlert } from '../lib/shortAlert';
 import type { DebtData } from '../lib/debts';
 import { useSubsG } from '../lib/subs';
+import { numLoc } from '../lib/numLoc';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dnice = (d: string) => Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5, 7)) - 1];
 const KC: Record<Bill['kind'], string> = { Commitment: '#b794ff', 'Fixed bill': '#ffc46b', Subscription: '#7c9cff' };
 
 /** Free after payments: the money you can spend now, minus everything still to be paid before the end of this month. */
 export function FreeAfterBills({ canSpend, debts, minKept, accs, kept = 0 }: { kept?: number; canSpend: number; debts: DebtData | null | undefined; minKept: boolean; accs: AccAvail[] }) {
   useSubsG(); const [open, setOpen] = useState(false); const [warn, setWarn] = useStored<number>('ml_short_alert', 0); const [wmsg, setWmsg] = useState('');
-  const now = new Date(); const r = freeAfterBills(canSpend, debts, now, accs);
+  const [subsOn, setSubsOn] = useStored<number>('ml_free_subs', 1); const now = new Date(); const r = freeAfterBills(canSpend, debts, now, accs, subsOn !== 0);
   const good = r.status === 'good'; const col = r.status === 'short' ? '#ff8fab' : r.status === 'tight' ? '#ffc46b' : '#5ee7b5';
   if (!r.bills.length && !(debts && debts.debts.length)) return null;
   const Row = ({ l, v, c, b }: { l: string; v: string; c?: string; b?: boolean }) => (<View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}><Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: b ? '800' : '600', paddingRight: 10 }}>{l}</Text><Text style={{ color: c || W, fontSize: 13.5, fontWeight: '800' }}>{v}</Text></View>);
@@ -48,7 +49,7 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs, kept = 0 }: { k
       </View>
       <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>Counts every commitment, fixed bill and subscription that is not paid yet. It shows if you can pay them all on time.</Text>
       {r.status === 'good' && r.bills.length ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(94,231,181,.6)', backgroundColor: 'rgba(94,231,181,.12)', padding: 10 }}><Text style={{ color: '#c8ffe8', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your money is in good shape. It covers every payment this month, with ' + cs() + money(r.result) + ' to spare.'}</Text></View> : null}
-      {r.status === 'tight' ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,196,107,.75)', backgroundColor: 'rgba(255,196,107,.14)', padding: 10 }}><Text style={{ color: '#ffe2ad', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{r.tight ? 'Getting tight. Only ' + cs() + money(r.result) + ' is left after all the payments. Spend carefully this month.' : 'Getting tight in ' + r.accTight.map((a) => a.name + ' (' + cs() + money(a.left) + ' left)').join(', ') + '. Keep an eye on it before the due dates.'}</Text></View> : null}
+      {r.status === 'tight' ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,196,107,.75)', backgroundColor: 'rgba(255,196,107,.14)', padding: 10 }}><Text style={{ color: '#ffe2ad', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Getting tight in ' + r.accTight.map((a) => a.name + ' (' + cs() + money(a.left) + ' left)').join(', ') + ', below the amount you set. Keep an eye on it before the due dates.'}</Text></View> : null}
       {r.short ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.7)', backgroundColor: 'rgba(255,143,171,.14)', padding: 10 }}><Text style={{ color: '#ffd0da', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>{'Your accounts are short by ' + cs() + money(Math.abs(r.result)) + ' for the bills before the end of the month. Move some money in before the due dates.'}</Text></View> : null}
       {!r.short && r.accShort.length ? <View style={{ marginTop: 10, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,196,107,.75)', backgroundColor: 'rgba(255,196,107,.14)', padding: 10 }}><Text style={{ color: '#ffe2ad', fontSize: 12.5, lineHeight: 18, fontWeight: '700' }}>Your money is enough in total, but not in every account.</Text></View> : null}
       {r.accShort.map((a) => (<View key={a.id} style={{ marginTop: 8, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,143,171,.55)', backgroundColor: 'rgba(255,143,171,.1)', padding: 10 }}>
@@ -56,6 +57,12 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs, kept = 0 }: { k
         <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, lineHeight: 17, marginTop: 3 }}>{'It pays ' + cs() + money(a.need) + ' (' + a.bills.map((b) => b.name + ', ' + dnice(b.date)).join('; ') + ') but has ' + cs() + money(a.have) + ' to spend.'}</Text>
         <Text style={{ color: '#ff9aa8', fontSize: 12.5, fontWeight: '800', marginTop: 3 }}>{'Short by ' + cs() + money(a.short) + '. Move money in or pay from another account.'}</Text>
       </View>))}
+      {r.bills.length || subsOn === 0 ? (
+        <Pressable onPress={() => setSubsOn(subsOn === 0 ? 1 : 0)} accessibilityLabel="Count subscriptions" style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)', padding: 12 }}>
+          <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Count subscriptions</Text><Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>{subsOn === 0 ? 'Subscriptions are left out of this total.' : 'Subscriptions that charge this month are taken off this total.'}</Text></View>
+          <Toggle on={subsOn !== 0} colors={['#5ee7b5', '#5ee7b5']} label="Count subscriptions" />
+        </Pressable>
+      ) : null}
       {r.bills.length ? (
         <Pressable onPress={async () => { const next = warn === 1 ? 0 : 1; setWmsg(''); if (next === 1) { const ok = await askShortAlert(); if (!ok) { setWmsg('Notifications are off for My Life 1.0. Turn them on in your phone settings, then try again.'); return; } } setWarn(next); }} accessibilityLabel="Warn me before the due date" style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(255,255,255,.08)' }}>
           <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Warn me before the due date</Text><Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>A notification when an account may not have enough for a payment.</Text></View>
@@ -73,6 +80,7 @@ export function FreeAfterBills({ canSpend, debts, minKept, accs, kept = 0 }: { k
           <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 12, lineHeight: 17, marginTop: 4, marginLeft: 34 }}>{minKept ? 'Your money in accounts, without the minimum balances the banks keep.' : 'Your money in accounts.'}</Text>
           <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,.14)', marginVertical: 10 }} />
           <Head n={2} t="Payments still to pay" sum={'-' + cs() + money(r.total)} c="#ff8fab" />
+          {subsOn === 0 ? <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 12, lineHeight: 17, marginTop: 4, marginLeft: 34 }}>Subscriptions are not counted.</Text> : null}
           <View style={{ marginTop: 4, marginLeft: 34 }}>
             {r.bills.map((b, i) => (<View key={b.kind + b.name + b.date + i} style={{ paddingVertical: 7, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text numberOfLines={1} style={{ flex: 1, color: W, fontSize: 13, fontWeight: '700', paddingRight: 10 }}>{b.name}</Text><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{cs() + money(b.amount)}</Text></View>

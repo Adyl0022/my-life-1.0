@@ -6,15 +6,19 @@ import { modOn, Mod } from './hidden';
 import { useStored } from './store';
 import { PUASA_EMPTY, PuasaData, ramadanState, qadhaOwed, sunatToday, isHaram } from './fasting';
 import { DEBT_EMPTY, DebtData, remaining, isActive, ymOf, dueDay, amountDue, debtSummary, monthsLeft, yearsMonths, payoffLabel } from './debts';
-import { SAV_EMPTY, SavData, goalSaved, perMonth } from './savings';
+import { SAV_EMPTY, SavData, goalSaved, perMonth, goalLines } from './savings';
 import { calcLeft, commitFor } from './moneyLeft';
 import { HEMPTY, HData, getDay, cupsGoal, goalPctOf, keyOfDate, dateOf, MOODS, WD, bestStreakAll } from './habit';
 import { cs } from './region';
 import { cycleInfo, cyclePatterns } from './cycle';
 import { ENERGY } from './patterns';
 import { ACC_EMPTY, AccData, balanceOf, isLiab, incomeFeed, keepOf, reservedTotal } from './accounts';
-import { SUB_EMPTY, SubStore, live as subLive, dueOf, num as subNum, monthlyTotal as subMonthly } from './subs';
+import { useSubsG, SubStore, live as subLive, dueOf, num as subNum, monthlyTotal as subMonthly } from './subs';
+import { freeAfterBills } from './freeAfter';
+import { EMPTY_DOCS, DocStore, statusOf as docStatus } from './documents';
+import { EMPTY_COL, ColStore, warrantyBar } from './collection';
 import { mins as relaxMins, weekMins, relaxStreak } from './relax';
+import { numLoc } from './numLoc';
 
 export type Sp = { amt: number; date: string; cat?: string; name?: string; id?: number; goal?: number };
 export type Fin = { inc: Record<string, Record<string, number>>; spends: Sp[]; limits?: Record<string, number> };
@@ -22,7 +26,7 @@ export type Tk = { name: string; due: string; status: string };
 export type Ev = { name: string; date: string; done: boolean };
 export type Pl = { events: Ev[]; tasks: Tk[] };
 export type Veh = { readings?: { date: string; odo: number }[]; fuel?: { date: string; liters: number; amt: number; odo: number }[]; parts?: { name: string; odo: number; life: number }[]; renew?: { roadtax?: string; insurance?: string; licence?: string } };
-export type Core = { hd: HData; fin: Fin; pl: Pl; rec: { data: Record<string, Veh> }; tas: { day: string; total: number }; debts: DebtData; puasa: PuasaData; sav: SavData; off: Record<string, string>; setOff: (v: Record<string, string>) => void; acc?: AccData; subs?: SubStore };
+export type Core = { hd: HData; fin: Fin; pl: Pl; rec: { data: Record<string, Veh> }; tas: { day: string; total: number }; debts: DebtData; puasa: PuasaData; sav: SavData; off: Record<string, string>; setOff: (v: Record<string, string>) => void; acc?: AccData; subs?: SubStore; docs?: DocStore; col?: ColStore; fSubs?: number };
 export type Part = { k: string; label: string; pct: number; detail: string; c: string };
 export type Tip = { id: string; title: string; sub: string; why: string; go: string; k: string; pri: number };
 
@@ -37,10 +41,13 @@ export const useCore = (): Core => {
   const [sav] = useStored<SavData>('ml_savings', SAV_EMPTY);
   const [off, setOff] = useStored<Record<string, string>>('ml_tips_off', {});
   const [acc] = useStored<AccData>('ml_accounts', ACC_EMPTY);
-  const [subs] = useStored<SubStore>('ml_subs', SUB_EMPTY);
+  const subs = useSubsG();
+  const [docs] = useStored<DocStore>('ml_documents', EMPTY_DOCS);
+  const [col] = useStored<ColStore>('ml_collection', EMPTY_COL);
+  const [fSubs] = useStored<number>('ml_free_subs', 1);
   const [vm] = useStored<VMode>(VEH_KEY, 'ask');
   const fin = useMemo(() => ({ ...fin0, spends: mergeVeh(fin0 && fin0.spends, rec as any, vm) }) as Fin, [fin0, rec, vm]);
-  return { hd, fin, pl, rec, tas, debts, puasa, sav, off, setOff, acc, subs };
+  return { hd, fin, pl, rec, tas, debts, puasa, sav, off, setOff, acc, subs, docs, col, fSubs };
 };
 
 const tk = (o: number) => keyOfDate(dateOf(o));
@@ -54,7 +61,10 @@ export const dayPct = (c: Core, o: number) => goalPctOf(getDay(c.hd, o), c.hd.go
 export const avgPct = (c: Core, from: number, to: number) => { let n = 0, t = 0; for (let o = from; o <= to; o++) if (hasData(c, o)) { n++; t += dayPct(c, o); } return n ? Math.round(t / n) : 0; };
 const daysTo = (s: string) => { const a = new Date(s + 'T00:00:00').getTime(); const n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((a - n.getTime()) / 86400000); };
 export const incomeOf = (c: Core) => Object.values((c.fin && c.fin.inc && c.fin.inc[ymOf(new Date())]) || {}).reduce((a: number, b: any) => a + (b || 0), 0) as number;
-const rmf = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const niceYm = (d: string) => { const t = new Date((d || '') + 'T00:00:00'); return isNaN(t.getTime()) ? d : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][t.getMonth()] + ' ' + t.getFullYear(); };
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayMon = (d: Date) => d.getDate() + ' ' + MON3[d.getMonth()];
+const rmf = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // Everyday spending guide: average of days that had spending in the last 30 days.
 const usualSpend = (c: Core) => { let t = 0, n = 0; for (let o = -30; o <= -1; o++) { const v = spendOn(c, o); if (v > 0) { t += v; n++; } } return n >= 3 ? t / n : 0; };
@@ -166,18 +176,22 @@ export function patterns(c: Core): string[] {
   return out.slice(0, 5);
 }
 
+const sleepDebtBig = (c: Core) => { let debt = 0, logged = 0; for (let o = -6; o <= 0; o++) { const s = getDay(c.hd, o).sleep; if (s > 0) { logged++; debt += Math.max(0, 7 - s); } } return logged >= 3 && debt >= 5; };
+
 export function tips(c: Core, week: boolean): Tip[] {
   const L: Tip[] = [];
   const add = (t: Tip) => L.push(t);
+  const L_has = (id: string) => L.some((t) => t.id === id);
   const cg = cupsGoal(c.hd), goal = c.hd.goal || 8000, ht = getDay(c.hd, 0);
   const now = new Date(), hr = now.getHours(), dow = now.getDay();
   const todayK = tk(0);
+  const inRam0 = (() => { try { return ramadanState(c.puasa || PUASA_EMPTY, new Date()).phase === 'during'; } catch (e) { return false; } })();
   // Health
   if (!week) {
-    if (ht.cups < cg) { const n = Math.min(2, cg - ht.cups); add({ id: 'water', title: 'Drink ' + n + ' more ' + (n === 1 ? 'glass' : 'glasses') + ' of water', sub: 'You are at ' + ht.cups + ' of ' + cg + '. Log it in Habit & Health.', why: 'Water is a third of your daily score. Your goal comes from your body weight.', go: '/habit', k: 'water', pri: 60 }); }
+    if (ht.cups < cg && !inRam0) { const n = Math.min(2, cg - ht.cups); add({ id: 'water', title: 'Drink ' + n + ' more ' + (n === 1 ? 'glass' : 'glasses') + ' of water', sub: 'You are at ' + ht.cups + ' of ' + cg + '. Log it in Habit & Health.', why: 'Water is a third of your daily score. Your goal comes from your body weight.', go: '/habit', k: 'water', pri: 60 }); }
     if (ht.steps < goal) add({ id: 'steps', title: 'Walk ' + (goal - ht.steps).toLocaleString() + ' more steps', sub: 'Your goal today is ' + goal.toLocaleString() + ' steps.', why: 'Steps count toward your activity score. A short walk after a meal adds up fast.', go: '/habit', k: 'steps', pri: 55 });
     if (!(ht.sleep > 0)) add({ id: 'sleeplog', title: 'Log last night\'s sleep', sub: 'Sleep is a third of your daily score.', why: 'Without a sleep entry your score cannot include it.', go: '/habit', k: 'sleep', pri: 58 });
-    else if (ht.sleep < 6) add({ id: 'sleeplow', title: 'Aim for 7 hours tonight', sub: 'You slept ' + ht.sleep + ' h. A little more rest lifts your score.', why: 'Seven hours is the target used in your score.', go: '/habit', k: 'sleep', pri: 70 });
+    else if (ht.sleep < 6 && !sleepDebtBig(c)) add({ id: 'sleeplow', title: 'Aim for 7 hours tonight', sub: 'You slept ' + ht.sleep + ' h. A little more rest lifts your score.', why: 'Seven hours is the target used in your score.', go: '/habit', k: 'sleep', pri: 70 });
     if (ht.mood < 0) add({ id: 'mood', title: 'Log how you feel today', sub: 'Tracking mood shows patterns over time.', why: 'After a few days, Insights can show what lifts your mood.', go: '/habit', k: 'mood', pri: 40 });
   } else {
     const wl = [-6, -5, -4, -3, -2, -1, 0].filter((o) => hasData(c, o)).length;
@@ -260,7 +274,7 @@ export function tips(c: Core, week: boolean): Tip[] {
     const top = Object.keys(cat).sort((a, b) => cat[b] - cat[a])[0];
     add({ id: 'topcat', title: top + ' is your biggest spending', sub: rmf(cat[top]) + ' this month, ' + Math.round((cat[top] / tm) * 100) + '% of what you spent.', why: 'Based on the spending you added in My Finance this month.', go: '/finance', k: 'goal', pri: 50 });
   }
-  if (tp > 0 && tm > 0 && now.getDate() >= 7) { const d = Math.round(((tm - tp) / tp) * 100); if (Math.abs(d) >= 10) add({ id: 'mom', title: 'Spending is ' + (d > 0 ? 'up ' : 'down ') + Math.abs(d) + '% on last month', sub: rmf(tm) + ' so far, against ' + rmf(tp) + ' by the same day last month.', why: 'Compares this month so far with the whole of last month.', go: '/finance', k: 'goal', pri: d > 0 ? 66 : 38 }); }
+  if (tp > 0 && tm > 0 && now.getDate() >= 7) { const d = Math.round(((tm - tp) / tp) * 100); if (Math.abs(d) >= 10) add({ id: 'mom', title: 'Spending is ' + (d > 0 ? 'up ' : 'down ') + Math.abs(d) + '% on last month', sub: rmf(tm) + ' so far, against ' + rmf(tp) + ' by the same day last month.', why: 'Compares this month so far with last month up to the same day.', go: '/finance', k: 'goal', pri: d > 0 ? 66 : 38 }); }
   const dm = now.getDate(); let nsd = 0; for (let o = -(dm - 1); o <= -1; o++) if (spendOn(c, o) === 0) nsd++;
   if (dm >= 7 && sm.length >= 1 && nsd >= 3) add({ id: 'nospend', title: nsd + ' no-spend days this month', sub: 'Keep it going. Small gaps in spending add up.', why: 'Counts days this month before today with nothing added in My Finance.', go: '/finance', k: 'badge', pri: 32 });
   {
@@ -287,7 +301,7 @@ export function tips(c: Core, week: boolean): Tip[] {
       const sv = goalSaved(g, all, c.debts); const pct = g.target > 0 ? Math.round((sv / g.target) * 100) : 0;
       if (g.target > 0 && sv >= g.target) add({ id: 'goal-done-' + g.id, title: g.name + ' is fully saved', sub: rmf(sv) + ' saved. You reached your target.', why: 'Counted from the savings goal you set.', go: '/savings', k: 'badge', pri: 45 });
       else if (g.target > 0 && pct >= 75) add({ id: 'goal-near-' + g.id, title: g.name + ' is ' + pct + '% saved', sub: rmf(g.target - sv) + ' to go. Almost there.', why: 'Counted from the savings goal you set.', go: '/savings', k: 'goal', pri: 44 });
-      else { const pm = perMonth(g, sv); if (pm) add({ id: 'goal-pm-' + g.id, title: 'Save about ' + rmf(pm) + ' a month for ' + g.name, sub: rmf(g.target - sv) + ' to go by ' + g.due + '.', why: 'Remaining amount spread over the months until your target date.', go: '/savings', k: 'goal', pri: 40 }); }
+      else { const pm = perMonth(g, sv); if (pm) add({ id: 'goal-pm-' + g.id, title: 'Save about ' + rmf(pm) + ' a month for ' + g.name, sub: rmf(g.target - sv) + ' to go by ' + niceYm(g.due) + '.', why: 'Remaining amount spread over the months until your target date.', go: '/savings', k: 'goal', pri: 40 }); }
     });
     if (goals.length > 0 && savedThisMonth <= 0 && now.getDate() >= 10) add({ id: 'goal-none', title: 'Nothing saved to your goals this month', sub: 'Even a small amount keeps ' + (goals[0].name) + ' moving.', why: 'No Savings entries or linked commitments were found for this month.', go: '/savings', k: 'goal', pri: 42 });
   }
@@ -295,8 +309,8 @@ export function tips(c: Core, week: boolean): Tip[] {
   const dym = ymOf(now);
   ((c.debts && c.debts.debts) || []).filter((x) => isActive(x, dym) && !((x.paid || {})[dym] > 0)).forEach((x) => {
     const dd = dueDay(x, now.getFullYear(), now.getMonth()) - now.getDate();
-    if (dd < 0) add({ id: 'debt-' + x.id, title: x.name + ' is ' + -dd + (dd === -1 ? ' day' : ' days') + ' overdue', sub: cs() + Math.round(amountDue(x, dym)).toLocaleString() + ' is still unpaid this month.', why: 'The due day has passed and this month is not ticked as paid in My Finance.', go: '/finance', k: 'goal', pri: 92 });
-    else if (dd <= 3) add({ id: 'debt-' + x.id, title: x.name + (dd === 0 ? ' is due today' : dd === 1 ? ' is due tomorrow' : ' is due in ' + dd + ' days'), sub: cs() + Math.round(amountDue(x, dym)).toLocaleString() + '. Tick it off in My Finance once paid.', why: 'Based on the due day you saved for this debt.', go: '/finance', k: 'goal', pri: 89 });
+    if (dd < 0) add({ id: 'debt-' + x.id, title: x.name + ' is ' + -dd + (dd === -1 ? ' day' : ' days') + ' overdue', sub: rmf(amountDue(x, dym)) + ' is still unpaid this month.', why: 'The due day has passed and this month is not ticked as paid in My Finance.', go: '/finance', k: 'goal', pri: 92 });
+    else if (dd <= 3) add({ id: 'debt-' + x.id, title: x.name + (dd === 0 ? ' is due today' : dd === 1 ? ' is due tomorrow' : ' is due in ' + dd + ' days'), sub: rmf(amountDue(x, dym)) + '. Tick it off in My Finance once paid.', why: 'Based on the due day you saved for this debt.', go: '/finance', k: 'goal', pri: 89 });
   });
   // Commitments
   {
@@ -304,20 +318,22 @@ export function tips(c: Core, week: boolean): Tip[] {
     const dmonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     if (ds.commit > 0 && inc > 0) {
       const share = Math.round(((ds.commit + ds.food) / inc) * 100), free = inc - ds.commit - ds.food;
-      if (free < 0) add({ id: 'cm-over', title: 'Commitments are higher than your income', sub: rmf(-free) + ' short this month after bills and food.', why: 'Income minus all monthly commitments and your food amount is below zero.', go: '/finance', k: 'goal', pri: 87 });
+      if (free < 0 && !L_has('over')) add({ id: 'cm-over', title: 'Commitments are higher than your income', sub: rmf(-free) + ' short this month after bills and food.', why: 'Income minus all monthly commitments and your food amount is below zero.', go: '/finance', k: 'goal', pri: 87 });
       else {
         if (share >= 60) add({ id: 'cm-share', title: 'Commitments take ' + share + '% of your income', sub: 'Little room is left for surprises. Try to clear the smallest debt first.', why: 'A common guide is to keep fixed payments below about half of take-home pay.', go: '/finance', k: 'goal', pri: 64 });
-        if (free > 50) add({ id: 'cm-free', title: rmf(free) + ' is free this month', sub: ds.debts.length ? 'Put half of it toward ' + ds.debts.slice().sort((a, b) => remaining(a) - remaining(b))[0].name + ' or into savings.' : 'Consider moving some of it into savings.', why: 'Income minus bills, debts and food. Paying extra early shortens how long a debt lasts and cuts interest.', go: '/finance', k: 'goal', pri: 46 });
+        if (free > 50 && !L_has('allow')) add({ id: 'cm-free', title: rmf(free) + ' is free this month', sub: ds.debts.length ? 'Put half of it toward ' + ds.debts.slice().sort((a, b) => remaining(a) - remaining(b))[0].name + ' or into savings.' : 'Consider moving some of it into savings.', why: 'Income minus bills, debts and food. Paying extra early shortens how long a debt lasts and cuts interest.', go: '/finance', k: 'goal', pri: 46 });
       }
     }
     if (ds.debts.length >= 2) {
       const sm = ds.debts.slice().sort((a, b) => remaining(a) - remaining(b))[0];
       add({ id: 'cm-snow', title: 'Clear ' + sm.name + ' first', sub: rmf(remaining(sm)) + ' left, about ' + yearsMonths(monthsLeft(sm)) + '. Then add its ' + rmf(sm.monthly) + ' to the next debt.', why: 'Paying off the smallest balance first frees up monthly cash sooner and keeps you motivated. This is often called the snowball method.', go: '/finance', k: 'badge', pri: 48 });
     }
-    if (ds.debts.length >= 1) {
+    if (ds.debts.length === 1) {
       const big = ds.debts.slice().sort((a, b) => remaining(b) - remaining(a))[0];
       const extra = Math.max(20, Math.round((big.monthly * 0.2) / 10) * 10); const was = monthsLeft(big), now2 = Math.ceil(remaining(big) / (big.monthly + extra));
       if (was - now2 >= 1) add({ id: 'cm-extra', title: 'Pay ' + cs() + extra + ' extra on ' + big.name, sub: 'You would finish ' + (was - now2) + (was - now2 === 1 ? ' month' : ' months') + ' sooner.', why: 'Works out how long the balance lasts at ' + rmf(big.monthly + extra) + ' a month instead of ' + rmf(big.monthly) + '. Extra payments often save interest too.', go: '/finance', k: 'goal', pri: 47 });
+    }
+    if (ds.debts.length >= 1) {
       add({ id: 'cm-free-date', title: 'Debt-free by ' + payoffLabel(ds.worst, ds.unpaid.every((x) => x.fixed) || ds.debts.every((x) => (x.paid || {})[ds.ym] > 0)), sub: 'About ' + yearsMonths(ds.worst) + ' to go, ' + rmf(ds.totalLeft) + ' remaining.', why: 'Based on your balances and monthly payments if you keep paying every month.', go: '/finance', k: 'badge', pri: 24 });
     }
     if (ds.unpaid.length > 0 && dmonth - now.getDate() <= 5) add({ id: 'cm-left', title: ds.unpaid.length + (ds.unpaid.length === 1 ? ' payment is' : ' payments are') + ' not ticked yet', sub: rmf(ds.toPay) + ' with ' + (dmonth - now.getDate()) + (dmonth - now.getDate() === 1 ? ' day' : ' days') + ' left this month.', why: 'Tick each payment in My Finance once paid so your balances stay right.', go: '/finance', k: 'goal', pri: 70 });
@@ -347,6 +363,27 @@ export function tips(c: Core, week: boolean): Tip[] {
     const soon = c.subs.subs.filter(subLive).map((s) => ({ s, d: dueOf(s, todayK) })).filter((x) => x.d.days >= 0 && x.d.days <= 3).sort((a, b) => a.d.days - b.d.days);
     if (soon.length) { const x = soon[0]; add({ id: 'sub-soon', title: x.s.name + (x.s.trial ? ' trial ends ' : ' is charged ') + (x.d.days === 0 ? 'today' : x.d.days === 1 ? 'tomorrow' : 'in ' + x.d.days + ' days'), sub: rmf(subNum(x.s.price)) + (soon.length > 1 ? '. ' + (soon.length - 1) + ' more due soon.' : '. Cancel it first if you no longer use it.'), why: 'Based on the next date in your Subscriptions list.', go: '/subscriptions', k: 'goal', pri: x.s.trial ? 72 : 58 }); }
   }
+  // Free after payments: the same check as the card in My Accounts, for the bills still to pay this month.
+  if (!week && c.acc && c.acc.accs.length) {
+    const ad = c.acc as AccData; const sp3 = allSpends(c) as any[]; const feeds3 = { debts: ((c.debts && c.debts.debts) || []) as any, incomes: incomeFeed((c.fin as any).inc || {}, (c.fin as any).incAcc) };
+    const live = ad.accs.filter((a) => !isLiab(a)); const assets = live.reduce((t, a) => t + balanceOf(a, ad, sp3, feeds3), 0);
+    const fa = freeAfterBills(assets - reservedTotal(ad), c.debts, now, live.map((a) => ({ id: a.id, name: a.name, avail: Math.round((balanceOf(a, ad, sp3, feeds3) - keepOf(a)) * 100) / 100, keep: keepOf(a), warn: Math.max(0, (a as any).warn || 0) })), c.fSubs !== 0);
+    const below = new Set(live.filter((a) => keepOf(a) > 0 && balanceOf(a, ad, sp3, feeds3) < keepOf(a)).map((a) => a.id)); const accShort = fa.accShort.filter((a) => !below.has(a.id));
+    const nm = (xs: { name: string }[]) => xs.length === 1 ? xs[0].name : xs.length === 2 ? xs[0].name + ' and ' + xs[1].name : xs.length + ' accounts';
+    if (fa.short) add({ id: 'fa-short', title: 'Not enough for this month\'s bills', sub: 'Your accounts are short by ' + rmf(-fa.result) + ' for the payments still to come. Move money in before the due dates.', why: 'The same check as Free after payments in My Accounts: what you can spend now, minus the commitments, fixed bills' + (c.fSubs !== 0 ? ' and subscriptions' : '') + ' not paid yet this month.', go: '/accounts', k: 'bills', pri: 87 });
+    else if (accShort.length) add({ id: 'fa-acc', title: 'Not enough in ' + nm(accShort) + ' for its bills', sub: accShort.slice(0, 2).map((a) => a.name + ' is short by ' + rmf(a.short)).join('. ') + '. Move money in before the due dates.', why: 'Counts only bills linked to that account, against its money after the minimum you keep.', go: '/accounts', k: 'bills', pri: 84 });
+    else if (fa.accTight.length) add({ id: 'fa-tight', title: 'Getting tight in ' + nm(fa.accTight), sub: fa.accTight.slice(0, 2).map((a) => a.name + ' will have ' + rmf(a.left) + ' left after its bills').join('. ') + ', below the amount you set.', why: 'You set "Warn me when less than" for this account. The money left after its bills is below it.', go: '/accounts', k: 'bills', pri: 62 });
+  }
+  // My Documents: papers that end soon (locked papers are left out so their names stay private)
+  if (!week && c.docs && c.docs.docs) {
+    const ending = c.docs.docs.filter((x) => !x.lock).map((x) => ({ x, n: docStatus(x).n })).filter((y) => y.n != null && (y.n as number) <= 30 && (y.n as number) >= -60).sort((a, b) => (a.n as number) - (b.n as number));
+    if (ending.length) { const f = ending[0], n = f.n as number; add({ id: 'doc-end', title: f.x.title + (n < 0 ? ' ended ' + -n + (n === -1 ? ' day ago' : ' days ago') : n === 0 ? ' ends today' : ' ends in ' + n + (n === 1 ? ' day' : ' days')), sub: ending.length > 1 ? (ending.length - 1) + ' more ' + (ending.length === 2 ? 'paper ends' : 'papers end') + ' within 30 days. Renew early to avoid a rush.' : 'Renew it early to avoid a rush.', why: 'Based on the expiry dates saved in My Documents.', go: '/documents', k: 'badge', pri: n <= 7 ? 83 : 63 }); }
+  }
+  // Personal Collection: warranties that end soon
+  if (!week && c.col && c.col.items) {
+    const wr = c.col.items.map((x) => ({ x, b: warrantyBar(x, now) })).filter((y) => y.b && y.b.left >= 0 && y.b.left <= 30).sort((a, b) => (a.b as any).left - (b.b as any).left);
+    if (wr.length) { const f = wr[0], n = (f.b as any).left as number; add({ id: 'war-end', title: f.x.name + ' warranty ' + (n === 0 ? 'ends today' : 'ends in ' + n + (n === 1 ? ' day' : ' days')), sub: 'Check it for faults now, while repairs are still free.' + (wr.length > 1 ? ' ' + (wr.length - 1) + ' more ending soon.' : ''), why: 'Based on the warranty date saved in Personal Collection.', go: '/collection', k: 'badge', pri: 54 }); }
+  }
   // Pulse (from the watch or typed in Habit & Health)
   if (!week) {
     const hv = ((c.hd.heart || []).filter((x) => x.bpm && x.d >= tk(-2)).map((x) => x.bpm as number));
@@ -370,10 +407,88 @@ export function tips(c: Core, week: boolean): Tip[] {
   });
   if (vs.length && anyReading && !hadOdo && dm >= 25) add({ id: 'odo', title: 'Add this month\'s odometer reading', sub: 'Keep your mileage and suggestions in My Record up to date.', why: 'No reading has been saved yet this month.', go: '/vehicle', k: 'insight', pri: 44 });
   else if (vs.length && !anyReading) add({ id: 'odo0', title: 'Add your first odometer reading', sub: 'My Record can then track mileage and service needs.', why: 'No odometer reading is saved yet.', go: '/vehicle', k: 'insight', pri: 26 });
+
+  // ---- Smarter suggestions: they look ahead or join two modules, and only show when there is enough data to be fair ----
+  const sp9 = allSpends(c) as any[];
+  const inDays = (dt: string, from: number, to: number) => dt >= tk(from) && dt <= tk(to);
+  // 1. When an account will run low at your usual pace, before its next bill
+  if (!week && c.acc && c.acc.accs.length && modOn('finance')) {
+    const ad = c.acc as AccData; const feeds9 = { debts: ((c.debts && c.debts.debts) || []) as any, incomes: incomeFeed((c.fin as any).inc || {}, (c.fin as any).incAcc) };
+    let best: Tip | null = null;
+    ad.accs.filter((a) => !isLiab(a)).forEach((a) => {
+      const mine = sp9.filter((x) => x.acc === a.id && x.cat !== 'Savings' && inDays(x.date || '', -30, -1)); if (mine.length < 5) return;
+      const daily = mine.reduce((t, x) => t + (x.amt || 0), 0) / 30; if (!(daily > 0)) return;
+      const room = balanceOf(a, ad, sp9, feeds9) - keepOf(a); if (room <= 0) return;
+      const ym9 = ymOf(now); const next = ((c.debts && c.debts.debts) || []).filter((x) => x.acc === a.id && isActive(x, ym9) && !((x.paid || {})[ym9] > 0) && dueDay(x, now.getFullYear(), now.getMonth()) > now.getDate()).map((x) => ({ x, day: dueDay(x, now.getFullYear(), now.getMonth()), amt: amountDue(x, ym9) })).sort((p, q) => p.day - q.day)[0];
+      const lowIn = Math.floor(room / daily); const lowD = dateOf(lowIn);
+      if (next) { const gap = next.day - now.getDate(); if (room - daily * gap < next.amt) { const t: Tip = { id: 'run-' + a.id, title: 'At this pace ' + a.name + ' runs low around ' + dayMon(lowIn < gap ? lowD : dateOf(gap)), sub: 'Before ' + next.x.name + ' (' + rmf(next.amt) + ') on ' + dayMon(dateOf(gap)) + '. Spend a little less from it or move money in.', why: 'You spend about ' + rmf(daily) + ' a day from ' + a.name + ' (last 30 days). It has ' + rmf(room) + ' to spend after its minimum.', go: '/accounts', k: 'bills', pri: 80 }; if (!best || t.pri > best.pri) best = t; } }
+      else if (lowIn <= 7) { const t: Tip = { id: 'run-' + a.id, title: 'At this pace ' + a.name + ' runs low around ' + dayMon(lowD), sub: 'About ' + lowIn + (lowIn === 1 ? ' day' : ' days') + ' of your usual spending is left in it.', why: 'You spend about ' + rmf(daily) + ' a day from ' + a.name + ' (last 30 days). It has ' + rmf(room) + ' to spend after its minimum.', go: '/accounts', k: 'bills', pri: 68 }; if (!best) best = t; }
+    });
+    if (best) add(best);
+  }
+  // 2. A spend far above your usual for that category (last 3 days)
+  if (!week) {
+    let odd: { x: any; m: number } | null = null;
+    sp9.filter((x) => x.cat && x.cat !== 'Savings' && x.cat !== 'Bills' && inDays(x.date || '', -2, 0) && (x.amt || 0) >= 50).forEach((x) => {
+      const prev = sp9.filter((y) => y.cat === x.cat && y !== x && inDays(y.date || '', -90, -3)).map((y) => y.amt || 0).sort((p, q) => p - q); if (prev.length < 5) return;
+      const med = prev[Math.floor(prev.length / 2)]; if (med > 0 && x.amt >= med * 3 && (!odd || x.amt / med > odd.x.amt / odd.m)) odd = { x, m: med };
+    });
+    if (odd) { const o = odd as { x: any; m: number }; add({ id: 'odd-' + (o.x.id || o.x.date), title: rmf(o.x.amt) + ' on ' + o.x.cat + ' is about ' + Math.round(o.x.amt / o.m) + ' times your usual', sub: (o.x.name ? o.x.name + '. ' : '') + 'If it was planned, all good. If not, it is worth a look.', why: 'Your usual ' + o.x.cat + ' spend is about ' + rmf(o.m) + ' (the middle of your last 90 days).', go: '/finance', k: 'goal', pri: 61 }); }
+  }
+  // 3. Sleep and spending: only when the pattern holds over enough days
+  {
+    const short: number[] = [], ok: number[] = [];
+    for (let o = -60; o <= -1; o++) { const sl = getDay(c.hd, o).sleep; if (!(sl > 0)) continue; (sl < 6 ? short : ok).push(spendOn(c, o)); }
+    if (short.length >= 4 && ok.length >= 4) { const a1 = short.reduce((t, v) => t + v, 0) / short.length, a2 = ok.reduce((t, v) => t + v, 0) / ok.length;
+      if (a2 > 0 && a1 >= a2 * 1.25 && a1 - a2 >= 5) add({ id: 'sleepspend', title: 'On days you sleep under 6 hours, you spend about ' + Math.round((a1 / a2 - 1) * 100) + '% more', sub: rmf(a1) + ' a day against ' + rmf(a2) + ' after a good night. Tired days may lead to more takeaways and quick buys.', why: 'From ' + short.length + ' short nights and ' + ok.length + ' longer nights in the last 60 days, with the spending you logged on those days. A pattern, not a rule.', go: '/habit', k: 'insight', pri: 46 }); }
+  }
+  // 4. Many bills close together this month
+  if (!week && c.acc) {
+    const fb = freeAfterBills(0, c.debts, now, [], c.fSubs !== 0).bills.filter((b) => b.date >= tk(0));
+    let bw: { from: string; to: string; sum: number; n: number } | null = null;
+    fb.forEach((b, i) => { const end = keyOfDate(new Date(new Date(b.date + 'T00:00:00').getTime() + 3 * 864e5)); const inW = fb.filter((x) => x.date >= b.date && x.date <= end); const sum = inW.reduce((t, x) => t + x.amount, 0); if (inW.length >= 3 && (!bw || sum > bw.sum)) bw = { from: b.date, to: inW[inW.length - 1].date, sum, n: inW.length }; });
+    if (bw) { const w = bw as { from: string; to: string; sum: number; n: number }; const tot = fb.reduce((t, x) => t + x.amount, 0); if (w.sum >= tot * 0.4) { const f = new Date(w.from + 'T00:00:00'), t2 = new Date(w.to + 'T00:00:00'); add({ id: 'bunch', title: rmf(w.sum) + ' of bills fall between ' + f.getDate() + ' and ' + dayMon(t2), sub: w.n + ' payments in a few days. Keep that money aside before then.', why: 'Counted from your unpaid commitments, fixed bills' + (c.fSubs !== 0 ? ' and subscriptions' : '') + ' this month.', go: '/finance', k: 'bills', pri: 57 }); } }
+  }
+  // 5. Savings goals that will finish after their date at your real pace
+  {
+    const goals = (c.sav && c.sav.goals) || [];
+    goals.forEach((g) => {
+      const sv = goalSaved(g, sp9, c.debts); if (!(g.target > sv) || !/^\d{4}-\d{2}-\d{2}$/.test(g.due || '')) return;
+      const recent = goalLines(g, sp9, c.debts).filter((l) => l.src !== 'start' && inDays(l.date || '', -90, 0)).reduce((t, l) => t + l.amt, 0); const rate = recent / 3; if (!(rate > 0)) return;
+      const months = Math.ceil((g.target - sv) / rate); const fin = new Date(now.getFullYear(), now.getMonth() + months, 1); const due = new Date(g.due + 'T00:00:00');
+      const late = (fin.getFullYear() - due.getFullYear()) * 12 + fin.getMonth() - due.getMonth();
+      if (late >= 1) { for (let i = L.length - 1; i >= 0; i--) if (L[i].id === 'goal-pm-' + g.id) L.splice(i, 1);
+        add({ id: 'goal-late-' + g.id, title: 'At your pace, ' + g.name + ' is reached in ' + MON3[fin.getMonth()] + ' ' + fin.getFullYear(), sub: late + (late === 1 ? ' month' : ' months') + ' after your date. ' + (perMonth(g, sv) ? 'Saving about ' + rmf(perMonth(g, sv) as number) + ' a month keeps it on time.' : 'Saving a little more each month helps.'), why: 'You saved about ' + rmf(rate) + ' a month for it over the last 3 months.', go: '/savings', k: 'goal', pri: 50 }); }
+    });
+  }
+  // 6. Two or more subscriptions doing the same job
+  if (!week && c.subs) {
+    const grp: Record<string, any[]> = {}; c.subs.subs.filter(subLive).forEach((x) => { if (x.cat && x.cat !== 'other') (grp[x.cat] = grp[x.cat] || []).push(x); });
+    const k6 = Object.keys(grp).filter((k) => grp[k].length >= 2).sort((a, b) => grp[b].length - grp[a].length)[0];
+    if (k6) { const xs = grp[k6]; const lab = ({ video: 'video', music: 'music', ai: 'AI', cloud: 'cloud storage', games: 'game' } as any)[k6] || k6; add({ id: 'sub-dup-' + k6, title: 'You pay for ' + xs.length + ' ' + lab + ' services', sub: xs.slice(0, 3).map((x) => x.name).join(', ') + '. Keep the one you use most and save the rest.', why: 'They are all in the ' + lab + ' group of your Subscriptions.', go: '/subscriptions', k: 'bills', pri: 48 }); }
+  }
+  // 7. Fuel use getting worse than usual
+  Object.entries((c.rec && c.rec.data) || {}).forEach(([name, v]) => {
+    const f = (v.fuel || []).filter((x) => x.odo > 0 && x.liters > 0).slice().sort((a, b) => a.odo - b.odo); if (f.length < 6) return;
+    const kpl: number[] = []; for (let i = 1; i < f.length; i++) { const r = (f[i].odo - f[i - 1].odo) / f[i].liters; if (r > 1 && r < 120) kpl.push(r); }
+    if (kpl.length < 5) return; const lastTwo = (kpl[kpl.length - 1] + kpl[kpl.length - 2]) / 2; const before = kpl.slice(0, -2).sort((a, b) => a - b); const usual = before[Math.floor(before.length / 2)];
+    if (usual > 0 && lastTwo <= usual * 0.85) add({ id: 'fuel-' + name, title: name + ' uses about ' + Math.round((1 - lastTwo / usual) * 100) + '% more fuel than usual', sub: 'Check tyre pressure, the chain or a coming service.', why: 'Your last 2 fill-ups gave about ' + (Math.round(lastTwo * 10) / 10) + ' km a litre, against ' + (Math.round(usual * 10) / 10) + ' usual. Worked out from the odometer and litres in My Vehicle.', go: '/vehicle', k: 'insight', pri: 57 });
+  });
+  // 8. Passport with less than 6 months left (many countries ask for it)
+  if (!week && c.docs && c.docs.docs) {
+    const ps = c.docs.docs.filter((x) => !x.lock && /passport/i.test((x.type || '') + ' ' + (x.kind || '') + ' ' + (x.cat || ''))).map((x) => ({ x, n: docStatus(x).n })).filter((y) => y.n != null && (y.n as number) > 30 && (y.n as number) <= 183).sort((a, b) => (a.n as number) - (b.n as number))[0];
+    if (ps) { const e = new Date((ps.x.expiry || '') + 'T00:00:00'); add({ id: 'pass6', title: ps.x.title + ' has under 6 months left', sub: 'It ends on ' + dayMon(e) + ' ' + e.getFullYear() + '. Many countries need 6 months left to let you in, so renew before you travel.', why: 'Based on the expiry date in My Documents. Check the rules of the country you plan to visit.', go: '/documents', k: 'badge', pri: 52 }); }
+  }
+  // Savings goals: keep only the first 2 "save about … a month" tips so many goals do not fill the list.
+  { let k = 0; for (let i = 0; i < L.length; i++) if (L[i].id.indexOf('goal-pm-') === 0 && ++k > 2) { L.splice(i, 1); i--; } }
   const today = tk(0);
   return L.filter((t) => tipMods(t.id).every((m) => modOn(m))).filter((t) => !(c.off && c.off[t.id] && c.off[t.id] >= today)).sort((a, b) => b.pri - a.pri);
 }
-export const hideTip = (c: Core, id: string, days = 7) => { const d = dateOf(days); c.setOff({ ...(c.off || {}), [id]: keyOfDate(d) }); };
+// The kind of a tip, so all of one kind (for example every savings goal) are learnt together.
+const tipBase = (id: string) => (id.indexOf('-') > 0 ? id.slice(0, id.indexOf('-') + 1) : id);
+/** How long the next Hide lasts: 7 days, or 30 days once you have hidden this kind of tip twice before (it is not useful to you). */
+export const hideDays = (c: Core, id: string) => (Number((c.off || {})['#n:' + tipBase(id)] || 0) >= 2 ? 30 : 7);
+export const hideTip = (c: Core, id: string) => { const n = Number((c.off || {})['#n:' + tipBase(id)] || 0); const days = n >= 2 ? 30 : 7; c.setOff({ ...(c.off || {}), [id]: keyOfDate(dateOf(days)), ['#n:' + tipBase(id)]: String(days === 30 ? 0 : n + 1) }); };
 
 export function records(c: Core) {
   const k0 = (o: number) => keyOfDate(dateOf(o));
@@ -391,6 +506,9 @@ export function records(c: Core) {
 // Which modules a tip needs. A tip is shown only when all of them are on.
 export const tipMods = (id: string): Mod[] => {
   if (id === 'hspend') return ['habit', 'finance'];
+  if (id === 'doc-end' || id === 'pass6') return ['documents'];
+  if (id === 'sleepspend') return ['habit', 'finance'];
+  if (id === 'war-end') return ['record'];
   if (id === 'ramwater' || id === 'ramsleep') return ['habit', 'islamic'];
   if (/^(fast|fastnext)$/.test(id)) return ['islamic'];
   const cat = tipCat(id);
@@ -400,6 +518,7 @@ export const tipCat = (id: string): string => {
   if (/^(water|steps|sleeplog|sleeplow|mood|wlog|debt|ramwater|ramsleep|hspend|relax|relaxlow|relaxmore|relaxweek|energystreak|energylow|cyrest|cysoon|cylate|hrhigh)$/.test(id)) return 'Health';
   if (/^(fast|fastnext|kahfi|zikir|tasbih|ramtoday|qadha|ramsoon|sunat|ramgap)$/.test(id)) return 'Faith';
   if (/^(overdue|duetoday|event)$/.test(id)) return 'Tasks';
-  if (/^(part-|ren-|cpk-|odo)/.test(id)) return 'Vehicle';
+  if (/^(part-|task-|ren-|cpk-|odo|fuel-)/.test(id)) return 'Vehicle';
+  if (/^(doc-end|war-end|pass6)$/.test(id)) return 'Records';
   return 'Money';
 };

@@ -6,12 +6,15 @@ import Svg, { Circle, Defs, LinearGradient as SG, Stop } from 'react-native-svg'
 import { Glass } from './Glass';
 import { Text } from './Txt';
 import { Inp, DateField, todayStr, W } from './Ui';
+import { AmountField } from './AmountField';
 import { Btn, Chip, Sq, Ext, Ren, renewStatus } from './RecordExtras';
+import { editBoxStyle, editDivider, useSlideState, EaseIn } from './EditBox';
 import { Tk, taskState, odoEstimate } from '../lib/maintTasks';
 import { cu } from '../lib/region';
 
 import { confirmDelete } from '../lib/dialog';
 import { pn, pi, tryForm } from '../lib/num';
+import { numLoc } from '../lib/numLoc';
 const dim = 'rgba(255,255,255,.65)';
 const COL = ['#7df0c6', '#ffd593', '#ffb3c6']; const BAR = ['#5ee7b5', '#ffc46b', '#ff8fab'];
 const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -46,7 +49,7 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
   const saveOdo = (v: string, toMonthly = false, toYearly = false): number | null => { const n = pi(v, { max: 2000000 }); if (!(n > 0)) { if (v.trim()) setOdErr('Not a valid number'); return null; } const t0 = todayStr();
     const dd: any = d;
     const other = Math.max(0, ...(dd.readings || []).filter((r: any) => r.date !== t0).map((r: any) => r.odo || 0), ...(dd.yreadings || []).filter((r: any) => !toYearly || r.date !== t0).map((r: any) => r.odo || 0), ...(dd.oreadings || []).filter((r: any) => r.date !== t0).map((r: any) => r.odo || 0), ...(dd.fuel || []).map((f: any) => f.odo || 0));
-    if (n < other) { setOdErr('That is lower than your last reading (' + other.toLocaleString('en-MY') + ' km).'); return -1; }
+    if (n < other) { setOdErr('That is lower than your last reading (' + other.toLocaleString(numLoc()) + ' km).'); return -1; }
     const put = (a: any[] | undefined) => [...(a || []).filter((r: any) => r.date !== t0), { id: Date.now(), date: t0, odo: n }];
     upd((x: any) => ({ ...x, oreadings: put(x.oreadings), ...(toMonthly ? { readings: put(x.readings) } : {}), ...(toYearly ? { yreadings: put(x.yreadings) } : {}) })); setOdErr(''); return n; };
   const lastQ: any = (((d as any).oreadings || []) as any[]).slice().sort((a: any, b: any) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.odo - a.odo))[0];
@@ -75,7 +78,8 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
     a.start(); b.start(); return () => { a.stop(); b.stop(); };
   }, [spin, pulse]);
   const nOk = items.filter((x) => x.lv === 0).length, nSoon = items.filter((x) => x.lv === 1).length, nLate = items.filter((x) => x.lv === 2).length;
-  const [ek, setEk] = useState<keyof Ren | ''>(''); const [ev, setEv] = useState(todayStr());
+  const [ek, setEk] = useSlideState<keyof Ren | ''>(''); const [ev, setEv] = useState(todayStr());
+
   const preset = kind === 'part' ? (moto ? BIKE_P : CAR_P) : moto ? BIKE : CAR;
   const Hd = ({ t, sub, right }: { t: string; sub?: string; right?: React.ReactNode }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
@@ -128,8 +132,8 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
       <View style={{ marginTop: 10, gap: 8 }}>
         {RK.map(([k, label]) => { const st = renewStatus(rn[k]); const on = ek === k; const has = !!rn[k]; const gone = has && st.n < 0;
           const sub = !has ? 'Add the expiry date to get a reminder' : gone ? 'Expired on ' + fdy(rn[k] as string) + '. Renew it soon.' : 'Expires on ' + fdy(rn[k] as string);
-          return (
-          <Pressable key={k} onPress={() => { setEv(rn[k] || todayStr()); setEk(on ? '' : k); }} accessibilityLabel={(has ? 'Edit ' : 'Set ') + label} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: on ? 'rgba(255,255,255,.26)' : 'rgba(255,255,255,.15)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', borderTopColor: 'rgba(255,255,255,.36)' }}>
+          const row = (
+          <Pressable key={k} onPress={() => { setEv(rn[k] || todayStr()); setEk(on ? '' : k); }} accessibilityLabel={(has ? 'Edit ' : 'Set ') + label} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: on ? 'transparent' : 'rgba(255,255,255,.15)', borderWidth: on ? 0 : 1, borderColor: 'rgba(255,255,255,.2)', borderTopColor: 'rgba(255,255,255,.36)' }}>
             <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: has ? st.col : 'rgba(255,255,255,.3)' }} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{label}</Text>
@@ -143,14 +147,17 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
             ) : (
               <View style={{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>+ Set</Text></View>
             )}
-          </Pressable>); })}
-      </View>
-      {ek ? (
-        <View style={{ marginTop: 10, gap: 8 }}>
+          </Pressable>);
+          return on ? (
+            <View key={k} style={{ ...editBoxStyle, marginVertical: 0, paddingHorizontal: 0 }}>
+              {row}
+              <View style={{ ...editDivider, marginHorizontal: 14 }}><EaseIn style={{ gap: 8 }}>
           <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{RK.find((x) => x[0] === ek)![1] + ' expires on'}</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><DateField value={ev} onChange={setEv} style={{ flex: 1 }} /><Btn t="Save" onPress={() => { upd((x) => ({ ...x, renew: { ...(x.renew || {}), [ek]: ev } })); setEk(''); }} /></View>
-        </View>
-      ) : null}
+              </EaseIn></View>
+            </View>
+          ) : row; })}
+      </View>
 
       <Line />
       {oe.odo > 0 || list.some((t) => t.km) ? (<>
@@ -159,7 +166,7 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, fontWeight: '700', letterSpacing: 0.3 }}>{oe.est ? 'Odometer now (estimate)' : oe.odo > 0 ? 'Odometer now (actual)' : 'Odometer'}</Text>
-              <Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{oe.odo > 0 ? (oe.est ? '~' : '') + oe.odo.toLocaleString('en-MY') + ' km' : 'No reading yet'}</Text>
+              <Text style={{ color: W, fontSize: 22, fontWeight: '800', marginTop: 8 }}>{oe.odo > 0 ? (oe.est ? '~' : '') + oe.odo.toLocaleString(numLoc()) + ' km' : 'No reading yet'}</Text>
               {!oe.est && oe.odo > 0 && oe.lastDate ? <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{'What your meter or fuel log showed on ' + oe.lastDate.split('-').reverse().join('/') + '.'}</Text> : null}
               {oe.est ? <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>{'From about ' + Math.round(oe.perDay) + ' km a day over the ' + 'last ' + oe.span + ' days' + ' before ' + oe.lastDate.split('-').reverse().join('/') + '. Days you do not ride are counted. Type a new reading to make it exact.'}</Text> : null}
             </View>
@@ -170,7 +177,7 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
               <View style={{ flexDirection: 'row', gap: 8 }}><Inp style={{ flex: 1 }} keyboardType="number-pad" bad={odErr || undefined} value={od} onChangeText={(v: string) => { setOd(v); setOdErr(''); }} placeholder="Meter reading now (km)" onSubmitEditing={() => { const n = saveOdo(od, toM, toY); if (n && n > 0) { setFixOdo(false); setOd(''); setToM(false); setToY(false); } }} /><Btn t="Save" h={42} w={16} onPress={() => { const n = saveOdo(od, toM, toY); if (n && n > 0) { setFixOdo(false); setOd(''); setToM(false); setToY(false); } }} /></View>
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 2 }}>Also add this reading to:</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}><Chip t="Monthly Mileage" on={toM} onPress={() => setToM(!toM)} /><Chip t="Yearly Mileage" on={toY} onPress={() => setToY(!toY)} /></View>
-              {lastQ ? <Pressable onPress={() => confirmDelete('last reading', () => upd((x: any) => ({ ...x, oreadings: (x.oreadings || []).filter((r: any) => r.id !== lastQ.id) })), { title: 'Remove this reading?', message: lastQ.odo.toLocaleString('en-MY') + ' km from the estimate card is removed. Monthly and Yearly Mileage are not changed.', yes: 'Remove' })} accessibilityLabel="Remove last reading from the estimate" style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,143,171,.16)', borderWidth: 1, borderColor: 'rgba(255,143,171,.4)' }}><Text style={{ color: '#ffb3c6', fontSize: 12, fontWeight: '800' }}>{'Remove my last reading (' + lastQ.odo.toLocaleString('en-MY') + ' km)'}</Text></Pressable> : null}
+              {lastQ ? <Pressable onPress={() => confirmDelete('last reading', () => upd((x: any) => ({ ...x, oreadings: (x.oreadings || []).filter((r: any) => r.id !== lastQ.id) })), { title: 'Remove this reading?', message: lastQ.odo.toLocaleString(numLoc()) + ' km from the estimate card is removed. Monthly and Yearly Mileage are not changed.', yes: 'Remove' })} accessibilityLabel="Remove last reading from the estimate" style={{ alignSelf: 'flex-start', paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,143,171,.16)', borderWidth: 1, borderColor: 'rgba(255,143,171,.4)' }}><Text style={{ color: '#ffb3c6', fontSize: 12, fontWeight: '800' }}>{'Remove my last reading (' + lastQ.odo.toLocaleString(numLoc()) + ' km)'}</Text></Pressable> : null}
               {odErr ? <Text style={{ color: '#ffb3c6', fontSize: 11.5 }}>{odErr}</Text> : <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15 }}>Updates the estimate. Tap Monthly or Yearly to count it there too.</Text>}
             </View>
           ) : null}
@@ -191,7 +198,7 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
             <View style={{ flex: 1 }}><Text style={{ color: dim, fontSize: 11.5, marginBottom: 4 }}>{kind === 'part' ? 'or (days), optional' : 'or every (km), optional'}</Text><Inp form="task" need="the days or the km" keyboardType="number-pad" value={kind === 'part' ? dy : km} onChangeText={kind === 'part' ? setDy : setKm} placeholder={kind === 'part' ? 'e.g. 730' : 'e.g. 500'} /></View>
           </View>
           <View><Text style={{ color: dim, fontSize: 11.5, marginBottom: 4 }}>{kind === 'part' ? 'Date changed' : 'Last done'}</Text><DateField value={dt} onChange={setDt} /></View>
-          <View><Text style={{ color: dim, fontSize: 11.5, marginBottom: 4 }}>{isToday ? 'Odometer that day (km), optional' : 'Odometer that day (km)'}</Text><Inp keyboardType="number-pad" value={odAt} onChangeText={setOdAt} placeholder={isToday && odoNow > 0 ? 'Leave empty to use ' + (oe.est ? '~' : '') + odoNow.toLocaleString('en-MY') : 'What the meter showed'} /></View>
+          <View><Text style={{ color: dim, fontSize: 11.5, marginBottom: 4 }}>{isToday ? 'Odometer that day (km), optional' : 'Odometer that day (km)'}</Text><Inp keyboardType="number-pad" value={odAt} onChangeText={setOdAt} placeholder={isToday && odoNow > 0 ? 'Leave empty to use ' + (oe.est ? '~' : '') + odoNow.toLocaleString(numLoc()) : 'What the meter showed'} /></View>
           <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16 }}>{'It is due when the days pass or the km are reached, whichever comes first.' + (!isToday ? ' For an earlier date, type the odometer from that day so the km can be counted.' : '')}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ opacity: ok ? 1 : 0.5 }}><Btn t={kind === 'part' ? 'Save part' : 'Save job'} onPress={save} /></View><Pressable onPress={() => setOpen(false)} style={{ height: 42, paddingHorizontal: 16, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.12)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontWeight: '700' }}>Cancel</Text></Pressable></View>
         </View>
@@ -213,13 +220,13 @@ export function MaintCard({ d, upd, latest, cat }: { d: Ext; upd: (fn: (x: any) 
               </View>
               <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.12)', marginTop: 7, overflow: 'hidden' }}><View style={{ width: Math.round(s.frac * 100) + '%', height: '100%', borderRadius: 2, backgroundColor: BAR[s.level] }} /></View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3, gap: 8 }}>
-                <Text style={{ flex: 1, color: 'rgba(255,255,255,.55)', fontSize: 10.5 }} numberOfLines={1}>{[(t.kind === 'part' ? 'Lasts ' : 'Every ') + [t.days ? t.days + (t.days === 1 ? ' day' : ' days') : '', t.km ? t.km.toLocaleString('en-MY') + ' km' : ''].filter(Boolean).join(' / '), pr[1] || ''].filter(Boolean).join(' · ')}</Text>
+                <Text style={{ flex: 1, color: 'rgba(255,255,255,.55)', fontSize: 10.5 }} numberOfLines={1}>{[(t.kind === 'part' ? 'Lasts ' : 'Every ') + [t.days ? t.days + (t.days === 1 ? ' day' : ' days') : '', t.km ? t.km.toLocaleString(numLoc()) + ' km' : ''].filter(Boolean).join(' / '), pr[1] || ''].filter(Boolean).join(' · ')}</Text>
                 <Pressable onPress={() => confirmDelete(t.name, () => upd((x) => ({ ...x, tasks: (x.tasks || []).filter((y: Tk) => y.id !== t.id) })), { title: 'Remove ' + t.name + '?', message: 'Its history is removed too. This cannot be undone.', yes: 'Remove' })} accessibilityLabel={'Delete ' + t.name} style={{ paddingVertical: 4, paddingHorizontal: 2 }}><Text style={{ color: '#ff9aa9', fontSize: 10.5, fontWeight: '700' }}>Remove</Text></Pressable>
               </View>
                 {doneId === t.id ? (
                   <View style={{ marginTop: 10, gap: 8 }}>
+                    <AmountField zeroOk label="Cost (optional)" value={cost} onChangeText={setCost} />
                     <View style={{ flexDirection: 'row', gap: 8 }}>
-                      <Inp style={{ flex: 1 }} keyboardType="decimal-pad" value={cost} onChangeText={setCost} placeholder={'Cost (' + cu() + ')'} />
                       <Inp style={{ flex: 1 }} keyboardType="number-pad" bad={odErr || undefined} value={od} onChangeText={(v: string) => { setOd(v); setOdErr(''); }} placeholder="Odometer km" onSubmitEditing={() => done(t)} />
                     </View>
                     {odErr ? <Text style={{ color: '#ffb3c6', fontSize: 11.5 }}>{odErr}</Text> : <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11 }}>Cost and odometer are optional. Type the odometer to correct the km count.</Text>}

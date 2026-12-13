@@ -39,6 +39,7 @@ import { useCompany } from '../lib/useCompany';
 import { useMySign } from '../lib/mySign';
 import { stampReady, mergeStamp } from '../lib/stamp';
 import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, kindOf, pickFiles, type FileStore, type FileRec } from '../lib/files';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
 const dim = 'rgba(255,255,255,.62)';
 const light = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -311,7 +312,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
         {fileStep()}
         {ready ? (
           <Step n={2} title={rm ? 'Pages to remove' : 'Pages to keep'}>
-            <Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); reset(); }} placeholder="For example 1-3, 5" />
+            <Inp value={rng} onChangeText={(v: string) => { setRng(cleanPageRange(v)); setErr(''); reset(); }} placeholder="For example 1-3, 5" maxLength={60} />
             {err ? <Note warn t={err} /> : <Note t={rm ? 'Type the page numbers you want to take out, with a comma between them. For example 2, 3 takes out page 2 and page 3. A range like 2-5 takes out pages 2 to 5. All the other pages stay.' : 'Type the page numbers you want to keep, with a comma between them. For example 1, 4 keeps page 1 and page 4. A range like 2-5 keeps pages 2 to 5. The pages come out in the order you type them, so 4, 1 puts page 4 first.'} />}
           </Step>
         ) : null}
@@ -327,7 +328,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
           <Step n={2} title="How to turn it">
             <Chips items={[{ k: 90 as const, name: '90° right' }, { k: 180 as const, name: 'Upside down' }, { k: 270 as const, name: '90° left' }]} value={deg} onChange={setDeg} />
             <Field label="WHICH PAGES"><EqPills tabs={['All pages', 'Some pages']} index={allp} onChange={(i: number) => { setAllp(i); setErr(''); }} colors={['#8ea8ff', '#b794ff']} fontSize={12.5} /></Field>
-            {allp ? <Field label="PAGES"><Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); }} placeholder="e.g. 2, 4-5" />{err ? <Note warn t={err} /> : null}</Field> : null}
+            {allp ? <Field label="PAGES"><Inp value={rng} onChangeText={(v: string) => { setRng(cleanPageRange(v)); setErr(''); }} placeholder="e.g. 2, 4-5" maxLength={60} />{err ? <Note warn t={err} /> : null}</Field> : null}
           </Step>
         ) : null}
         {ready ? make(3, 'Rotate', () => { let pg: number[] | 'all' = 'all'; if (allp) { const r = P.parseRanges(rng, n); if (typeof r === 'string') { setErr(r); return; } pg = r; } run('Turning the pages…', () => one((b) => P.rotateB64(b, deg, pg))); }, false) : null}
@@ -405,7 +406,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
               <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>You can drag. Hold the number and move it on the page. It is put in the same place on every page.</Text>
             </Field>
             <Field label="OR JUMP TO"><Chips items={[{ k: 'left' as const, name: 'Left' }, { k: 'center' as const, name: 'Middle' }, { k: 'right' as const, name: 'Right' }]} value={npos} onChange={(k: NumPos) => { setNpos(k); setPnAt({ x: k === 'left' ? 0.04 : k === 'right' ? 0.82 : 0.43, y: pnAt.y }); }} /></Field>
-            <Field label="FIRST PAGE NUMBER"><Inp value={nstart} onChangeText={(v: string) => { setNstart(v); setErr(''); }} placeholder="1" keyboardType="number-pad" />{err ? <Note warn t={err} /> : null}</Field>
+            <Field label="FIRST PAGE NUMBER"><Inp value={nstart} onChangeText={(v: string) => { setNstart(cleanPageNo(v)); setErr(''); }} placeholder="1" keyboardType="number-pad" maxLength={4} />{err ? <Note warn t={err} /> : null}</Field>
             <Field label="STYLE"><EqPills tabs={['1, 2, 3', '1 / 3']} index={ntot} onChange={setNtot} colors={['#8ea8ff', '#b794ff']} fontSize={12.5} /></Field>
           </Step>
         ) : null}
@@ -501,7 +502,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
                   <Pressable onPress={() => upd(k, { pic: '', err: '' })} accessibilityLabel={'Change the ' + (isS ? 'signature' : 'stamp') + ' picture'} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 8, height: 34, paddingHorizontal: 14, borderRadius: 17, borderWidth: 1, borderColor: 'rgba(143,233,226,.45)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700' }}>Change picture</Text></Pressable>
                 </View>
               </View>
-              <Field label="PAGE"><Inp value={it.page} onChangeText={(v: string) => upd(k, { page: v, err: '' })} placeholder="1" keyboardType="number-pad" />{it.err ? <Note warn t={it.err} /> : null}</Field>
+              <Field label="PAGE"><Inp value={it.page} onChangeText={(v: string) => upd(k, { page: cleanPageNo(v), err: '' })} placeholder="1" keyboardType="number-pad" maxLength={4} />{it.err ? <Note warn t={it.err} /> : null}</Field>
               <Field label="DRAG IT WHERE YOU WANT IT">
                 <DragPlace bg={bg} aspect={it.pg} pic={it.pic} picAspect={it.pa} widthPct={it.size} at={it.at} onAt={(a) => upd(k, { at: a })} label={'Page ' + pg} ghosts={ghost ? [{ pic: ghost.pic, picAspect: ghost.pa, widthPct: ghost.size, at: ghost.at }] : undefined} />
                 <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{(ghost ? 'The faded picture is your ' + (isS ? 'stamp' : 'signature') + '. It is only here to show where it is, so they do not cover each other. ' : '') + 'Hold the picture and move it. ' + (bg ? 'This is the real page, with lines that divide it in three, so you can find the bottom or the middle.' : 'The white box is the page, with lines that divide it in three, so you can find the bottom or the middle. The page words are not drawn here.')}</Text>
@@ -546,7 +547,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
         {ready ? (
           <Step n={2} title="How to split">
             <Chips items={[{ k: 1, name: 'Every page' }, { k: 2, name: 'Every 2 pages' }, { k: 5, name: 'Every 5 pages' }, { k: 0, name: 'My own groups' }]} value={sev} onChange={(k) => { setSev(k); setErr(''); reset(); }} />
-            {sev === 0 ? <Field label="PAGES FOR EACH FILE"><Inp value={rng} onChangeText={(v: string) => { setRng(v); setErr(''); }} placeholder="e.g. 1-3, 4-6, 7" />{err ? <Note warn t={err} /> : <Note t="Each part between commas becomes its own file." />}</Field>
+            {sev === 0 ? <Field label="PAGES FOR EACH FILE"><Inp value={rng} onChangeText={(v: string) => { setRng(cleanPageRange(v)); setErr(''); }} placeholder="e.g. 1-3, 4-6, 7" maxLength={60} />{err ? <Note warn t={err} /> : <Note t="Each part between commas becomes its own file." />}</Field>
               : <Note t={n + (n === 1 ? ' page makes ' : ' pages make ') + P.groupsEvery(n, sev).length + (P.groupsEvery(n, sev).length === 1 ? ' file.' : ' files.')} />}
           </Step>
         ) : null}
@@ -572,8 +573,8 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
                 <Note t="You can drag. Hold the three lines on the left of a page and move it up or down. The arrows do the same, one step at a time. The pages are saved in the order you see." />
               </View>
             ) : null}
-            {oop !== 'reverse' && oop !== 'drag' ? <Field label={lab}><Inp value={oa} onChangeText={(v: string) => { setOa(v); setErr(''); }} placeholder="e.g. 2" keyboardType="number-pad" /></Field> : null}
-            {oop === 'move' ? <Field label="MOVE IT TO POSITION"><Inp value={ob} onChangeText={(v: string) => { setOb(v); setErr(''); }} placeholder="e.g. 5" keyboardType="number-pad" /></Field> : null}
+            {oop !== 'reverse' && oop !== 'drag' ? <Field label={lab}><Inp value={oa} onChangeText={(v: string) => { setOa(cleanPageNo(v)); setErr(''); }} placeholder="e.g. 2" keyboardType="number-pad" maxLength={4} /></Field> : null}
+            {oop === 'move' ? <Field label="MOVE IT TO POSITION"><Inp value={ob} onChangeText={(v: string) => { setOb(cleanPageNo(v)); setErr(''); }} placeholder="e.g. 5" keyboardType="number-pad" maxLength={4} /></Field> : null}
             {oop === 'drag' ? null : err ? <Note warn t={err} /> : <Note t={oop === 'reverse' ? 'The last page becomes the first.' : oop === 'move' ? 'The page goes to that place and the others shift.' : oop === 'copy' ? 'The copy is put right after the page.' : 'A blank page the same size is added.'} />}
           </Step>
         ) : null}
@@ -644,7 +645,7 @@ export function PdfToolsSheet({ docs, otx, onClose, start, stampCo, qr }: { docs
           <>
             <Step n={ff.length ? 4 : 2} title="Type your own words on a page">
               <Field label="YOUR WORDS"><Inp value={tText} onChangeText={(v: string) => { setTText(v.slice(0, 80)); setErr(''); reset(); }} placeholder="For example a name, a date or a tick" />{err ? <Note warn t={err} /> : null}</Field>
-              <Field label="PAGE"><Inp value={tPage} onChangeText={(v: string) => { setTPage(v); setErr(''); }} placeholder="1" keyboardType="number-pad" /></Field>
+              <Field label="PAGE"><Inp value={tPage} onChangeText={(v: string) => { setTPage(cleanPageNo(v)); setErr(''); }} placeholder="1" keyboardType="number-pad" maxLength={4} /></Field>
               <Field label="SIZE"><Chips items={[{ k: 11, name: 'Small' }, { k: 14, name: 'Medium' }, { k: 20, name: 'Large' }]} value={tSize} onChange={setTSize} /></Field>
               {tText.trim() ? (
                 <Field label="DRAG IT WHERE YOU WANT IT">

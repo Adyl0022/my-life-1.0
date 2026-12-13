@@ -14,6 +14,8 @@ import { Notice } from './PdfIcons';
 import { confirmDelete } from '../lib/dialog';
 import * as Haptics from '../lib/haptics';
 import { DOC_META, calcTotals, docIssues, money, newItem, lineCents, lineNet, recentCustomers, type BizDoc, type BizProfile } from '../lib/bizDocs';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
+import { cs } from '../lib/region';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', marginTop: 12 } as const;
@@ -30,7 +32,7 @@ const PAYS = ['Cash', 'Bank transfer', 'Card', 'E-wallet'];
 
 export function BizDocForm({ doc, isNew, profile, others, all, onSave, onBack, onDelete }: { doc: BizDoc; isNew: boolean; profile: BizProfile; others: string[]; all: BizDoc[]; onSave: (d: BizDoc) => void; onBack: () => void; onDelete?: () => void }) {
   const [d, setD] = useState<BizDoc>(doc); const [tried, setTried] = useState(false);
-  const meta = DOC_META[d.kind]; const cur = profile.cur.trim() || 'RM';
+  const meta = DOC_META[d.kind]; const cur = profile.cur.trim() || cs().trim() || 'RM';
   const t = calcTotals(d); const taxName = profile.taxName.trim() || 'Tax';
   const issues = docIssues(d).concat(others.includes(d.no.trim()) ? ['This number is already used by another ' + meta.n.toLowerCase() + '.'] : [], d.no.trim() ? [] : ['Type the document number.']);
   const set = (k: keyof BizDoc) => (v: any) => setD({ ...d, [k]: v });
@@ -69,7 +71,7 @@ export function BizDocForm({ doc, isNew, profile, others, all, onSave, onBack, o
         ) : null}
         <Lab t="CUSTOMER NAME" /><Inp value={d.custName} onChangeText={set('custName')} placeholder="Name or company" maxLength={80} />
         <Lab t="ADDRESS (OPTIONAL)" /><Inp value={d.custAddr} onChangeText={set('custAddr')} placeholder="Street, city, postcode" multiline maxLength={200} style={{ minHeight: 60, textAlignVertical: 'top' }} />
-        <Lab t="PHONE (OPTIONAL)" /><Inp value={d.custPhone} onChangeText={set('custPhone')} placeholder="Phone number" keyboardType="phone-pad" maxLength={24} />
+        <Lab t="PHONE (OPTIONAL)" /><Inp value={d.custPhone} onChangeText={(v: string) => set('custPhone')(cleanPhone(v))} placeholder="Phone number" keyboardType="phone-pad" maxLength={24} />
         <Lab t="E-MAIL (OPTIONAL)" /><Inp value={d.custEmail} onChangeText={set('custEmail')} placeholder="name@mail.com" keyboardType="email-address" autoCapitalize="none" maxLength={80} />
         <Lab t={'CUSTOMER ' + taxName.toUpperCase() + ' NUMBER (OPTIONAL)'} /><Inp value={d.custTaxNo} onChangeText={set('custTaxNo')} placeholder="Only if the customer gave one" autoCapitalize="characters" maxLength={40} />
       </View>

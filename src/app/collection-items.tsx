@@ -14,6 +14,7 @@ import { RecordPage, Intro, StillArt } from '../components/RecordHubUi';
 import { Late, SkelPage } from '../components/Late';
 import { SearchField } from '../components/Shine';
 import { Inp, DateField, W } from '../components/Ui';
+import { AmountField } from '../components/AmountField';
 import { ItemRow, Tile, Sums, Empty, BigBtn, SheetFrame, Detail, Lab, chip, dim, PhotoStrip, GridCard, SecHead, ActionCard } from '../components/ColUi';
 import { EqPills } from '../components/TabSlide';
 import { useStored } from '../lib/store';
@@ -70,19 +71,19 @@ function Sheet({ f, setF, onSave, onDelete, onClose, docs, vehs, loans }: { loan
       <Lab t="DETAILS" />
       <Inp value={f.name} onChangeText={(x: string) => set({ name: x })} placeholder={'Name, e.g. ' + (f.cat === 'gadget' ? 'Samsung S24' : f.cat === 'lifestyle' ? 'Nike Air Max' : f.cat === 'vehicle' ? 'Yamaha LC135' : 'Terrace house')} maxLength={60} />
       {tried && !f.name.trim() ? <Text style={{ color: '#ff9aa9', fontSize: 12, marginTop: 5 }}>Please enter a name.</Text> : null}
-      <Inp form="colitem" style={{ marginTop: 9 }} value={f.price} onChangeText={(x: string) => set({ price: x })} keyboardType="decimal-pad" placeholder={'Price in ' + cu() + ' (optional)'} />
+      <View style={{ marginTop: 9 }}><AmountField zeroOk label="Price (optional)" value={f.price} onChangeText={(x: string) => set({ price: x })} /></View>
       {hasWorth(f.cat) ? (<>
         <Lab t="CONDITION NOW" />
         <EqPills tabs={CONDS.map((c) => c.n)} index={Math.max(0, CONDS.findIndex((c) => c.k === (f.cond || 'good')))} onChange={(i) => set({ cond: CONDS[i].k })} colors={['#7c9cff', '#b794ff']} fontSize={12} />
-        <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
+        <View style={{ marginTop: 9 }}><AmountField zeroOk label="Worth now (optional)" value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} /></View>
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Know the price it sells for now? Type it. If you leave it empty, My Life 1.0 makes a guess from the price, age, kind, brand and condition.</Text>
       </>) : null}
       {f.cat === 'lifestyle' ? (<>
-        <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
+        <View style={{ marginTop: 9 }}><AmountField zeroOk label="Worth now (optional)" value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} /></View>
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Know what it sells for now? Type it, and My Accounts uses it. If you leave it empty, a slow drop of 15 percent a year is used, down to 30 percent of the price.</Text>
       </>) : null}
       {f.cat === 'property' && f.kind !== 'Rent' ? (<>
-        <Inp form="colitem" noCheck={false} zeroOk style={{ marginTop: 9 }} value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} keyboardType="decimal-pad" placeholder={'What it is worth now in ' + cu() + ' (optional)'} />
+        <View style={{ marginTop: 9 }}><AmountField zeroOk label="Worth now (optional)" value={f.worth || ''} onChangeText={(x: string) => set({ worth: x })} /></View>
         <Text style={{ color: dim, fontSize: 11.5, marginTop: 6, lineHeight: 16 }}>Prices of houses and land often go up. Type what it is worth now, and My Accounts uses it. If you leave it empty, the price you paid is used.</Text>
       </>) : null}
       <Lab t="DATE BOUGHT" />

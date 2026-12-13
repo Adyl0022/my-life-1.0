@@ -25,7 +25,7 @@ import { useCore, weekly, records, hasData as hasHab, dayPct, incomeOf } from '.
 import { mins as relaxMins, fmtMin } from '../../lib/relax';
 import { cycleInfo, statusText, SYMS, fmtD } from '../../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns } from '../../lib/patterns';
-import { debtSummary, remainingAt, amountDue, yearsMonths, payoffLabel } from '../../lib/debts';
+import { debtSummary, remainingAt, amountDue, yearsMonths, payoffLabel, remaining, monthsLeft, endOff, offLabel } from '../../lib/debts';
 import { TOP } from '../../lib/layout';
 import { monthRows } from '../../lib/financeStats';
 import { goalSaved } from '../../lib/savings';
@@ -34,6 +34,7 @@ import { sunatYear, qadhaOwed, ramadanState } from '../../lib/fasting';
 import { cs, useRegion } from '../../lib/region';
 import { ACC_EMPTY, AccData, totals, commitTotal, incomeFeed, reservedTotal } from '../../lib/accounts';
 import { SUB_EMPTY, SubStore, monthlyTotal, live } from '../../lib/subs';
+import { numLoc } from '../../lib/numLoc';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MI = ({ k, s = 30 }: { k: string; s?: number }) => {
@@ -63,6 +64,7 @@ export default function Stats() {
   const tab: 'use' | 'health' | 'money' = tab0 === 'health' && !hid.on('habit') ? 'use' : tab0 === 'money' && !hid.on('finance') ? 'use' : tab0;
   const u = useUsage(16);
   const [metric, setMetric] = useState<'time' | 'opens'>('time');
+  const [spMode, setSpMode] = useState(0); const [spSel, setSpSel] = useState(-1); const [dbMode, setDbMode] = useState(0);
   const days = u.days;
   const arr = days.map((d) => (metric === 'time' ? Math.round(d.min) : d.opens));
   const max = Math.max(...arr, 1);
@@ -70,7 +72,9 @@ export default function Stats() {
   const todayMin = Math.floor(u.today.sec / 60);
   const yMin = Math.round(days[28].min);
   const diff = todayMin - yMin;
-  const avgOpens = days.reduce((a, d) => a + d.opens, 0) / 30;
+  // Averages count only the days since the app started counting, so a new phone is not divided by 30.
+  const firstUse = days.findIndex((d) => d.min > 0 || d.opens > 0); const nUse = firstUse < 0 ? 30 : 30 - firstUse;
+  const avgOpens = days.reduce((a, d) => a + d.opens, 0) / nUse;
   const d0 = new Date(); d0.setDate(d0.getDate() - 29);
   const unit = metric === 'time' ? ' min' : '';
   const total = metric === 'time' ? Math.floor(sum / 60) + ' h ' + (sum % 60) + ' m' : String(sum);
@@ -82,8 +86,12 @@ export default function Stats() {
   const cg = cupsGoal(hd);
   const core = useCore();
   const ds = debtSummary(core.debts); const incNow = incomeOf(core);
-  const PAL = ['#ff8fab', '#ffc46b', '#7c9cff', '#b794ff', '#8fe9e2', '#5ee7b5', '#ff8a5c'];
+  const PAL = ['#ff8fab', '#ffc46b', '#7c9cff', '#b794ff', '#8fe9e2', '#5ee7b5', '#ff8a5c', '#f472b6', '#facc15', '#60a5fa', '#c084fc', '#2dd4bf'];
   const segs = ds.act.map((x, i) => ({ n: x.name, v: amountDue(x, ds.ym), c: PAL[i % PAL.length] })).concat(ds.food > 0 ? [{ n: 'Food', v: ds.food, c: '#e8d5ff' }] : []);
+  const curM = monthRows(core, 1)[0];
+  // Spending and money put into savings goals this month are part of where the income goes, so what is left matches Money Left in My Finance.
+  if (curM.spent > 0) segs.push({ n: 'Spending this month', v: curM.spent, c: '#e8d5ff' });
+  if (curM.savings > 0) segs.push({ n: 'Savings goals', v: curM.savings, c: '#a3e635' });
   const used = segs.reduce((a, b) => a + b.v, 0); const base = Math.max(incNow, used, 1);
   const freeAmt = Math.max(0, incNow - used);
   const dm6 = [5, 4, 3, 2, 1, 0].map((b) => { const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() - b); const k = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0'); const has = ds.list.filter((x) => !x.fixed && x.since <= k); return { k, l: MON[d0.getMonth()], v: has.reduce((a, x) => a + remainingAt(x, k), 0), has: has.length > 0 }; });
@@ -111,10 +119,10 @@ export default function Stats() {
   const trends: Tr[] = [
     { t: 'Steps', k: 'steps', c: '#34d399', v: last7.map((o) => getDay(hd, o).steps), fmt: (n: number) => Math.round(n).toLocaleString(), unit: 'a day' },
     { t: 'Water', k: 'water', c: '#5ee7df', v: last7.map((o) => getDay(hd, o).cups), fmt: (n: number) => String(Math.round(n * 10) / 10), unit: 'of ' + cg + ' glasses' },
-    { t: 'Sleep', k: 'sleep', c: '#b794ff', v: last7.map((o) => getDay(hd, o).sleep), fmt: (n: number) => String(Math.round(n * 10) / 10), unit: 'hours a night' },
+    { t: 'Sleep', k: 'sleep', c: '#b794ff', v: last7.map((o) => getDay(hd, o).sleep), fmt: (n: number) => String(Math.round(n * 10) / 10), unit: 'hours a night (nights logged)' },
     { t: 'Mood', k: 'mood', c: '#ff8fab', v: last7.map((o) => { const m = getDay(hd, o).mood; return m >= 0 ? m + 1 : 0; }), fmt: (n: number) => { const lg = last7.map((o) => getDay(hd, o).mood).filter((m) => m >= 0); if (!lg.length) return 'None'; return MOODS[Math.max(0, Math.min(4, Math.round(lg.reduce((a, b) => a + b, 0) / lg.length)))][0]; }, unit: 'on average' },
     ...extraTr,
-    { t: 'Spending', k: '', c: '#ffc46b', v: last7.map((o) => spendOn(o)), fmt: (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }), unit: 'this week', sum: true },
+    { t: 'Spending', k: '', c: '#ffc46b', v: last7.map((o) => spendOn(o)), fmt: (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }), unit: 'this week', sum: true },
   ];
   const tot: Record<string, number> = u.mods;
   const ranked = MODS.map((m) => ({ ...m, n: tot[m.k] || 0 })).filter((m) => m.n > 0 && hid.on(m.k as any)).sort((a, b) => b.n - a.n);
@@ -180,7 +188,7 @@ export default function Stats() {
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>Today</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-              {[[metric === 'time' ? Math.round(sum / 30) + unit : (sum / 30).toFixed(1), 'Daily average'], [max + unit, 'Busiest day'], [total, '30-day total']].map(([a, b]) => (
+              {[[metric === 'time' ? Math.round(sum / nUse) + unit : (sum / nUse).toFixed(1), 'Daily average'], [max + unit, 'Busiest day'], [total, '30-day total']].map(([a, b]) => (
                 <View key={b} style={{ flex: 1, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,.08)' }}>
                   <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{hasData ? a : '-'}</Text>
                   <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11 }}>{b}</Text>
@@ -192,7 +200,7 @@ export default function Stats() {
 
           <Rise i={3}>
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Most used</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Most used</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 30 days</Text></View>
             {ranked.length === 0 ? (
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 19, marginTop: 8 }}>Your most used modules will show here once the modules are open and in use.</Text>
             ) : (
@@ -216,7 +224,7 @@ export default function Stats() {
 
           <Rise i={4}>
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>When you use the app</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>When you use the app</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 30 days</Text></View>
             {bt.every((b) => b.v === 0) ? (
               <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 19, marginTop: 8 }}>This fills in as you open modules during the day.</Text>
             ) : (
@@ -278,7 +286,7 @@ export default function Stats() {
 
           <Rise i={4}>
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>This week and last week</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Last 7 days and the 7 before</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Before · Now</Text></View>
             {wk.rows.map((r) => (
               <View key={r.l} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 11 }}>
                 <Text style={{ flex: 1, color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{r.l}</Text>
@@ -413,7 +421,7 @@ export default function Stats() {
               const hm = healthMonths((fin && (fin as any).spends) || []); const mx = Math.max(...hm.map((m) => m.v), 1); const tot = hm.reduce((a, m) => a + m.v, 0);
               return (<>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Health spending</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 6 months</Text></View>
-                <Text style={{ color: '#ff9db5', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cs()}{(Math.round(hm[hm.length - 1].v * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>  this month</Text></Text>
+                <Text style={{ color: '#ff9db5', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cs()}{(Math.round(hm[hm.length - 1].v * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>  this month</Text></Text>
                 {tot > 0 ? (<>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
                     {hm.map((m, i) => <View key={m.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: Math.max(4, Math.round((m.v / mx) * 56)), borderRadius: 5, backgroundColor: i === hm.length - 1 ? '#ff8fab' : 'rgba(255,255,255,.35)' }} /></View>)}
@@ -455,10 +463,10 @@ export default function Stats() {
 
           <Rise i={4}>
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>This week</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>This week</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>From Monday</Text></View>
             <View style={{ gap: 16, marginTop: 14 }}>
               {trends.filter((x) => x.k).map((tr, ti) => {
-                const mx = Math.max(...tr.v, 1); const avg = tr.v.reduce((a, b) => a + b, 0) / el;
+                const mx = Math.max(...tr.v, 1); const logged = tr.v.slice(0, el).filter((v) => v > 0); const avg = tr.k === 'sleep' || tr.k === 'steps' ? (logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : 0) : tr.v.reduce((a, b) => a + b, 0) / el;
                 return (
                   <View key={tr.t}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -493,7 +501,7 @@ export default function Stats() {
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             {(() => {
               const at = totals(accD, ((fin && fin.spends) || []) as any, commitTotal((core.debts && core.debts.debts) || []), { debts: ((core.debts && core.debts.debts) || []) as any, incomes: incomeFeed((fin as any).inc || {}, (fin as any).incAcc) });
-              const fm = (n: number) => cs() + Math.round(Math.abs(n)).toLocaleString('en-MY');
+              const fm = (n: number) => cs() + Math.round(Math.abs(n)).toLocaleString(numLoc());
               const act = subS.subs.filter(live); const mt = monthlyTotal(subS.subs);
               return (<>
                 {accD.accs.length > 0 && (<>
@@ -509,8 +517,8 @@ export default function Stats() {
                 {act.length > 0 && (<>
                   <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', marginTop: accD.accs.length > 0 ? 18 : 0 }}>Subscriptions</Text>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Every month</Text><Text style={{ color: '#ffc46b', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{cs() + (Math.round(mt * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text></View>
-                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Every year</Text><Text style={{ color: '#ffc46b', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{fm(mt * 12)}</Text></View>
+                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Every month</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#ffc46b', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{cs() + (Math.round(mt * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text></View>
+                    <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Every year</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#ffc46b', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{fm(mt * 12)}</Text></View>
                     <View style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 11 }}>Active</Text><Text style={{ color: '#fff', fontSize: 15, fontWeight: '800', marginTop: 2 }}>{act.length}</Text></View>
                   </View>
                 </>)}
@@ -523,7 +531,7 @@ export default function Stats() {
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
             {(() => {
               const rows = monthRows(core, 6); const cur = rows[rows.length - 1]; const any = rows.some((r) => r.has);
-              const fm = (n: number) => cs() + Math.round(Math.abs(n)).toLocaleString('en-MY');
+              const fm = (n: number) => cs() + Math.round(Math.abs(n)).toLocaleString(numLoc());
               const mxL = Math.max(...rows.map((r) => Math.abs(r.left)), 1); const mxS = Math.max(...rows.map((r) => r.savings), 1);
               const totS = rows.reduce((a, r) => a + r.savings, 0); const rate = cur.income > 0 ? Math.round((cur.savings / cur.income) * 100) : 0;
               const best = rows.filter((r) => r.income > 0).sort((a, b) => b.left - a.left)[0];
@@ -537,25 +545,11 @@ export default function Stats() {
                   </>) : (
                   <Text style={{ color: cur.left < 0 ? '#ff9aa9' : '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cur.left < 0 ? '-' : ''}{fm(cur.left)}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  ' + (cur.left < 0 ? 'over budget' : 'left') + ' this month'}</Text></Text>)}
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
-                    {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: r.income > 0 ? Math.max(4, Math.round((Math.abs(r.left) / mxL) * 56)) : 4, borderRadius: 5, backgroundColor: r.income <= 0 ? 'rgba(255,255,255,.18)' : r.left < 0 ? '#ff7a8a' : i === rows.length - 1 ? '#5ee7b5' : 'rgba(255,255,255,.35)' }} /></View>)}
+                    {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: r.income > 0 ? Math.max(4, Math.round((Math.abs(r.left) / mxL) * 56)) : 4, borderRadius: 5, backgroundColor: r.income <= 0 ? 'rgba(255,255,255,.18)' : r.left < 0 ? '#ff7a8a' : i === rows.length - 1 ? '#5ee7b5' : 'rgba(94,231,181,.5)' }} /></View>)}
                   </View>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{rows.map((r) => <Text key={r.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{r.label}</Text>)}</View>
-                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{best && best.ym !== cur.ym ? 'Your best month was ' + best.label + ' with ' + fm(best.left) + ' left. ' : ''}Red bars are months you went over budget. Months without income are grey.</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{best && best.ym !== cur.ym ? 'Your best month was ' + best.label + ' with ' + fm(best.left) + ' left. ' : ''}Green bars are money left, red bars are months over budget, and grey means no income was added.</Text>
                 </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Add your income and spending in My Finance to see how much you keep each month.</Text>}
-                {any && cur.income > 0 ? (<View style={{ marginTop: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
-                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 14 }}>Where this month's income goes</Text>
-                  <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginBottom: 6, backgroundColor: 'rgba(255,255,255,.12)' }}>
-                    {[[cur.commit, '#b794ff'], [cur.spent, '#ffc46b'], [cur.savings, '#7c9cff'], [Math.max(0, cur.left), '#5ee7b5']].map(([v, col], i) => <View key={i} style={{ flex: Math.max(0, v as number) / Math.max(cur.income, cur.commit + cur.spent + cur.savings), backgroundColor: col as string }} />)}
-                  </View>
-                  {[['Commitments and debts', cur.commit, '#b794ff'], ['Spending', cur.spent, '#ffc46b'], ['Savings goals', cur.savings, '#7c9cff'], ['Left', Math.max(0, cur.left), '#5ee7b5']].map(([l, v, col]) => (
-                    <View key={l as string} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }}>
-                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: col as string }} />
-                      <Text style={{ flex: 1, color: 'rgba(255,255,255,.88)', fontSize: 13.5 }}>{l as string}</Text>
-                      <Text style={{ width: 84, textAlign: 'right', color: '#fff', fontSize: 13.5, fontWeight: '700' }}>{fm(v as number)}</Text>
-                      <Text style={{ width: 42, textAlign: 'right', color: 'rgba(255,255,255,.6)', fontSize: 12.5 }}>{Math.round(((v as number) / cur.income) * 100)}%</Text>
-                    </View>
-                  ))}
-                </View>) : null}
               </>);
             })()}
           </Glass>
@@ -570,7 +564,7 @@ export default function Stats() {
               const nGoals = ((core.sav && core.sav.goals) || []).length; const totS = rows.reduce((a, r) => a + r.savings, 0);
               return (<>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Savings</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 6 months</Text></View>
-                <Text style={{ color: '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cs()}{Math.round(cur.savings).toLocaleString('en-MY')}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  saved this month' + (cur.income > 0 && cur.savings > 0 ? ' (' + rate + '% of income)' : '')}</Text></Text>
+                <Text style={{ color: '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cs()}{Math.round(cur.savings).toLocaleString(numLoc())}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  saved this month' + (cur.income > 0 && cur.savings > 0 ? ' (' + rate + '% of income)' : '')}</Text></Text>
                 {nGoals > 0 ? (<>
                   {totS > 0 ? (<>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
@@ -578,8 +572,8 @@ export default function Stats() {
                     </View>
                     <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{rows.map((r) => <Text key={r.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{r.label}</Text>)}</View>
                   </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Nothing saved in the last 6 months. Choose Savings in the Spending Tracker to start.</Text>}
-                  {(() => { const gl = ((core.sav && core.sav.goals) || []).filter((g: any) => g.target > 0); const rem = gl.reduce((a: number, g: any) => a + Math.max(0, g.target - goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts)), 0); const act = rows.filter((r) => r.savings > 0); const av = act.length ? act.reduce((a, r) => a + r.savings, 0) / act.length : 0; if (!gl.length || av <= 0) return null; if (rem <= 0) return <Text style={{ color: '#7df0c6', fontSize: 11.5, marginTop: 8 }}>All your goals with a target are fully saved.</Text>; const mo = Math.ceil(rem / av); return <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{'Est. at about ' + cs() + Math.round(av).toLocaleString('en-MY') + ' a month (your usual of the last 6 months), ' + cs() + Math.round(rem).toLocaleString('en-MY') + ' still to save takes about ' + mo + (mo === 1 ? ' month.' : ' months.')}</Text>; })()}
-                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{'All goals together: ' + cs() + Math.round(goalsSaved).toLocaleString('en-MY') + ' across ' + nGoals + (nGoals === 1 ? ' goal.' : ' goals.')}</Text>
+                  {(() => { const gl = ((core.sav && core.sav.goals) || []).filter((g: any) => g.target > 0); const rem = gl.reduce((a: number, g: any) => a + Math.max(0, g.target - goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts)), 0); const act = rows.filter((r) => r.savings > 0); const av = act.length ? act.reduce((a, r) => a + r.savings, 0) / act.length : 0; if (!gl.length || av <= 0) return null; if (rem <= 0) return <Text style={{ color: '#7df0c6', fontSize: 11.5, marginTop: 8 }}>All your goals with a target are fully saved.</Text>; const mo = Math.ceil(rem / av); return <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{'Est. at about ' + cs() + Math.round(av).toLocaleString(numLoc()) + ' a month (your usual of the last 6 months), ' + cs() + Math.round(rem).toLocaleString(numLoc()) + ' still to save takes about ' + mo + (mo === 1 ? ' month.' : ' months.')}</Text>; })()}
+                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{'All goals together: ' + cs() + Math.round(goalsSaved).toLocaleString(numLoc()) + ' across ' + nGoals + (nGoals === 1 ? ' goal.' : ' goals.')}</Text>
                 </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Create a goal in My Finance, Savings Goals, then put money into it from the Spending Tracker or a monthly commitment.</Text>}
               </>);
             })()}
@@ -595,42 +589,56 @@ export default function Stats() {
               <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Spending by account</Text>
               <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 2 }}>This month, where the money came out from.</Text>
               <View style={{ gap: 10, marginTop: 12 }}>{list.slice(0, 6).map((x) => (<View key={x.k}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.k}</Text><Text style={{ color: '#ffc46b', fontSize: 12.5, fontWeight: '800' }}>{cs()}{Math.round(x.v).toLocaleString('en-MY')}</Text></View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.k}</Text><Text style={{ color: '#ffc46b', fontSize: 12.5, fontWeight: '800' }}>{cs()}{Math.round(x.v).toLocaleString(numLoc())}</Text></View>
                 <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.12)', marginTop: 4 }}><View style={{ height: 6, borderRadius: 3, width: Math.max(4, Math.round((x.v / (tot || 1)) * 100)) + '%', backgroundColor: x.k === 'Not linked' ? 'rgba(255,255,255,.4)' : '#7c9cff' }} /></View>
               </View>))}</View>
             </Glass></Rise>);
           })()}
           <Rise i={5}>
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Spending this week</Text>
-            <View style={{ gap: 16, marginTop: 14 }}>
-              {trends.filter((x) => !x.k).map((tr, ti) => {
-                const mx = Math.max(...tr.v, 1); const avg = tr.v.reduce((a, b) => a + b, 0) / el;
-                return (
-                  <View key={tr.t}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      {tr.k ? <HeadIcon k={tr.k} size={24} /> : <MI k="finance" s={24} />}
-                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700', flex: 1 }}>{tr.t}</Text>
-                      <Text style={{ color: tr.c, fontSize: 13, fontWeight: '800' }}>{tr.fmt((tr as any).sum ? avg * el : avg)}</Text>
-                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>{tr.unit}</Text>
-                    </View>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 44 }}>
-                      {tr.v.map((v, i) => (
-                        <View key={i} style={{ flex: 1, height: 44, justifyContent: 'flex-end' }}>
-                          <GrowBar h={Math.max(4, Math.round((v / mx) * 44))} delay={ti * 60 + i * 40} dep={tr.v.join()} style={{ width: '100%' }}>
-                            <View style={{ flex: 1, borderRadius: 4, backgroundColor: tr.c, opacity: i === el - 1 ? 1 : 0.5 }} />
-                          </GrowBar>
-                        </View>
-                      ))}
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
-                      {wd.map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{d}</Text>)}
-                    </View>
-                    {(tr as any).sum ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{'About ' + tr.fmt(avg) + ' a day on average. The tall bar is the day you spent the most.'}</Text> : null}
-                  </View>
-                );
-              })}
-            </View>
+            {(() => {
+              // Week: Monday to today. Month: the 1st to today. Tap a bar to see that day.
+              const month = spMode === 1; const nowD = new Date(); const dom = nowD.getDate();
+              const offs = month ? Array.from({ length: dom }, (_, k) => k - (dom - 1)) : last7;
+              const vals = offs.map((o, k) => (!month && k >= el ? 0 : spendOn(o))); const upTo = month ? dom : el;
+              const tot = vals.slice(0, upTo).reduce((a, b) => a + b, 0); const avgD = upTo ? tot / upTo : 0; const mx = Math.max(...vals, 1);
+              const zero = vals.slice(0, upTo).filter((v) => v === 0).length; const top = vals.indexOf(Math.max(...vals));
+              const money = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const dayName = (o: number) => { const d = dateOf(o); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; };
+              const sel = spSel >= 0 && spSel < upTo ? spSel : -1; const H = month ? 70 : 44;
+              return (<>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '700' }}>{month ? 'Spending this month' : 'Spending this week'}</Text>
+                  <EqPills tabs={['Week', 'Month']} index={spMode} onChange={(k) => { setSpSel(-1); setSpMode(k); }} colors={['#ffc46b', '#ff9f6b']} textOn="#2a1600" fontSize={12} width={150} />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12 }}>
+                  <Text style={{ color: '#ffc46b', fontSize: 20, fontWeight: '800' }}>{money(tot)}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5 }}>{month ? 'from 1 ' + MON[nowD.getMonth()] + ' to today' : 'from Monday to today'}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: month ? 2 : 6, height: H + (month ? 0 : 16), marginTop: 12 }}>
+                  {vals.map((v, k) => (
+                    <Pressable key={spMode + '-' + k} onPress={() => setSpSel(sel === k ? -1 : k)} disabled={k >= upTo} accessibilityLabel={dayName(offs[k]) + ', ' + money(v)} style={{ flex: 1, height: H + (month ? 0 : 16), justifyContent: 'flex-end' }}>
+                      {!month ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ textAlign: 'center', color: v > 0 ? '#fff' : 'rgba(255,255,255,.35)', fontSize: 9.5, fontWeight: '700', marginBottom: 3 }}>{k >= upTo ? '' : v > 0 ? (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : String(Math.round(v))) : '0'}</Text> : null}
+                      <GrowBar h={v > 0 ? Math.max(5, Math.round((v / mx) * (H - 2))) : 3} delay={k * (month ? 12 : 40)} dep={spMode + vals.join()} style={{ width: '100%' }}>
+                        <View style={{ flex: 1, borderRadius: month ? 2 : 4, backgroundColor: v > 0 ? '#ffc46b' : 'rgba(255,255,255,.18)', opacity: sel === k ? 1 : v > 0 ? (sel >= 0 ? 0.4 : k === upTo - 1 ? 1 : 0.6) : 1 }} />
+                      </GrowBar>
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', gap: month ? 2 : 6, marginTop: 4 }}>
+                  {offs.map((o, k) => <Text key={k} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }} numberOfLines={1}>{month ? ((k + 1) % 5 === 1 || k === dom - 1 ? String(k + 1) : '') : wd[k]}</Text>)}
+                </View>
+                <View style={{ marginTop: 10, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 11, backgroundColor: 'rgba(255,255,255,.08)' }}>
+                  <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{sel >= 0 ? dayName(offs[sel]) + ': ' + money(vals[sel]) : 'Tap a bar to see that day'}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  {[['Per day', money(avgD)], ['Highest', tot > 0 ? dayName(offs[top]).split(' ').slice(1).join(' ') : '-'], ['No-spend days', String(zero)]].map(([a, b]) => (
+                    <View key={a} style={{ flex: 1, borderRadius: 12, paddingVertical: 7, paddingHorizontal: 9, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>{a}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 13.5, fontWeight: '800', marginTop: 2 }}>{b}</Text></View>
+                  ))}
+                </View>
+                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8, lineHeight: 15 }}>Money put into savings goals is not counted as spending.</Text>
+              </>);
+            })()}
           </Glass>
           </Rise>
           {ds.commit + ds.food > 0 ? (
@@ -643,7 +651,7 @@ export default function Stats() {
                 {freeAmt > 0 ? <View style={{ width: (freeAmt / base) * 100 + '%', backgroundColor: '#34d399' }} /> : null}
               </View>
               <View style={{ marginTop: 10, gap: 6 }}>
-                {segs.concat(incNow > 0 ? [{ n: freeAmt > 0 ? 'Free' : 'Short', v: freeAmt > 0 ? freeAmt : used - incNow, c: freeAmt > 0 ? '#34d399' : '#ff8fab' }] : []).map((g) => (
+                {segs.concat(incNow > 0 ? [{ n: freeAmt > 0 ? 'Left' : 'Over budget', v: freeAmt > 0 ? freeAmt : used - incNow, c: freeAmt > 0 ? '#34d399' : '#ff8fab' }] : []).map((g) => (
                   <View key={g.n} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: g.c }} />
                     <Text style={{ flex: 1, color: '#fff', fontSize: 12.5 }}>{g.n}</Text>
@@ -659,23 +667,57 @@ export default function Stats() {
           {ds.debts.length > 0 ? (
             <Rise i={4}>
             <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Debt remaining</Text>
-                <Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{cs()}{Math.round(ds.totalLeft).toLocaleString()}</Text>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 90, marginTop: 14 }}>
-                {dm6.map((x, i) => (
-                  <View key={x.k} style={{ flex: 1, height: 90, justifyContent: 'flex-end' }}>
-                    <Text style={{ textAlign: 'center', color: x.has ? '#fff' : 'rgba(255,255,255,.4)', fontSize: 10, fontWeight: '700', marginBottom: 3 }} numberOfLines={1}>{x.has ? (x.v >= 10000 ? (Math.round(x.v / 100) / 10) + 'k' : Math.round(x.v).toLocaleString('en-MY')) : '–'}</Text>
-                    <GrowBar h={x.has ? Math.max(6, Math.round((x.v / dmax) * 68)) : 4} delay={i * 60} dep={dm6.map((y) => y.v).join()} style={{ width: '100%' }}>
-                      <LinearGradient colors={i === 5 ? ['#ffc46b', '#ff8fab'] : ['rgba(255,255,255,.4)', 'rgba(255,255,255,.14)']} style={{ flex: 1, borderTopLeftRadius: 7, borderTopRightRadius: 7, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, opacity: x.has ? 1 : 0.3 }} />
-                    </GrowBar>
+              {(() => {
+                const ahead = dbMode === 1; const nowD = new Date();
+                const paidNow = (x: any) => (x.paid || {})[ds.ym] > 0;
+                const monLab = (k: number) => { const d = new Date(nowD.getFullYear(), nowD.getMonth() + k, 1); return MON[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2); };
+                // Past: what was left at the end of each of the last 12 months. Ahead: an estimate, if every monthly payment is made.
+                const past = Array.from({ length: 12 }, (_, n) => { const b = 11 - n; const d = new Date(nowD.getFullYear(), nowD.getMonth() - b, 1); const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); const has = ds.list.filter((x) => !x.fixed && x.since <= k); return { l: MON[d.getMonth()].slice(0, 1), v: has.reduce((a, x) => a + remainingAt(x, k), 0), has: has.length > 0 }; });
+                const leftAt = (k: number) => ds.debts.reduce((a, x) => a + Math.max(0, remaining(x) - x.monthly * (k + (paidNow(x) ? 0 : 1))), 0);
+                const endK = ds.debts.reduce((a, x) => Math.max(a, monthsLeft(x) - (paidNow(x) ? 0 : 1)), 0);
+                const step = Math.max(1, Math.ceil((endK + 1) / 9)); const ks: number[] = []; for (let k = step - 1; k < endK; k += step) ks.push(k); ks.push(endK);
+                const aheadBars = [{ l: 'Now', v: ds.totalLeft, has: true }].concat(ks.map((k) => ({ l: monLab(k), v: leftAt(k), has: true })));
+                const bars = ahead ? aheadBars : past; const mx = Math.max(...bars.map((x) => x.v), 1);
+                const list = ds.debts.slice().sort((a, b) => monthsLeft(a) - monthsLeft(b) || remaining(a) - remaining(b));
+                return (<>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Debt remaining</Text>
+                    <Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{cs()}{Math.round(ds.totalLeft).toLocaleString()}</Text>
                   </View>
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 5 }}>{dm6.map((x) => <Text key={x.k} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>{x.l}</Text>)}</View>
-              <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12, marginTop: 10 }}>{'Debt-free by ' + payoffLabel(ds.worst, ds.debts.every((x) => (x.paid || {})[ds.ym] > 0)) + ', about ' + yearsMonths(ds.worst) + ' to go.'}</Text>
-              {dm6.some((x) => !x.has) ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>A dash means no debt was recorded in that month yet. Amounts are RM left to pay at the end of each month.</Text> : <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Amounts are RM left to pay at the end of each month.</Text>}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 10 }}>
+                    <EqPills tabs={['Past 12 months', 'Ahead']} index={dbMode} onChange={setDbMode} colors={['#ffc46b', '#ff9f6b']} textOn="#2a1600" fontSize={12} width={200} />
+                    <View style={{ alignItems: 'flex-end', flexShrink: 1 }}><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>Debt-free</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800' }}>{offLabel(Math.max(...ds.debts.map(endOff)))}</Text></View>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 96, marginTop: 14 }}>
+                    {bars.map((x, i) => {
+                      const est = ahead && i > 0; const cur = ahead ? i === 0 : i === bars.length - 1;
+                      return (
+                        <View key={dbMode + '-' + i} style={{ flex: 1, height: 96, justifyContent: 'flex-end' }}>
+                          <Text style={{ textAlign: 'center', color: x.has ? '#fff' : 'rgba(255,255,255,.4)', fontSize: 9, fontWeight: '700', marginBottom: 3 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{x.has ? (x.v >= 1000 ? (Math.round(x.v / 100) / 10) + 'k' : Math.round(x.v).toLocaleString(numLoc())) : '–'}</Text>
+                          <GrowBar h={x.has && x.v > 0 ? Math.max(6, Math.round((x.v / mx) * 74)) : 4} delay={i * 45} dep={dbMode + bars.map((y) => y.v).join()} style={{ width: '100%' }}>
+                            {est
+                              ? <View style={{ flex: 1, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#7df0c6', backgroundColor: 'rgba(125,240,198,.14)' }} />
+                              : <LinearGradient colors={cur ? ['#ffc46b', '#ff8fab'] : ['rgba(255,255,255,.4)', 'rgba(255,255,255,.14)']} style={{ flex: 1, borderTopLeftRadius: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, opacity: x.has ? 1 : 0.3 }} />}
+                          </GrowBar>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 4, marginTop: 5 }}>{bars.map((x, i) => <Text key={i} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.6)', fontSize: 9.5 }}>{x.l}</Text>)}</View>
+                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8, lineHeight: 15 }}>{ahead ? 'Dashed bars are estimates, if you keep paying every month as you do now.' + (step > 1 ? ' Each bar is about ' + step + ' months apart.' : '') : past.some((x) => !x.has) ? 'A dash means no debt was recorded that month yet. Amounts are what was left to pay at the end of each month.' : 'Amounts are what was left to pay at the end of each month.'}</Text>
+                  <View style={{ marginTop: 10 }}>
+                    {list.map((x) => (
+                      <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.09)' }}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{x.name}</Text>
+                          <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.6)', fontSize: 11, marginTop: 1 }}>{cs() + Math.round(x.monthly).toLocaleString() + ' a month · ends ' + payoffLabel(monthsLeft(x), paidNow(x))}</Text>
+                        </View>
+                        <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', flexShrink: 0 }}>{cs()}{Math.round(remaining(x)).toLocaleString()}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </>);
+              })()}
             </Glass>
             </Rise>
           ) : null}
@@ -689,7 +731,7 @@ export default function Stats() {
           ) : null}
 
           </>)}
-          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 18, marginTop: 12, marginHorizontal: 4 }}>Counted on this device and kept for 30 days.</Text>
+          {tab === 'use' ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, lineHeight: 18, marginTop: 12, marginHorizontal: 4 }}>App use is counted on this device and kept for 30 days.</Text> : null}
         </ScrollView>
       </SafeAreaView>
       </PageIn>

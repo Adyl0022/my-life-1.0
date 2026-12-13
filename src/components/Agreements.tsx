@@ -20,6 +20,8 @@ import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '.
 import { dateText } from '../lib/letter';
 import { renderAgreement } from '../lib/agreementHtml';
 import { AG_FORMATS, AG_KINDS, agFileName, agIssues, agSearch, baseClauses, copyAg, fmtOf, instalments, kindOfAg, labels, newAgreement, type AgKind, type Agreement, type Party } from '../lib/agreement';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
+import { cs } from '../lib/region';
 
 const toMoney = (c: number, cur: string) => (cur.trim() ? cur.trim() + ' ' : '') + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -31,7 +33,7 @@ function PartyBox({ title, hint, p, onChange }: { title: string; hint: string; p
       <Lab t="FULL NAME" /><Inp value={p.name} onChangeText={(v: string) => onChange({ ...p, name: v.slice(0, 80) })} placeholder="As in the IC" autoCapitalize="words" accessibilityLabel={title + ' name'} />
       <Lab t="IC / PASSPORT NUMBER (OPTIONAL)" /><Inp value={p.idNo} onChangeText={(v: string) => onChange({ ...p, idNo: v.slice(0, 20) })} placeholder="Printed in the agreement if you type it" accessibilityLabel={title + ' IC number'} />
       <Lab t="ADDRESS (OPTIONAL)" /><Inp value={p.address} onChangeText={(v: string) => onChange({ ...p, address: v.slice(0, 200) })} placeholder="Address" multiline accessibilityLabel={title + ' address'} />
-      <Lab t="PHONE (OPTIONAL)" /><Inp value={p.phone} onChangeText={(v: string) => onChange({ ...p, phone: v.slice(0, 30) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel={title + ' phone'} />
+      <Lab t="PHONE (OPTIONAL)" /><Inp value={p.phone} onChangeText={(v: string) => onChange({ ...p, phone: cleanPhone(v) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel={title + ' phone'} />
     </View>
   );
 }
@@ -81,7 +83,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
         <PartyBox title={L.b} hint={a.kind === 'debt' ? 'The person who owes the money.' : 'The person who borrows the money.'} p={a.b} onChange={(p) => put({ b: p })} />
         <View style={box}>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>The money</Text>
-          <Lab t="CURRENCY" /><Inp value={a.cur} onChangeText={(v: string) => put({ cur: v.slice(0, 5) })} placeholder="RM" autoCapitalize="characters" accessibilityLabel="Currency" />
+          <Lab t="CURRENCY" /><Inp value={a.cur} onChangeText={(v: string) => put({ cur: v.slice(0, 5) })} placeholder={cs().trim()} autoCapitalize="characters" accessibilityLabel="Currency" />
           <Lab t="AMOUNT" /><AmountField value={a.amount} onChangeText={(v) => put({ amount: v })} label="Amount" />
           <Lab t="WHAT IT IS FOR (OPTIONAL)" /><Inp value={a.reason} onChangeText={(v: string) => put({ reason: v.slice(0, 120) })} placeholder="For example: a car repair" accessibilityLabel="What it is for" />
           <View style={{ flexDirection: 'row', gap: 10 }}>

@@ -26,6 +26,8 @@ import { pickPicture } from '../lib/bizDocOut';
 import { cs } from '../lib/region';
 import { DOC_KINDS, DOC_META, EMPTY_PROFILE, mergeProfile, numberText, cleanPrefix, cleanNext, profileReady, searchDocs, newDoc, convertDoc, calcTotals, money, type BizDoc, type BizProfile, type DocKind } from '../lib/bizDocs';
 import * as Haptics from '../lib/haptics';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
+import { FieldNote } from './FieldNote';
 
 const dim = 'rgba(255,255,255,.62)';
 const box = { padding: 14, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', marginTop: 12 } as const;
@@ -149,7 +151,7 @@ export function BizDocsSheet({ onClose }: { onClose: () => void }) {
               {tried && !d.name.trim() ? <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 4 }}>Please type your business name.</Text> : null}
               <Lab t="REGISTRATION NUMBER (OPTIONAL)" /><Inp value={d.reg} onChangeText={set('reg')} placeholder="e.g. SSM 00123456-A" autoCapitalize="characters" maxLength={40} />
               <Lab t="ADDRESS (OPTIONAL)" /><Inp value={d.address} onChangeText={set('address')} placeholder="Street, city, postcode" multiline maxLength={200} style={{ minHeight: 70, textAlignVertical: 'top' }} />
-              <Lab t="PHONE (OPTIONAL)" /><Inp value={d.phone} onChangeText={set('phone')} placeholder="e.g. +60 12 345 6789" keyboardType="phone-pad" maxLength={24} />
+              <Lab t="PHONE (OPTIONAL)" /><Inp value={d.phone} onChangeText={(v: string) => set('phone')(cleanPhone(v))} placeholder="e.g. +60 12 345 6789" keyboardType="phone-pad" maxLength={24} />
               <Lab t="E-MAIL (OPTIONAL)" /><Inp value={d.email} onChangeText={set('email')} placeholder="name@mail.com" keyboardType="email-address" autoCapitalize="none" maxLength={80} />
               <Lab t="WEBSITE (OPTIONAL)" /><Inp value={d.web} onChangeText={set('web')} placeholder="www.example.com" autoCapitalize="none" maxLength={100} />
             </View>
@@ -165,7 +167,7 @@ export function BizDocsSheet({ onClose }: { onClose: () => void }) {
               <Text style={{ color: dim, fontSize: 12.5, marginTop: 3, lineHeight: 18 }}>Shown on invoices and quotations. All optional.</Text>
               <Lab t="BANK" /><Inp value={d.bank} onChangeText={set('bank')} placeholder="Bank name" maxLength={40} />
               <Lab t="ACCOUNT NAME" /><Inp value={d.accName} onChangeText={set('accName')} placeholder="Name on the account" maxLength={60} />
-              <Lab t="ACCOUNT NUMBER" /><Inp value={d.accNo} onChangeText={set('accNo')} placeholder="Account number" keyboardType="number-pad" maxLength={30} />
+              <Lab t="ACCOUNT NUMBER" /><Inp value={d.accNo} onChangeText={(v: string) => set('accNo')(cleanAccount(v))} placeholder="Account number or IBAN" autoCapitalize="characters" maxLength={34} accessibilityLabel="Bank account number" /><FieldNote t={accountProblem(d.accNo)} />
               <Lab t="PAYMENT QR CODE" />
               <Pic label={d.qr ? 'Change QR picture' : 'Choose your QR picture'} uri={d.qr} onPick={() => pick('qr')} onClear={() => clearPic('qr')} busy={busy} />
               <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Use a picture of your own bank or wallet QR. The app only places it on the document.</Text>

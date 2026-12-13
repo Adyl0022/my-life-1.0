@@ -17,6 +17,7 @@ import { PHOTO_SIZES, CUSTOM_KEY, PAPERS, sizeOfKey, clampMm, cropRect, clampCen
 import { turnPic } from '../lib/cropTurn';
 import { TiltSlider } from './TiltSlider';
 import * as Haptics from '../lib/haptics';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
 const dim = 'rgba(255,255,255,.62)';
 const hap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -106,7 +107,7 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
         {sk !== 'my' && sk !== 'std' && sk !== 'us' ? (<View style={{ marginTop: 12, gap: 8 }}>
           {PHOTO_SIZES.filter((x) => !['my', 'std', 'us'].includes(x.k)).map((x) => (<Pressable key={x.k} onPress={() => { hap(); setSk(x.k); setShot(''); }} accessibilityLabel={x.n} style={{ ...box, padding: 12, flexDirection: 'row', alignItems: 'center', borderColor: sk === x.k ? '#8fe9e2' : (box as any).borderColor }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700', flex: 1 }}>{x.n}</Text><Text style={{ color: dim, fontSize: 12 }}>{x.w + ' × ' + x.h + ' mm'}</Text></Pressable>))}
           <Pressable onPress={() => { hap(); setSk(CUSTOM_KEY); setShot(''); }} accessibilityLabel="Your own size" style={{ ...box, padding: 12, borderColor: sk === CUSTOM_KEY ? '#8fe9e2' : (box as any).borderColor }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Your own size</Text></Pressable>
-          {sk === CUSTOM_KEY ? (<View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Lab t="WIDTH (MM)" /><Inp value={cw} onChangeText={(v: string) => { setCw(v.replace(/[^0-9]/g, '')); setShot(''); }} keyboardType="number-pad" accessibilityLabel="Width in millimetres" onBlur={() => setCw(String(clampMm(Number(cw))))} /></View><View style={{ flex: 1 }}><Lab t="HEIGHT (MM)" /><Inp value={ch} onChangeText={(v: string) => { setCh(v.replace(/[^0-9]/g, '')); setShot(''); }} keyboardType="number-pad" accessibilityLabel="Height in millimetres" onBlur={() => setCh(String(clampMm(Number(ch))))} /></View></View>) : null}
+          {sk === CUSTOM_KEY ? (<View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Lab t="WIDTH (MM)" /><Inp value={cw} onChangeText={(v: string) => { setCw(cleanMm(v)); setShot(''); }} keyboardType="number-pad" maxLength={3} accessibilityLabel="Width in millimetres" onBlur={() => setCw(String(clampMm(Number(cw))))} /></View><View style={{ flex: 1 }}><Lab t="HEIGHT (MM)" /><Inp value={ch} onChangeText={(v: string) => { setCh(cleanMm(v)); setShot(''); }} keyboardType="number-pad" maxLength={3} accessibilityLabel="Height in millimetres" onBlur={() => setCh(String(clampMm(Number(ch))))} /></View></View>) : null}
         </View>) : null}
           <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700', marginTop: 12 }}>{(PHOTO_SIZES.find((x) => x.k === sk)?.n || 'Your own size') + ' · ' + sz.w + ' × ' + sz.h + ' mm'}</Text>
           <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{(PHOTO_SIZES.find((x) => x.k === sk)?.note.replace(/^[^,]*,?\s*/, '')) || 'Type the width and height in millimetres.'}</Text>

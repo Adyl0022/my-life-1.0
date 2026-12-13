@@ -13,6 +13,7 @@ import { HData, HDay, BLANK, getDay, dateOf, keyOfDate, MOODS, WD, MON, cupsGoal
 import { modOn } from '../lib/hidden';
 import { ENERGY, energyEstimate, restSignal, dayLevel, hasAny, windowAvg } from '../lib/patterns';
 import { METRICS, Metric, fmtVal, series, future, weightFuture, memories, dstr, Fut } from '../lib/timeline';
+import { numLoc } from '../lib/numLoc';
 
 const T = '#5ee7df'; const W = '#fff'; const DIM = 'rgba(255,255,255,.7)';
 const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -193,7 +194,7 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
               </View>
               <Stp l="Water" v={sd.cups + ' / ' + cg} onM={() => put({ cups: Math.max(0, sd.cups - 1) })} onP={() => put({ cups: sd.cups + 1 })} />
               <Stp l="Sleep" v={(Math.round(sd.sleep * 10) / 10) + ' h'} onM={() => put({ sleep: Math.max(0, sd.sleep - 0.5) })} onP={() => put({ sleep: Math.min(14, sd.sleep + 0.5) })} />
-              <Stp l="Steps" v={Math.round(sd.steps).toLocaleString('en-MY')} onM={() => put({ steps: Math.max(0, sd.steps - 500) })} onP={() => put({ steps: sd.steps + 500 })} />
+              <Stp l="Steps" v={Math.round(sd.steps).toLocaleString(numLoc())} onM={() => put({ steps: Math.max(0, sd.steps - 500) })} onP={() => put({ steps: sd.steps + 500 })} />
               {modOn('islamic') ? (
               <Pressable onPress={() => put({ fast: !sd.fast })} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ width: 24, height: 24, borderRadius: 8, borderWidth: 1.5, borderColor: sd.fast ? T : 'rgba(255,255,255,.4)', backgroundColor: sd.fast ? T : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{sd.fast ? <Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}</View>

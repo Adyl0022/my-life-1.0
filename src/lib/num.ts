@@ -1,5 +1,6 @@
 // Strict number reading for what people type. A wrong entry gives NaN, so every save that checks `n > 0` (or similar) refuses it, and the box already shows why.
-const fmtN = (n: number) => n.toLocaleString('en-MY', { maximumFractionDigits: 2 });
+const fmtN = (n: number) => n.toLocaleString(numLoc(), { maximumFractionDigits: 2 });
+import { numLoc } from './numLoc';
 // Checks what was typed in a number box. Returns a short message, or '' when it is fine (or empty). min and max can be passed as props; sensible limits are used otherwise.
 export const numberError = (raw: string, o: { min?: number; max?: number; ph?: string } = {}): string => {
   const t = String(raw == null ? '' : raw).trim(); if (!t) return '';

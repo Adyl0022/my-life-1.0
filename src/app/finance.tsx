@@ -2,9 +2,11 @@ import { SUB_EMPTY, useSubsG, detect as detectSubs, monthlyTotal, rm as rmSub, t
 import { AmountField } from '../components/AmountField';
 import { LineIcon } from '../components/LineIcon';
 import { SubChargeCard } from '../components/SubChargeCard';
+import { CommitDueCard } from '../components/CommitDueCard';
+import { editBoxStyle, editDivider, useSlideState, EaseIn } from '../components/EditBox';
 import { SAV_EMPTY, SavData, goalSaved, kindOf } from '../lib/savings';
 import { DEBT_EMPTY, DebtData } from '../lib/debts';
-import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab, keepOf, reservedTotal, totals } from '../lib/accounts';
+import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab, keepOf, warnOf, reservedTotal, totals } from '../lib/accounts';
 import React, { useState, useEffect } from 'react';
 import { freeAfterBills } from '../lib/freeAfter';
 import { View, ScrollView } from 'react-native';
@@ -17,6 +19,7 @@ import Svg, { Circle, Defs, Ellipse, G, Path, Pattern, Rect, Text as SvgText } f
 import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
+import { ItemIcon } from '../components/rewind/Art';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { Commitments } from '../components/Commitments';
@@ -32,6 +35,7 @@ import { cs, cu, cw, useRegion } from '../lib/region';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
+import { numLoc } from '../lib/numLoc';
 type Sp = { id: number; name: string; cat: string; amt: number; date: string; goal?: number; note?: string; acc?: number };
 type Data = { inc: Record<string, Record<string, number>>; cnt: Record<string, Record<string, number>>; spends: Sp[]; nextId: number; limits?: Record<string, number>; hideCats?: string[]; cats?: [string, string][]; incAcc?: Record<string, { acc: number; date: string; name: string }> };
 const EMPTY: Data = { inc: {}, cnt: {}, spends: [], nextId: 1 };
@@ -40,8 +44,8 @@ const DEFS: [string, string, string][] = [['salary', 'Basic salary', '#7c9cff'],
 const UN: Record<string, [string, string, string]> = { sunday: ['Days', 'day', 'Number of days worked'], holiday: ['Days', 'day', 'Number of days worked'], overtime: ['Hours', 'hour', 'Number of overtime hours'] };
 const ymdNow = () => { const x = new Date(); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
 const CATS: [string, string][] = [['Food', '#ffc46b'], ['Petrol', '#7c9cff'], ['Bills', '#ff8fab'], ['Shopping', '#b794ff'], ['Savings', '#5ee7b5'], ['Health', '#ff8fab'], ['Other', '#8fe9e2']];
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const rnd = (n: number) => Math.round(n).toLocaleString('en-MY');
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rnd = (n: number) => Math.round(n).toLocaleString(numLoc());
 const keyOf = (y: number, m: number) => y + '-' + String(m + 1).padStart(2, '0');
 const CAT_COL = ['#ffa86b', '#6bd6ff', '#c3ff7a', '#ff7ad9', '#ffe36b', '#7affc8', '#a58bff', '#ff9a7a'];
 const WARM = ['#ffc46b', '#ff8fab'] as [string, string];
@@ -83,15 +87,17 @@ export default function Finance() {
   const all = useMergedSpends(d.spends); const [vmode] = useVehMode();
   const now = new Date(); const curY = now.getFullYear(); const curKey = keyOf(curY, now.getMonth());
   const [ym, setYm] = useState(curKey);
-  const [editKey, setEditKey] = useState(''); const [editUnit, setEditUnit] = useState<'rm' | 'cnt'>('rm'); const [editVal, setEditVal] = useState(''); const [editAcc, setEditAcc] = useState(0);
-  const [limKey, setLimKey] = useState(''); const [limVal, setLimVal] = useState('');
+  const [editKey, setEditKey] = useSlideState(''); const [editUnit, setEditUnit] = useState<'rm' | 'cnt'>('rm'); const [editVal, setEditVal] = useState(''); const [editAcc, setEditAcc] = useState(0);
+  const [limKey, setLimKey] = useSlideState(''); const [limVal, setLimVal] = useState('');
   const [fDate, setFDate] = useState(todayStr()); const [fName, setFName] = useState(''); const [fAmt, setFAmt] = useState(''); const [fCat, setFCat] = useState('Food'); const [fGoal, setFGoal] = useState(0); const [fPre, setFPre] = useState('');
-  const [fNote, setFNote] = useState(''); const [remId, setRemId] = useState(0); const [remF, setRemF] = useState({ name: '', amt: '', date: '', cat: 'Food', note: '', acc: 0 });
+  const [fNote, setFNote] = useState(''); const [remId, setRemId] = useSlideState(0); const [remF, setRemF] = useState({ name: '', amt: '', date: '', cat: 'Food', note: '', acc: 0 });
+
+  const [fSubs] = useStored<number>('ml_free_subs', 1);
   const [accD, , , accShown] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [fAcc, setFAcc] = useState(0);
   const NOTE_QUICK = ['Cash', 'Card', 'E-wallet', 'With family', 'Debt'];
   const quickNote = (t: string) => { const parts = fNote.split(',').map((x) => x.trim()).filter(Boolean); setFNote((parts.includes(t) ? parts.filter((x) => x !== t) : [...parts, t]).join(', ')); };
   const [sbs, setSbs, , subShown] = useStored<SubStore>('ml_subs', SUB_EMPTY); useSubsG();
-  const [sav, setSav, , savShown] = useStored<SavData>('ml_savings', SAV_EMPTY); const [dbt, , , dbtShown] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const accTot = totals(accD, d.spends as any, commitTotal(dbt.debts), { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) });
+  const [sav, setSav, , savShown] = useStored<SavData>('ml_savings', SAV_EMPTY); const [dbt, setDbt, , dbtShown] = useStored<DebtData>('ml_debts', DEBT_EMPTY); const accTot = totals(accD, d.spends as any, commitTotal(dbt.debts), { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) });
 
   const selY = parseInt(ym.slice(0, 4), 10), selM = parseInt(ym.slice(5, 7), 10) - 1;
   const sumOf = (o?: Record<string, number>) => DEFS.reduce((a, x) => a + ((o || {})[x[0]] || 0), 0);
@@ -226,7 +232,7 @@ export default function Finance() {
                   <Stat l="Liabilities" v={cs() + money(accTot.liab)} vc="#ff8fab" /><Stat l="After debts" v={(accTot.total < 0 ? '-' : '') + cs() + money(Math.abs(accTot.total))} vc={accTot.total < 0 ? '#ff8fab' : '#9fb6ff'} />
                 </View>
                 {(() => {
-                  const fa = freeAfterBills(accTot.assets - reservedTotal(accD), dbt, now, []);
+                  const fa = freeAfterBills(accTot.assets - reservedTotal(accD), dbt, now, accD.accs.filter((x) => !isLiab(x)).map((x) => ({ id: x.id, name: x.name, avail: Math.round((balanceOf(x, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - keepOf(x)) * 100) / 100, keep: keepOf(x), warn: warnOf(x) })), fSubs !== 0);
                   if (!fa.bills.length) return null;
                   const col = fa.status === 'short' ? '#ff8fab' : fa.status === 'tight' ? '#ffc46b' : '#5ee7b5';
                   return (
@@ -246,9 +252,21 @@ export default function Finance() {
             </View>
           </Pressable>
 
-          <SubChargeCard subs={sbs} setSubs={setSbs} spends={d.spends} nextId={d.nextId} addSpend={(sp) => setD({ ...d, spends: [sp, ...d.spends], nextId: d.nextId + 1 })} today={ymdNow()} accName={(id) => { const a = accD.accs.find((x) => x.id === id); return a ? a.name : ''; }} accWarn={(id, am) => { const fa = accD.accs.find((x) => x.id === id); if (!fa || !(am > 0) || keepOf(fa) <= 0) return ''; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? 'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.' : ''; }} />
+          <CommitDueCard data={dbt} setData={setDbt} accName={(id) => { const a = accD.accs.find((x) => x.id === id); return a ? a.name : ''; }} accWarn={(id, am) => { const fa = accD.accs.find((x) => x.id === id); if (!fa || !(am > 0) || keepOf(fa) <= 0) return ''; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? 'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.' : ''; }} />
+          <SubChargeCard subs={sbs} setSubs={setSbs} nextId={d.nextId} addSpends={(sp) => setD({ ...d, spends: [...sp, ...d.spends], nextId: d.nextId + sp.length })} today={ymdNow()} accName={(id) => { const a = accD.accs.find((x) => x.id === id); return a ? a.name : ''; }} accWarn={(id, am) => { const fa = accD.accs.find((x) => x.id === id); if (!fa || !(am > 0) || keepOf(fa) <= 0) return ''; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? 'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.' : ''; }} />
           <MoneyLeft ym={ym} income={total} spends={all} canSpend={accD.accs.some((a) => !isLiab(a)) ? Math.max(0, accTot.assets - reservedTotal(accD)) : undefined} onAdd={() => setAddOpen(true)} />
           <TodaySpend spends={d.spends} />
+
+          <Pressable onPress={() => router.push('/rewind' as any)} accessibilityLabel="Finance Rewind" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', borderTopColor: 'rgba(255,255,255,.4)' })}>
+            <LinearGradient colors={['rgba(124,156,255,.4)', 'rgba(183,148,255,.3)', 'rgba(255,180,94,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}><ItemIcon k="categories" size={22} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Finance Rewind</Text>
+                <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>Your money, then and ahead</Text>
+              </View>
+              <Text style={{ color: '#fff', fontSize: 22 }}>›</Text>
+            </LinearGradient>
+          </Pressable>
 
           <Pressable onPress={() => router.push('/savings')}>
             <Glass radius={24} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -331,9 +349,9 @@ export default function Finance() {
                 }
                 const unit = un ? editUnit : 'rm';
                 return (
-                  <View key={k} style={[{ flexDirection: 'row', gap: 10, paddingVertical: 9 }, border]}>
+                  <View key={k} style={[{ flexDirection: 'row', gap: 10, paddingVertical: 12 }, editBoxStyle]}>
                     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color, marginTop: 5 }} />
-                    <View style={{ flex: 1, gap: 8 }}>
+                    <EaseIn style={{ flex: 1, gap: 8 }}>
                       <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{label}</Text>
                       {un ? (
                         <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>
@@ -356,7 +374,7 @@ export default function Finance() {
                         <Pressable accessibilityLabel="Cancel" onPress={() => { setEditKey(''); setEditVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
                       </View>
                       {un ? <Text style={{ color: dim, fontSize: 11.5 }}>{un[0] + ' are recorded for your own reference and are not added to the total income.'}</Text> : null}
-                    </View>
+                    </EaseIn>
                   </View>
                 );
               })}
@@ -521,7 +539,7 @@ export default function Finance() {
             <View style={{ marginTop: 6 }}>
               {vis.map((p, i) => (
               <React.Fragment key={p.id}>
-                <View style={{ paddingVertical: 9, borderBottomWidth: i === vis.length - 1 ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' }}>
+                <View style={remId === p.id ? { ...editBoxStyle, paddingVertical: 9 } : { paddingVertical: 9, borderBottomWidth: i === vis.length - 1 ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colorOf(p.cat) }} />
                     <Pressable disabled={p.src === 'record'} style={{ flex: 1, minWidth: 0 }} onPress={() => { if (remId === p.id) setRemId(0); else { setRemId(p.id); setRemF({ name: p.name || '', amt: String(p.amt), date: p.date || todayStr(), cat: p.cat, note: p.note || '', acc: p.acc || 0 }); } }}>
@@ -533,7 +551,7 @@ export default function Finance() {
                     {p.src === 'record' ? <View style={{ width: 34 }} /> : <Pressable accessibilityLabel="Delete" onPress={() => confirmDelete('this spending', () => setD({ ...d, spends: d.spends.filter((x) => x.id !== p.id) }))} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ff9aa9', fontSize: 14 }}>✕</Text></Pressable>}
                   </View>
                   {remId === p.id ? (
-                    <View style={{ marginTop: 8 }}>
+                    <View style={{ ...editDivider, marginTop: 10 }}><EaseIn>
                       <DateField value={remF.date} onChange={(v: string) => setRemF({ ...remF, date: v })} />
                       <Inp style={{ marginTop: 8 }} value={remF.name} onChangeText={(v: string) => setRemF({ ...remF, name: v })} placeholder="What did you buy?" />
                       <View style={{ marginTop: 8 }}><AmountField form="spendEdit" value={remF.amt} onChangeText={(v: string) => setRemF({ ...remF, amt: v })} label="Amount" /></View>
@@ -558,7 +576,7 @@ export default function Finance() {
                           setRemId(0);
                         }} style={{ flex: 1, paddingVertical: 11, borderRadius: 14, backgroundColor: '#ffc46b', alignItems: 'center' }}><Text style={{ color: '#0b1030', fontWeight: '800', fontSize: 13 }}>Save</Text></Pressable>
                       </View>
-                    </View>
+                    </EaseIn></View>
                   ) : null}
                 </View>
               </React.Fragment>
@@ -587,14 +605,14 @@ export default function Finance() {
                 const w = lim > 0 ? Math.min(100, Math.round(ratio * 100)) : monthSpent > 0 ? Math.round((t / monthSpent) * 100) : 0;
                 const editing = limKey === n;
                 return (
-                  <View key={n}>
+                  <View key={n} style={editing ? { ...editBoxStyle, paddingVertical: 10 } : undefined}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <Text style={{ color: W, fontSize: 13, fontWeight: '600' }}>{n}</Text>
                       <Text style={{ color: lim > 0 && ratio > 1 ? '#ff9aa9' : 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '600' }}>{cs() + money(t) + (lim > 0 ? ' of ' + cs() + rnd(lim) : '')}</Text>
                     </View>
                     <View style={{ marginTop: 5, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><View style={{ width: w + '%', height: '100%', borderRadius: 4, backgroundColor: col }} /></View>
-                    {editing ? (<>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 8 }}>
+                    {editing ? (<EaseIn><View style={{ ...editDivider, marginTop: 10 }} />
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 2 }}>
                         <View style={{ width: '100%' }}><AmountField autoFocus form="limit" value={limVal} onChangeText={setLimVal} label={n + ' limit per month'} /></View>
                         <Pressable onPress={() => saveLimit(n)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
                         <Pressable accessibilityLabel="Cancel" onPress={() => { setLimKey(''); setLimVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
@@ -603,7 +621,7 @@ export default function Finance() {
                         {lim > 0 ? <Pressable onPress={() => removeLimit(n)}><Text style={{ color: '#ff9aa9', fontSize: 12, fontWeight: '800' }}>Remove limit</Text></Pressable> : null}
                         {n !== 'Other' ? <Pressable onPress={() => removeCat(n)}><Text style={{ color: '#ff9aa9', fontSize: 12, fontWeight: '800' }}>Delete category</Text></Pressable> : null}
                       </View>
-                    </>) : (
+                    </EaseIn>) : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 5 }}>
                         <Text style={{ color: lim > 0 ? (ratio > 1 ? '#ff9aa9' : ratio >= 0.8 ? '#ffd24a' : dim) : dim, fontSize: 11.5, fontWeight: lim > 0 ? '700' : '400' }}>
                           {lim > 0 ? (ratio > 1 ? cs() + rnd(t - lim) + ' over the limit' : ratio >= 0.8 ? 'Close to the limit, ' + cs() + rnd(lim - t) + ' left' : cs() + rnd(lim - t) + ' left · ' + Math.round(ratio * 100) + '% used') : (monthSpent > 0 ? w + '% of this month' : 'No limit set')}

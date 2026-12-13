@@ -4,7 +4,8 @@ import Svg, { Path, Rect, Circle } from 'react-native-svg';
 export type LineName =
   | 'passport' | 'mykad' | 'cidb' | 'permit' | 'idother' | 'bank' | 'member' | 'warranty' | 'insurance' | 'agreement' | 'certificate' | 'property' | 'other'
   | 'camera' | 'photo' | 'search' | 'phone' | 'laptop' | 'watch' | 'audio' | 'plug' | 'shoes' | 'bag' | 'shirt' | 'perfume' | 'ring' | 'gift' | 'house' | 'land' | 'rent' | 'shop' | 'building'
-  | 'vehicle' | 'motorcycle' | 'car' | 'van' | 'lorry' | 'bicycle' | 'money' | 'tool' | 'swap' | 'bulb' | 'play' | 'music' | 'spark' | 'cloud' | 'game' | 'bolt' | 'repeat' | 'scan' | 'wand' | 'bell' | 'check' | 'cal' | 'chart' | 'heart' | 'filter';
+  | 'vehicle' | 'motorcycle' | 'car' | 'van' | 'lorry' | 'bicycle' | 'money' | 'tool' | 'swap' | 'bulb' | 'play' | 'music' | 'spark' | 'cloud' | 'game' | 'bolt' | 'repeat' | 'scan' | 'wand' | 'bell' | 'check' | 'cal' | 'chart' | 'heart' | 'filter'
+  | 'trend' | 'wallet' | 'pulse' | 'moon' | 'checks' | 'file' | 'flag' | 'target' | 'calclock' | 'hourglass' | 'bars' | 'info' | 'chev' | 'drop' | 'dumbbell' | 'scale';
 
 /** One set of thin line icons for Documents and Personal Collection, so nothing there uses coloured emoji. */
 export function LineIcon({ name, c = '#fff', size = 24, w = 1.6 }: { name: string; c?: string; size?: number; w?: number }) {
@@ -67,6 +68,22 @@ export function LineIcon({ name, c = '#fff', size = 24, w = 1.6 }: { name: strin
     case 'heart': g = <>{P('M12 20.5C6 16.3 3.5 13 3.5 9.4A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8.5 1.8c0 3.6-2.5 6.9-8.5 11.1z')}{P('M8 12h2.2l1.2-2.2 1.6 4 1.2-1.8H16')}</>; break;
     case 'filter': g = <>{P('M4 7h9M17 7h3M4 17h3M11 17h9')}<Circle cx={15} cy={7} r={2.2} {...p} /><Circle cx={9} cy={17} r={2.2} {...p} /></>; break;
     case 'bell': g = <>{P('M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4')}</>; break;
+    case 'trend': g = <>{P('M21 7l-7.5 7.5-5-5L3 15')}{P('M15 7h6v6')}</>; break;
+    case 'wallet': g = <>{P('M19 7V5a1.5 1.5 0 0 0-1.5-1.5H6a2.5 2.5 0 0 0 0 5h13.5A1.5 1.5 0 0 1 21 10v3h-3.5a2 2 0 0 0 0 4H21v1.5a1.5 1.5 0 0 1-1.5 1.5H6A2.5 2.5 0 0 1 3.5 17.5V6')}</>; break;
+    case 'pulse': g = <>{P('M19.5 13.5c1.4-1.4 2.5-3 2.5-5A5 5 0 0 0 17 3.5c-1.8 0-3 .6-5 2.4-2-1.8-3.2-2.4-5-2.4a5 5 0 0 0-5 5c0 2 1.1 3.6 2.5 5L12 21z')}{P('M3.5 12h5l1.2-2.2 2.3 4.4 2-5.2 1.3 3h5')}</>; break;
+    case 'drop': g = <>{P('M12 3.2c3.4 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.6-6.8 6-11z')}{P('M9 14.6a3 3 0 0 0 3 3')}</>; break;
+    case 'dumbbell': g = <>{P('M8 12h8')}<Rect x={4.5} y={7.5} width={3.5} height={9} rx={1.2} {...p} /><Rect x={16} y={7.5} width={3.5} height={9} rx={1.2} {...p} />{P('M2.5 10v4M21.5 10v4')}</>; break;
+    case 'scale': g = <><Rect x={3.5} y={3.5} width={17} height={17} rx={4} {...p} />{P('M8 9.5a5 5 0 0 1 8 0M12 11.5l1.6-2.4')}</>; break;
+    case 'moon': g = <>{P('M12.2 3.2a6.6 6.6 0 0 0 8.6 8.6A8.9 8.9 0 1 1 12.2 3.2z')}</>; break;
+    case 'checks': g = <>{P('M3.5 6.5l1.8 1.8 3.2-3.3M3.5 12.5l1.8 1.8 3.2-3.3M3.5 18.5l1.8 1.8 3.2-3.3')}{P('M12.5 7h8M12.5 13h8M12.5 19h8')}</>; break;
+    case 'file': g = <>{P('M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z')}{P('M14 3v5h5M8.5 13h7M8.5 16.5h7')}</>; break;
+    case 'flag': g = <>{P('M5 21V4M5 4.5c1.6-1 3.4-1 5.2 0s3.6 1 5.3 0c.8-.4 1.6-.6 2.5-.6v9.6c-.9 0-1.7.2-2.5.6-1.7 1-3.5 1-5.3 0s-3.6-1-5.2 0')}</>; break;
+    case 'target': g = <><Circle cx={12} cy={12} r={8.5} {...p} /><Circle cx={12} cy={12} r={5} {...p} /><Circle cx={12} cy={12} r={1.6} {...p} /></>; break;
+    case 'calclock': g = <>{P('M20.5 9V6a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 6v13.5A1.5 1.5 0 0 0 5 21h4.5M8 3v3M16 3v3M3.5 9.5H11')}<Circle cx={16.5} cy={16.5} r={4.5} {...p} />{P('M16.5 14.6v2l1.4 1')}</>; break;
+    case 'hourglass': g = <>{P('M6 3h12M6 21h12M7.5 3v3.2c0 .9.4 1.7 1 2.3L12 12l3.5-3.5c.6-.6 1-1.4 1-2.3V3M7.5 21v-3.2c0-.9.4-1.7 1-2.3L12 12l3.5 3.5c.6.6 1 1.4 1 2.3V21')}</>; break;
+    case 'bars': g = <>{P('M3.5 3.5V19a1.5 1.5 0 0 0 1.5 1.5h15.5')}{P('M8 16.5v-3M12.5 16.5V10M17 16.5V6.5')}</>; break;
+    case 'info': g = <><Circle cx={12} cy={12} r={8.8} {...p} />{P('M12 16.4v-4.8M12 8h.01')}</>; break;
+    case 'chev': g = <>{P('M6 9.5l6 6 6-6')}</>; break;
     default: g = <>{P('M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z')}</>;
   }
   return <Svg width={size} height={size} viewBox="0 0 24 24">{g}</Svg>;

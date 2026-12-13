@@ -9,10 +9,11 @@ import { SUB_EMPTY, live as liveSub, dueOf, rm as rmSub, num as numSub, useSubsG
 import { useRegion } from './region';
 import { upcomingMy, EMPTY_CACHE, MyCache } from './myEvents';
 import { upcoming as islamicUp, useHijriSync } from './hijriSync';
+import { numLoc } from './numLoc';
 
 // Extra pages for the Dashboard card. Each one is null when there is nothing worth showing, so the card never turns through empty pages.
 export type Extra = { label: string; title: string; sub: string; tone?: string; go: string; ring?: number; val?: string };
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pad = (n: number) => String(n).padStart(2, '0');
 const ymd = (d: Date) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const dayN = (s: string) => { const p = s.split('-'); return Math.round(new Date(+p[0], +p[1] - 1, +p[2], 12).getTime() / 86400000); };

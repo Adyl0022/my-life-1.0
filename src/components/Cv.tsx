@@ -19,6 +19,7 @@ import { renderCv } from '../lib/cvHtml';
 import { pickCvPhoto, finishCvPhoto } from '../lib/cvPhoto';
 import { CropScreen, type CropPic } from './CropScreen';
 import { CV_ACCENTS, CV_DESIGNS, copyCv, cvFileName, cvIssues, cvSearch, designOf, newCv, newEdu, newJob, type Cv, type Edu, type Job } from '../lib/cv';
+import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
 
 const Sec = ({ t, sub, children }: { t: string; sub?: string; children: React.ReactNode }) => (
@@ -93,7 +94,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Cv; isNew: bo
           <Lab t="FULL NAME" /><Inp value={c.name} onChangeText={(v: string) => put({ name: v.slice(0, 70) })} placeholder="Your name" autoCapitalize="words" accessibilityLabel="Name" />
           <Lab t="JOB TITLE OR WHAT YOU DO (OPTIONAL)" /><Inp value={c.headline} onChangeText={(v: string) => put({ headline: v.slice(0, 80) })} placeholder="For example: Accounts Executive" accessibilityLabel="Job title" />
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ flex: 1 }}><Lab t="PHONE" /><Inp value={c.phone} onChangeText={(v: string) => put({ phone: v.slice(0, 30) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel="Phone" /></View>
+            <View style={{ flex: 1 }}><Lab t="PHONE" /><Inp value={c.phone} onChangeText={(v: string) => put({ phone: cleanPhone(v) })} placeholder="Phone" keyboardType="phone-pad" accessibilityLabel="Phone" /></View>
             <View style={{ flex: 1 }}><Lab t="E-MAIL" /><Inp value={c.email} onChangeText={(v: string) => put({ email: v.slice(0, 80) })} placeholder="E-mail" keyboardType="email-address" autoCapitalize="none" accessibilityLabel="E-mail" /></View>
           </View>
           <Lab t="ADDRESS (OPTIONAL)" /><Inp value={c.address} onChangeText={(v: string) => put({ address: v.slice(0, 120) })} placeholder="Town and state is enough" accessibilityLabel="Address" />

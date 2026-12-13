@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
+import { editBoxStyle, useSlideState, EaseIn } from '../components/EditBox';
 import { Blob } from '../components/Bg';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
@@ -20,10 +21,11 @@ import { EqPills } from '../components/TabSlide';
 
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
+import { numLoc } from '../lib/numLoc';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ICON: Record<string, string> = { motor: '🏍️', car: '🚗', house: '🏠', wedding: '💍', travel: '✈️', hajj: '🕋', emergency: '🛟', medical: '🩺', other: '⭐' };
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const rnd = (n: number) => Math.round(n).toLocaleString('en-MY');
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rnd = (n: number) => Math.round(n).toLocaleString(numLoc());
 const dimC = 'rgba(255,255,255,.65)';
 const WARM = ['#5ee7b5', '#7c9cff'] as [string, string];
 const nice = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] : ''; };
@@ -70,7 +72,8 @@ export default function Savings() {
   const [target, setTarget] = useState(''); const [place, setPlace] = useState(''); const [start, setStart] = useState(''); const [due, setDue] = useState('');
   const [msg, setMsg] = useState('');
   // per goal panel: which goal is open and in what mode
-  const [open, setOpen] = useState(0); const [mode, setMode] = useState<'' | 'add' | 'out' | 'hist' | 'edit' | 'del'>('');
+  const [open, setOpen] = useSlideState(0); const [mode, setMode] = useSlideState<'' | 'add' | 'out' | 'hist' | 'edit' | 'del'>('');
+
   const [amt, setAmt] = useState(''); const [note, setNote] = useState(''); const [dt, setDt] = useState(todayStr());
   const [eName, setEName] = useState(''); const [ePlace, setEPlace] = useState(''); const [eTarget, setETarget] = useState(''); const [eDue, setEDue] = useState('');
   const [ok, setOk] = useState('');
@@ -211,7 +214,7 @@ export default function Savings() {
                 ) : null}
 
                 {isOpen && mode === 'edit' ? (
-                  <View style={{ marginTop: 12, gap: 8 }}>
+                  <EaseIn style={{ ...editBoxStyle, marginTop: 12, marginHorizontal: 0, paddingVertical: 12, gap: 8 }}>
                     <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>Edit goal</Text>
                     <Inp onFocus={reveal} value={eName} onChangeText={setEName} placeholder="Goal name" />
                     <Inp onFocus={reveal} value={ePlace} onChangeText={setEPlace} placeholder="Kept in, e.g. Bank account" />
@@ -225,7 +228,7 @@ export default function Savings() {
                       <Pressable style={{ flex: 1 }} onPress={() => saveEdit(g)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#0c2a28', fontSize: 13, fontWeight: '800' }}>Save changes</Text></LinearGradient></Pressable>
                       <Pressable onPress={() => setMode('del')} style={{ paddingHorizontal: 16, height: 42, borderRadius: 999, backgroundColor: 'rgba(255,122,138,.2)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ff9aa9', fontSize: 13, fontWeight: '800' }}>Delete</Text></Pressable>
                     </View>
-                  </View>
+                  </EaseIn>
                 ) : null}
 
                 {isOpen && mode === 'del' ? (

@@ -2,10 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { InsightsBg } from '../../components/PageBg';
 import { PageIn } from '../../components/PageIn';
 import { MonthCard } from '../../components/MonthCard';
+import { ForecastEntry } from '../../components/forecast/Entry';
 import { Rise, FillBar, GrowBar, useReplay } from '../../components/Anim';
 import { HeadIcon } from '../../components/HabitIcons';
 import { navScroll } from '../../lib/navbar';
-import { View, ScrollView, Animated } from 'react-native';
+import { View, ScrollView, Animated, useWindowDimensions } from 'react-native';
 import { Pressable } from '../../components/Press';
 import { Text } from '../../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,9 +16,10 @@ import { useRouter } from 'expo-router';
 import { Glass } from '../../components/Glass';
 import { weekOffs, getDay, cupsGoal, goalPctOf, keyOfDate, dateOf } from '../../lib/habit';
 import { useHidden } from '../../lib/hidden';
-import { useCore, scoreParts, lifeScore, tips, weekly, patterns, hideTip, tipCat } from '../../lib/insights';
+import { useCore, scoreParts, lifeScore, tips, weekly, patterns, hideTip, hideDays, tipCat } from '../../lib/insights';
 import { TOP } from '../../lib/layout';
 import { cs, useRegion } from '../../lib/region';
+import { numLoc } from '../../lib/numLoc';
 
 const ACirc: any = Animated.createAnimatedComponent(Circle);
 type Sp = { amt: number; date: string };
@@ -48,7 +50,7 @@ export default function Insights() {
   const anyData = scoreParts(core0, week).length > 0;
   const parts = scoreParts(core0, week);
   const score = lifeScore(parts);
-  const rm = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rm = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let metrics: { l: string; v: string; p: number; c: string; ic: React.ReactNode }[];
   if (week) {
     let st = 0, sl = 0, sn = 0, wd = 0;
@@ -81,6 +83,7 @@ export default function Insights() {
 
   const core = core0;
   const allTips = tips(core, week);
+  const narrow = useWindowDimensions().width < 360;
   const cats = ['All'].concat(['Health', 'Money', 'Faith', 'Tasks', 'Vehicle'].filter((k) => allTips.some((x) => tipCat(x.id) === k)));
   const curCat = cats.indexOf(cat) >= 0 ? cat : 'All';
   const pool = curCat === 'All' ? allTips : allTips.filter((x) => tipCat(x.id) === curCat);
@@ -141,20 +144,21 @@ export default function Insights() {
 
           <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 16, marginBottom: 8, marginHorizontal: 4 }}>Smart suggestions</Text>
           {cats.length > 2 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
               {cats.map((k) => (
-                <Pressable key={k} onPress={() => setCat(k)} style={{ paddingVertical: 5, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: curCat === k ? 'transparent' : 'rgba(255,255,255,.2)', backgroundColor: curCat === k ? '#7c9cff' : 'rgba(255,255,255,.08)' }}>
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{k}</Text>
+                <Pressable key={k} onPress={() => setCat(k)} style={{ flexGrow: 1, flexShrink: 1, flexBasis: narrow ? '30%' : 0, alignItems: 'center', paddingVertical: 5, paddingHorizontal: 2, borderRadius: 999, borderWidth: 1, borderColor: curCat === k ? 'transparent' : 'rgba(255,255,255,.2)', backgroundColor: curCat === k ? '#7c9cff' : 'rgba(255,255,255,.08)' }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{k}</Text>
                 </Pressable>
               ))}
             </View>
           ) : null}
           <Rise i={5}><MonthCard /></Rise>
+          {hid.on('finance') || hid.on('habit') || hid.on('islamic') || hid.on('planner') || hid.on('record') || hid.on('documents') ? <Rise i={5}><ForecastEntry /></Rise> : null}
           <View style={{ gap: 10 }}>
             {shown.length === 0 && (
               <Glass radius={22} style={{ paddingVertical: 16, paddingHorizontal: 16 }}>
                 <Text style={{ color: '#fff', fontSize: 13.5, fontWeight: '700' }}>All caught up</Text>
-                <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 2 }}>No suggestions right now. Hidden tips return after 7 days.</Text>
+                <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 2 }}>No suggestions right now. Hidden tips come back later.</Text>
               </Glass>
             )}
             {shown.map((tp, i) => (
@@ -170,7 +174,7 @@ export default function Insights() {
                   </Pressable>
                   <View style={{ flexDirection: 'row', gap: 18, marginTop: 9, marginLeft: 52 }}>
                     <Pressable hitSlop={8} onPress={() => setWhy(why === tp.id ? '' : tp.id)}><Text style={{ color: '#8fe9e2', fontSize: 11.5, fontWeight: '700' }}>{why === tp.id ? 'Hide reason' : 'Why this?'}</Text></Pressable>
-                    <Pressable hitSlop={8} onPress={() => hideTip(core, tp.id)}><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '600' }}>Hide for 7 days</Text></Pressable>
+                    <Pressable hitSlop={8} onPress={() => hideTip(core, tp.id)}><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '600' }}>{'Hide for ' + hideDays(core, tp.id) + ' days'}</Text></Pressable>
                   </View>
                   {why === tp.id && <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 11.5, lineHeight: 16, marginTop: 7, marginLeft: 52 }}>{tp.why}</Text>}
                 </Glass>
@@ -182,7 +186,6 @@ export default function Insights() {
               </Pressable>
             )}
           </View>
-
 
           {parts.length > 1 && (
             <Rise i={4}>

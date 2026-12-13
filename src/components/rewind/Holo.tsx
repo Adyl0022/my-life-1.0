@@ -1,0 +1,173 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Animated, Easing, PanResponder, Image, Text as RNText } from 'react-native';
+import Svg, { G, Circle, Line, Path, Ellipse } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable } from '../Press';
+import { compare, pctLabel, RwItem } from '../../lib/rewind';
+import { Fit } from './Fit';
+import { COL, GOOD, WORSE, hexA, LineChart } from './Art';
+
+// The Finance Rewind hologram, the same design as the approved mockup.
+// The still parts of the base are three pictures made from the mockup itself (scripts/rewind-holo), so it looks exactly the same.
+// Only what moves is drawn here: the turning rings and blades, ripples, the orbit, the lines to each panel, sparks and the six panels.
+const BOTTOM = require('../../../assets/rewind/base_bottom.png');
+const MID = require('../../../assets/rewind/base_mid.png');
+const TOPL = require('../../../assets/rewind/base_top.png');
+const VW = 316, VH = 424, CX = 158, BC = 345, OY = 138, RYO = 24, RX = 98, K = 0.175, TOPY = 14, PW = 128, PH = 122, STEP = (Math.PI * 2) / 6, SAMPLES = 12;
+
+const AG = Animated.createAnimatedComponent(G);
+const AEllipse = Animated.createAnimatedComponent(Ellipse);
+const ALine = Animated.createAnimatedComponent(Line);
+const ACircle = Animated.createAnimatedComponent(Circle);
+
+// A value that runs 0 to 1 again and again.
+function useLoop(sec: number, still?: boolean) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (still) return; const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: sec * 1000, easing: Easing.linear, useNativeDriver: false })); a.start(); return () => a.stop(); }, [still]);
+  return t;
+}
+const spin = (t: Animated.Value, deg: number) => t.interpolate({ inputRange: [0, 1], outputRange: ['translate(' + CX + ',' + BC + ') scale(1,' + K + ') rotate(0)', 'translate(' + CX + ',' + BC + ') scale(1,' + K + ') rotate(' + deg + ')'] });
+
+const TICKS = Array.from({ length: 96 }, (_, t) => { const at = (t / 96) * Math.PI * 2, L = t % 8 === 0 ? 7 : 3.5, R = 114; return { x1: Math.cos(at) * (R - L), y1: Math.sin(at) * (R - L), x2: Math.cos(at) * R, y2: Math.sin(at) * R, major: t % 8 === 0 }; });
+const P = (r: number, t: number) => (Math.cos(t) * r).toFixed(1) + ',' + (Math.sin(t) * r).toFixed(1);
+const BLADES = Array.from({ length: 8 }, (_, b) => { const th = (b * Math.PI) / 4; return 'M' + P(26, th) + ' L' + P(78, th + 0.18) + ' L' + P(78, th + 0.66) + ' L' + P(26, th + 0.52) + ' Z'; });
+const Layer = ({ s, children }: { s: number; children: React.ReactNode }) => <Svg pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }} width={VW * s} height={VH * s} viewBox={'0 0 ' + VW + ' ' + VH}>{children}</Svg>;
+
+// Rings and the tick wheel, between the lower base and the well.
+function Rings({ s, still }: { s: number; still?: boolean }) {
+  const a = useLoop(120, still), b = useLoop(60, still), c = useLoop(40, still);
+  return (
+    <Layer s={s}>
+      <AG transform={spin(a, 360) as any}>{TICKS.map((k, i) => <Line key={i} x1={k.x1} y1={k.y1} x2={k.x2} y2={k.y2} stroke="#9fb4ff" strokeOpacity={k.major ? 0.8 : 0.4} vectorEffect="non-scaling-stroke" />)}</AG>
+      <AG transform={spin(b, -360) as any}><Circle r={102} fill="none" stroke="#a58fe0" strokeWidth={2.6} strokeDasharray="70 36" strokeOpacity={0.8} vectorEffect="non-scaling-stroke" /></AG>
+      <AG transform={spin(c, 360) as any}><Circle r={92} fill="none" stroke="#7f98e8" strokeWidth={1.2} strokeDasharray="2 7" strokeOpacity={0.9} vectorEffect="non-scaling-stroke" /></AG>
+    </Layer>
+  );
+}
+// The blades turning slowly inside the well.
+function Blades({ s, still }: { s: number; still?: boolean }) {
+  const t = useLoop(144, still);
+  return <Layer s={s}><AG transform={spin(t, 360) as any}>{BLADES.map((d, i) => <Path key={i} d={d} fill="#52d1c4" fillOpacity={0.07} stroke="#7fe9de" strokeOpacity={0.55} vectorEffect="non-scaling-stroke" />)}</AG></Layer>;
+}
+// Three ripples spreading out from the core, and the dashed orbit the panels ride on.
+function Ripple({ t, c }: { t: any; c: string }) {
+  const rx = t.interpolate({ inputRange: [0, 1], outputRange: [40, 112] });
+  return <AEllipse cx={CX} cy={BC} rx={rx} ry={t.interpolate({ inputRange: [0, 1], outputRange: [40 * K, 112 * K] })} fill="none" stroke={c} strokeOpacity={t.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] })} />;
+}
+function Ripples({ s, still }: { s: number; still?: boolean }) {
+  const t = useLoop(8, still), orb = useLoop(40, still), orb2 = useLoop(60, still);
+  const r = [0, 1 / 3, 2 / 3].map((o) => Animated.modulo(Animated.add(t, o), 1));
+  return (
+    <Layer s={s}>
+      {still ? null : <><Ripple t={r[0]} c="#6fe3d8" /><Ripple t={r[1]} c="#6fe3d8" /><Ripple t={r[2]} c="#7f98e8" /></>}
+      <AEllipse cx={CX} cy={OY} rx={RX} ry={RYO} fill="none" stroke="#6fe3d8" strokeOpacity={0.34} strokeDasharray="3 7" strokeDashoffset={orb.interpolate({ inputRange: [0, 1], outputRange: [0, -360] }) as any} />
+      <AEllipse cx={CX} cy={OY} rx={RX + 14} ry={RYO + 5} fill="none" stroke="#7f98e8" strokeOpacity={0.2} strokeDasharray="1 9" strokeDashoffset={orb2.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }) as any} />
+    </Layer>
+  );
+}
+
+// A spark of light rising from the base and fading near the top.
+function Spark({ s, x, delay, sec, size }: { s: number; x: number; delay: number; sec: number; size: number }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const a = Animated.loop(Animated.sequence([Animated.delay(delay), Animated.timing(t, { toValue: 1, duration: sec * 1000, easing: Easing.linear, useNativeDriver: true })])); a.start(); return () => a.stop(); }, []);
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: (CX + x * 0.4) * s, top: (BC - 4) * s, width: size, height: size, borderRadius: size, backgroundColor: '#dffffb', opacity: t.interpolate({ inputRange: [0, 0.1, 0.85, 1], outputRange: [0, 0.15, 0.7, 0] }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -(BC - TOPY - 10) * s] }) }, { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, x * s] }) }] }} />;
+}
+// One floating panel gently bobbing up and down.
+function Bob({ i, still, children }: { i: number; still?: boolean; children: React.ReactNode }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (still) return; const a = Animated.loop(Animated.sequence([Animated.timing(t, { toValue: 1, duration: 4400 + i * 300, easing: Easing.inOut(Easing.sin), useNativeDriver: true }), Animated.timing(t, { toValue: 0, duration: 4400 + i * 300, easing: Easing.inOut(Easing.sin), useNativeDriver: true })])); a.start(); return () => a.stop(); }, [still]);
+  return <Animated.View style={{ transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [-2.5, 2.5] }) }] }}>{children}</Animated.View>;
+}
+
+const SPARKS = [[-70, 0, 9, 1.4], [-35, 1.4, 10, 1.1], [0, 3, 8.5, 1.6], [30, 0.7, 9.5, 1.2], [62, 2.2, 10.5, 1.3], [-52, 4, 11, 1], [48, 5.1, 9, 1.5], [10, 6.2, 10, 1.1], [-18, 7.3, 9.5, 1.2], [80, 3.6, 11, 1]];
+const Corner = ({ c, on, pos }: { c: string; on: boolean; pos: object }) => <View pointerEvents="none" style={[{ position: 'absolute', width: 7, height: 7, borderColor: c, opacity: on ? 0.95 : 0.35 }, pos]} />;
+
+export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items: RwItem[]; fmt: (v: number, room: number) => string; onFront: (i: number) => void; reduce?: boolean; go?: { i: number; k: number } }) {
+  const s = w / VW, H = VH * s, N = items.length;
+  const rot = useRef(new Animated.Value(0)).current;
+  const st = useRef({ p: 0, target: 0, drag: false, last: 0, front: 0, sent: -1 }).current;
+  const [front, setFront] = useState(0);
+  const onFrontRef = useRef(onFront); onFrontRef.current = onFront;
+
+  const wrap = (p: number) => ((p % N) + N) % N;
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!st.drag && st.p !== st.target) { st.p += (st.target - st.p) * 0.12; if (Math.abs(st.target - st.p) < 0.002) st.p = st.target; }
+      const wv = wrap(st.p); if (wv !== st.sent) { st.sent = wv; rot.setValue(wv); }
+      const f = wrap(Math.round(st.p));
+      if (f !== st.front) { st.front = f; setFront(f); onFrontRef.current(f); }
+    }, 33);
+    return () => clearInterval(id);
+  }, [N]);
+
+  const pan = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderGrant: () => { st.drag = true; st.last = 0; },
+    onPanResponderMove: (_e, g) => { const d = g.dx - st.last; st.last = g.dx; st.p -= (d * 0.012) / STEP; st.target = st.p; },
+    onPanResponderRelease: () => { st.drag = false; st.target = Math.round(st.p); },
+    onPanResponderTerminate: () => { st.drag = false; st.target = Math.round(st.p); },
+  }), [N]);
+
+  const bring = (i: number) => { let d = (((i - st.target) % N) + N) % N; if (d > N / 2) d -= N; st.target = st.target + d; };
+  useEffect(() => { if (go) bring(go.i); }, [go && go.k]);
+
+  // Where every panel, its line to the base and its orbit dot sit for each turning position (12 steps between two neighbours). Built once.
+  const maps = useMemo(() => items.map((_, i) => {
+    const m = { input: [] as number[], tx: [] as number[], ty: [] as number[], oy: [] as number[], sc: [] as number[], op: [] as number[], ry: [] as string[], lx1: [] as number[], ly1: [] as number[], lx2: [] as number[], lop: [] as number[], dr: [] as number[], dop: [] as number[] };
+    for (let q = 0; q <= N * SAMPLES; q++) {
+      const p = q / SAMPLES, a = (i - p) * STEP, sn = Math.sin(a), c = Math.cos(a), dp = (c + 1) / 2, sc = 0.74 + 0.26 * dp, on = dp > 0.93;
+      m.input.push(p); m.tx.push(sn * RX * s); m.ty.push((OY + c * RYO) * s); m.oy.push(OY + c * RYO); m.sc.push(sc * s); m.op.push(0.4 + 0.6 * dp); m.ry.push(sn * -34 + 'deg');
+      m.lx1.push(CX + sn * RX); m.ly1.push(OY + c * RYO + PH * sc * 0.5); m.lx2.push(CX + sn * 30); m.lop.push(on ? 0.75 : 0.05 + 0.12 * dp); m.dr.push(on ? 3.2 : 1.6); m.dop.push(0.35 + 0.65 * dp);
+    }
+    return m;
+  }), [N, s]);
+  const ip = (arr: number[] | string[], i: number) => rot.interpolate({ inputRange: maps[i].input, outputRange: arr as any }) as any;
+
+  return (
+    <View style={{ width: w, height: H, alignSelf: 'center', overflow: 'hidden', userSelect: 'none' } as any} {...pan.panHandlers}>
+      <Image source={BOTTOM} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
+      <Rings s={s} still={reduce} />
+      <Image source={MID} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
+      <Blades s={s} still={reduce} />
+      <Image source={TOPL} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
+      <Ripples s={s} still={reduce} />
+      <Layer s={s}>
+        {items.map((it, i) => <ALine key={'l' + it.key} x1={ip(maps[i].lx1, i)} y1={ip(maps[i].ly1, i)} x2={ip(maps[i].lx2, i)} y2={BC - 2} stroke={COL[it.key]} strokeOpacity={ip(maps[i].lop, i)} strokeDasharray="2 4" strokeWidth={1.1} />)}
+        {items.map((it, i) => <ACircle key={'d' + it.key} cx={ip(maps[i].lx1, i)} cy={ip(maps[i].oy, i)} r={ip(maps[i].dr, i)} fill={COL[it.key]} fillOpacity={ip(maps[i].dop, i)} />)}
+      </Layer>
+      {reduce ? null : SPARKS.map((p, i) => <Spark key={i} s={s} x={p[0]} delay={p[1] * 1000} sec={p[2]} size={p[3] * 2} />)}
+      {items.map((it, i) => {
+        const m = maps[i], cmp = compare(it.now, it.prev, it.good), c = COL[it.key];
+        const dist = Math.min(((i - front) % N + N) % N, ((front - i) % N + N) % N), on = i === front;
+        const dc = cmp.better === null ? 'rgba(255,255,255,.62)' : cmp.better ? GOOD : WORSE;
+        return (
+          <View key={it.key} pointerEvents="box-none" style={{ position: 'absolute', left: CX * s - PW / 2, top: -PH / 2, width: PW, height: PH, zIndex: 10 - dist }}>
+            <Bob i={i} still={reduce}>
+              <Animated.View style={{ width: PW, height: PH, opacity: ip(m.op, i), transform: [{ perspective: 900 }, { translateX: ip(m.tx, i) }, { translateY: ip(m.ty, i) }, { rotateY: ip(m.ry, i) }, { scale: ip(m.sc, i) }] }}>
+                <Pressable onPress={() => bring(i)} accessibilityLabel={it.label + ' ' + fmt(it.now, 12)} style={{ width: PW, height: PH, borderRadius: 9, overflow: 'hidden', borderWidth: 1, borderColor: on ? hexA(c, 0.95) : 'rgba(143,233,226,.22)' }}>
+                  <LinearGradient colors={on ? ['rgba(18,32,80,.95)', 'rgba(9,16,48,.96)'] : ['rgba(18,30,76,.62)', 'rgba(8,14,44,.68)']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, paddingHorizontal: 8, paddingTop: 9, paddingBottom: 8 }}>
+                    <LinearGradient colors={['rgba(0,0,0,0)', c, 'rgba(0,0,0,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 2, opacity: 0.9 }} />
+                    {on ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: hexA(c, 0.06) }} /> : null}
+                    <Corner c={c} on={on} pos={{ left: 3, top: 4, borderLeftWidth: 1.3, borderTopWidth: 1.3 }} />
+                    <Corner c={c} on={on} pos={{ right: 3, top: 4, borderRightWidth: 1.3, borderTopWidth: 1.3 }} />
+                    <Corner c={c} on={on} pos={{ left: 3, bottom: 3, borderLeftWidth: 1.3, borderBottomWidth: 1.3 }} />
+                    <Corner c={c} on={on} pos={{ right: 3, bottom: 3, borderRightWidth: 1.3, borderBottomWidth: 1.3 }} />
+                    <RNText allowFontScaling={false} numberOfLines={1} style={{ color: 'rgba(255,255,255,.8)', fontSize: 10.5, fontWeight: '600', letterSpacing: 0.6 }}>{it.label.toUpperCase()}</RNText>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, gap: 4 }}>
+                      <Fit t={fmt(it.now, 8)} size={15} min={9} weight="700" box={{ flex: 1, minWidth: 0 }} />
+                      <View style={{ borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1, backgroundColor: cmp.better === null ? 'rgba(255,255,255,.08)' : hexA(cmp.better ? GOOD : WORSE, 0.14) }}><RNText allowFontScaling={false} numberOfLines={1} style={{ color: dc, fontSize: 10.5, fontWeight: '700' }}>{pctLabel(cmp.pct)}</RNText></View>
+                    </View>
+                    <View style={{ height: 38, marginTop: 6 }}><LineChart id={'hp' + i} h={it.history} prev={it.prev} c={c} w={110} ht={38} pad={4} /></View>
+                    <RNText allowFontScaling={false} numberOfLines={1} style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, marginTop: 'auto' }}>Last 6 months</RNText>
+                  </LinearGradient>
+                </Pressable>
+              </Animated.View>
+            </Bob>
+          </View>
+        );
+      })}
+      <View pointerEvents="none" style={{ position: 'absolute', right: 8, top: 6 }}><RNText allowFontScaling={false} style={{ color: 'rgba(120,210,200,.8)', fontSize: 11, letterSpacing: 0.8 }}>{'PANEL 0' + (front + 1) + '/0' + N}</RNText></View>
+    </View>
+  );
+}
