@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { AppState } from 'react-native';
-import { LayoutAnimation } from 'react-native';
+import { LayoutAnimation, UIManager, Animated, Easing } from 'react-native';
+try { if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) UIManager.setLayoutAnimationEnabledExperimental(true); } catch (e) { /* ignore */ }
+/** Fades and eases the edit form in a moment after the box opens, so it appears smoothly. */
+function EaseIn({ children }: { children: React.ReactNode }) {
+  const v = React.useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 420, delay: 140, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [v]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>{children}</Animated.View>;
+}
+const slide = () => LayoutAnimation.configureNext({ duration: 520, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
 import { AmountField } from './AmountField';
 import { View, Platform } from 'react-native';
 import { Pressable } from './Press';
@@ -14,14 +22,15 @@ import { useStored } from '../lib/store';
 import { useRouter } from 'expo-router';
 import { SAV_EMPTY, SavData } from '../lib/savings';
 import { ACC_EMPTY, AccData, groupOf } from '../lib/accounts';
-import { DEBT_EMPTY, DebtData, Debt, remaining, monthsLeft, dueDay, isActive, amountDue, yearsMonths, payoffLabel, ymOf, syncDebtAlerts } from '../lib/debts';
+import { DEBT_EMPTY, DebtData, Debt, remaining, monthsLeft, endOff, offLabel, dueDay, isActive, amountDue, yearsMonths, ymOf, syncDebtAlerts } from '../lib/debts';
 import { cs, cu } from '../lib/region';
 
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from './Toggle';
+import { numLoc } from '../lib/numLoc';
 const WARM = ['#ffc46b', '#ff8fab'] as [string, string];
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ord = (n: number) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 const dim = 'rgba(255,255,255,.65)';
 const Stat = ({ l, v, c }: { l: string; v: string; c?: string }) => (
@@ -74,8 +83,8 @@ export function Commitments({ income }: { income: number }) {
   const after = income - commit - food;
   const free = income - commit - food;
   const save = (nd: DebtData) => setD(nd);
-  const reset = () => { setFixed(false); setAdding(false); setEdit(0); setN(''); setBal(''); setMo(''); setDay(''); setGl(0); setPf(0); };
-  const startEdit = (x: Debt) => { setEdit(x.id); setAdding(true); setN(x.name); setFixed(!!x.fixed); setBal(x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0))); setMo(String(x.monthly)); setDay(String(x.due)); setGl(x.goal || 0); setPf(x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0); };
+  const reset = () => { slide(); setFixed(false); setAdding(false); setEdit(0); setN(''); setBal(''); setMo(''); setDay(''); setGl(0); setPf(0); };
+  const startEdit = (x: Debt) => { slide(); setEdit(x.id); setAdding(true); setN(x.name); setFixed(!!x.fixed); setBal(x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0))); setMo(String(x.monthly)); setDay(String(x.due)); setGl(x.goal || 0); setPf(x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0); };
   const submit = () => {
     const b = pn(bal), m = pn(mo), dd = Math.round(pn(day));
     if (!n.trim() || (!fixed && !(b > 0)) || !(m > 0) || !(dd >= 1 && dd <= 31)) { tryForm('commit'); setMsg(fixed ? 'Fill in the name, the monthly amount and a due day from 1 to 31.' : 'Fill in the name, balance, monthly payment and a due day from 1 to 31.'); return; }
@@ -108,40 +117,10 @@ export function Commitments({ income }: { income: number }) {
     catch (e) { setExMsg('Could not open the setting. Open phone Settings, Apps, My Life 1.0, Alarms & reminders.'); }
   };
 
-  return (
-    <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-      <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(255,196,107,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 }}>MONTHLY COMMITMENTS</Text>
-          <Text style={{ color: W, fontSize: 24, fontWeight: '800', marginTop: 3 }}>{cs()}{money(commit + food)}</Text>
-        </View>
-        <Pressable onPress={() => { if (adding) reset(); else setAdding(true); }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>{adding ? 'Close' : '+ Add'}</Text></LinearGradient></Pressable>
-      </View>
-
-      {list.length > 0 ? (
-        <>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-            <Stat l="Bills paid" v={cs() + money(paid)} c="#7df0c6" />
-            <Stat l="Bills left to pay" v={cs() + money(toPay)} c={toPay > 0 ? '#ffd593' : '#7df0c6'} />
-          </View>
-          <View style={{ height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.14)', overflow: 'hidden', marginTop: 10 }}>
-            <View style={{ width: (commit > 0 ? Math.round((paid / commit) * 100) : 0) + '%', height: '100%', borderRadius: 4, backgroundColor: '#7df0c6' }} />
-          </View>
-          {allPaidNow ? <Text style={{ color: '#7df0c6', fontSize: 12, fontWeight: '700', marginTop: 8 }}>All commitments settled for this month.</Text> : null}
-          {income > 0 ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>{after >= 0 ? 'Income left after commitments: ' + cs() + money(after) : 'Commitments are ' + cs() + money(-after) + ' more than this month\'s income.'}</Text> : null}
-          {debtsOnly.length > 0 ? <View style={{ marginTop: 10, borderRadius: 16, padding: 12, backgroundColor: 'rgba(0,0,0,.22)' }}>
-            <Text style={{ color: dim, fontSize: 11 }}>Total debt remaining</Text>
-            <Text style={{ color: W, fontSize: 20, fontWeight: '800', marginTop: 1 }}>{cs()}{money(totalLeft)}</Text>
-            <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 3 }}>{worst > 0 ? 'Debt-free in ' + yearsMonths(worst) + ' (' + payoffLabel(worst, allPaidNow || act.every((x) => (x.paid || {})[ym] > 0 || remaining(x) <= 0)) + ')' : 'You are debt-free. Well done.'}</Text>
-          </View> : null}
-        </>
-      ) : !adding ? (
-        <Text style={{ color: dim, fontSize: 12, lineHeight: 18, marginTop: 8 }}>Add the bills and instalments you pay every month, such as a motor loan, a phone bill or an investment. Tick each one when paid, and see when your debts will be cleared.</Text>
-      ) : null}
-
-      {adding ? (
-        <View style={{ marginTop: 12, gap: 8 }}>
+  const rowsShown = arrange || allOpen ? shown : shown.slice(0, 5);
+  const inlineEdit = adding && edit > 0 && rowsShown.some((x) => x.id === edit);
+  const formEl = adding ? (
+        <View style={{ marginTop: inlineEdit ? 0 : 12, gap: 8 }}>
           <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
           <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>
             {[[false, 'Debt with a balance'], [true, 'Fixed monthly']].map(([v, t]) => (
@@ -173,7 +152,40 @@ export function Commitments({ income }: { income: number }) {
           ) : null}
           <Pressable onPress={submit}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 13, fontWeight: '800' }}>{edit ? 'Save changes' : fixed ? 'Add commitment' : 'Add debt'}</Text></LinearGradient></Pressable>
         </View>
+  ) : null;
+  return (
+    <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+      <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(255,196,107,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: '#ffd593', fontSize: 11, fontWeight: '700', letterSpacing: 1.4 }}>MONTHLY COMMITMENTS</Text>
+          <Text style={{ color: W, fontSize: 24, fontWeight: '800', marginTop: 3 }}>{cs()}{money(commit + food)}</Text>
+        </View>
+        <Pressable onPress={() => { if (adding) reset(); else setAdding(true); }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>{adding ? 'Close' : '+ Add'}</Text></LinearGradient></Pressable>
+      </View>
+
+      {list.length > 0 ? (
+        <>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+            <Stat l="Bills paid" v={cs() + money(paid)} c="#7df0c6" />
+            <Stat l="Bills left to pay" v={cs() + money(toPay)} c={toPay > 0 ? '#ffd593' : '#7df0c6'} />
+          </View>
+          <View style={{ height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.14)', overflow: 'hidden', marginTop: 10 }}>
+            <View style={{ width: (commit > 0 ? Math.round((paid / commit) * 100) : 0) + '%', height: '100%', borderRadius: 4, backgroundColor: '#7df0c6' }} />
+          </View>
+          {allPaidNow ? <Text style={{ color: '#7df0c6', fontSize: 12, fontWeight: '700', marginTop: 8 }}>All commitments settled for this month.</Text> : null}
+          {income > 0 ? <Text style={{ color: dim, fontSize: 12, marginTop: 8 }}>{after >= 0 ? 'Income left after commitments: ' + cs() + money(after) : 'Commitments are ' + cs() + money(-after) + ' more than this month\'s income.'}</Text> : null}
+          {debtsOnly.length > 0 ? <View style={{ marginTop: 10, borderRadius: 16, padding: 12, backgroundColor: 'rgba(0,0,0,.22)' }}>
+            <Text style={{ color: dim, fontSize: 11 }}>Total debt remaining</Text>
+            <Text style={{ color: W, fontSize: 20, fontWeight: '800', marginTop: 1 }}>{cs()}{money(totalLeft)}</Text>
+            <Text style={{ color: '#ffd593', fontSize: 12.5, fontWeight: '700', marginTop: 3 }}>{worst > 0 ? 'Debt-free in ' + yearsMonths(worst) + ' (' + offLabel(debtsOnly.filter((x) => remaining(x) > 0).reduce((m, x) => Math.max(m, endOff(x)), 0)) + ')' : 'You are debt-free. Well done.'}</Text>
+          </View> : null}
+        </>
+      ) : !adding ? (
+        <Text style={{ color: dim, fontSize: 12, lineHeight: 18, marginTop: 8 }}>Add the bills and instalments you pay every month, such as a motor loan, a phone bill or an investment. Tick each one when paid, and see when your debts will be cleared.</Text>
       ) : null}
+
+      {!inlineEdit ? formEl : null}
       {msg ? <Text style={{ color: '#ffb3a0', fontSize: 12, marginTop: 8 }}>{msg}</Text> : null}
 
       {act.length > 1 ? (
@@ -193,11 +205,11 @@ export function Commitments({ income }: { income: number }) {
       ) : null}
       {act.length > 0 ? (
         <View style={{ marginTop: 10 }}>
-          {(arrange || allOpen ? shown : shown.slice(0, 5)).map((x, i) => {
+          {rowsShown.map((x, i) => {
             const pd = (x.paid || {})[ym] > 0; const dday = dueDay(x, now.getFullYear(), now.getMonth()); const late = !pd && today > dday; const diff = dday - today;
             const status = pd ? 'Paid this month' : late ? 'Overdue by ' + (today - dday) + (today - dday === 1 ? ' day' : ' days') : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : 'Due on the ' + ord(dday);
             return (
-              <View key={x.id} style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+              <View key={x.id} style={inlineEdit && edit === x.id ? { marginVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,196,107,.65)', backgroundColor: 'rgba(255,255,255,.07)', paddingHorizontal: 12 } : { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
               <View style={{ paddingVertical: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
                 <Pressable accessibilityLabel={pd ? 'Mark as unpaid' : 'Mark as paid'} onPress={() => tick(x)} style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: pd ? '#34d399' : 'rgba(255,255,255,.4)', backgroundColor: pd ? '#34d399' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
@@ -228,6 +240,7 @@ export function Commitments({ income }: { income: number }) {
                   <Pressable hitSlop={8} onPress={() => tickLast(x)}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>Mark paid</Text></Pressable>
                 </View>
               ) : null}
+              {inlineEdit && edit === x.id ? <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.16)', paddingTop: 14, paddingBottom: 14 }}><EaseIn>{formEl}</EaseIn></View> : null}
               </View>
             );
           })}

@@ -14,15 +14,16 @@ export function ShortAlertRunner() {
   const [data, , okA] = useStored<AccData>('ml_accounts', ACC_EMPTY);
   const [fin, , okF] = useStored<any>('ml_finance', {});
   const [dbt, , okD] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
-  const ready = okOn && okA && okF && okD;
+  const [fSubs, , okS] = useStored<number>('ml_free_subs', 1);
+  const ready = okOn && okA && okF && okD && okS;
   const now = new Date();
   let sig = 'off'; let risky: any[] = []; let accs: any[] = [];
   if (!ready) sig = 'wait'; else if (on === 1 && Platform.OS !== 'web') {
     const spends = (fin && fin.spends) || []; const debts = (((dbt && dbt.debts) || []) as unknown) as AccDebt[];
     const feeds: Feeds = { debts, incomes: incomeFeed((fin && fin.inc) || {}, fin && fin.incAcc) };
     const av = availOf(data, spends, feeds, debts); accs = av.accs;
-    const r = freeAfterBills(av.canSpend, dbt, now, av.accs); risky = r.risky;
-    sig = risky.map((b) => b.kind + b.name + b.date + b.amount + (b.acc ?? '')).join('|') + '#' + now.toDateString() + '#' + (dbt && dbt.ahead);
+    const r = freeAfterBills(av.canSpend, dbt, now, av.accs, fSubs !== 0); risky = r.risky;
+    sig = risky.map((b) => b.kind + b.name + b.date + b.amount + (b.acc ?? '')).join('|') + '#' + now.toDateString() + '#' + (dbt && dbt.ahead) + '#' + fSubs;
   }
   useEffect(() => { if (!ready) return; syncShortAlerts(risky, accs, on === 1, (dbt && dbt.ahead) || 1); }, [sig]);
   return null;

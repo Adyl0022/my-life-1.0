@@ -16,9 +16,10 @@ import { BUDGET_EMPTY, BudgetCfg, checkBudget } from '../lib/budgetAlert';
 import { cs } from '../lib/region';
 import { Toggle } from './Toggle';
 import { useEntrance } from './Late';
+import { numLoc } from '../lib/numLoc';
 
-const money = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const rnd = (n: number) => Math.round(n).toLocaleString('en-MY');
+const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rnd = (n: number) => Math.round(n).toLocaleString(numLoc());
 const COL = { commit: '#b794ff', spent: '#ffc46b', save: '#7c9cff', left: '#5ee7b5', over: '#ff7a8a' };
 const dim = 'rgba(255,255,255,.68)';
 

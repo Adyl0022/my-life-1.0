@@ -1,4 +1,5 @@
 import { useStored } from './store';
+import { setNumCountry } from './numLoc';
 
 // Country and currency choice. It only changes how money is written and which public holidays the Planner shows.
 // Amounts are never converted: 50 stays 50, only the symbol in front of it changes.
@@ -117,6 +118,6 @@ export const WS_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 
 /** Reads the saved choice and keeps the screen up to date when it changes. Call it once in any screen that writes money. */
 export function useRegion(): [Region, (r: Region) => void, boolean] {
   const [r, set, ok] = useStored<Region>('ml_region', REGION_DEFAULT);
-  active = clean(r);
+  active = clean(r); setNumCountry(active.cc);
   return [active, (x: Region) => set(clean(x)), ok];
 }

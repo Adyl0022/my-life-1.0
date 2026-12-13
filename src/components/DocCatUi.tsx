@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { KbScroll } from './KbScroll';
 import { Inp, DateField, W } from './Ui';
+import { AmountField } from './AmountField';
 import { Lab, chip } from './ColUi';
 import { LineIcon } from './LineIcon';
 import { Toggle } from './Toggle';
@@ -99,7 +100,8 @@ export function CatFields({ cat, kind, fx, setFx, tried, preview, logos, setLogo
           : f.t === 's' ? <Chips o={f.o || []} v={v} onPick={(x) => set(f.k, x)} />
           : f.t === 'c' ? (<><Chips o={f.k === 'relief' ? reliefOptions() : f.k === 'taxCat' ? taxCatOptions((fx && fx.taxCc) || '', (fx && (fx.year || (fx.pdate || '').slice(0, 4))) || '') : f.k === 'incCat' ? incomeOptions((fx && fx.taxCc) || '') : f.o || []} v={v} onPick={(x) => set(f.k, x)} /><Inp style={{ marginTop: 8 }} value={v} onChangeText={(x: string) => set(f.k, x)} placeholder="Or type your own" maxLength={40} /></>)
           : f.t === 'l' ? <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} multiline maxLength={400} style={{ minHeight: 72, textAlignVertical: 'top' }} />
-          : <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} maxLength={f.t === 't' ? 80 : 14} keyboardType={f.t === 'm' || f.t === 'n' ? 'decimal-pad' : undefined} />}
+          : f.t === 'm' ? <AmountField zeroOk value={v.replace(/,/g, '')} onChangeText={(x: string) => set(f.k, x)} currency={/^[A-Z]{3}$/.test(fx.cur || '') ? fx.cur : undefined} />
+          : <Inp value={v} onChangeText={(x: string) => set(f.k, x)} placeholder={f.ph || ''} maxLength={f.t === 't' ? 80 : 14} keyboardType={f.t === 'n' ? 'decimal-pad' : undefined} />}
         {p ? err(p) : null}
       </View>
     );

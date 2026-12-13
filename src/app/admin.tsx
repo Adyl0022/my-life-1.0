@@ -16,6 +16,7 @@ import { bioReady, bioAuth } from '../lib/lock';
 import { secGet, secSet, secDel } from '../lib/secure';
 
 import { SearchField } from '../components/Shine';
+import { numLoc } from '../lib/numLoc';
 const dim = 'rgba(255,255,255,.62)';
 const GOLD = '#f5c76b'; const EM = '#5ee7b5'; const CARD = '#14231f'; const LINE = 'rgba(245,199,107,.22)';
 const GR = ['#f5c76b', '#5ee7b5'] as [string, string];   // gold to emerald: the admin colours
@@ -29,7 +30,7 @@ type Fb = { id: number; email?: string; msg: string; created_at: string };
 type At = { email: string; tries: number; tries_24h: number; last_at: string };
 type C = { code: string; note?: string; price?: number | null; method?: string | null; free?: boolean; created_at: string; redeemed_at?: string; used_by?: string };
 const METHODS = ['DuitNow', 'Bank', 'Cash', 'Other'];
-const rm = (n: number) => 'RM ' + (Number(n) || 0).toLocaleString('en-MY', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const rm = (n: number) => 'RM ' + (Number(n) || 0).toLocaleString(numLoc(), { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const Pill = ({ t, on, onPress, c }: { t: string; on: boolean; onPress: () => void; c?: string }) => (
   <Pressable onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 10, borderWidth: 1, borderColor: on ? 'transparent' : 'rgba(255,255,255,.18)', backgroundColor: on ? (c || GOLD) : CARD, ...RAISED, elevation: on ? 0 : 3 }}>
     <Text style={{ color: on ? '#0b1512' : W, fontSize: 12.5, fontWeight: '800' }}>{t}</Text>

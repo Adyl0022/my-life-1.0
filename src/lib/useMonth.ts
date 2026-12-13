@@ -9,6 +9,7 @@ import { buildMonth, ymKey, lastMonthOf, MIn, MSum, MTax, DASH_DAYS } from './mo
 import { CATS, catKeyOf, kindOf } from './docCats';
 import { summarise } from './taxRelief';
 import type { Doc } from './documents';
+import { numLoc } from './numLoc';
 
 const EMPTY = (y: number, m0: number): MSum => ({ ym: ymKey(y, m0), label: '', name: '', partial: false, daysIn: 30, upto: 0, logged: 0, hasData: false, score: null, headline: '', story: '', daily: [], stats: [], sections: [], wins: [], improve: [], advice: [], focus: [], prevScore: null, prevName: '', tiles: [], best: null, worst: null, weeks: [], cats: [], awards: [], trend: [], money: null, goalCheck: null, patterns: [], budgets: [], debtList: [], savings: [], position: null, parts: [], scoreNote: '', coverage: [], cmpLabel: '', spendOnly: [], stepDays: 0, notes: [] });
 // Tax Records receipts for the report: what was kept in that month and the totals for its year, using the same rules as the Relief summary.
@@ -26,7 +27,7 @@ function taxOf(docs: Doc[], limits: Record<string, number>) {
   };
 }
 
-const rm = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rm = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** "Your month": last month's summary and the month so far, worked out on this phone. Modules the person turned off are left out. */
 export function useMonths() { return useMonthsFrom(useCore()); }

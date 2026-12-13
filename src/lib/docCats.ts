@@ -205,7 +205,7 @@ export const legacyKindLabel = (d: Doc): string => ({ passport: 'Passport', myka
 export const fieldProblem = (f: Field, v: string): string => {
   const x = (v || '').trim(); if (!x) return '';
   if (f.t === 'd') return validDate(x) ? '' : 'Please pick a valid date.';
-  if (f.t === 'm') return /^\d{1,12}(\.\d{1,2})?$/.test(x.replace(/,/g, '')) ? '' : 'Not a valid number. Use digits only, like 1200 or 1200.50.';
+  if (f.t === 'm') return /^\d{1,12}(\.\d{1,3})?$/.test(x.replace(/,/g, '')) ? '' : 'Not a valid number. Use digits only, like 1200 or 1200.50.';
   if (f.t === 'n') return /^\d{1,3}(\.\d{1,2})?$/.test(x) && +x <= 100 ? '' : 'Not a valid number. Use 0 to 100.';
   if (f.k === 'year') return /^(19|20)\d{2}$/.test(x) ? '' : 'Not a valid year. Use four digits, like 2026.';
   return '';

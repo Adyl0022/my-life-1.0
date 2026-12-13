@@ -12,7 +12,7 @@ export const GROUPS: { k: AccGroup; t: string; plural: string; liab: boolean; c:
 ];
 export const groupOf = (k: AccGroup) => GROUPS.find((g) => g.k === k) || GROUPS[0];
 
-export type Acc = { id: number; name: string; g: AccGroup; start: number; since: string; photo?: string; keep?: number };
+export type Acc = { id: number; name: string; g: AccGroup; start: number; since: string; photo?: string; keep?: number; warn?: number };
 export type Move = { id: number; date: string; kind: 'transfer' | 'deposit' | 'adjust'; from?: number; to?: number; amt: number; note?: string };
 export type AccData = { accs: Acc[]; moves: Move[]; nextId: number };
 export const ACC_EMPTY: AccData = { accs: [], moves: [], nextId: 1 };
@@ -49,6 +49,8 @@ export function linesOf(a: Acc, data: AccData, spends: AccSpend[], feeds: Feeds 
 }
 /** The minimum your bank wants left in an account (not for cards and loans). It is not money you can spend. */
 export const keepOf = (a: Acc) => (isLiab(a) ? 0 : Math.max(0, a.keep || 0));
+/** The amount the person wants a warning at: when the money left in the account after its bills would be below it. 0 means no warning. */
+export const warnOf = (a: Acc) => (isLiab(a) ? 0 : Math.max(0, a.warn || 0));
 export const reservedTotal = (data: AccData) => r2(data.accs.reduce((s, a) => s + keepOf(a), 0));
 export const balanceOf = (a: Acc, data: AccData, spends: AccSpend[], feeds: Feeds = {}) => r2(a.start + linesOf(a, data, spends, feeds).reduce((s, l) => s + l.delta, 0));
 

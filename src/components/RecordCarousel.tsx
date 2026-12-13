@@ -9,6 +9,7 @@ import { W } from './Ui';
 import { useStored } from '../lib/store';
 import { odoEstimate, taskState } from '../lib/maintTasks';
 import { DocStore, EMPTY_DOCS, daysLeft } from '../lib/documents';
+import { numLoc } from '../lib/numLoc';
 
 // My Record top card: turns by itself every 10 seconds, swipe to change, hold to pause. Same behaviour as the Islamic Hub card.
 const CH = 196;
@@ -153,7 +154,7 @@ export function RecordCarousel() {
               <View style={{ flex: 1, justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>No jobs yet</Text><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>Add oil change, chain spray or tyre checks and the app tells you when they are due.</Text></View>
             )}
             {jobs.length ? <View style={{ flex: 1 }} /> : null}
-            {jobs.length ? <Foot l={lastKm ? (multi && lastVeh ? lastVeh + ' · ' : 'Last reading ') + lastKm.toLocaleString('en-MY') + ' km' : 'No odometer reading yet'} r="Open ›" /> : null}
+            {jobs.length ? <Foot l={lastKm ? (multi && lastVeh ? lastVeh + ' · ' : 'Last reading ') + lastKm.toLocaleString(numLoc()) + ' km' : 'No odometer reading yet'} r="Open ›" /> : null}
           </>
         ) : cur === 'ren' ? (
           <>

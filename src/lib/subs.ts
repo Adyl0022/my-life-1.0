@@ -3,6 +3,7 @@
 import type { Sp } from './moneyLeft';
 import { useStored } from './store';
 import { cs, cu, curCode } from './region';
+import { numLoc } from './numLoc';
 export type Cycle = 'week' | 'month' | 'quarter' | 'half' | 'year';
 export type Status = 'active' | 'paused' | 'cancelled';
 export type Sub = { id: number; name: string; cat: string; price: string; cycle: Cycle; next: string; remind: number; trial: boolean; note: string; photo?: string; status?: Status; pay?: string; rec?: string; acc?: number };
@@ -44,7 +45,7 @@ export const dayN = (s: string) => Math.round(parse(s).getTime() / 86400000);
 export const validDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && ymd(parse(s)) === s;
 export const num = (s: string) => { const n = parseFloat(String(s || '').replace(',', '.')); return isFinite(n) ? n : 0; };
 // Written in the currency the person picked in Settings. Amounts are never converted, only the symbol changes.
-export const rm = (n: number) => cs() + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const rm = (n: number) => cs() + n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** One step forward by the cycle. A bill on the 31st lands on the last day of a shorter month. */
 export function addCycle(s: string, c: Cycle, n = 1): string {

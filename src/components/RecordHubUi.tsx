@@ -198,14 +198,61 @@ export function StillArt() {
         <Circle cx="4%" cy="46%" r="210" fill="url(#g3)" />
         <Circle cx="82%" cy="96%" r="250" fill="url(#g2)" />
         <G fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2}>
-          <Circle cx="94%" cy="7%" r="96" /><Circle cx="94%" cy="7%" r="140" strokeDasharray="2 8" /><Circle cx="94%" cy="7%" r="190" strokeOpacity={0.07} />
-          <Circle cx="2%" cy="90%" r="110" /><Circle cx="2%" cy="90%" r="160" strokeDasharray="2 8" />
+          <Circle cx="94%" cy="7%" r="96" /><Circle cx="94%" cy="7%" r="190" strokeOpacity={0.07} />
+          <Circle cx="2%" cy="90%" r="110" />
         </G>
         <Path d="M0 640 C 90 600, 160 690, 260 650 S 380 610, 400 640" fill="none" stroke="#7df0e6" strokeOpacity={0.18} strokeWidth={1.4} strokeDasharray="1 7" />
         <Path d="M0 668 C 100 630, 170 716, 270 676 S 380 640, 400 668" fill="none" stroke="#b9a0ff" strokeOpacity={0.14} strokeWidth={1.4} strokeDasharray="1 7" />
-        {DOTS.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3]} />)}
       </Svg>
+      <StillTwinkle />
+      <SpinRing left="94%" top="7%" r={140} secs={150} />
+      <SpinRing left="2%" top="90%" r={160} secs={190} rev />
     </View>
+  );
+}
+
+// The little white dots fade out and back in, very slowly and never bright. They are in three groups so only three layers fade (native driver, nothing is redrawn).
+function TwinkleGroup({ dots, ms, delay }: { dots: [number, number, number, number][]; ms: number; delay: number }) {
+  const a = useRef(new Animated.Value(0.1)).current; const calm = useReduceMotion();
+  useEffect(() => {
+    if (calm) { a.setValue(1); return; }
+    const l = Animated.loop(Animated.sequence([
+      Animated.delay(delay),
+      Animated.timing(a, { toValue: 1, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      Animated.timing(a, { toValue: 0.1, duration: ms, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+    ]));
+    l.start(); return () => l.stop();
+  }, [a, ms, delay, calm]);
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: a }}>
+      <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        {dots.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3]} />)}
+      </Svg>
+    </Animated.View>
+  );
+}
+function StillTwinkle() {
+  return (
+    <>
+      <TwinkleGroup dots={DOTS.filter((_, i) => i % 3 === 0)} ms={5200} delay={0} />
+      <TwinkleGroup dots={DOTS.filter((_, i) => i % 3 === 1)} ms={6400} delay={1800} />
+      <TwinkleGroup dots={DOTS.filter((_, i) => i % 3 === 2)} ms={7600} delay={3600} />
+    </>
+  );
+}
+// A dotted ring that turns once in a few minutes. One native layer, so it costs the phone almost nothing.
+function SpinRing({ left, top, r, secs, rev }: { left: string; top: string; r: number; secs: number; rev?: boolean }) {
+  const a = useRef(new Animated.Value(0)).current; const calm = useReduceMotion();
+  useEffect(() => {
+    if (calm) return;
+    const l = Animated.loop(Animated.timing(a, { toValue: 1, duration: secs * 1000, easing: Easing.linear, useNativeDriver: true }));
+    l.start(); return () => l.stop();
+  }, [a, secs, calm]);
+  const d = 2 * r + 4;
+  return (
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: left as any, top: top as any, width: d, height: d, marginLeft: -d / 2, marginTop: -d / 2, transform: [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: rev ? ['360deg', '0deg'] : ['0deg', '360deg'] }) }] }}>
+      <Svg width={d} height={d}><Circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2} strokeDasharray="2 8" /></Svg>
+    </Animated.View>
   );
 }
 

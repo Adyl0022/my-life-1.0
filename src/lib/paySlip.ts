@@ -31,6 +31,14 @@ export const monthEnds = (m: string) => { if (!validMonth(m)) return null; const
 export const shiftMonth = (m: string, n: number) => { if (!validMonth(m)) return thisMonth(); const t = parseInt(m.slice(0, 4), 10) * 12 + parseInt(m.slice(5), 10) - 1 + n; return Math.floor(t / 12) + '-' + String((t % 12) + 1).padStart(2, '0'); };
 /** What one line is worth: the typed amount, or the typed percentage of the total earnings when a percentage is given. */
 export const lineCents = (l: PayLine, gross: number) => (l.pct && toBp(l.pct) > 0 ? Math.round((gross * toBp(l.pct)) / 10000) : toCents(l.amount));
+/** Why a typed percent cannot be used ('' when it is fine or empty). A lone "." or "," is just the start of a number. */
+export const pctError = (v: string): string => {
+  const t = String(v || '').trim(); if (!t || /^[.,]$/.test(t)) return '';
+  if (!/^(\d+([.,]\d*)?|[.,]\d+)$/.test(t)) return 'Not a valid percent';
+  if (/[.,]\d{3,}$/.test(t)) return 'Use at most 2 decimals, for example 11.5';
+  if (parseFloat(t.replace(',', '.')) > 100) return 'Too high. The most allowed is 100';
+  return '';
+};
 const sum = (a: PayLine[], g: number) => a.reduce((t, l) => t + lineCents(l, g), 0);
 export function calcSlip(s: PaySlip) {
   const gross = s.earnings.reduce((t, l) => t + toCents(l.amount), 0); const ded = sum(s.deductions, gross); const emp = sum(s.employer, gross);
@@ -44,6 +52,7 @@ export function slipIssues(s: PaySlip): string[] {
   if (!validMonth(s.month)) out.push('Choose the month this pay is for.');
   if (s.payDate && !validDate(s.payDate)) out.push('The pay date is not a real date.');
   if (t.gross <= 0) out.push('Type the basic salary or another amount earned.');
+  if ([...s.deductions, ...s.employer].some((l) => pctError(l.pct || ''))) out.push('A percent is not valid. Please check it.');
   if (t.net < 0) out.push('The deductions are more than the earnings. Please check them.');
   return out;
 }
