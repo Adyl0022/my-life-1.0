@@ -96,7 +96,7 @@ function Bar({ state }: any) {
       Animated.delay(1700),
       Animated.timing(sheen, { toValue: 0, duration: 0, useNativeDriver: true }),
     ]));
-    loop.start();
+    if (Platform.OS !== 'web') loop.start();   // the moving light is off on the web (iPhone) version
 
     const un = subscribeNav((c) => { col.value = withTiming(c ? 1 : 0, { duration: 300, easing: REasing.out(REasing.cubic) }); });
     return () => { loop.stop(); un(); };
@@ -135,9 +135,9 @@ function Bar({ state }: any) {
                 </Animated.View>
               ))}
               <Animated.View style={{ position: 'absolute', left: '50%', top: '50%', width: bw * 1.3, height: bw * 1.3, marginLeft: -bw * 0.65, marginTop: -bw * 0.65, borderRadius: bw, backgroundColor: 'rgba(255,255,255,.55)', opacity: rip.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 0.5, 0] }), transform: [{ scale: rip.interpolate({ inputRange: [0, 1], outputRange: [0.15, 1] }) }] }} />
-              <Animated.View style={{ position: 'absolute', top: -10, bottom: -10, width: bw * 0.34, left: 0, transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-bw * 0.5, bw * 1.2] }) }, { skewX: '-22deg' }] }}>
+              {Platform.OS === 'web' ? null : <Animated.View style={{ position: 'absolute', top: -10, bottom: -10, width: bw * 0.34, left: 0, transform: [{ translateX: sheen.interpolate({ inputRange: [0, 1], outputRange: [-bw * 0.5, bw * 1.2] }) }, { skewX: '-22deg' }] }}>
                 <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,.55)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
-              </Animated.View>
+              </Animated.View>}
               {DOT.map((c, i) => (
                 <Animated.View key={i} style={{ position: 'absolute', bottom: 6, left: '50%', marginLeft: -11, width: 22, height: 3, borderRadius: 3, backgroundColor: c, opacity: pops[i] }} />
               ))}

@@ -10,7 +10,8 @@ export const editBoxStyle: ViewStyle = { marginVertical: 6, borderRadius: 18, bo
 export const editDivider: ViewStyle = { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.16)', paddingTop: 12, paddingBottom: 8 };
 
 /** Slides the list smoothly the next time it changes. */
-export const slideOpen = () => LayoutAnimation.configureNext({ duration: 520, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
+// On the web the form already grows and shrinks by itself (Collapse), so a second slide on top of it made the close look doubled.
+export const slideOpen = () => { if (Platform.OS === 'web') return; LayoutAnimation.configureNext({ duration: 520, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); };
 
 /** Like useState, for the value that says which row is being edited. When it changes, the rows slide open or closed.
  *  The slide is set up just before the change, which the new React Native needs for the animation to play. */
