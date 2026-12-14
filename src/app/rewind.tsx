@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, ScrollView, AccessibilityInfo, useWindowDimensions, Platform } from 'react-native';
+import { View, ScrollView, AccessibilityInfo, useWindowDimensions, Platform, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -18,7 +18,6 @@ import { useCore } from '../lib/insights';
 import { cs, regionCC, useRegion } from '../lib/region';
 import { decimalsFor, localeFor } from '../lib/amountFmt';
 import { TOP } from '../lib/layout';
-import { ymOf } from '../lib/debts';
 import { buildRewindInput, commitLeftNow } from '../lib/rewindData';
 import { accountRows, accountsAt, categoryRows, compare, fitAmount, forecastMonth, futureItems, monthFigures, monthsBack, rewindItems, trendRows, ymShift, RwKey } from '../lib/rewind';
 
@@ -41,10 +40,22 @@ export default function Rewind() {
   const router = useRouter(); const { width } = useWindowDimensions();
   useRegion();
   const core = useCore();
-  const cur = ymOf(new Date());
+  // Today, read again each minute and when the app comes back, so a screen left open follows the calendar (a new day or month).
+  const dayKey = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+  const [today, setToday] = useState(dayKey);
+  useEffect(() => {
+    const check = () => setToday((k) => (k === dayKey() ? k : dayKey()));
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') check(); });
+    const id = setInterval(check, 60000);
+    return () => { sub.remove(); clearInterval(id); };
+  }, []);
+  const cur = today.slice(0, 7);
   const [mode, setMode] = useState<'past' | 'future'>('past');
   const [a, setA] = useState(cur);
   const [b, setB] = useState(ymShift(cur, -1));
+  // When a new month starts while the screen is open, move "this month" and the month it is compared with along.
+  const [seen, setSeen] = useState(cur);
+  useEffect(() => { if (cur === seen) return; if (a === seen) { setA(cur); setB(ymShift(cur, -1)); } setSeen(cur); }, [cur]);
   const [cmp, setCmp] = useState(false);
   const [pg, setPg] = useState(0);
   const [tab, setTab] = useState(0);
@@ -60,7 +71,7 @@ export default function Rewind() {
 
   const data = useMemo(() => buildRewindInput(core), [core.fin, core.debts, core.acc, core.subs]);
   const fut = mode === 'future';
-  const F = useMemo(() => forecastMonth(data, cur, new Date(), accountsAt(data, cur).total, commitLeftNow(core)), [data, cur, core.debts, core.subs]);
+  const F = useMemo(() => forecastMonth(data, cur, new Date(), accountsAt(data, cur).total, commitLeftNow(core)), [data, cur, today, core.debts, core.subs]);
   const items = useMemo(() => (fut ? futureItems(data, F) : rewindItems(data, a, b)), [data, a, b, fut, F]);
   const labA = fut ? 'End of ' + label(cur, false) : label(a), labB = fut ? label(ymShift(cur, -1)) : label(b);
   const hasAny = items.some((x) => x.now !== 0 || x.prev !== 0 || x.history.some((h) => h !== 0));
@@ -158,8 +169,8 @@ export default function Rewind() {
     if (k === 'spent') return { level: lv, steps: [{ t: 'Spent so far, day ' + F.day, v: fmt(F.spentSoFar) }, { t: 'Daily pace ' + fmt(F.pace) + ' × ' + F.daysLeft + (F.daysLeft === 1 ? ' day' : ' days'), v: '+' + fmt(F.dailyRest) }, { t: 'Usual bills still to come', v: '+' + fmt(F.billsToCome) }], result: fmt(F.spent), note: 'Likely between ' + fmt(F.low) + ' and ' + fmt(F.high) + '. ' + note };
     if (k === 'income') return { level: lv, steps: [{ t: F.incomeGuessed ? 'Average of your last 3 months' : 'Income saved this month', v: fmt(F.income) }], result: fmt(F.income), note: F.incomeGuessed ? 'No income is saved for this month yet, so your usual income is used.' : undefined };
     if (k === 'savings') return { level: lv, steps: [{ t: 'Put into savings so far', v: fmt(F.savings) }], result: fmt(F.savings), note: 'Only what you have already saved is counted.' };
-    if (k === 'commitments') return { level: lv, steps: [{ t: 'Loans and bills due this month', v: fmt(F.commit) }, { t: 'Of that, not paid yet', v: fmt(F.commitLeft) }], result: fmt(F.commit), note: 'Subscriptions still to come this month are included.' };
-    return { level: lv, steps: [{ t: 'In your accounts now', v: fmt(F.accountsNow) }, { t: 'Day to day spending still to come', v: '−' + fmt(F.dailyRest) }, { t: 'Bills and commitments still to pay', v: '−' + fmt(F.billsToCome + F.commitLeft) }], result: fmt(F.accountsEnd), note: 'Income you have not received yet is not added.' };
+    if (k === 'commitments') return { level: lv, steps: [{ t: 'Loans, bills and subscriptions still to come this month', v: fmt(F.commit) }, { t: 'Of that, not paid yet', v: fmt(F.commitLeft) }], result: fmt(F.commit), note: 'Subscriptions still to come this month are included. In past months they are under Spent, once they were charged.' };
+    return { level: lv, steps: [{ t: 'In your accounts now (cards and loans taken off)', v: fmt(F.accountsNow) }, ...(F.incomeToCome > 0 ? [{ t: 'Income still to come, usually paid into your accounts', v: '+' + fmt(F.incomeToCome) }] : []), { t: 'Day to day spending still to come', v: '−' + fmt(F.dailyRest) }, { t: 'Bills and commitments still to pay', v: '−' + fmt(F.billsToCome + F.commitLeft) }], result: fmt(F.accountsEnd), note: F.incomeToCome > 0 ? 'No income is saved for this month yet, so your usual income is added, because it normally goes into your accounts.' : F.incomeGuessed ? 'Your usual income is not added here, because it is not usually paid into one of your accounts.' : 'Income already saved this month is in your accounts if you linked it to one.' };
   };
 
   const hw = Math.min(width - 40, 380);

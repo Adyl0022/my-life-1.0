@@ -745,6 +745,30 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "finance rewind compare banding bulan month last month bulan lepas income pendapatan spent belanja savings simpanan accounts akaun commitments komitmen categories kategori trend future ramalan forecast estimate anggaran end of month hujung bulan hologram"
  },
  {
+  "t": "Gentle Day",
+  "s": "A few small steps for today, with a Rest day and a quiet nudge",
+  "m": "Forecast",
+  "c": "#ffc46b",
+  "h": "GentleDay.dc.html",
+  "k": "gentle day hari lembut rest day hari rehat small steps langkah kecil depressed sedih heavy tired penat nudge reminder peringatan today counts small wins"
+ },
+ {
+  "t": "Life on a date",
+  "s": "Pick a date up to a year ahead and see where things stand",
+  "m": "Forecast",
+  "c": "#8fe9e2",
+  "h": "LifeOnDate.dc.html",
+  "k": "life on a date hidup pada tarikh future masa depan big payments bayaran besar same date last year tahun lepas done by then debt left money left renewals sleep debt forecast ramalan"
+ },
+ {
+  "t": "Lowest point and If your goal slips",
+  "s": "Your lowest money in 30 days, and what could slow a savings goal",
+  "m": "Forecast",
+  "c": "#8fe9e2",
+  "h": "Forecast.dc.html",
+  "k": "lowest point low point terendah baki paling rendah 30 days if your goal slips goal slip matlamat lambat pre-mortem savings goal forecast ramalan"
+ },
+ {
   "t": "Subscriptions",
   "s": "Netflix, YouTube, Spotify and more: what charges when, found for you",
   "m": "Finance",

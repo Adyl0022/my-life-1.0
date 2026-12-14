@@ -4,8 +4,10 @@ import { Rise } from '../components/Anim';
 import { FScreen } from '../components/forecast/Screen';
 import { DebtFinish, DebtWhatIf } from '../components/DebtPlan';
 import { GoalsCard, MonthEndCard, SafetyCard, AgeCard, LaterCard } from '../components/forecast/MoneyCards';
+import { LowPointCard, GoalSlipCard } from '../components/forecast/PlusCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 import { useStored } from '../lib/store';
 import { moneyBase } from '../lib/forecastData';
 
@@ -13,7 +15,7 @@ const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 1
 
 // Forecast > Money. Your birth year is kept on this phone only (key not in the sync list).
 export default function ForecastMoney() {
-  useRegion();
+  useRegion(); useToday();
   const core = useCore(); const b = moneyBase(core);
   const [fp, setFp] = useStored<{ by?: number }>('ml_forecast', {});
   const by = fp.by || 0; const setBy = (n: number) => setFp({ ...fp, by: n });
@@ -21,9 +23,10 @@ export default function ForecastMoney() {
   return (
     <FScreen title="Money" sub="Each card shows its working. Tap How to use or Why this result for help.">
       <Head t="This month" />
-      <Rise i={0}><MonthEndCard b={b} /></Rise>
+      <Rise i={0}><MonthEndCard core={core} /></Rise>
+      <Rise i={0}><LowPointCard core={core} /></Rise>
       {hasDebt ? <><Head t="Debts" /><Rise i={1}><DebtFinish data={core.debts} /></Rise><Rise i={2}><DebtWhatIf data={core.debts} /></Rise></> : null}
-      {b.goals.some((x) => x.g.target > 0) ? <><Head t="Savings goals" /><Rise i={3}><GoalsCard b={b} /></Rise></> : null}
+      {b.goals.some((x) => x.g.target > 0) ? <><Head t="Savings goals" /><Rise i={3}><GoalsCard b={b} /></Rise><Rise i={3}><GoalSlipCard core={core} /></Rise></> : null}
       <Head t="Safety and later life" />
       <Rise i={4}><SafetyCard b={b} /></Rise>
       <Rise i={5}><AgeCard b={b} by={by} setBy={setBy} /></Rise>

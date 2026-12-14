@@ -5,6 +5,9 @@ import { totals, commitTotal, incomeFeed, ACC_EMPTY, AccData } from './accounts'
 import { goalSaved, goalLines } from './savings';
 import { calcLeft, commitFor } from './moneyLeft';
 import { ymOf } from './debts';
+import { forecastMonth, accountsAt } from './rewind';
+import { buildRewindInput, commitLeftNow } from './rewindData';
+import { monthEndOf } from './forecastPlus';
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
@@ -34,4 +37,10 @@ export function moneyBase(core: Core) {
     usualLeft: avg(used.filter((r) => r.income > 0).slice(-3).map((r) => Math.max(0, r.left))),
     avgSaved: avg(used.map((r) => r.savings)), savedMonths: used.length,
   };
+}
+
+// This month's end, from the same guess Finance Rewind shows in Future mode, so the two always agree.
+export function monthEndFor(core: Core, cut = 0, now = new Date()) {
+  const d = buildRewindInput(core); const ym = ymOf(now);
+  return monthEndOf(forecastMonth(d, ym, now, accountsAt(d, ym).total, commitLeftNow(core, now)), cut);
 }

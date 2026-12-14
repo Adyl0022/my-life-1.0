@@ -5,12 +5,13 @@ import { FScreen } from '../components/forecast/Screen';
 import { SleepCard, StepsCard, WaterCard, MoveCard, WeightCard, HeartCard, StreakCard } from '../components/forecast/HealthCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 
 // Forecast > Health. Everything comes from Habit & Health; weight and heart cards show only when you have added those.
 export default function ForecastHealth() {
-  useRegion();
+  useRegion(); useToday();
   const h = useCore().hd;
   const hasKg = (h.kg || []).length > 0; const hasHeart = (h.heart || []).length > 0;
   return (

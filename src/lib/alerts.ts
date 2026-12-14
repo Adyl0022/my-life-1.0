@@ -3,6 +3,7 @@ import { cs } from './region';
 import * as Notifications from 'expo-notifications';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
 import { remParse } from './taskRemind';
+import { nudgeDates } from './gentleDay';
 
 export type PEvent = { id: number; name: string; date: string; remind: string; done: boolean; time?: string };
 
@@ -372,6 +373,27 @@ export async function syncNoteAlerts(notes: NoteRem[], on: boolean): Promise<voi
         identifier: n.id,
         content: { title: n.title, body: n.body, sound: true },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(n.at), channelId: 'notes', delivery: 'alarmClock' } as any,
+      });
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// Gentle Day nudge: one quiet reminder a day at the time the person chose, for the next 14 days, never on a rest day.
+// It is set again each time the app opens, so it keeps going while the app is used.
+export async function syncGentleNudge(on: boolean, time: string, rest: string[]): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await cancelPrefix('gentle-');
+    if (!on) return;
+    const dates = nudgeDates(time, rest, new Date(), 14); if (!dates.length) return;
+    if (!(await setup())) return;
+    if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('gentle', { name: 'Gentle Day', importance: Notifications.AndroidImportance.DEFAULT, lightColor: '#ffc46b' });
+    for (const d of dates) {
+      const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      await Notifications.scheduleNotificationAsync({
+        identifier: 'gentle-' + k,
+        content: { title: 'A few small things for today', body: 'Open Gentle Day when you are ready. No pressure.', sound: false },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: d, channelId: 'gentle', delivery: 'alarmClock' } as any,
       });
     }
   } catch (e) { /* ignore */ }

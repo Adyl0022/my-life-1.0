@@ -35,8 +35,9 @@ import { confirmDelete, showAlert } from '../lib/dialog';
 import { remText } from '../lib/taskRemind';
 import { DayBar } from '../components/DayBar';
 import { SheetHead, Lbl, GInp, Field, RepeatPicker, ReminderPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
+import { nextMonthly, anchorOf } from '../lib/repeatDate';
 type Ev = { id: number; name: string; date: string; remind: string; done: boolean; doneAt?: string; time?: string; prio?: string };
-type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
+type Tk = { id: number; name: string; note: string; prio: string; due: string; cat: string; status: 'todo' | 'doing' | 'done'; doneAt?: string; rd?: number; auto?: string; steps?: { t: string; done: boolean }[]; repeat?: string; time?: string; remind?: string };
 type Data = { events: Ev[]; tasks: Tk[]; cats: string[]; nextId: number };
 const EMPTY: Data = { events: [], tasks: [], cats: ['Tasks'], nextId: 1 };
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -63,7 +64,7 @@ const AC = Animated.createAnimatedComponent(View);
 const RPT: any = { none: 'Never', day: 'Every day', week: 'Every week', month: 'Every month' };
 const hhmm = (d: Date) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 // The next due date (and time, for hourly repeats) of a repeating task: one step on, and always after now.
-const stepNext = (x: { due: string; time?: string; repeat?: string }, today: string): { due: string; time?: string } => {
+const stepNext = (x: { due: string; time?: string; repeat?: string; rd?: number }, today: string): { due: string; time?: string } => {
   const r = x.repeat || 'none'; const m = /^([hd]):(\d+)$/.exec(r);
   if (m && m[1] === 'h') {
     const step = +m[2] * 3600000; const now = Date.now();
@@ -71,7 +72,9 @@ const stepNext = (x: { due: string; time?: string; repeat?: string }, today: str
     let g = 0; do { t += step; } while (t <= now && g++ < 5000);
     const d = new Date(t); return { due: fmtD(d), time: hhmm(d) };
   }
-  const one = (y: string) => { const t = parseD(y); if (m) t.setDate(t.getDate() + +m[2]); else if (r === 'day') t.setDate(t.getDate() + 1); else if (r === 'week') t.setDate(t.getDate() + 7); else t.setMonth(t.getMonth() + 1); return fmtD(t); };
+  // Every month keeps its day: the 31st becomes 28 Feb in February, then the 31st again in March.
+  const an = anchorOf({ due: x.due || today, rd: x.rd });
+  const one = (y: string) => { if (!m && r !== 'day' && r !== 'week') return nextMonthly(y, an); const t = parseD(y); if (m) t.setDate(t.getDate() + +m[2]); else if (r === 'day') t.setDate(t.getDate() + 1); else t.setDate(t.getDate() + 7); return fmtD(t); };
   let n = one(x.due || today); let g = 0; while (n <= today && g++ < 400) n = one(n); return { due: n, time: x.time };
 };
 // Finish tasks. A repeating task leaves a fresh copy for its next date, with its steps unticked.
@@ -79,7 +82,7 @@ const finish = (base: Data, ids: number[]): Data => {
   let nid = base.nextId; const add: Tk[] = []; const t0 = todayStr();
   const tasks = base.tasks.map((x) => {
     if (!ids.includes(x.id) || x.status === 'done') return x;
-    if (x.repeat && x.repeat !== 'none') add.push({ ...x, id: nid++, ...stepNext(x, t0), status: 'todo', doneAt: undefined, steps: (x.steps || []).map((z) => ({ ...z, done: false })) });
+    if (x.repeat && x.repeat !== 'none') add.push({ ...x, id: nid++, ...stepNext(x, t0), ...(x.repeat === 'month' ? { rd: anchorOf(x) } : {}), status: 'todo', doneAt: undefined, steps: (x.steps || []).map((z) => ({ ...z, done: false })) });
     return { ...x, status: 'done' as const, doneAt: t0 };
   });
   return { ...base, tasks: [...tasks, ...add], nextId: nid };

@@ -6,13 +6,14 @@ import { Chips, Empty } from '../components/forecast/Parts';
 import { ServiceCard, PartsCard, RenewCard, FuelCard, CostCard, DistanceCard } from '../components/forecast/RecordCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 const used = (v: any) => !!v && ((v.readings || []).length || (v.fuel || []).length || (v.tasks || []).length || (v.parts || []).length || (v.exps || []).length || (v.renew && Object.keys(v.renew).length));
 
 // Forecast > Record, from My Vehicle. With more than one vehicle, pick one at the top.
 export default function ForecastRecord() {
-  useRegion();
+  useRegion(); useToday();
   const data = ((useCore().rec || {}) as any).data || {};
   const keys = Object.keys(data).filter((k) => used(data[k]));
   const [sel, setSel] = useState(0); const k = keys[Math.min(sel, keys.length - 1)]; const v = k ? data[k] : null;

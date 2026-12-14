@@ -5,6 +5,7 @@ import { FScreen } from '../components/forecast/Screen';
 import { QadhaCard, SunnahCard, DaysCard, KhatamCard, HubRunCard, ZakatCard } from '../components/forecast/FaithCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 import { useStored } from '../lib/store';
 import { useHidden } from '../lib/hidden';
 import { HubLog } from '../lib/hubInsight';
@@ -14,7 +15,7 @@ const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 1
 
 // Forecast > Faith. Shown only while Islamic Hub is on. The page you are on and the nisab stay on this phone (key not in the sync list).
 export default function ForecastFaith() {
-  useRegion();
+  useRegion(); useToday();
   const core = useCore(); const hid = useHidden();
   const [log] = useStored<HubLog>('ml_hub_log', {});
   const [fp, setFp] = useStored<{ by?: number; qp?: number; nisab?: number }>('ml_forecast', {});

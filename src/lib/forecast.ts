@@ -27,25 +27,24 @@ export function snowball(ps: DP[], rem: number[], extra: number): number[] {
 // ---------- Savings goals ----------
 // What went into a goal each month, over the last 6 months (this month counts as one). The starting amount is left out,
 // because it was not saved during these months. Months before the goal was made are not counted.
+// A new month with nothing put in yet is not counted as a month of zero: the 6 months then end with last month,
+// so the pace does not drop on the 1st and jump back once you save.
 export function goalPace(lines: { date: string; amt: number; src: string }[], made: string, now = new Date()): { pace: number; months: number; put: number } {
-  const from = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-  const madeD = made ? new Date(made.slice(0, 10) + 'T12:00:00') : from;
-  const start = madeD > from ? new Date(madeD.getFullYear(), madeD.getMonth(), 1) : from;
-  const months = Math.max(1, (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth()) + 1);
   const key = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
-  const put = lines.filter((l) => l.src !== 'start' && (l.date || '') >= key(start)).reduce((a, l) => a + l.amt, 0);
+  const madeD = made ? new Date(made.slice(0, 10) + 'T12:00:00') : null;
+  const thisM = key(now);
+  const inThis = lines.some((l) => l.src !== 'start' && (l.date || '') >= thisM && l.amt > 0);
+  const madeThis = !!madeD && key(madeD) >= thisM;
+  const end = inThis || madeThis ? new Date(now.getFullYear(), now.getMonth(), 1) : new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const from = new Date(end.getFullYear(), end.getMonth() - 5, 1);
+  const start = madeD && madeD > from ? new Date(madeD.getFullYear(), madeD.getMonth(), 1) : from;
+  const months = Math.max(1, (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1);
+  const endKey = key(new Date(end.getFullYear(), end.getMonth() + 1, 1));
+  const put = lines.filter((l) => l.src !== 'start' && (l.date || '') >= key(start) && (l.date || '') < endKey).reduce((a, l) => a + l.amt, 0);
   return { pace: Math.max(0, put / months), months, put: Math.max(0, put) };
 }
 // Months to reach a target from `left`, saving `pace` a month (null when there is no pace).
 export const monthsTo = (left: number, pace: number): number | null => (left <= 0.005 ? 0 : pace > 0.005 ? Math.ceil(left / pace - 1e-9) : null);
-
-// ---------- Month end ----------
-// Money Left at the end of this month, if daily spending carries on as it has (bills and big one-off buys left out of the pace).
-export type MonthEnd = { income: number; commit: number; savings: number; spent: number; pace: number; daysLeft: number; rest: number; end: number; enough: boolean; dayNo: number };
-export function monthEnd(L: { income: number; commit: number; savings: number; spent: number; pace: number; daysLeft: number; projLeft: number; dayNo: number }): MonthEnd {
-  const rest = Math.max(0, L.pace * Math.max(0, L.daysLeft - 1));
-  return { income: L.income, commit: L.commit, savings: L.savings, spent: L.spent, pace: L.pace, daysLeft: L.daysLeft, rest, end: L.income - L.commit - L.savings - L.spent - rest, enough: L.dayNo >= 5, dayNo: L.dayNo };
-}
 
 // ---------- Safety fund ----------
 // How many months of usual costs (bills plus everyday spending) the money you have could cover.

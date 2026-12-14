@@ -10,7 +10,7 @@ const avg = (l: number[]) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length
 export const r1 = (n: number) => Math.round(n * 10) / 10;
 
 // ---------- Sleep ----------
-// Debt = the hours short of the target over the last 7 logged nights. A night above target pays some back.
+// Debt = the hours short of the target over the last 7 nights, counting only nights you logged. A night above target does not pay it back here; nightsToClear does that.
 export function sleepDebt(h: HData, target = SLEEP_TARGET) {
   const nights = lastN(h, 7).map((x) => x.sleep).filter((s) => s > 0);
   const debt = nights.reduce((a, s) => a + Math.max(0, target - s), 0);
