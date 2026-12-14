@@ -124,7 +124,7 @@ function Bar({ state }: any) {
     <View pointerEvents="none" onLayout={onBox} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
     <LinearGradient pointerEvents="none" colors={home ? ['rgba(10,15,44,0)', tint(.35), tint(.6)] : ['rgba(10,15,44,0)', 'rgba(10,15,44,.92)', 'rgba(10,15,44,.98)']} locations={[0, 0.55, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: -lift, height: 104 }} />
     <RA.View style={[{ position: 'absolute', left: 20, right: 20, bottom: 18 - lift, transformOrigin: '50% 100%' } as any, barSt]}>
-      <Glass radius={28} style={{ padding: 8, backgroundColor: home ? 'rgba(255,255,255,.2)' : 'rgba(24,28,72,.78)' }}>
+      <Glass plain radius={28} style={{ padding: 8, backgroundColor: home ? 'rgba(255,255,255,.2)' : 'rgba(24,28,72,.78)' }}>
         <View style={{ flexDirection: 'row' }} onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); setW((o) => (Math.abs(o - w) > 1 ? w : o)); }}>
           {W > 0 && (
             <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: -5, bottom: -5, width: bw, borderRadius: 27, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.45)', transform: [{ translateX: tx }, { scaleX: sx }] }}>

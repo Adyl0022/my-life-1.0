@@ -40,8 +40,11 @@ function Twinkle({ x, y, s, delay }: { x: string; y: string; s: number; delay: n
   return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: x as any, top: y as any, width: s, height: s, borderRadius: s, backgroundColor: '#ffe3c2', opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.05, 0.6] }) }} />;
 }
 const SPARKS: [string, string, number][] = [['8%', '12%', 3], ['24%', '30%', 2], ['47%', '9%', 3], ['70%', '22%', 2], ['90%', '36%', 3], ['14%', '52%', 2], ['62%', '58%', 3], ['86%', '70%', 2], ['30%', '78%', 3], ['52%', '90%', 2], ['8%', '92%', 2], ['78%', '94%', 3]];
-// A soft band of light that crosses a card now and then.
+// A soft band of light that crosses a card now and then. It is left out on the iPhone web version.
 function Sheen({ delay = 0 }: { delay?: number }) {
+  return Platform.OS === 'web' ? null : <SheenBand delay={delay} />;
+}
+function SheenBand({ delay = 0 }: { delay?: number }) {
   const [w, setW] = useState(0);
   const v = useCycle(5200, delay, false);
   return (
