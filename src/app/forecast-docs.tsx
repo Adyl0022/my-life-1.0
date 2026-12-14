@@ -5,14 +5,15 @@ import { FScreen } from '../components/forecast/Screen';
 import { EndingCard, TravelCard, StartCard, WarrantyCard, MissingCard } from '../components/forecast/DocCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
-import { UnlockPage } from '../components/Paywall';
+import { useToday } from '../lib/useToday';
+import { ForecastUnlock } from '../components/ProPreview';
 import { usePro } from '../lib/pro';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 
 // Forecast > Documents, from My Documents and the warranty dates in Personal Collection.
 function ForecastDocsMain() {
-  useRegion();
+  useRegion(); useToday();
   const core = useCore();
   const docs = (core.docs && core.docs.docs) || []; const items = (core.col && core.col.items) || [];
   return (
@@ -33,6 +34,6 @@ function ForecastDocsMain() {
 /** Forecast is for subscribers in the Play edition. */
 export default function ForecastDocs() {
   const pro = usePro();
-  if (!pro) return <UnlockPage title="Forecast" text="See where your money, health, faith, tasks, vehicle and papers are heading, and try a what-if to change it." />;
+  if (!pro) return <ForecastUnlock />;
   return <ForecastDocsMain />;
 }

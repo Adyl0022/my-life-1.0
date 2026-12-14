@@ -7,8 +7,9 @@ import { AmountField } from '../AmountField';
 import { slideOpen } from '../EditBox';
 import { offLabel } from '../../lib/debts';
 import { perMonth } from '../../lib/savings';
-import { MoneyBase } from '../../lib/forecastData';
-import { goalPace, monthsTo, monthEnd, safety, ageMultiple, nextCheck, grow, todayMoney, RATES, INFL } from '../../lib/forecast';
+import { MoneyBase, monthEndFor } from '../../lib/forecastData';
+import type { Core } from '../../lib/insights';
+import { goalPace, monthsTo, safety, ageMultiple, nextCheck, grow, todayMoney, RATES, INFL } from '../../lib/forecast';
 import { FCard, Row, Step, Result, Note, Empty, Chips, useErrBuzz, GREEN, GOLD, PINK, money, money2, mths, yrsMths } from './Parts';
 
 const BLUE = '#7c9cff', TEAL = '#8fe9e2', PURP = '#b794ff';
@@ -54,27 +55,30 @@ function GoalsInner({ list }: { list: MoneyBase['goals'] }) {
 }
 
 // ---------- This month's end ----------
-export function MonthEndCard({ b }: { b: MoneyBase }) {
+export function MonthEndCard({ core }: { core: Core }) {
   const [cut, setCut] = useState(0);
-  const L = b.L; const E = monthEnd(L);
-  const pct = [0, 0.1, 0.2][cut]; const rest = E.rest * (1 - pct); const end = E.end + E.rest - rest;
-  const dim = L.dim; const ok = end >= 0; const lastDay = dim + ' ' + offLabel(0).split(' ')[0];
+  const pct = [0, 0.1, 0.2][cut];
+  const E = monthEndFor(core, pct);
+  const rest = E.rest; const end = E.end; const nw = new Date();
+  const dim = new Date(nw.getFullYear(), nw.getMonth() + 1, 0).getDate(); const ok = end >= 0; const lastDay = dim + ' ' + offLabel(0).split(' ')[0];
   if (E.income <= 0) return (<FCard icon="calclock" color={TEAL} title="End of this month" how={['Add this month\'s income in My Finance.', 'Log your spending as you go. From the 5th, this card guesses what is left on the last day.']} why={['There is no income for this month yet, so there is nothing to count down from.']}><Empty t="Add this month's income in My Finance to see what will be left at the end of the month." /></FCard>);
   if (!E.enough) return (<FCard icon="calclock" color={TEAL} title="End of this month" how={['Keep logging your spending.', 'From the 5th of the month, this card guesses what is left on the last day.']} why={['In the first few days one big day would swing the guess too much, so it waits until the 5th.']}><Empty t="Come back on the 5th. It is too early in the month to guess well." /></FCard>);
   return (
     <FCard icon="calclock" color={TEAL} title="End of this month" head={(ok ? 'About ' + money(end) + ' left' : 'About ' + money(-end) + ' short') + ' on ' + lastDay} headC={ok ? GREEN : PINK}
-      how={['Nothing to type. It reads your income, commitments, savings and spending for this month.', 'Your daily pace leaves out bills and big one-off buys, because they do not happen every day.', 'Tap 10% less or 20% less to see what spending a bit less each day would do.']}
+      how={['Nothing to type. It reads your income, commitments, savings and spending for this month.', 'It is the same guess Finance Rewind shows in Future mode. It leans on your last months as well as this one, and adds bills that usually come later.', 'Tap 10% less or 20% less to see what spending a bit less each day would leave.']}
       why={[
         'So far you have spent ' + money(E.spent) + ' in ' + E.dayNo + ' days.',
-        'Without bills and big one-off buys, that is about ' + money2(E.pace) + ' a day.',
-        E.daysLeft - 1 > 0 ? 'There are ' + (E.daysLeft - 1) + ' more days after today, so about ' + money(rest) + ' more is likely' + (pct ? ' if you spend ' + Math.round(pct * 100) + '% less each day.' : '.') : 'Today is the last day of the month.',
-        ok ? 'What stays is money you can move to savings or a goal.' : 'To stay out of the red, spend about ' + money2(Math.max(0, (E.income - E.commit - E.savings - E.spent) / Math.max(1, E.daysLeft - 1))) + ' a day or less from tomorrow.',
+        'Your daily pace, from this month and your last months, is about ' + money2(E.pace) + ' a day.',
+        E.daysLeft > 0 ? 'There are ' + E.daysLeft + ' more days after today, so about ' + money(rest) + ' more is likely' + (pct ? ' if you spend ' + Math.round(pct * 100) + '% less each day.' : '.') : 'Today is the last day of the month.',
+        E.bills > 0 ? 'Bills that came in most months but not yet this month add about ' + money(E.bills) + '.' : 'No bills are expected to come later this month.',
+        'A likely range for the end of the month is ' + money(E.low) + ' to ' + money(E.high) + '.',
+        ok ? 'What stays is money you can move to savings or a goal.' : 'To stay out of the red, spend a little less each day from tomorrow.',
       ]}>
-      <Step t="Step 1 · Income this month"><Row a="All income added" b={money(E.income)} /></Step>
+      <Step t={'Step 1 · Income this month' + (E.guessed ? ' (guessed from last months)' : '')}><Row a="Income" b={money(E.income)} /></Step>
       <Step t="Step 2 · Already set aside"><Row a="Commitments and subscriptions" b={'− ' + money(E.commit)} />{E.savings > 0 ? <Row a="Put into savings" b={'− ' + money(E.savings)} /> : null}</Step>
-      <Step t={'Step 3 · Spent so far (' + E.dayNo + ' days)'}><Row a="Everyday spending" b={'− ' + money(E.spent)} /></Step>
-      <Step t="Step 4 · Rest of the month"><Row a={money2(E.pace * (1 - pct)) + ' a day × ' + Math.max(0, E.daysLeft - 1) + ' days'} b={'− ' + money(rest)} /></Step>
-      <Result t={ok ? 'About ' + money(end) + ' left on ' + lastDay : 'About ' + money(-end) + ' short by ' + lastDay} s={pct ? 'If you spend ' + Math.round(pct * 100) + '% less each day from tomorrow.' : 'If you keep spending as you do now.'} c={ok ? GREEN : PINK} />
+      <Step t={'Step 3 · Spent so far (' + E.dayNo + ' days)'}><Row a="Everyday spending and bills" b={'− ' + money(E.spent)} /></Step>
+      <Step t="Step 4 · Rest of the month"><Row a={money2(E.pace * (1 - pct)) + ' a day × ' + Math.max(0, E.daysLeft) + ' days'} b={'− ' + money(rest)} />{E.bills > 0 ? <Row a="Bills still to come" b={'− ' + money(E.bills)} /> : null}</Step>
+      <Result t={ok ? 'About ' + money(end) + ' left on ' + lastDay : 'About ' + money(-end) + ' short by ' + lastDay} s={(pct ? 'If you spend ' + Math.round(pct * 100) + '% less each day from tomorrow.' : 'If you keep spending as you do now.') + ' Likely range ' + money(E.low) + ' to ' + money(E.high) + '.'} c={ok ? GREEN : PINK} />
       <View style={{ marginTop: 10 }}><EqPills tabs={['As now', '10% less', '20% less']} index={cut} onChange={(k) => change(() => setCut(k))} colors={['#7c9cff', '#b794ff']} fontSize={12} /></View>
     </FCard>
   );

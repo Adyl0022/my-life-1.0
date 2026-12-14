@@ -3,7 +3,7 @@ import { AmountField } from '../components/AmountField';
 import { LineIcon } from '../components/LineIcon';
 import { SubChargeCard } from '../components/SubChargeCard';
 import { CommitDueCard } from '../components/CommitDueCard';
-import { editBoxStyle, editDivider, useSlideState, EaseIn } from '../components/EditBox';
+import { editBoxStyle, editDivider, useSlideState, EaseIn, Collapse, slideOpen, CloseX } from '../components/EditBox';
 import { SAV_EMPTY, SavData, goalSaved, kindOf } from '../lib/savings';
 import { DEBT_EMPTY, DebtData } from '../lib/debts';
 import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab, keepOf, warnOf, reservedTotal, totals } from '../lib/accounts';
@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';
 import { ItemIcon } from '../components/rewind/Art';
+import { EqPills } from '../components/TabSlide';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
 import { Commitments } from '../components/Commitments';
@@ -332,13 +333,16 @@ export default function Finance() {
             <View style={{ marginTop: 6 }}>
               {DEFS.map(([k, label, color], i) => {
                 const v = incM[k] || 0; const c = cntM[k] || 0; const un = UN[k]; const editing = editKey === k;
-                const border = { borderBottomWidth: i === DEFS.length - 1 ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' };
-                if (!editing) {
-                  const has = v > 0 || c > 0;
-                  return (
-                    <View key={k} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }, border]}>
+                const border = { borderBottomWidth: i === DEFS.length - 1 || editing ? 0 : 1, borderBottomColor: 'rgba(255,255,255,.1)' };
+                const has = v > 0 || c > 0; const unit = un ? editUnit : 'rm';
+                return (
+                  <View key={k} style={editing ? [editBoxStyle, { paddingVertical: 2 }] : border}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 }}>
                       <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
-                      <Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+                      <Text style={{ flex: 1, color: W, fontSize: 14, fontWeight: editing ? '800' : '600' }}>{label}</Text>
+                      {editing ? (
+                        <CloseX onPress={() => { setEditKey(''); setEditVal(''); }} />
+                      ) : (<>
                       {has ? (<>
                         <View style={{ alignItems: 'flex-end' }}>
                           {v > 0 ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cs()}{money(v)}</Text> : null}
@@ -348,37 +352,30 @@ export default function Finance() {
                       </>) : (
                         <Pressable onPress={() => open(k, 'rm')}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 6, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>+ Add</Text></LinearGradient></Pressable>
                       )}
+                      </>)}
                     </View>
-                  );
-                }
-                const unit = un ? editUnit : 'rm';
-                return (
-                  <View key={k} style={[{ flexDirection: 'row', gap: 10, paddingVertical: 12 }, editBoxStyle]}>
-                    <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color, marginTop: 5 }} />
-                    <EaseIn style={{ flex: 1, gap: 8 }}>
-                      <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{label}</Text>
-                      {un ? (
-                        <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>
-                          <Pressable onPress={() => open(k, 'rm')} style={{ flex: 1, paddingVertical: 7, borderRadius: 999, alignItems: 'center', backgroundColor: unit === 'rm' ? '#ffc46b' : 'transparent' }}><Text style={{ color: unit === 'rm' ? '#2a1030' : W, fontSize: 12.5, fontWeight: '800' }}>{cu()}</Text></Pressable>
-                          <Pressable onPress={() => open(k, 'cnt')} style={{ flex: 1, paddingVertical: 7, borderRadius: 999, alignItems: 'center', backgroundColor: unit === 'cnt' ? '#8b7cff' : 'transparent' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{un[0]}</Text></Pressable>
-                        </View>
-                      ) : null}
-                      {unit === 'rm' && accD.accs.some((a) => !isLiab(a)) ? (
-                        <View>
-                          <Text style={{ color: dim, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>PUT INTO ACCOUNT (OPTIONAL)</Text>
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                            <Chip t="Not linked" on={!editAcc} onPress={() => setEditAcc(0)} />
-                            {accD.accs.filter((a) => !isLiab(a)).map((a) => <Chip key={a.id} t={a.name} on={editAcc === a.id} c={groupOf(a.g).c} onPress={() => setEditAcc(editAcc === a.id ? 0 : a.id)} />)}
+                    <Collapse open={editing}>
+                      <View style={[editDivider, { gap: 12 }]}>
+                        {un ? <EqPills tabs={[cu(), un[0]]} index={unit === 'rm' ? 0 : 1} onChange={(ix) => { slideOpen(); open(k, ix ? 'cnt' : 'rm'); }} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} /> : null}
+                        {unit === 'rm' && accD.accs.some((a) => !isLiab(a)) ? (
+                          <View>
+                            <Text style={{ color: dim, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 8 }}>PUT INTO ACCOUNT (OPTIONAL)</Text>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                              <Chip t="Not linked" on={!editAcc} onPress={() => setEditAcc(0)} />
+                              {accD.accs.filter((a) => !isLiab(a)).map((a) => <Chip key={a.id} t={a.name} on={editAcc === a.id} c={groupOf(a.g).c} onPress={() => setEditAcc(editAcc === a.id ? 0 : a.id)} />)}
+                            </View>
                           </View>
-                        </View>
-                      ) : null}
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                        {unit === 'cnt' ? <Inp style={{ flex: 1 }} autoFocus keyboardType="decimal-pad" value={editVal} onChangeText={setEditVal} placeholder={un ? un[2] : label} onSubmitEditing={() => saveLine(k)} /> : <View style={{ width: '100%' }}><AmountField zeroOk autoFocus value={editVal} onChangeText={setEditVal} label={label} /></View>}
-                        <Pressable onPress={() => saveLine(k)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
-                        <Pressable accessibilityLabel="Cancel" onPress={() => { setEditKey(''); setEditVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
+                        ) : null}
+                        {unit === 'cnt' ? (
+                          <View>
+                            <Text style={{ color: dim, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginBottom: 8 }}>{('Number of ' + (un ? un[0] : '')).toUpperCase()}</Text>
+                            <Inp autoFocus keyboardType="decimal-pad" value={editVal} onChangeText={setEditVal} placeholder={un ? un[2] : label} onSubmitEditing={() => saveLine(k)} />
+                          </View>
+                        ) : <AmountField zeroOk autoFocus value={editVal} onChangeText={setEditVal} label={label} />}
+                        <Pressable onPress={() => saveLine(k)} accessibilityLabel="Save"><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 13.5, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
+                        {unit === 'cnt' && un ? <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16 }}>{un[0] + ' are recorded for your own reference and are not added to the total income.'}</Text> : null}
                       </View>
-                      {un ? <Text style={{ color: dim, fontSize: 11.5 }}>{un[0] + ' are recorded for your own reference and are not added to the total income.'}</Text> : null}
-                    </EaseIn>
+                    </Collapse>
                   </View>
                 );
               })}
@@ -554,8 +551,8 @@ export default function Finance() {
                     <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{cs()}{money(p.amt)}</Text>
                     {p.src === 'record' ? <View style={{ width: 34 }} /> : <Pressable accessibilityLabel="Delete" onPress={() => confirmDelete('this spending', () => setD({ ...d, spends: d.spends.filter((x) => x.id !== p.id) }))} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ff9aa9', fontSize: 14 }}>✕</Text></Pressable>}
                   </View>
-                  {remId === p.id ? (
-                    <View style={{ ...editDivider, marginTop: 10 }}><EaseIn>
+                  <Collapse open={remId === p.id}>
+                    <View style={{ ...editDivider, marginTop: 10 }}>{remId === p.id ? (<>
                       <DateField value={remF.date} onChange={(v: string) => setRemF({ ...remF, date: v })} />
                       <Inp style={{ marginTop: 8 }} value={remF.name} onChangeText={(v: string) => setRemF({ ...remF, name: v })} placeholder="What did you buy?" />
                       <View style={{ marginTop: 8 }}><AmountField form="spendEdit" value={remF.amt} onChangeText={(v: string) => setRemF({ ...remF, amt: v })} label="Amount" /></View>
@@ -580,8 +577,8 @@ export default function Finance() {
                           setRemId(0);
                         }} style={{ flex: 1, paddingVertical: 11, borderRadius: 14, backgroundColor: '#ffc46b', alignItems: 'center' }}><Text style={{ color: '#0b1030', fontWeight: '800', fontSize: 13 }}>Save</Text></Pressable>
                       </View>
-                    </EaseIn></View>
-                  ) : null}
+                    </>) : null}</View>
+                  </Collapse>
                 </View>
               </React.Fragment>
               ))}
@@ -616,17 +613,18 @@ export default function Finance() {
                       <Text style={{ color: lim > 0 && ratio > 1 ? '#ff9aa9' : 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '600' }}>{cs() + money(t) + (lim > 0 ? ' of ' + cs() + rnd(lim) : '')}</Text>
                     </View>
                     <View style={{ marginTop: 5, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}><View style={{ width: w + '%', height: '100%', borderRadius: 4, backgroundColor: col }} /></View>
-                    {editing ? (<EaseIn><View style={{ ...editDivider, marginTop: 10 }} />
+                    <Collapse open={editing}><View style={{ ...editDivider, marginTop: 10 }} />{editing ? (<>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginTop: 2 }}>
                         <View style={{ width: '100%' }}><AmountField autoFocus form="limit" value={limVal} onChangeText={setLimVal} label={n + ' limit per month'} /></View>
                         <Pressable onPress={() => saveLimit(n)}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999 }}><Text style={{ color: '#2a1030', fontSize: 12, fontWeight: '800' }}>Save</Text></LinearGradient></Pressable>
-                        <Pressable accessibilityLabel="Cancel" onPress={() => { setLimKey(''); setLimVal(''); }} style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14 }}>✕</Text></Pressable>
+                        <CloseX label="Cancel" onPress={() => { setLimKey(''); setLimVal(''); }} />
                       </View>
                       <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
                         {lim > 0 ? <Pressable onPress={() => removeLimit(n)}><Text style={{ color: '#ff9aa9', fontSize: 12, fontWeight: '800' }}>Remove limit</Text></Pressable> : null}
                         {n !== 'Other' ? <Pressable onPress={() => removeCat(n)}><Text style={{ color: '#ff9aa9', fontSize: 12, fontWeight: '800' }}>Delete category</Text></Pressable> : null}
                       </View>
-                    </EaseIn>) : (
+</>) : null}</Collapse>
+                    {editing ? null : (
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 5 }}>
                         <Text style={{ color: lim > 0 ? (ratio > 1 ? '#ff9aa9' : ratio >= 0.8 ? '#ffd24a' : dim) : dim, fontSize: 11.5, fontWeight: lim > 0 ? '700' : '400' }}>
                           {lim > 0 ? (ratio > 1 ? cs() + rnd(t - lim) + ' over the limit' : ratio >= 0.8 ? 'Close to the limit, ' + cs() + rnd(lim - t) + ' left' : cs() + rnd(lim - t) + ' left · ' + Math.round(ratio * 100) + '% used') : (monthSpent > 0 ? w + '% of this month' : 'No limit set')}

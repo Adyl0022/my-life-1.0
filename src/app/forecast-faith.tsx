@@ -5,18 +5,19 @@ import { FScreen } from '../components/forecast/Screen';
 import { QadhaCard, SunnahCard, DaysCard, KhatamCard, HubRunCard, ZakatCard } from '../components/forecast/FaithCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 import { useStored } from '../lib/store';
 import { useHidden } from '../lib/hidden';
 import { HubLog } from '../lib/hubInsight';
 import { moneyBase } from '../lib/forecastData';
-import { UnlockPage } from '../components/Paywall';
+import { ForecastUnlock } from '../components/ProPreview';
 import { usePro } from '../lib/pro';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 
 // Forecast > Faith. Shown only while Islamic Hub is on. The page you are on and the nisab stay on this phone (key not in the sync list).
 function ForecastFaithMain() {
-  useRegion();
+  useRegion(); useToday();
   const core = useCore(); const hid = useHidden();
   const [log] = useStored<HubLog>('ml_hub_log', {});
   const [fp, setFp] = useStored<{ by?: number; qp?: number; nisab?: number }>('ml_forecast', {});
@@ -40,6 +41,6 @@ function ForecastFaithMain() {
 /** Forecast is for subscribers in the Play edition. */
 export default function ForecastFaith() {
   const pro = usePro();
-  if (!pro) return <UnlockPage title="Forecast" text="See where your money, health, faith, tasks, vehicle and papers are heading, and try a what-if to change it." />;
+  if (!pro) return <ForecastUnlock />;
   return <ForecastFaithMain />;
 }

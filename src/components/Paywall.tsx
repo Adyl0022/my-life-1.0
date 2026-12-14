@@ -53,7 +53,7 @@ const PERKS: { e: string; t: string; g: string }[] = [
   { e: '📊', t: 'Spending & income trends', g: 'Money' },
   { e: '👨‍👩‍👧', t: 'Family Planner', g: 'Family' },
   { e: 'holo', t: 'Body hologram', g: 'Health' },
-  { e: '🔎', t: 'Pattern Finder', g: 'Health' },
+  { e: '🔮', t: 'Forecast & Finance Rewind', g: 'Forecast' },
   { e: 'more', t: 'And more', g: '' },
 ];
 
@@ -103,7 +103,8 @@ function Btn({ t, onPress, solid, k = 1 }: { t: string; onPress: () => void; sol
 const FEATURES: { g: string; items: [string, string][] }[] = [
   { g: 'AI', items: [['Assistant', 'Talk to your app'], ['Read with AI', 'Reads a scanned paper online'], ['Simple words (AI)', 'Plain summary of a paper'], ['Online PDF tools', 'Convert PDF, Word and more online']] },
   { g: 'Documents', items: [['Ask Documents', 'Ask questions about your papers'], ['Tax Centre', 'Tax relief, records and checklist in one place'], ['File info', 'Details about any file'], ['Company stamp', 'Make a stamp for your documents'], ['QR code', 'Cards and posters with your own QR'], ['Unlimited AI Studio tools', 'Free plan: 3 tries a month in total']] },
-  { g: 'Money', items: [['Spending by category', 'See where money goes'], ['Income trend', 'Month by month'], ['Where your income goes', 'Split of every ringgit']] },
+  { g: 'Money', items: [['Finance Rewind', 'Compare months and guess how this one ends'], ['Spending by category', 'See where money goes'], ['Income trend', 'Month by month'], ['Where your income goes', 'How all your income is split']] },
+  { g: 'Forecast', items: [['Forecast', 'Where money, health, tasks and papers are heading'], ['Gentle Day', 'A few small steps for a hard day'], ['Life on a date', 'Any day up to a year ahead'], ['Lowest point and goal slips', 'Early warnings for your money'], ['Links between areas', 'What tends to go together']] },
   { g: 'Health', items: [['Body hologram', 'Your week on a 3D body'], ['Pattern Finder', 'Habits that move your energy'], ['Experiments', 'Test one habit at a time'], ['Insights: Show more', 'The full list']] },
   { g: 'Reports', items: [['Monthly report PDF', 'Your month, ready to share'], ['Vehicle report and categories', 'PDF and your own categories'], ['Collection PDF', 'Export a personal collection']] },
   { g: 'Family', items: [['Family Planner', 'Tasks, events and shopping together']] },

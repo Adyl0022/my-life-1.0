@@ -208,5 +208,29 @@ ok(/"t": "Finance Rewind"/.test(rd('src/data/searchIndex.ts')), 'Finance Rewind 
 ok(/Finance Rewind/.test(rd('src/lib/legal.ts')), "What's new mentions Finance Rewind");
 ok(!/toLocaleString\('en-MY'/.test(rd('src/app/rewind.tsx') + rd('src/app/finance.tsx')), 'money follows the country, not a fixed format');
 
+// ---- Audit fixes (14 Dec 2026) ----
+// 1. Commitment rows add up to the commitments total: subscriptions still to come get their own row.
+eq(R.commitRows([{ name: 'Motor loan', amt: 467 }], 15), [{ name: 'Motor loan', amt: 467 }, { name: 'Subscriptions still to come', amt: 15 }], 'subscriptions still to come have their own row');
+eq(R.commitRows([{ name: 'Motor loan', amt: 467 }], 0), [{ name: 'Motor loan', amt: 467 }], 'no extra row when nothing is still to come');
+const dC = { inc: { '2026-11': { S: 3000 }, '2026-12': { S: 3000 } }, spends: [{ amt: 10, date: '2026-11-02', cat: 'Food' }, { amt: 10, date: '2026-12-02', cat: 'Food' }],
+  commitOf: (ym) => 467 + (ym === '2026-12' ? 15 : 0), commitRowsOf: (ym) => R.commitRows([{ name: 'Motor loan', amt: 467 }], ym === '2026-12' ? 15 : 0), accounts: [] };
+const cIt = R.rewindItems(dC, '2026-12', '2026-11').find((x) => x.key === 'commitments');
+eq(cIt.rows.reduce((a, r) => a + r.now, 0), cIt.now, 'commitment rows add up to the tile');
+// 2. A note explains why this month can show subscriptions that past months do not.
+ok(/Subscriptions still to come/.test(cIt.note || '') && /Spent/.test(cIt.note || ''), 'commitments note explains subscriptions', cIt.note);
+eq(R.rewindItems(dC, '2026-11', '2026-10').find((x) => x.key === 'commitments').note, undefined, 'no note without subscriptions still to come');
+// 3. The accounts item says that cards and loans are taken off.
+ok(/[Cc]ards/.test(R.rewindItems(dC, '2026-12', '2026-11').find((x) => x.key === 'accounts').note || ''), 'accounts note says cards are taken off');
+// 4. When income is guessed and usually goes into an account, it is added to the accounts at the end of the month.
+const dI = (linked) => ({ ...fIn([...histSp, { amt: 20, date: '2027-01-01', cat: 'Food' }, { amt: 20, date: '2027-01-02', cat: 'Food' }], { '2026-10': { S: 3000 }, '2026-11': { S: 3000 }, '2026-12': { S: 3000 } }), incLinked: (ym) => linked && ym >= '2026-10' });
+const Fl = R.forecastMonth(dI(true), '2027-01', new Date(2027, 0, 3), 1000, 500);
+eq(Fl.incomeGuessed, true, 'January income is guessed'); eq(Fl.incomeToCome, 3000, 'guessed income usually paid into an account is still to come');
+eq(Fl.accountsEnd, Math.round((1000 + 3000 - Fl.dailyRest - Fl.billsToCome - 500) * 100) / 100, 'accounts at the end add the income still to come');
+const Fu = R.forecastMonth(dI(false), '2027-01', new Date(2027, 0, 3), 1000, 500);
+eq(Fu.incomeToCome, 0, 'income not linked to an account is not added to accounts'); eq(Fu.accountsEnd, Math.round((1000 - Fu.dailyRest - Fu.billsToCome - 500) * 100) / 100, 'accounts end without unlinked income');
+eq(R.forecastMonth(fIn([...histSp, ...curSp]), '2026-12', new Date(2026, 11, 10), 2000, 500).incomeToCome, 0, 'income already saved this month is not added again');
+// 5. The screen follows the calendar: it re-reads the date when the app comes back and each minute.
+ok(/AppState/.test(rd('src/app/rewind.tsx')) && /setInterval/.test(rd('src/app/rewind.tsx')), 'Rewind re-reads the date when the app comes back');
+
 console.log((fail ? 'FAILED ' : 'OK ') + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

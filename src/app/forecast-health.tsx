@@ -5,14 +5,15 @@ import { FScreen } from '../components/forecast/Screen';
 import { SleepCard, StepsCard, WaterCard, MoveCard, WeightCard, HeartCard, StreakCard } from '../components/forecast/HealthCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
-import { UnlockPage } from '../components/Paywall';
+import { useToday } from '../lib/useToday';
+import { ForecastUnlock } from '../components/ProPreview';
 import { usePro } from '../lib/pro';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 
 // Forecast > Health. Everything comes from Habit & Health; weight and heart cards show only when you have added those.
 function ForecastHealthMain() {
-  useRegion();
+  useRegion(); useToday();
   const h = useCore().hd;
   const hasKg = (h.kg || []).length > 0; const hasHeart = (h.heart || []).length > 0;
   return (
@@ -36,6 +37,6 @@ function ForecastHealthMain() {
 /** Forecast is for subscribers in the Play edition. */
 export default function ForecastHealth() {
   const pro = usePro();
-  if (!pro) return <UnlockPage title="Forecast" text="See where your money, health, faith, tasks, vehicle and papers are heading, and try a what-if to change it." />;
+  if (!pro) return <ForecastUnlock />;
   return <ForecastHealthMain />;
 }

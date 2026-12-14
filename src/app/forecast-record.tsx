@@ -6,7 +6,8 @@ import { Chips, Empty } from '../components/forecast/Parts';
 import { ServiceCard, PartsCard, RenewCard, FuelCard, CostCard, DistanceCard } from '../components/forecast/RecordCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
-import { UnlockPage } from '../components/Paywall';
+import { useToday } from '../lib/useToday';
+import { ForecastUnlock } from '../components/ProPreview';
 import { usePro } from '../lib/pro';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
@@ -14,7 +15,7 @@ const used = (v: any) => !!v && ((v.readings || []).length || (v.fuel || []).len
 
 // Forecast > Record, from My Vehicle. With more than one vehicle, pick one at the top.
 function ForecastRecordMain() {
-  useRegion();
+  useRegion(); useToday();
   const data = ((useCore().rec || {}) as any).data || {};
   const keys = Object.keys(data).filter((k) => used(data[k]));
   const [sel, setSel] = useState(0); const k = keys[Math.min(sel, keys.length - 1)]; const v = k ? data[k] : null;
@@ -41,6 +42,6 @@ function ForecastRecordMain() {
 /** Forecast is for subscribers in the Play edition. */
 export default function ForecastRecord() {
   const pro = usePro();
-  if (!pro) return <UnlockPage title="Forecast" text="See where your money, health, faith, tasks, vehicle and papers are heading, and try a what-if to change it." />;
+  if (!pro) return <ForecastUnlock />;
   return <ForecastRecordMain />;
 }
