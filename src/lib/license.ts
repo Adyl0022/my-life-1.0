@@ -10,7 +10,7 @@ const KEY = 'ml_license_cache';
 let cur: Lic = { status: 'unknown', expires: null };
 let uid = '';
 const subs = new Set<() => void>();
-const set = (l: Lic) => { cur = l; subs.forEach((f) => f()); };
+const set = (l: Lic) => { if (cur.status === l.status && cur.expires === l.expires) return; cur = l; subs.forEach((f) => f()); };
 const valid = (e: string | null) => !e || new Date(e).getTime() > Date.now();
 
 async function cached(u: string) {
