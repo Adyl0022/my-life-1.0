@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
-import { editBoxStyle, useSlideState, EaseIn } from '../components/EditBox';
+import { editBoxStyle, useSlideState, EaseIn, CloseX } from '../components/EditBox';
 import { Blob } from '../components/Bg';
 import { Inp, DateField, todayStr, W } from '../components/Ui';
 import { useStored } from '../lib/store';
@@ -215,7 +215,10 @@ export default function Savings() {
 
                 {isOpen && mode === 'edit' ? (
                   <EaseIn style={{ ...editBoxStyle, marginTop: 12, marginHorizontal: 0, paddingVertical: 12, gap: 8 }}>
-                    <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>Edit goal</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>Edit goal</Text>
+                      <CloseX onPress={() => setMode('')} />
+                    </View>
                     <Inp onFocus={reveal} value={eName} onChangeText={setEName} placeholder="Goal name" />
                     <Inp onFocus={reveal} value={ePlace} onChangeText={setEPlace} placeholder="Kept in, e.g. Bank account" />
                     <AccPick v={eAcc} set={setEAcc} />

@@ -11,6 +11,8 @@ function EaseIn({ children }: { children: React.ReactNode }) {
 }
 const slide = () => LayoutAnimation.configureNext({ duration: 520, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
 import { AmountField } from './AmountField';
+import { Collapse, CloseX } from './EditBox';
+import { EqPills } from './TabSlide';
 import { View, Platform } from 'react-native';
 import { Pressable } from './Press';
 import * as Haptics from '../lib/haptics';
@@ -121,12 +123,11 @@ export function Commitments({ income }: { income: number }) {
   const inlineEdit = adding && edit > 0 && rowsShown.some((x) => x.id === edit);
   const formEl = adding ? (
         <View style={{ marginTop: inlineEdit ? 0 : 12, gap: 8 }}>
-          <Text style={{ color: W, fontSize: 13, fontWeight: '700' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
-          <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>
-            {[[false, 'Debt with a balance'], [true, 'Fixed monthly']].map(([v, t]) => (
-              <Pressable key={String(v)} onPress={() => setFixed(v as boolean)} style={{ flex: 1, paddingVertical: 7, borderRadius: 999, alignItems: 'center', backgroundColor: fixed === v ? '#ffc46b' : 'transparent' }}><Text style={{ color: fixed === v ? '#2a1030' : W, fontSize: 12.5, fontWeight: '800' }}>{t}</Text></Pressable>
-            ))}
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+            <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
+            <CloseX onPress={reset} />
           </View>
+          <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
           <Text style={{ color: dim, fontSize: 11.5 }}>{fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.'}</Text>
           {!edit ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -138,6 +139,7 @@ export function Commitments({ income }: { income: number }) {
           <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
           {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
           <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
+          <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 4 }}>DUE DAY OF THE MONTH</Text>
           <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={submit} />
           {accD.accs.length ? (
             <View>
@@ -224,7 +226,7 @@ export function Commitments({ income }: { income: number }) {
                 ) : null}
                 <View style={{ flexDirection: 'row', gap: 6, display: arrange ? 'none' : 'flex' }}>
                     <Pressable accessibilityLabel="Reminder" onPress={() => save({ ...d, debts: list.map((y) => (y.id === x.id ? { ...y, remind: !y.remind } : y)) })} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: x.remind ? 'rgba(255,196,107,.28)' : 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 14, opacity: x.remind ? 1 : 0.4 }}>🔔</Text></Pressable>
-                    <Pressable accessibilityLabel="Edit" onPress={() => startEdit(x)} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ffd593', fontSize: 14 }}>✎</Text></Pressable>
+                    <Pressable accessibilityLabel={edit === x.id ? 'Close edit' : 'Edit'} onPress={() => (edit === x.id ? reset() : startEdit(x))} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: edit === x.id ? 'rgba(255,196,107,.3)' : 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ffd593', fontSize: 14 }}>✎</Text></Pressable>
                     <Pressable accessibilityLabel="Delete" onPress={() => confirmDelete('this payment', () => save({ ...d, debts: list.filter((y) => y.id !== x.id) }))} style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#ff9aa9', fontSize: 13 }}>✕</Text></Pressable>
                 </View>
                 </View>
@@ -240,7 +242,7 @@ export function Commitments({ income }: { income: number }) {
                   <Pressable hitSlop={8} onPress={() => tickLast(x)}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>Mark paid</Text></Pressable>
                 </View>
               ) : null}
-              {inlineEdit && edit === x.id ? <View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.16)', paddingTop: 14, paddingBottom: 14 }}><EaseIn>{formEl}</EaseIn></View> : null}
+              <Collapse open={inlineEdit && edit === x.id}><View style={{ borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.16)', paddingTop: 14, paddingBottom: 14 }}>{inlineEdit && edit === x.id ? formEl : null}</View></Collapse>
               </View>
             );
           })}

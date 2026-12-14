@@ -5,12 +5,13 @@ import { FScreen } from '../components/forecast/Screen';
 import { EndingCard, TravelCard, StartCard, WarrantyCard, MissingCard } from '../components/forecast/DocCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 
 // Forecast > Documents, from My Documents and the warranty dates in Personal Collection.
 export default function ForecastDocs() {
-  useRegion();
+  useRegion(); useToday();
   const core = useCore();
   const docs = (core.docs && core.docs.docs) || []; const items = (core.col && core.col.items) || [];
   return (

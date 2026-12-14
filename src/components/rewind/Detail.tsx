@@ -89,6 +89,7 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
         <Sec t="Compared by item" />
         <CompareRows labA={labA} labB={labB} rows={it.rows} good={it.good} fmt={fmt} />
       </> : null}
+      {it.note ? <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{it.note}</Text> : null}
 
       <Sec t="How it is worked out" extra={future ? '· ' + future.level : undefined} />
       {future ? <>

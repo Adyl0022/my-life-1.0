@@ -5,13 +5,14 @@ import { FScreen } from '../components/forecast/Screen';
 import { LateCard, WeekLoadCard, RateCard, RepeatCard, PrioCard, BestDayCard, DoneRunCard } from '../components/forecast/TaskCards';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
+import { useToday } from '../lib/useToday';
 import { FTask } from '../lib/forecastTasks';
 
 const Head = ({ t }: { t: string }) => <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 20, marginHorizontal: 4 }}>{t}</Text>;
 
 // Forecast > Tasks, from Daily Planner. Shown while Daily Planner is on, whatever Islamic Hub is set to.
 export default function ForecastTasks() {
-  useRegion();
+  useRegion(); useToday();
   const ts = (((useCore().pl || {}) as any).tasks || []) as FTask[];
   return (
     <FScreen title="Tasks" sub="Each card shows its working. Tap How to use or Why this result for help.">

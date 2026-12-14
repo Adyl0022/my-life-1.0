@@ -35,7 +35,7 @@ import { useSubsG } from '../lib/subs';
 import { expState } from '../lib/patterns';
 import { healthWatch } from '../lib/healthWatch';
 import type { Exp } from '../lib/habit';
-import { syncEventAlerts, syncPlannerTaskAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
+import { syncEventAlerts, syncPlannerTaskAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncGentleNudge, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
 import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen } from '../lib/adhan';
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
@@ -76,6 +76,8 @@ function AlertSync() {
   const todayK = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
   useEffect(() => { clearOldAlerts(); }, []);
   useEffect(() => { if (okh && ok2 && hid.ready && Platform.OS !== 'web') syncRelaxAlert(hb && hb.rlRem, hid.on('habit')); }, [okh, ok2, hid.ready, hb && hb.rlRem]);
+  const [gs, , okg] = useStored<{ rest?: string[]; nudge?: { on?: boolean; time?: string } }>('ml_gentle', {});
+  useEffect(() => { if (okg && ok2 && hid.ready && Platform.OS !== 'web') syncGentleNudge(!!(gs.nudge && gs.nudge.on), (gs.nudge && gs.nudge.time) || '', gs.rest || []); }, [okg, ok2, hid.ready, gs.nudge && gs.nudge.on, gs.nudge && gs.nudge.time, JSON.stringify(gs.rest || []), todayK]);
   const expRems = ((hb && hb.exps) || []).filter((e) => e.rem && !e.ok).map((e) => { const st = expState(e, hb as any); return st && !st.done ? { id: e.id, title: st.tpl.title, day: st.dayNo, days: st.tpl.days } : null; }).filter(Boolean) as { id: string; title: string; day: number; days: number }[];
   useEffect(() => { if (okh && ok2 && hid.ready && Platform.OS !== 'web') syncExpAlerts(expRems, hid.on('habit')); }, [okh, ok2, hid.ready, JSON.stringify(expRems), todayK]);
   const cyNext = hb && hb.cyOn && hb.days ? cycleInfo(hb as any).nextOff : null;

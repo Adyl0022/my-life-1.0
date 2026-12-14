@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Animated, Easing, PanResponder, Image, Text as RNText } from 'react-native';
-import Svg, { G, Circle, Line, Path, Ellipse } from 'react-native-svg';
+import { View, Animated, Easing, PanResponder, Image, Platform, Text as RNText } from 'react-native';
+import Svg, { G, Circle, Line, Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from '../Press';
 import { compare, pctLabel, RwItem } from '../../lib/rewind';
@@ -15,54 +15,81 @@ const MID = require('../../../assets/rewind/base_mid.png');
 const TOPL = require('../../../assets/rewind/base_top.png');
 const VW = 316, VH = 424, CX = 158, BC = 345, OY = 138, RYO = 24, RX = 98, K = 0.175, TOPY = 14, PW = 128, PH = 122, STEP = (Math.PI * 2) / 6, SAMPLES = 12;
 
-const AG = Animated.createAnimatedComponent(G);
-const AEllipse = Animated.createAnimatedComponent(Ellipse);
-const ALine = Animated.createAnimatedComponent(Line);
-const ACircle = Animated.createAnimatedComponent(Circle);
+// Nothing inside an SVG is animated (that can crash Android). Every moving part is a plain picture inside an Animated.View that
+// turns or grows on the phone's animation thread (native driver), the same way the Time Machine hologram moves.
 
-// A value that runs 0 to 1 again and again.
+// A value that runs 0 to 1 again and again, on the animation thread.
 function useLoop(sec: number, still?: boolean) {
   const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => { if (still) return; const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: sec * 1000, easing: Easing.linear, useNativeDriver: false })); a.start(); return () => a.stop(); }, [still]);
+  useEffect(() => { if (still) return; const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: sec * 1000, easing: Easing.linear, useNativeDriver: true })); a.start(); return () => a.stop(); }, [still]);
   return t;
 }
-const spin = (t: Animated.Value, deg: number) => t.interpolate({ inputRange: [0, 1], outputRange: ['translate(' + CX + ',' + BC + ') scale(1,' + K + ') rotate(0)', 'translate(' + CX + ',' + BC + ') scale(1,' + K + ') rotate(' + deg + ')'] });
 
-const TICKS = Array.from({ length: 96 }, (_, t) => { const at = (t / 96) * Math.PI * 2, L = t % 8 === 0 ? 7 : 3.5, R = 114; return { x1: Math.cos(at) * (R - L), y1: Math.sin(at) * (R - L), x2: Math.cos(at) * R, y2: Math.sin(at) * R, major: t % 8 === 0 }; });
-const P = (r: number, t: number) => (Math.cos(t) * r).toFixed(1) + ',' + (Math.sin(t) * r).toFixed(1);
+const TICKS = Array.from({ length: 96 }, (_, t) => { const at = (t / 96) * Math.PI * 2, L = t % 8 === 0 ? 7 : 3.5, R = 114; return { x1: 120 + Math.cos(at) * (R - L), y1: 120 + Math.sin(at) * (R - L), x2: 120 + Math.cos(at) * R, y2: 120 + Math.sin(at) * R, major: t % 8 === 0 }; });
+const P = (r: number, t: number) => (120 + Math.cos(t) * r).toFixed(1) + ',' + (120 + Math.sin(t) * r).toFixed(1);
 const BLADES = Array.from({ length: 8 }, (_, b) => { const th = (b * Math.PI) / 4; return 'M' + P(26, th) + ' L' + P(78, th + 0.18) + ' L' + P(78, th + 0.66) + ' L' + P(26, th + 0.52) + ' Z'; });
-const Layer = ({ s, children }: { s: number; children: React.ReactNode }) => <Svg pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }} width={VW * s} height={VH * s} viewBox={'0 0 ' + VW + ' ' + VH}>{children}</Svg>;
 
-// Rings and the tick wheel, between the lower base and the well.
-function Rings({ s, still }: { s: number; still?: boolean }) {
-  const a = useLoop(120, still), b = useLoop(60, still), c = useLoop(40, still);
+// A round picture (240 x 240 units, centre 120,120) laid flat on the base: squashed to an ellipse and turning slowly.
+// Strokes are drawn thicker because flattening makes the front and back of the ring thinner.
+function Flat({ s, cy, sq, sec, dir, still, children }: { s: number; cy: number; sq: number; sec: number; dir: 1 | -1; still?: boolean; children: React.ReactNode }) {
+  const t = useLoop(sec, still); const size = 240 * s;
   return (
-    <Layer s={s}>
-      <AG transform={spin(a, 360) as any}>{TICKS.map((k, i) => <Line key={i} x1={k.x1} y1={k.y1} x2={k.x2} y2={k.y2} stroke="#9fb4ff" strokeOpacity={k.major ? 0.8 : 0.4} vectorEffect="non-scaling-stroke" />)}</AG>
-      <AG transform={spin(b, -360) as any}><Circle r={102} fill="none" stroke="#a58fe0" strokeWidth={2.6} strokeDasharray="70 36" strokeOpacity={0.8} vectorEffect="non-scaling-stroke" /></AG>
-      <AG transform={spin(c, 360) as any}><Circle r={92} fill="none" stroke="#7f98e8" strokeWidth={1.2} strokeDasharray="2 7" strokeOpacity={0.9} vectorEffect="non-scaling-stroke" /></AG>
-    </Layer>
+    <View pointerEvents="none" style={{ position: 'absolute', left: CX * s - size / 2, top: cy * s - size / 2, width: size, height: size, transform: [{ scaleY: sq }] }}>
+      <Animated.View style={{ width: size, height: size, transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', dir * 360 + 'deg'] }) }] }}>
+        <Svg width={size} height={size} viewBox="0 0 240 240">{children}</Svg>
+      </Animated.View>
+    </View>
   );
 }
-// The blades turning slowly inside the well.
-function Blades({ s, still }: { s: number; still?: boolean }) {
-  const t = useLoop(144, still);
-  return <Layer s={s}><AG transform={spin(t, 360) as any}>{BLADES.map((d, i) => <Path key={i} d={d} fill="#52d1c4" fillOpacity={0.07} stroke="#7fe9de" strokeOpacity={0.55} vectorEffect="non-scaling-stroke" />)}</AG></Layer>;
+function Rings({ s, still }: { s: number; still?: boolean }) {
+  return (
+    <>
+      <Flat s={s} cy={BC} sq={K} sec={120} dir={1} still={still}><G>{TICKS.map((k, i) => <Line key={i} x1={k.x1} y1={k.y1} x2={k.x2} y2={k.y2} stroke="#9fb4ff" strokeOpacity={k.major ? 0.8 : 0.4} strokeWidth={2.4} />)}</G></Flat>
+      <Flat s={s} cy={BC} sq={K} sec={60} dir={-1} still={still}><Circle cx={120} cy={120} r={102} fill="none" stroke="#a58fe0" strokeWidth={6} strokeDasharray="70 36" strokeOpacity={0.8} /></Flat>
+      <Flat s={s} cy={BC} sq={K} sec={40} dir={1} still={still}><Circle cx={120} cy={120} r={92} fill="none" stroke="#7f98e8" strokeWidth={3.4} strokeDasharray="2 7" strokeOpacity={0.9} /></Flat>
+    </>
+  );
 }
-// Three ripples spreading out from the core, and the dashed orbit the panels ride on.
-function Ripple({ t, c }: { t: any; c: string }) {
-  const rx = t.interpolate({ inputRange: [0, 1], outputRange: [40, 112] });
-  return <AEllipse cx={CX} cy={BC} rx={rx} ry={t.interpolate({ inputRange: [0, 1], outputRange: [40 * K, 112 * K] })} fill="none" stroke={c} strokeOpacity={t.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] })} />;
+function Blades({ s, still }: { s: number; still?: boolean }) {
+  return <Flat s={s} cy={BC} sq={K} sec={144} dir={1} still={still}><G>{BLADES.map((d, i) => <Path key={i} d={d} fill="#52d1c4" fillOpacity={0.07} stroke="#7fe9de" strokeOpacity={0.55} strokeWidth={2} />)}</G></Flat>;
+}
+// Three ripples spreading out from the core: rings that grow and fade.
+function Ripple({ s, delay, c, still }: { s: number; delay: number; c: string; still?: boolean }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { if (still) return; const a = Animated.loop(Animated.sequence([Animated.delay(delay), Animated.timing(t, { toValue: 1, duration: 8000, easing: Easing.linear, useNativeDriver: true }), Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: true })])); a.start(); return () => a.stop(); }, [still]);
+  const size = 224 * s;
+  if (still) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: CX * s - size / 2, top: BC * s - size / 2, width: size, height: size, transform: [{ scaleY: K }] }}>
+      <Animated.View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 5, borderColor: c, opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [40 / 112, 1] }) }] }} />
+    </View>
+  );
 }
 function Ripples({ s, still }: { s: number; still?: boolean }) {
-  const t = useLoop(8, still), orb = useLoop(40, still), orb2 = useLoop(60, still);
-  const r = [0, 1 / 3, 2 / 3].map((o) => Animated.modulo(Animated.add(t, o), 1));
   return (
-    <Layer s={s}>
-      {still ? null : <><Ripple t={r[0]} c="#6fe3d8" /><Ripple t={r[1]} c="#6fe3d8" /><Ripple t={r[2]} c="#7f98e8" /></>}
-      <AEllipse cx={CX} cy={OY} rx={RX} ry={RYO} fill="none" stroke="#6fe3d8" strokeOpacity={0.34} strokeDasharray="3 7" strokeDashoffset={orb.interpolate({ inputRange: [0, 1], outputRange: [0, -360] }) as any} />
-      <AEllipse cx={CX} cy={OY} rx={RX + 14} ry={RYO + 5} fill="none" stroke="#7f98e8" strokeOpacity={0.2} strokeDasharray="1 9" strokeDashoffset={orb2.interpolate({ inputRange: [0, 1], outputRange: [0, 360] }) as any} />
-    </Layer>
+    <>
+      <Ripple s={s} delay={0} c="#6fe3d8" still={still} />
+      <Ripple s={s} delay={2667} c="#6fe3d8" still={still} />
+      <Ripple s={s} delay={5333} c="#7f98e8" still={still} />
+      <Flat s={s * (RX / 112)} cy={OY * (112 / RX)} sq={RYO / RX} sec={40} dir={-1} still={still}><Circle cx={120} cy={120} r={112} fill="none" stroke="#6fe3d8" strokeOpacity={0.34} strokeWidth={2.4} strokeDasharray="3 7" /></Flat>
+    </>
+  );
+}
+// The lines from each panel down to the base and the dots on the orbit. Drawn as a plain picture again when the turn changes (a few times a second at most).
+function Leads({ s, p, items, PHs }: { s: number; p: number; items: RwItem[]; PHs: number }) {
+  const N = items.length;
+  return (
+    <Svg pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }} width={VW * s} height={VH * s} viewBox={'0 0 ' + VW + ' ' + VH}>
+      {items.map((it, i) => {
+        const a = (i - p) * STEP, sn = Math.sin(a), c = Math.cos(a), dp = (c + 1) / 2, sc = 0.74 + 0.26 * dp, on = dp > 0.93;
+        return (
+          <G key={it.key}>
+            <Line x1={CX + sn * RX} y1={OY + c * RYO + PHs * sc * 0.5} x2={CX + sn * 30} y2={BC - 2} stroke={COL[it.key]} strokeOpacity={on ? 0.75 : 0.05 + 0.12 * dp} strokeDasharray="2 4" strokeWidth={1.1} />
+            <Circle cx={CX + sn * RX} cy={OY + c * RYO} r={on ? 3.2 : 1.6} fill={COL[it.key]} fillOpacity={0.35 + 0.65 * dp} />
+          </G>
+        );
+      })}
+    </Svg>
   );
 }
 
@@ -87,6 +114,7 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
   const rot = useRef(new Animated.Value(0)).current;
   const st = useRef({ p: 0, target: 0, drag: false, last: 0, front: 0, sent: -1 }).current;
   const [front, setFront] = useState(0);
+  const [leadP, setLeadP] = useState(0); const leadRef = useRef(0);
   const onFrontRef = useRef(onFront); onFrontRef.current = onFront;
 
   const wrap = (p: number) => ((p % N) + N) % N;
@@ -94,6 +122,7 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
     const id = setInterval(() => {
       if (!st.drag && st.p !== st.target) { st.p += (st.target - st.p) * 0.12; if (Math.abs(st.target - st.p) < 0.002) st.p = st.target; }
       const wv = wrap(st.p); if (wv !== st.sent) { st.sent = wv; rot.setValue(wv); }
+      const lp = Math.round(wv * 8) / 8; if (lp !== leadRef.current) { leadRef.current = lp; setLeadP(lp); }
       const f = wrap(Math.round(st.p));
       if (f !== st.front) { st.front = f; setFront(f); onFrontRef.current(f); }
     }, 33);
@@ -125,17 +154,14 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
   const ip = (arr: number[] | string[], i: number) => rot.interpolate({ inputRange: maps[i].input, outputRange: arr as any }) as any;
 
   return (
-    <View style={{ width: w, height: H, alignSelf: 'center', overflow: 'hidden', userSelect: 'none' } as any} {...pan.panHandlers}>
+    <View style={{ width: w, height: H, alignSelf: 'center', overflow: 'hidden', ...(Platform.OS === 'web' ? { userSelect: 'none' } : {}) } as any} {...pan.panHandlers}>
       <Image source={BOTTOM} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
       <Rings s={s} still={reduce} />
       <Image source={MID} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
       <Blades s={s} still={reduce} />
       <Image source={TOPL} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
       <Ripples s={s} still={reduce} />
-      <Layer s={s}>
-        {items.map((it, i) => <ALine key={'l' + it.key} x1={ip(maps[i].lx1, i)} y1={ip(maps[i].ly1, i)} x2={ip(maps[i].lx2, i)} y2={BC - 2} stroke={COL[it.key]} strokeOpacity={ip(maps[i].lop, i)} strokeDasharray="2 4" strokeWidth={1.1} />)}
-        {items.map((it, i) => <ACircle key={'d' + it.key} cx={ip(maps[i].lx1, i)} cy={ip(maps[i].oy, i)} r={ip(maps[i].dr, i)} fill={COL[it.key]} fillOpacity={ip(maps[i].dop, i)} />)}
-      </Layer>
+      <Leads s={s} p={leadP} items={items} PHs={PH} />
       {reduce ? null : SPARKS.map((p, i) => <Spark key={i} s={s} x={p[0]} delay={p[1] * 1000} sec={p[2]} size={p[3] * 2} />)}
       {items.map((it, i) => {
         const m = maps[i], cmp = compare(it.now, it.prev, it.good), c = COL[it.key];

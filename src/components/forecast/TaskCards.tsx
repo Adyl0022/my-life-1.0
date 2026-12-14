@@ -5,6 +5,7 @@ import { slideOpen } from '../EditBox';
 import { FTask, lateBase, daysToClear, weekLoad, doneRate, repeatsAhead, prioSoon, bestDay, doneRun } from '../../lib/forecastTasks';
 import { dayLabel } from '../../lib/forecastHealth';
 import { dateOf } from '../../lib/habit';
+import { useStored } from '../../lib/store';
 import { FCard, Row, Step, Result, Note, Empty, GREEN, GOLD, PINK } from './Parts';
 
 const BLUE = '#7c9cff', ORANGE = '#ffa06b';
@@ -19,7 +20,8 @@ const Tabs = ({ t, i, set }: { t: string[]; i: number; set: (k: number) => void 
 // ---------- Late tasks ----------
 export function LateCard({ ts }: { ts: FTask[] }) {
   const [i, setI] = useState(1);
-  const l = lateBase(ts); const w = weekLoad(ts);
+  const [gs] = useStored<{ rest?: string[] }>('ml_gentle', {});
+  const l = lateBase(ts, undefined, gs.rest || []); const w = weekLoad(ts);
   const how = ['Nothing to type. It uses the tasks in Daily Planner that are past their date and not done.', 'Pick how many late tasks a day you could finish, on top of the day\'s own tasks.', 'It shows the day your late list would be empty.'];
   if (l.late === 0) return <FCard icon="checks" color={GREEN} title="Late tasks" head="Nothing late" headC={GREEN} how={how} why={['No task with a past date is still open.']}><Result t="All caught up" s={'You have ' + tasks(w.total) + ' in the next 7 days.'} /></FCard>;
   const per = [1, 2, 3][i]; const d = daysToClear(l.late, per);
