@@ -169,7 +169,7 @@ export function LaterCard({ b, by, setBy }: { b: MoneyBase; by: number; setBy: (
   const pn = parseInt(pk, 10); const at = ra < 3 ? [55, 60, 65][ra] : (pn || 0);
   const pickErr = ra === 3 && pk.length > 0 && (!(pn > age) || pn > 100) ? (pn > 100 ? 'Pick an age up to 100.' : 'Pick an age later than your age now (' + age + ').') : '';
   useErrBuzz(pickErr);
-  const how = ['Type the year you were born in Savings for your age (just above). It is used here too.', 'Pick the age you want to stop work. Choose Pick age to type your own.', 'Type how much you will put aside each month. If you leave it empty, it uses what you saved on average.', 'It shows three results: slow, middle and good growth, because nobody knows future returns.'];
+  const how = ['Type the year you were born in Savings for your age (just above). It is used here too.', 'Pick the age you want to stop work. Choose Pick age to type your own.', 'Type the least you plan to put aside each month. Your money now (from your accounts) is the starting amount. If you leave the box empty, it uses what you saved on average.', 'It shows three results: slow, middle and good growth, because nobody knows future returns.'];
   if (!by) return (<FCard icon="hourglass" color={TEAL} title="Money for later life" how={how} why={['Your age is needed to count the years until you stop work.']}><Empty t="Type the year you were born in Savings for your age, just above." /></FCard>);
   const years = at - age;
   const typed = parseFloat(amt) || 0; const monthly = typed > 0 ? typed : b.avgSaved;
@@ -195,7 +195,9 @@ export function LaterCard({ b, by, setBy }: { b: MoneyBase; by: number; setBy: (
       ]}>
       <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{'You are about ' + age + ' (from your birth year above).'}</Text>
       {tabs}
-      <View style={{ marginTop: 10 }}><AmountField value={amt} onChangeText={setAmt} zeroOk label={'Each month (empty = your average ' + money(b.avgSaved) + ')'} /></View>
+      <View style={{ marginTop: 10 }}><AmountField value={amt} onChangeText={setAmt} zeroOk label={'Put aside each month (empty = your average ' + money(b.avgSaved) + ')'} /></View>
+      <Text style={{ color: 'rgba(255,255,255,.68)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{money(b.have) + ' is the money you have now ' + haveWord(b) + '. Type the least you plan to put aside each month, and the steps below add it for every month until ' + at + '.'}</Text>
+      {monthly <= 0 ? <Text style={{ color: '#ffc46b', fontSize: 12, fontWeight: '700', lineHeight: 17, marginTop: 6 }}>{'Nothing is put aside each month yet, so only your money now is counted. Type an amount above to see a real result.'}</Text> : null}
       <Step t={'Step 1 · Your own money over ' + years + ' years'}><Row a={money(b.have) + ' + ' + money(monthly) + ' × ' + years * 12} b={money(put)} /></Step>
       <Step t={'Step 2 · With growth, at ' + at}>
         <Row a="Slow, 2% a year" b={money(fv[0])} />

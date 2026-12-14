@@ -25,6 +25,7 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
   const tint = cmp.better === null ? 'rgba(255,255,255,.06)' : hexA(cmp.better ? GOOD : WORSE, 0.12);
   const status = cmp.better === null ? 'No change' : cmp.better ? 'Looking good' : 'Worth a look';
   const sign = cmp.diff > 0 ? '+' : cmp.diff < 0 ? '−' : '';
+  // Step, Tile and Stat are called as plain functions (not <Step />), so the numbers are not rebuilt on every redraw and do not shake.
   const Step = ({ n, t, v, first }: { n: number; t: string; v: string; first?: boolean }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: first ? 0 : 0.5, borderTopColor: 'rgba(255,255,255,.12)' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 11.5, fontWeight: '700' }}>{n}</Text></View>
@@ -72,9 +73,9 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}>
-        <Tile label={labB.toUpperCase()} v={it.prev} sub="Compared" />
+        {Tile({ label: labB.toUpperCase(), v: it.prev, sub: "Compared" })}
         <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,16,48,.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)' }}><Text style={{ color: col, fontSize: 12 }}>→</Text></View>
-        <Tile label={labA.toUpperCase()} v={it.now} sub={future ? "Expected" : "This month"} hi />
+        {Tile({ label: labA.toUpperCase(), v: it.now, sub: future ? "Expected" : "This month", hi: true })}
       </View>
 
       <Sec t="Last 6 months" />
@@ -82,7 +83,7 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}>{months.map((m, i) => <Text key={i} style={{ color: 'rgba(255,255,255,.45)', fontSize: 11 }}>{m}</Text>)}</View>
       <Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, marginTop: 8 }}>The dashed line marks {labB}, so you can see where this month sits against it.</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
-        <Stat a="AVERAGE" v={st.avg} b="per month" /><Stat a="HIGHEST" v={it.history[st.hi] || 0} b={months[st.hi] || ''} /><Stat a="LOWEST" v={it.history[st.lo] || 0} b={months[st.lo] || ''} />
+        {Stat({ a: 'AVERAGE', v: st.avg, b: 'per month' })}{Stat({ a: 'HIGHEST', v: it.history[st.hi] || 0, b: months[st.hi] || '' })}{Stat({ a: 'LOWEST', v: it.history[st.lo] || 0, b: months[st.lo] || '' })}
       </View>
 
       {it.rows.length ? <>
@@ -93,16 +94,16 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
 
       <Sec t="How it is worked out" extra={future ? '· ' + future.level : undefined} />
       {future ? <>
-        {future.steps.map((s, i) => <Step key={i} first={i === 0} n={i + 1} t={s.t} v={s.v} />)}
+        {future.steps.map((s, i) => <React.Fragment key={i}>{Step({ first: i === 0, n: i + 1, t: s.t, v: s.v })}</React.Fragment>)}
         <View style={{ marginTop: 8, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, backgroundColor: hexA(c, 0.16), flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 13 }}>Expected</Text>
           <Fit t={future.result} size={16} min={10} weight="700" color={c} align="right" box={{ flex: 1 }} />
         </View>
         {future.note ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>{future.note}</Text> : null}
       </> : <>
-      <Step first n={1} t={'This month, ' + labA} v={fmt(it.now, 12)} />
-      <Step n={2} t={'Compared month, ' + labB} v={fmt(it.prev, 12)} />
-      <Step n={3} t="Step 1 minus Step 2" v={sign + fmt(Math.abs(cmp.diff), 12)} />
+      {Step({ first: true, n: 1, t: 'This month, ' + labA, v: fmt(it.now, 12) })}
+      {Step({ n: 2, t: 'Compared month, ' + labB, v: fmt(it.prev, 12) })}
+      {Step({ n: 3, t: "Step 1 minus Step 2", v: sign + fmt(Math.abs(cmp.diff), 12) })}
       <View style={{ marginTop: 8, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, backgroundColor: tint, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 13 }}>Result</Text>
         <Fit t={cmp.diff === 0 ? 'No change' : sign + fmt(Math.abs(cmp.diff), 12) + ' (' + pctLabel(cmp.pct) + ')'} size={16} min={10} weight="700" color={col} align="right" box={{ flex: 1 }} />
