@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ViewStyle, StyleProp } from 'react-native';
+import { View, ViewStyle, StyleProp, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useRaised, RAISED_STYLE } from '../lib/useRaised';
@@ -11,7 +11,9 @@ const isWash = (c: any) => React.isValidElement(c) && (c as any).type === Linear
 
 export function Glass({ style, children, radius = 24, blur = 30, solid, flat, plain }: { style?: StyleProp<ViewStyle>; children?: React.ReactNode; radius?: number; blur?: number; solid?: boolean; flat?: boolean; plain?: boolean }) {
   const raised = useRaised();
-  if (raised && !plain) return <View style={[{ borderRadius: radius, overflow: 'hidden' }, RAISED, style]}>{React.Children.toArray(children).filter((c) => !isWash(c))}</View>;
+  // A card with its own border colour (for example the yellow Gentle Day card) keeps it on all four sides, including the top.
+  const own: any = raised && !plain ? (StyleSheet.flatten(style) || {}).borderColor : undefined;
+  if (raised && !plain) return <View style={[{ borderRadius: radius, overflow: 'hidden' }, RAISED, style, own ? { borderTopColor: own } : null]}>{React.Children.toArray(children).filter((c) => !isWash(c))}</View>;
   if (solid) return <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', backgroundColor: 'rgba(30,42,92,.74)' }, style]}>{children}</View>;
   if (flat) return (
     <View style={[{ borderRadius: radius, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(40,52,112,.5)' }, style]}>
