@@ -1,0 +1,24 @@
+// Test for surah search. Run: node scripts/test-surahsearch.js
+const fs = require('fs'); const path = require('path'); const ts = require('typescript');
+require.extensions['.ts'] = (m, filename) => m._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 } }).outputText, filename);
+const S = require(path.join(__dirname, '..', 'src', 'lib', 'surahSearch.ts'));
+let pass = 0, fail = 0; const ok = (c, n) => { if (c) pass++; else { fail++; console.log('FAIL: ' + n); } };
+const mulk = { num: 67, title: 'Surah Al-Mulk', sub: 'The Sovereignty · 30 verses' };
+const maarij = { num: 70, title: "Surah Al-Ma'arij", sub: 'The Ascending Stairways · 44 verses' };
+const yasin = { num: 36, title: 'Surah Yasin', sub: 'Ya Sin · 83 verses' };
+ok(S.matchSurah('', mulk), 'empty search shows all');
+ok(S.matchSurah('   ', mulk), 'spaces only shows all');
+ok(S.matchSurah('Surah Al-Mulk', mulk), 'with dash');
+ok(S.matchSurah('surah al mulk', mulk), 'space instead of dash');
+ok(S.matchSurah('surah almulk', mulk), 'no dash no space');
+ok(S.matchSurah('al mulk', mulk), 'without "Surah"');
+ok(S.matchSurah('MULK', mulk), 'any case');
+ok(S.matchSurah('al–mulk', mulk), 'long dash');
+ok(S.matchSurah('67', mulk) && !S.matchSurah('6', mulk), 'number must match exactly');
+ok(S.matchSurah('surah 67', mulk), '"surah" plus number');
+ok(S.matchSurah('sovereignty', mulk), 'English meaning');
+ok(S.matchSurah('al maarij', maarij) && S.matchSurah("al ma'arij", maarij), 'apostrophe is optional');
+ok(S.matchSurah('ya sin', yasin) && S.matchSurah('yasin', yasin), 'Yasin both ways');
+ok(!S.matchSurah('al mulk', yasin), 'no false match');
+ok(!S.matchSurah('surah', yasin) === false, '"surah" alone shows all surahs');
+console.log(pass + ' passed, ' + fail + ' failed'); if (fail) process.exit(1);

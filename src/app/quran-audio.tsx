@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, ScrollView, TextInput, Dimensions } from 'react-native';
+import { matchSurah } from '../lib/surahSearch';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -175,7 +176,7 @@ export default function QuranAudio() {
               </View>
             </Pressable>
           )) : tab === 1 ? SURAH_LIST.map((x) => (
-            fq && String(x.num) !== fq && !x.title.toLowerCase().includes(fq) && !(x.sub || '').toLowerCase().includes(fq) ? null :
+            !matchSurah(fq, x) ? null :
             <Pressable key={x.key} disabled={!cur} onPress={() => run((q) => playSurah(x.num, x.title, q))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
                 <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{x.num}</Text></View>
@@ -253,6 +254,8 @@ export default function QuranAudio() {
               ) : null}
             </View>
           )}
+          {/* While searching, keep the page at least a screen taller than the search box, so a short result list never shrinks the page and scrolls the box away from the keyboard. */}
+          {tab < 2 && fq ? <View pointerEvents="none" style={{ height: Math.max(0, Dimensions.get('window').height - (tab === 0 ? JUZ_NAMES.filter((n, i) => String(i + 1) === fq || n.toLowerCase().includes(fq) || ('juz ' + (i + 1)).includes(fq)).length : SURAH_LIST.filter((x) => matchSurah(fq, x)).length) * 72) }} /> : null}
 
           <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 16, marginTop: 8 }}>Audio streams over the internet by default. Tap ⬇ to save a surah or juz on this phone and listen offline; saved audio stays on this phone only and can be deleted in Downloads. The recitations come from the free Al-Quran Cloud service (alquran.cloud), with EveryAyah (everyayah.com) as a backup, and belong to their reciters. It keeps playing when the screen is off.</Text>
           </>)}

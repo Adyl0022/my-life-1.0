@@ -1,8 +1,9 @@
 import { weekStart } from '../lib/region';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, TextInput, Animated, Easing, PanResponder, LayoutAnimation, Platform } from 'react-native';
+import { View, ScrollView, TextInput, Animated, Easing, PanResponder, LayoutAnimation, Platform, useWindowDimensions } from 'react-native';
 const ND_BAR = Platform.OS !== 'web';
 import { Cascade } from '../components/Late';
+import { matchSurah } from '../lib/surahSearch';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, useTabPill } from '../components/TabSlide';
@@ -36,6 +37,7 @@ export default function IslamicHub() {
   const [tab, setTab] = useState(0);
   const tabFx = useTabSlide(tab); const pill = useTabPill(tab, 4, ['#34d399', '#5ee7df']);
   const [q, setQ] = useState('');
+  const winH = useWindowDimensions().height;
   // The Quran tab builds the first surahs with the tab and the rest a moment later, after the tab has faded in, so the switch never stalls.
   const [many, setMany] = useState(false);
   useEffect(() => { if (tab !== 1) { setMany(false); return; } const t = setTimeout(() => setMany(true), 380); return () => clearTimeout(t); }, [tab]);
@@ -219,7 +221,7 @@ export default function IslamicHub() {
             {FEATURED.map((k) => <Item key={k} ic="star" t={SURAH[k].title} s={SURAH[k].sub + (isl.bm[k] ? ' · Saved' : '')} c="rgba(255,196,107,.4)" onPress={() => go('/surah/' + k)} />)}
             <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginTop: 6 }}>ALL 114 SURAHS</Text>
             <SearchField value={q} onChangeText={setQ} placeholder="Search surah name or number" />
-            {SURAH_LIST.filter((x) => { const t = q.trim().toLowerCase(); return !t || x.title.toLowerCase().includes(t) || String(x.num) === t || x.sub.toLowerCase().includes(t); }).slice(0, many || q.trim() ? 114 : 12).map((x) => (
+            {(() => { const t = q.trim().toLowerCase(); const hits = SURAH_LIST.filter((x) => matchSurah(t, x)).slice(0, many || t ? 114 : 12); return [...hits.map((x) => (
               <Pressable key={x.key} onPress={() => go('/surah/' + x.key)}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
                   <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{x.num}</Text></View>
@@ -227,7 +229,9 @@ export default function IslamicHub() {
                   <Text numberOfLines={1} style={{ color: W, fontSize: 19, lineHeight: 38, fontFamily: QURAN_FONT, flexShrink: 0 }}>{x.ar}</Text>
                 </View>
               </Pressable>
-            ))}
+            )),
+            // While searching, keep the page at least a screen taller than the search box, so a short result list never shrinks the page and scrolls the box away from the keyboard.
+            t ? <View key="search-room" pointerEvents="none" style={{ height: Math.max(0, winH - hits.length * 74) }} /> : null]; })()}
           </>)}
           {tab === 2 && (<>
             <Item ic="beads" t="Tasbih Counter" s="Count your zikir" c="rgba(255,196,107,.4)" onPress={() => go('/tasbih')} />
