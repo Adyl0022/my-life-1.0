@@ -114,6 +114,19 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
   const rot = useRef(new Animated.Value(0)).current;
   const st = useRef({ p: 0, target: 0, drag: false, last: 0, front: 0, sent: -1 }).current;
   const [front, setFront] = useState(0);
+  // Each time a panel comes to the front: a dot of light rises from the base up its line (the data being sent), then a thin light
+  // sweeps down the panel once (the panel loading). Both run once on the animation thread, and not at all with Reduce motion.
+  const pulse = useRef(new Animated.Value(0)).current; const scan = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce) return;
+    pulse.setValue(0); scan.setValue(0);
+    const a = Animated.sequence([
+      Animated.delay(120),
+      Animated.timing(pulse, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(scan, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+    ]);
+    a.start(); return () => a.stop();
+  }, [front, reduce]);
   const [leadP, setLeadP] = useState(0); const leadRef = useRef(0);
   const onFrontRef = useRef(onFront); onFrontRef.current = onFront;
 
@@ -162,6 +175,16 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
       <Image source={TOPL} style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }} />
       <Ripples s={s} still={reduce} />
       <Leads s={s} p={leadP} items={items} PHs={PH} />
+      {reduce || !items[front] ? null : (() => {
+        const y0 = (BC - 4) * s, y1 = (OY + RYO + PH * 0.5) * s, fc = COL[items[front].key];
+        return (
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: CX * s - 7, top: 0, width: 14, height: 14, borderRadius: 7, backgroundColor: hexA(fc, 0.35), alignItems: 'center', justifyContent: 'center',
+            opacity: pulse.interpolate({ inputRange: [0, 0.08, 0.85, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [{ translateY: pulse.interpolate({ inputRange: [0, 1], outputRange: [y0 - 7, y1 - 7] }) }, { scale: pulse.interpolate({ inputRange: [0, 0.85, 1], outputRange: [0.7, 1, 1.6] }) }] }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' }} />
+          </Animated.View>
+        );
+      })()}
       {reduce ? null : SPARKS.map((p, i) => <Spark key={i} s={s} x={p[0]} delay={p[1] * 1000} sec={p[2]} size={p[3] * 2} />)}
       {items.map((it, i) => {
         const m = maps[i], cmp = compare(it.now, it.prev, it.good), c = COL[it.key];
@@ -175,6 +198,14 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
                   <LinearGradient colors={on ? ['rgba(18,32,80,.95)', 'rgba(9,16,48,.96)'] : ['rgba(18,30,76,.62)', 'rgba(8,14,44,.68)']} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={{ flex: 1, paddingHorizontal: 8, paddingTop: 9, paddingBottom: 8 }}>
                     <LinearGradient colors={['rgba(0,0,0,0)', c, 'rgba(0,0,0,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ position: 'absolute', left: 0, top: 0, right: 0, height: 2, opacity: 0.9 }} />
                     {on ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: hexA(c, 0.06) }} /> : null}
+                    {on && !reduce ? (
+                      <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 26,
+                        opacity: scan.interpolate({ inputRange: [0, 0.1, 0.85, 1], outputRange: [0, 1, 1, 0] }),
+                        transform: [{ translateY: scan.interpolate({ inputRange: [0, 1], outputRange: [-26, PH] }) }] }}>
+                        <LinearGradient colors={['rgba(0,0,0,0)', hexA(c, 0.45), 'rgba(0,0,0,0)']} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ flex: 1 }} />
+                        <View style={{ position: 'absolute', left: 0, right: 0, top: 12, height: 2, backgroundColor: c, shadowColor: c, shadowOpacity: 0.9, shadowRadius: 6 }} />
+                      </Animated.View>
+                    ) : null}
                     <Corner c={c} on={on} pos={{ left: 3, top: 4, borderLeftWidth: 1.3, borderTopWidth: 1.3 }} />
                     <Corner c={c} on={on} pos={{ right: 3, top: 4, borderRightWidth: 1.3, borderTopWidth: 1.3 }} />
                     <Corner c={c} on={on} pos={{ left: 3, bottom: 3, borderLeftWidth: 1.3, borderBottomWidth: 1.3 }} />

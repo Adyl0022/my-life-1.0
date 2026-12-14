@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Animated, Easing } from 'react-native';
+import { LineIcon } from '../components/LineIcon';
 import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { Pressable } from '../components/Press';
@@ -26,6 +27,17 @@ const dShort = (s: string) => { const d = new Date(s + 'T12:00:00'); return d.ge
 const n1 = (n: number) => String(Math.round(n * 10) / 10);
 const plural = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many);
 
+// A small round button with a chevron that turns smoothly when the row opens or closes.
+function Chev({ open, c }: { open: boolean; c: string }) {
+  const t = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(t, { toValue: open ? 1 : 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [open]);
+  return (
+    <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: open ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: open && c.length === 7 ? c + '88' : open ? 'rgba(255,255,255,.4)' : 'rgba(255,255,255,.18)' }}>
+      <Animated.View style={{ transform: [{ rotate: t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] }) }] }}><LineIcon name="chev" c={open ? c : 'rgba(255,255,255,.8)'} size={15} /></Animated.View>
+    </View>
+  );
+}
+
 // A part of life on the chosen date: a title, the answer, and the working when opened. Tap Open to go to its full card.
 function Part({ title, value, c = '#fff', sub, go, children }: { title: string; value: string; c?: string; sub?: string; go?: string; children?: React.ReactNode }) {
   const router = useRouter(); const [open, setOpen] = useState(false);
@@ -34,8 +46,9 @@ function Part({ title, value, c = '#fff', sub, go, children }: { title: string; 
       <Pressable onPress={() => { slideOpen(); setOpen(!open); }} accessibilityRole="button" accessibilityLabel={title + ' ' + value + (open ? ', hide working' : ', show working')}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={{ flex: 1, color: 'rgba(255,255,255,.88)', fontSize: 12.5, fontWeight: '700', lineHeight: 17 }}>{title}</Text>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flexShrink: 0, maxWidth: '50%', textAlign: 'right', color: c, fontSize: 14, fontWeight: '800' }}>{value}</Text>
-          <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 13, width: 14, textAlign: 'center' }}>{open ? '▴' : '▾'}</Text>
+          {/* The answer sits in a box of fixed width, so a longer number never pushes the title onto a new line while the slider moves. */}
+          <View style={{ width: '36%', alignItems: 'flex-end' }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ textAlign: 'right', color: c, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</Text></View>
+          <Chev open={open} c={c} />
         </View>
         {sub ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, lineHeight: 15, marginTop: 3 }}>{sub}</Text> : null}
       </Pressable>
@@ -76,7 +89,7 @@ function ForecastDateMain() {
           {nothing ? <Empty t="Nothing to show yet. Add your accounts, tasks or documents and this fills in by itself." /> : null}
 
           {m ? (
-            <Part title={'Money you have' + (m.far ? ', about' : '')} value={money(m.about)} c={m.about < 0 ? PINK : GREEN} sub={'You have ' + money(m.now) + ' now in bank, cash and e-wallets. Cards are not counted.'} go="/forecast-money">
+            <Part title="Money you have" value={(m.far ? 'About ' : '') + money(m.about)} c={m.about < 0 ? PINK : GREEN} sub={'You have ' + money(m.now) + ' now in bank, cash and e-wallets. Cards are not counted.'} go="/forecast-money">
               <Step t="Step 1 · Money now"><Row a="Bank, cash and e-wallets" b={money(m.now)} /></Step>
               <Step t={'Step 2 · Income for ' + dayWord}><Row a={money(m.incomeM) + ' a month × ' + n1(m.months) + (m.months === 1 ? ' month' : ' months')} b={'+ ' + money(m.income)} /></Step>
               <Step t="Step 3 · Commitments on their due dates">

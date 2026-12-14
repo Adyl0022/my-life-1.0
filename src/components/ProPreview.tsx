@@ -127,7 +127,7 @@ export function ForecastUnlock() {
       <View style={{ marginTop: 18, borderRadius: 24, padding: 14, paddingBottom: 12, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,196,107,.35)' }}>
         <Text style={{ color: '#fff', fontSize: 14, fontWeight: '800' }}>Life on a date</Text>
         <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12, marginTop: 2 }}>Pick any day, see money, debt and tasks for it.</Text>
-        <View style={{ marginTop: 6 }}>
+        <View style={{ marginTop: 20 }}>
           <Svg width="100%" height={118} viewBox="0 0 300 118" preserveAspectRatio="none">
             <Defs>
               <SvgGrad id="fcLine" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={TEAL} /><Stop offset="0.6" stopColor={PURP} /><Stop offset="1" stopColor={GOLD} /></SvgGrad>
@@ -136,12 +136,13 @@ export function ForecastUnlock() {
             {PINS.map(([x]) => <Line key={x} x1={x} y1={10} x2={x} y2={108} stroke="rgba(255,255,255,.12)" strokeWidth={1} strokeDasharray="2 4" />)}
             <Path d={d + ' L290,108 L30,108 Z'} fill="url(#fcFill)" />
             <Path d={d} stroke="url(#fcLine)" strokeWidth={3} fill="none" strokeLinecap="round" />
+            <Line x1={LOW[0]} y1={24} x2={LOW[0]} y2={LOW[1] - 9} stroke={GOLD} strokeOpacity={0.7} strokeWidth={1.2} strokeDasharray="3 3" />
             <Circle cx={30} cy={CURVE[0][1]} r={5} fill={TEAL} />
             <Circle cx={LOW[0]} cy={LOW[1]} r={10} fill="rgba(255,196,107,.22)" />
             <Circle cx={LOW[0]} cy={LOW[1]} r={5} fill={GOLD} />
           </Svg>
-          <View pointerEvents="none" style={{ position: 'absolute', left: (LOW[0] / 300) * 100 + '%', top: LOW[1] - 24, marginLeft: -36, width: 72, alignItems: 'center' }}>
-            <Text style={{ color: GOLD, fontSize: 10.5, fontWeight: '800' }}>Lowest point</Text>
+          <View pointerEvents="none" style={{ position: 'absolute', left: (LOW[0] / 300) * 100 + '%', top: 0, marginLeft: -44, width: 88, alignItems: 'center' }}>
+            <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: 'rgba(255,196,107,.16)', borderWidth: 1, borderColor: 'rgba(255,196,107,.6)' }}><Text style={{ color: GOLD, fontSize: 10.5, fontWeight: '800' }}>Lowest point</Text></View>
           </View>
         </View>
         <View style={{ flexDirection: 'row' }}>
