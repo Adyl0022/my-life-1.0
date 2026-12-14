@@ -7,6 +7,9 @@ import { Pressable } from '../../components/Press';
 import { PwField } from '../../components/Ui';
 import * as Notifications from 'expo-notifications';
 import { setup } from '../../lib/adhan';
+import * as WN from '../../lib/notif';
+import { pushState, enablePush, disablePush } from '../../lib/webPush';
+import { pushFlushNow } from '../../lib/pushSync';
 import { Text } from '../../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -31,7 +34,7 @@ import { useHidden } from '../../lib/hidden';
 import { markSeen, useAnnouncement } from '../../lib/announcement';
 import { useSession, signOut, checkPassword, setNewPassword, deleteAccount } from '../../lib/auth';
 import { call as famCall } from '../../lib/family';
-import { syncNow, syncState, wipeCloud } from '../../lib/sync';
+import { syncNow, syncState, wipeCloud, photoSyncOn } from '../../lib/sync';
 import { GuideReplay } from '../../components/GuideReplay';
 import { LegalReader } from '../../components/LegalReader';
 import { PRIVACY_GLANCE, PRIVACY_CATS, TERMS_GLANCE, TERMS_CATS } from '../../lib/legalView';
@@ -218,7 +221,11 @@ export default function Settings() {
     catch (e) { try { await Linking.openSettings(); } catch (e2) { say('Open phone Settings, Apps, My Life 1.0, Battery, and choose Unrestricted'); } }
   };
   const testNotif = async () => {
-    if (Platform.OS === 'web') return say('Notifications work in the phone app only');
+    if (Platform.OS === 'web') {
+      if (!WN.canNotify()) return say('Turn on notifications first');
+      try { await WN.scheduleNotificationAsync({ identifier: 'test-now', content: { title: 'Test notification', body: 'Your reminders are working.' }, trigger: { type: 'timeInterval', seconds: 5 } as any }); await pushFlushNow(); say('Sent. It can take up to a minute to appear'); } catch (e) { say('Could not send a test notification'); }
+      return;
+    }
     try {
       if (!(await setup(true))) return say('Allow notifications for My Life 1.0 in your phone settings');
       await Notifications.scheduleNotificationAsync({ identifier: 'test-now', content: { title: 'Test notification', body: 'Your reminders are working.', sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: 'prayer' } as any });
@@ -254,6 +261,22 @@ export default function Settings() {
   const canGo = isDel ? typed.trim().toUpperCase() === 'DELETE' && pwv.length > 0 : typed.trim().toUpperCase() === 'RESET';
 
   const [sess] = useSession(); const lic = useLicense(); const isAdmin = useIsAdmin(); const [busy, setBusy] = useState(false); const [synced, setSynced] = useState(syncState.last);
+  // iPhone web version: reminders are sent as push notifications from the server.
+  const [pst, setPst] = useState(() => pushState(false, false));
+  React.useEffect(() => { setPst(pushState(!!sess, photoSyncOn())); }, [sess]);
+  const turnOnPush = async () => {
+    const r = await enablePush(); say(r.msg);
+    if (r.ok) setTimeout(() => { try { (globalThis as any).location.reload(); } catch (e) { /* ignore */ } }, 1200); else setPst(pushState(!!sess, photoSyncOn()));
+  };
+  const turnOffPush = async () => { await disablePush(); setPst(pushState(!!sess, photoSyncOn())); say('Notifications are off'); };
+  const PUSHTXT: Record<string, string> = {
+    install: 'To get reminders on iPhone: tap Share, choose Add to Home Screen, then open My Life 1.0 from its icon and come back here.',
+    signin: 'Log in to turn on notifications. Reminders are sent online, so an account is needed.',
+    unsupported: 'This browser cannot show notifications. On iPhone, use iOS 16.4 or newer.',
+    denied: 'Notifications are blocked. Allow them in your iPhone Settings, Notifications, My Life 1.0.',
+    off: 'Turn on to get prayer times, bills, tasks, documents and more as notifications. The title and time of each reminder are kept online until it rings.',
+    on: 'Notifications are on. A reminder can arrive up to a minute late. Open My Life 1.0 now and then so the list stays up to date. Sleep, breathing and health reminders work in the phone app only.',
+  };
   const { a: annNow } = useAnnouncement();
   useFocusEffect(React.useCallback(() => { const t = setTimeout(markSeen, 1200); return () => clearTimeout(t); }, [annNow?.id]));
   const [fbText, setFbText] = useState(''); const [fbMsg, setFbMsg] = useState('');
@@ -308,6 +331,14 @@ export default function Settings() {
 
               <Glass style={{ padding: 16 }}>
                 <Ttl t="Notifications" />
+                {Platform.OS === 'web' && PUSHTXT[pst] ? <View style={{ marginTop: 8 }}>
+                  <Text style={{ color: pst === 'denied' || pst === 'unsupported' ? '#ffd593' : 'rgba(255,255,255,.72)', fontSize: 12, lineHeight: 17 }}>{PUSHTXT[pst]}</Text>
+                  <View style={{ flexDirection: 'column', gap: 10, marginTop: 12 }}>
+                    {pst === 'off' ? <Btn t="Turn on notifications" onPress={turnOnPush} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}
+                    {pst === 'on' ? <Btn t="Send a test notification" onPress={testNotif} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}
+                    {pst === 'on' ? <Btn t="Turn off notifications" onPress={turnOffPush} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}
+                  </View>
+                </View> : null}
                 {exact !== null ? <Text style={{ color: exact ? 'rgba(255,255,255,.72)' : '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{exact ? 'Exact timing is on. Reminders and prayer alerts arrive on the minute.' : 'Exact timing is off. Reminders and prayer alerts can arrive a few minutes late.'}</Text> : null}
                 {Platform.OS === 'android' ? <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12, lineHeight: 17, marginTop: 8 }}>Some phones (Samsung, Oppo, Xiaomi) stop apps to save battery, and then a reminder can be missed. Tap the button below, find My Life 1.0 and choose Unrestricted, or No restrictions.</Text> : null}
                 <View style={{ flexDirection: 'column', gap: 10, marginTop: 12 }}>{exact === false ? <Btn t="Turn on exact timing" onPress={askExact} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}{Platform.OS === 'android' ? <Btn t="Keep reminders from being stopped" onPress={openBattery} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}<Btn t="Send a test notification" onPress={testNotif} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /></View>

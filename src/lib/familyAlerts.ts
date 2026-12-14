@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
 import { planFamilyAlerts, PlanTask, PlanEvent } from './familyPlan';
 
 // Reminders for family tasks and activities (set in the task or activity form). They are planned on this phone from the
 // shared lists, so they need no server push. Re-planned whenever the lists change or the app opens.
 export async function syncFamilyAlerts(me: string, tasks: PlanTask[], events: PlanEvent[], tg: Toggles, on: boolean): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('fam-');
     if (!on || !tg.ev) return;

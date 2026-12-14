@@ -1,12 +1,12 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { setup, cancelPrefix } from './adhan';
 import { yearEndReminders } from './tax/remind';
 import { regionCountry } from './region';
 
 // Two reminders near the end of each year to add tax receipts. Planned on this phone, nothing is sent to a server.
 export async function syncTaxReminder(on: boolean, ea = false, file = false): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('taxrem-');
     if (!(on || ea || file) || !(await setup())) return;

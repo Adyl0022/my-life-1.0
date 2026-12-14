@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { useEffect, useState } from 'react';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { withNavBar } from './permNav';
 import { getItem } from './store';
 
@@ -9,7 +9,8 @@ export const TG_DEFAULT: Toggles = { ev: true, pr: true, zk: true, qh: true, md:
 export const readToggles = async (): Promise<Toggles> => ({ ...TG_DEFAULT, ...(await getItem<Partial<Toggles>>('ml_toggles', {})) });
 // Quiet hours: nothing rings between 12 am and 5 am.
 export const inQuiet = (at: Date, tg: Toggles) => !!tg.qh && at.getHours() < 5;
-const OWN = ['debt-', 'event-', 'ptask-', 'zikir-', 'backup-', 'fam-', 'note-', 'renew-', 'week-', 'med-', 'rlx-', 'cyc-'];
+// Every other kind of reminder. Syncing prayer alerts must leave all of these alone (it only replaces the prayer-* ones).
+const OWN = ['debt-', 'event-', 'ptask-', 'zikir-', 'backup-', 'fam-', 'note-', 'renew-', 'week-', 'med-', 'rlx-', 'cyc-', 'sub-', 'doc-', 'col-', 'taxrem-', 'mtask-', 'short-', 'hw-', 'gentle-', 'exp-'];
 
 export type Alert = { key: string; name: string; at: Date };
 let ready = false;
@@ -30,7 +31,7 @@ export function usePromptsOpen(): boolean {
   return v;
 }
 export async function setup(force = false): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (!Notifications.canNotify()) return false;
   try {
     if (!ready) {
       ensureHandler();
@@ -69,4 +70,4 @@ export async function cancelPrefix(prefix: string) {
   const all = await Notifications.getAllScheduledNotificationsAsync();
   for (const n of all) if (String(n.identifier).startsWith(prefix)) await Notifications.cancelScheduledNotificationAsync(n.identifier);
 }
-export async function clearPrayerAlerts() { try { if (Platform.OS !== 'web') await cancelPrayer(); } catch (e) {} }
+export async function clearPrayerAlerts() { try { if (Notifications.canNotify()) await cancelPrayer(); } catch (e) {} }

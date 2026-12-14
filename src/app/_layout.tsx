@@ -9,6 +9,7 @@ import { useRegion } from '../lib/region';
 import { useHidden } from '../lib/hidden';
 import { warmKey } from '../lib/secure';
 warmKey();
+import '../lib/webMotion';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { Platform, View, ActivityIndicator, AppState } from 'react-native';
@@ -40,12 +41,13 @@ import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpe
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
 import { syncFamilyAlerts } from '../lib/familyAlerts';
+import { canNotify } from '../lib/notif';
 
 // Keeps prayer alerts scheduled after the user has opened Prayer Times once (never asks for location on first launch).
 function Runner() { usePrayer(); return null; }
 function PrayerSync() {
   const [last] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);
-  return Platform.OS !== 'web' && last ? <Runner /> : null;
+  return canNotify() && last ? <Runner /> : null;
 }
 // Re-plans debt due reminders whenever the app opens or the debts change.
 function DebtSync() {
@@ -54,7 +56,7 @@ function DebtSync() {
   // The reminder text carries the currency, so wait until the chosen one is loaded and re-plan if it changes.
   const [rg, , rok] = useRegion();
   // Finance turned off: the due reminders are cleared too.
-  useEffect(() => { if (ok && rok && hid.ready && Platform.OS !== 'web') syncDebtAlerts(fin ? d : { ...d, notify: false }); }, [ok, rok, rg.cur, hid.ready, fin, JSON.stringify(d)]);
+  useEffect(() => { if (ok && rok && hid.ready && canNotify()) syncDebtAlerts(fin ? d : { ...d, notify: false }); }, [ok, rok, rg.cur, hid.ready, fin, JSON.stringify(d)]);
   return null;
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
@@ -64,14 +66,14 @@ function AlertSync() {
   const hid = useHidden();
   // A module that is turned off also stops its reminders.
   const t = { ...TG_DEFAULT, ...tg }; t.ev = t.ev && hid.on('planner'); t.zk = t.zk && hid.on('islamic');
-  useEffect(() => { if (ok && ok2 && hid.ready && Platform.OS !== 'web') syncPlannerTaskAlerts(((pl && pl.tasks) || []).filter((x) => x.remind), t); }, [ok, ok2, hid.ready, JSON.stringify(((pl && pl.tasks) || []).filter((x) => x.remind).map((x) => [x.id, x.name, x.due, x.time, x.remind, x.status])), t.ev, t.qh]);
-  useEffect(() => { if (ok && ok2 && hid.ready && Platform.OS !== 'web') syncEventAlerts(pl.events || [], t); }, [ok, ok2, hid.ready, JSON.stringify(pl.events || []), t.ev, t.qh]);
-  useEffect(() => { if (ok2 && hid.ready && Platform.OS !== 'web') syncZikirAlerts(t); }, [ok2, hid.ready, t.zk, t.qh]);
+  useEffect(() => { if (ok && ok2 && hid.ready && canNotify()) syncPlannerTaskAlerts(((pl && pl.tasks) || []).filter((x) => x.remind), t); }, [ok, ok2, hid.ready, JSON.stringify(((pl && pl.tasks) || []).filter((x) => x.remind).map((x) => [x.id, x.name, x.due, x.time, x.remind, x.status])), t.ev, t.qh]);
+  useEffect(() => { if (ok && ok2 && hid.ready && canNotify()) syncEventAlerts(pl.events || [], t); }, [ok, ok2, hid.ready, JSON.stringify(pl.events || []), t.ev, t.qh]);
+  useEffect(() => { if (ok2 && hid.ready && canNotify()) syncZikirAlerts(t); }, [ok2, hid.ready, t.zk, t.qh]);
   // Reminders written inside notes. Only the parts that matter for the alert are watched, so typing in a note does not re-plan them.
   const [nt, , okn] = useStored<{ notes?: { id: number; t: string; s: string; rm?: number; rd?: boolean; ra?: number[] }[] }>('ml_notes', { notes: [] });
   const noteRems = ((nt && nt.notes) || []).filter((n) => n.rm).map((n) => ({ id: n.id, t: n.t, s: (n.s || '').slice(0, 300), rm: n.rm, rd: n.rd, ra: n.ra }));
-  useEffect(() => { if (okn && hid.ready && Platform.OS !== 'web') syncNoteAlerts(noteRems, hid.on('planner')); }, [okn, hid.ready, JSON.stringify(noteRems)]);
-  useEffect(() => { if (ok2 && Platform.OS !== 'web') syncWeekAlert({ ...t, ev: tg.ev !== false }); }, [ok2, tg.ev]);
+  useEffect(() => { if (okn && hid.ready && canNotify()) syncNoteAlerts(noteRems, hid.on('planner')); }, [okn, hid.ready, JSON.stringify(noteRems)]);
+  useEffect(() => { if (ok2 && canNotify()) syncWeekAlert({ ...t, ev: tg.ev !== false }); }, [ok2, tg.ev]);
   const [hb, , okh] = useStored<{ days?: Record<string, any>; rlRem?: string; cyOn?: boolean; cyRem?: boolean; hwRem?: boolean; exps?: Exp[] }>('ml_habit', {});
   const todayK = (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
   useEffect(() => { clearOldAlerts(); }, []);
@@ -92,18 +94,18 @@ function AlertSync() {
     else { syncHealthAlert(false); if (hwLast) setHwLast(''); }
   }, [okh, ok, okhw, hid.ready, hwImp, hwKey, hwLast]);
   const [rc, , okr] = useStored<{ data?: Record<string, any> }>('ml_record', { data: {} });
-  useEffect(() => { if (okr && ok2 && hid.ready && Platform.OS !== 'web') syncRenewAlerts(rc, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okr, ok2, hid.ready, JSON.stringify((rc && rc.data) || {}), tg.ev, t.qh]);
+  useEffect(() => { if (okr && ok2 && hid.ready && canNotify()) syncRenewAlerts(rc, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okr, ok2, hid.ready, JSON.stringify((rc && rc.data) || {}), tg.ev, t.qh]);
   const [dcs, , okd] = useStored<{ docs?: any[] }>('ml_documents', { docs: [] });
   const [drm, , okdr] = useStored<any>('ml_docrem', { on: true, days: [90, 30, 14, 7], day0: true, time: '09:00' });
-  useEffect(() => { if (okd && okdr && ok2 && hid.ready && Platform.OS !== 'web') syncDocAlerts(dcs, { ...t, ev: tg.ev !== false }, hid.on('documents'), drm); }, [okd, okdr, ok2, hid.ready, JSON.stringify(((dcs && dcs.docs) || []).map((x: any) => [x.id, x.title, x.expiry, x.remind, x.lock])), JSON.stringify(drm), tg.ev, t.qh]);
+  useEffect(() => { if (okd && okdr && ok2 && hid.ready && canNotify()) syncDocAlerts(dcs, { ...t, ev: tg.ev !== false }, hid.on('documents'), drm); }, [okd, okdr, ok2, hid.ready, JSON.stringify(((dcs && dcs.docs) || []).map((x: any) => [x.id, x.title, x.expiry, x.remind, x.lock])), JSON.stringify(drm), tg.ev, t.qh]);
   const [sbs, , oksb] = useStored<{ subs?: any[] }>('ml_subs', { subs: [] }); useSubsG();
-  useEffect(() => { if (oksb && ok2 && hid.ready && Platform.OS !== 'web') syncSubAlerts(sbs, { ...t, ev: tg.ev !== false }, hid.on('finance')); }, [oksb, ok2, hid.ready, JSON.stringify(((sbs && sbs.subs) || []).map((x: any) => [x.id, x.name, x.price, x.cycle, x.next, x.remind, x.trial])), tg.ev, t.qh, new Date().toDateString()]);
+  useEffect(() => { if (oksb && ok2 && hid.ready && canNotify()) syncSubAlerts(sbs, { ...t, ev: tg.ev !== false }, hid.on('finance')); }, [oksb, ok2, hid.ready, JSON.stringify(((sbs && sbs.subs) || []).map((x: any) => [x.id, x.name, x.price, x.cycle, x.next, x.remind, x.trial])), tg.ev, t.qh, new Date().toDateString()]);
   const [col, , okcol] = useStored<{ items?: any[]; loans?: any[] }>('ml_collection', { items: [], loans: [] });
-  useEffect(() => { if (okcol && ok2 && hid.ready && Platform.OS !== 'web') syncColAlerts(col, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okcol, ok2, hid.ready, JSON.stringify([((col && col.loans) || []).map((x: any) => [x.id, x.due, x.done, x.who, x.title, x.amount, x.remind, (x.pays || []).length]), ((col && col.items) || []).filter((x: any) => x.cat === 'gadget').map((x: any) => [x.id, x.warranty, x.name])]), tg.ev, t.qh]);
-  useEffect(() => { if (okr && ok2 && hid.ready && Platform.OS !== 'web') syncTaskAlerts(rc, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okr, ok2, hid.ready, JSON.stringify(Object.values((rc && rc.data) || {}).map((v: any) => [v && v.tasks, v && v.trem])), tg.ev, t.qh]);
+  useEffect(() => { if (okcol && ok2 && hid.ready && canNotify()) syncColAlerts(col, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okcol, ok2, hid.ready, JSON.stringify([((col && col.loans) || []).map((x: any) => [x.id, x.due, x.done, x.who, x.title, x.amount, x.remind, (x.pays || []).length]), ((col && col.items) || []).filter((x: any) => x.cat === 'gadget').map((x: any) => [x.id, x.warranty, x.name])]), tg.ev, t.qh]);
+  useEffect(() => { if (okr && ok2 && hid.ready && canNotify()) syncTaskAlerts(rc, { ...t, ev: tg.ev !== false }, hid.on('record')); }, [okr, ok2, hid.ready, JSON.stringify(Object.values((rc && rc.data) || {}).map((v: any) => [v && v.tasks, v && v.trem])), tg.ev, t.qh]);
   const [bk, , okb] = useStored<number>('ml_backup_last', 0);
   const [bo, , okc] = useStored<boolean>('ml_backup_rem', false);
-  useEffect(() => { if (okb && okc && Platform.OS !== 'web') syncBackupAlert(!!bo, bk); }, [okb, okc, bk, bo]);
+  useEffect(() => { if (okb && okc && canNotify()) syncBackupAlert(!!bo, bk); }, [okb, okc, bk, bo]);
   return null;
 }
 // Plans reminders for family tasks and activities. It waits until the family lists are loaded, so a slow start never wipes them.
@@ -116,10 +118,10 @@ function FamilySync() {
   const tk = useFamTasks(fid); const ev = useFamEvents(fid);
   const t = { ...TG_DEFAULT, ...tg }; const plannerOn = hid.on('planner');
   const had = useRef(false);
-  useEffect(() => { if (sess) had.current = true; else if (had.current && Platform.OS !== 'web') { had.current = false; syncFamilyAlerts('', [], [], t as Toggles, false); } }, [!!sess]);   // signed out: no family reminders of the old account
+  useEffect(() => { if (sess) had.current = true; else if (had.current && canNotify()) { had.current = false; syncFamilyAlerts('', [], [], t as Toggles, false); } }, [!!sess]);   // signed out: no family reminders of the old account
   const key = JSON.stringify([f.info?.me, tk.rows.map((x) => [x.id, x.due_at, x.remind_min, x.done, x.assignees, x.title]), ev.rows.map((x) => [x.id, x.starts_at, x.remind_min, x.attendees, x.title])]);
   useEffect(() => {
-    if (!ok || !hid.ready || Platform.OS === 'web' || !sess) return;
+    if (!ok || !hid.ready || !canNotify() || !sess) return;
     if (lic.status === 'locked' || f.state === 'none' || f.state === 'locked') { syncFamilyAlerts('', [], [], t as Toggles, false); return; }
     if (!f.info || lic.status !== 'active' || !tk.ready || !ev.ready) return;
     syncFamilyAlerts(f.info.me, tk.rows, ev.rows, t as Toggles, plannerOn);

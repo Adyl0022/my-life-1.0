@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { pushClear } from './pushClear';
 
 let cur: Session | null = null;
 let ready = false;
@@ -67,7 +68,7 @@ export async function checkPassword(password: string): Promise<boolean> {
   const em = cur?.user?.email; if (!em) return false;
   try { const { error } = await supabase.auth.signInWithPassword({ email: em, password }); return !error; } catch (e) { return false; }
 }
-export async function signOut() { try { await supabase.auth.signOut(); } catch (e) {} cur = null; emit(); }
+export async function signOut() { try { await pushClear(); } catch (e) {} try { await supabase.auth.signOut(); } catch (e) {} cur = null; emit(); }
 // Removes every photo and file this account has in Storage (folder "<uid>/" in each bucket), page by page.
 // Returns false if any step fails, so the account is not deleted while files are still there.
 // Accounts without photo sync simply have nothing to list. `sb` can be swapped in tests.

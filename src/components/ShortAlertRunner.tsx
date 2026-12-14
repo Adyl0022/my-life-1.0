@@ -6,6 +6,7 @@ import { DEBT_EMPTY, type DebtData } from '../lib/debts';
 import { ACC_EMPTY, type AccData, type AccDebt, incomeFeed, type Feeds } from '../lib/accounts';
 import { freeAfterBills, availOf } from '../lib/freeAfter';
 import { syncShortAlerts } from '../lib/shortAlert';
+import { canNotify } from '../lib/notif';
 
 /** Keeps the "not enough money" notifications up to date. It does nothing until the person turns the warning on in My Accounts. */
 export function ShortAlertRunner() {
@@ -18,7 +19,7 @@ export function ShortAlertRunner() {
   const ready = okOn && okA && okF && okD && okS;
   const now = new Date();
   let sig = 'off'; let risky: any[] = []; let accs: any[] = [];
-  if (!ready) sig = 'wait'; else if (on === 1 && Platform.OS !== 'web') {
+  if (!ready) sig = 'wait'; else if (on === 1 && canNotify()) {
     const spends = (fin && fin.spends) || []; const debts = (((dbt && dbt.debts) || []) as unknown) as AccDebt[];
     const feeds: Feeds = { debts, incomes: incomeFeed((fin && fin.inc) || {}, fin && fin.incAcc) };
     const av = availOf(data, spends, feeds, debts); accs = av.accs;

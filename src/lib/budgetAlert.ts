@@ -1,6 +1,6 @@
 import { modOn } from './hidden';
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { getItem, getItemStrict, setItem } from './store';
 import { DEBT_EMPTY } from './debts';
 import { calcLeft, commitFor, ymKey } from './moneyLeft';
@@ -16,7 +16,7 @@ const rm = (n: number) => cs() + Math.round(n).toLocaleString(numLoc());
 // Looks at this month after any spending or income is saved and sends one alert for each warning, once.
 export async function checkBudget(): Promise<void> {
   if (!modOn('finance')) return; // My Finance is turned off
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     const cfg = await getItemStrict<BudgetCfg>('ml_budget', BUDGET_EMPTY, 1); if (!cfg || !cfg.on) return;
     const fin: any = await getItem('ml_finance', { inc: {}, spends: [] }); const debts: any = await getItem('ml_debts', DEBT_EMPTY);

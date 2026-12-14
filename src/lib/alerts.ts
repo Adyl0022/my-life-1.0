@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { cs } from './region';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
 import { remParse } from './taskRemind';
 import { nudgeDates } from './gentleDay';
@@ -9,7 +9,7 @@ export type PEvent = { id: number; name: string; date: string; remind: string; d
 
 // One reminder per Planner event, at 9 am on the day it is due (On the day), the day before, or a week before.
 export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('event-');
     if (!tg.ev) return;
@@ -41,7 +41,7 @@ export type PTask = { id: number; name: string; due?: string; time?: string; rem
 
 // One reminder per Planner task that has a date and a reminder: at the time, 10 minutes or 1 hour before, or the day before. Without a time it is 9 am.
 export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('ptask-');
     if (!tg.ev) return;
@@ -71,7 +71,7 @@ export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promis
 
 // Al-Ma'thurat reminders, every morning and every evening. Only scheduled when notifications are already allowed.
 export async function syncZikirAlerts(tg: Toggles): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('zikir-');
     if (!tg.zk) return;
@@ -91,7 +91,7 @@ export async function syncZikirAlerts(tg: Toggles): Promise<void> {
 
 // One reminder to back up, 30 days after the last backup (or 30 days from now if there has never been one).
 export async function syncBackupAlert(on: boolean, last: number): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('backup-');
     if (!on) return;
@@ -111,7 +111,7 @@ export async function syncBackupAlert(on: boolean, last: number): Promise<void> 
 type RenData = { data?: Record<string, { renew?: { roadtax?: string; insurance?: string; licence?: string } }> };
 // Road tax, insurance and driving licence: a reminder 30 days before, 7 days before and on the day, at 9 am.
 export async function syncRenewAlerts(rec: RenData, tg: Toggles, on: boolean): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('renew-');
     if (!on || !tg.ev) return;
@@ -145,7 +145,7 @@ export async function syncRenewAlerts(rec: RenData, tg: Toggles, on: boolean): P
 // Documents: reminders chosen in Documents > Settings (for example 90, 30, 14 and 7 days before, and on the day), at the time chosen there.
 // A paper whose own reminder is None is left out. A paper's own earlier reminder (1 week to 6 months) is added on top.
 export async function syncDocAlerts(store: { docs?: { id: string; title: string; expiry?: string; remind?: string; lock?: boolean }[] }, tg: Toggles, on: boolean, rem?: { on: boolean; days: number[]; day0: boolean; time: string }): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('doc-');
     const r = rem || { on: true, days: [90, 30, 14, 7], day0: true, time: '09:00' };
@@ -182,7 +182,7 @@ export async function syncDocAlerts(store: { docs?: { id: string; title: string;
 
 // Subscriptions: a 9 am reminder before each coming charge (and on the day), for the next 3 charges of each one. A free trial warns before it turns into a payment.
 export async function syncSubAlerts(store: { subs?: any[] }, tg: Toggles, on: boolean): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('sub-');
     if (!on || !tg.ev) return;
@@ -211,7 +211,7 @@ export async function syncSubAlerts(store: { subs?: any[] }, tg: Toggles, on: bo
 
 // Personal Collection: a 9 am reminder on the due date of money or things you lent or borrowed, and 30 days before a gadget's warranty ends.
 export async function syncColAlerts(col: { items?: any[]; loans?: any[] }, tg: Toggles, on: boolean): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('col-');
     if (!on || !tg.ev) return;
@@ -239,7 +239,7 @@ export async function syncColAlerts(col: { items?: any[]; loans?: any[] }, tg: T
 
 // Every Sunday at 8 pm: a nudge to look at the weekly review in Insights. Only when notifications are already allowed.
 export async function syncWeekAlert(tg: Toggles): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('week-');
     if (!tg.ev) return;
@@ -255,7 +255,7 @@ export async function syncWeekAlert(tg: Toggles): Promise<void> {
 
 // Older versions could schedule reminders that this version no longer has. Clear any that are still waiting on the phone.
 export async function clearOldAlerts(): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try { await cancelPrefix('med-'); } catch (e) { /* ignore */ }
 }
 
@@ -352,7 +352,7 @@ export async function syncHealthAlert(on: boolean): Promise<void> {
 export type NoteRem = { id: number; t: string; s: string; rm?: number; rd?: boolean; ra?: number[] };
 const AHEAD = (m: number) => (m >= 1440 ? (m / 1440 === 1 ? 'tomorrow' : 'in ' + m / 1440 + ' days') : m >= 60 ? 'in ' + (m / 60 === 1 ? '1 hour' : m / 60 + ' hours') : 'in ' + m + ' minutes');
 export async function syncNoteAlerts(notes: NoteRem[], on: boolean): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('note-');
     if (!on) return;

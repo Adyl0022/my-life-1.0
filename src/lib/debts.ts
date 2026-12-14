@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { setup } from './adhan';
 import { cs } from './region';
 import { numLoc } from './numLoc';
@@ -21,7 +21,7 @@ export const payoffLabel = (n: number, paidNow: boolean) => { const d = new Date
 
 // Schedules one reminder per unpaid month (next 6 months) because Android cannot repeat a notification monthly.
 export async function syncDebtAlerts(data: DebtData): Promise<boolean> {
-  if (Platform.OS === 'web') return true;
+  if (!Notifications.canNotify()) return true;
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     for (const n of all) if (String(n.identifier).startsWith('debt-')) await Notifications.cancelScheduledNotificationAsync(n.identifier);

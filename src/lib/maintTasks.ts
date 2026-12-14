@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import { getItem, setItem } from './store';
 import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
 import { numLoc } from './numLoc';
@@ -68,7 +68,7 @@ export async function doneStored(cat: string, id: number): Promise<void> {
 
 // A reminder at 9 am when a task falls due, with a Done button. A task that is already late gets one reminder the next morning.
 export async function syncTaskAlerts(rec: any, tg: Toggles, on: boolean): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     await cancelPrefix('mtask-');
     if (!on || !tg.ev) return;

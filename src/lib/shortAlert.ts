@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import * as Notifications from 'expo-notifications';
+import * as Notifications from './notif';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setup } from './adhan';
 import { cs } from './region';
@@ -11,11 +11,11 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const dn = (d: string) => Number(d.slice(8, 10)) + ' ' + MON[Number(d.slice(5, 7)) - 1];
 
 /** Asks for the permission when the person turns the warning on. Gives back false when notifications are off on the phone. */
-export const askShortAlert = async (): Promise<boolean> => (Platform.OS === 'web' ? false : setup(true));
+export const askShortAlert = async (): Promise<boolean> => (Notifications.canNotify() ? setup(true) : false);
 
 /** One notification for each payment that the money cannot cover, a day before it is due (or the number of days the person chose for debt reminders). Everything is made again every time the figures change, so a warning goes away once there is enough money. */
 export async function syncShortAlerts(risky: Bill[], accs: AccAvail[], on: boolean, ahead: number): Promise<void> {
-  if (Platform.OS === 'web') return;
+  if (!Notifications.canNotify()) return;
   try {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     for (const n of all) if (String(n.identifier).startsWith('short-') && n.identifier !== 'short-test') await Notifications.cancelScheduledNotificationAsync(n.identifier);
@@ -48,7 +48,7 @@ export async function syncShortAlerts(risky: Bill[], accs: AccAvail[], on: boole
 
 /** Sends one test notification in a few seconds, so the person can see that the warning really reaches the phone. Gives back false when the phone does not allow notifications. */
 export async function testShortAlert(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
+  if (!Notifications.canNotify()) return false;
   try {
     if (!(await setup(true))) return false;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('debts', { name: 'Debt reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ffc46b' });
