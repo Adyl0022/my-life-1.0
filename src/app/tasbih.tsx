@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { Glass } from '../components/Glass';
+import { useRaisedStyle } from '../lib/useRaised';
 import { IslamicBg, Header } from '../components/IslamicUi';
 import { W } from '../components/Ui';
 import { useStored } from '../lib/store';
@@ -20,6 +21,7 @@ const PRE = [
 const G = ['#34d399', '#5ee7df'] as [string, string];
 type T = { day: string; total: number; rounds: number };
 export default function Tasbih() {
+  const rz = useRaisedStyle();
   const [lang, setLang] = useLang();
   const [st, setSt] = useStored<T>('ml_tasbih', { day: dayKey(), total: 0, rounds: 0 });
   const [p, setP] = useState(0); const [target, setTarget] = useState(33); const [count, setCount] = useState(0); const [done, setDone] = useState(false);
@@ -43,7 +45,7 @@ export default function Tasbih() {
       <IslamicBg a="rgba(255,196,107,.3)" />
       <SafeAreaView style={{ flex: 1 }}>
         <Header title="Tasbih Counter" right={
-          <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)' }}>
+          <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.28)', ...rz }}>
             {(['ms', 'en'] as const).map((l) => <Pressable key={l} onPress={() => setLang(l)} style={{ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, backgroundColor: lang === l ? '#34d399' : 'transparent' }}><Text style={{ color: lang === l ? '#06281c' : 'rgba(255,255,255,.75)', fontSize: 11.5, fontWeight: '800' }}>{l === 'ms' ? 'BM' : 'EN'}</Text></Pressable>)}
           </View>} />
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { Glass } from '../components/Glass';
+import { useRaisedStyle } from '../lib/useRaised';
 import { useStored } from '../lib/store';
 import { GlowField } from '../components/Shine';
 import { SearchIcon, CloseIcon } from '../components/AudioIcons';
@@ -22,11 +23,11 @@ import { asrSupported, useAsr, downloadModel, deleteModel, micPermission, startR
 const TEAL = '#7df0c6';
 const COL: Record<string, string> = { ok: '#7df0c6', close: '#7df0c6', wrong: '#ffd593', missing: '#ff8fab', pending: 'rgba(255,255,255,.35)' };
 
-const Chip = ({ t, on, onPress }: { t: string; on: boolean; onPress: () => void }) => (
-  <Pressable onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: on ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? TEAL : 'rgba(255,255,255,.14)' }}>
+const Chip = ({ t, on, onPress }: { t: string; on: boolean; onPress: () => void }) => { const rz = useRaisedStyle(); return (
+  <Pressable onPress={onPress} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: on ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? TEAL : 'rgba(255,255,255,.14)', ...(on ? null : rz) }}>
     <Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{t}</Text>
   </Pressable>
-);
+); };
 
 // The microphone orb: soft rings that swell with the voice while recording, and a spinning arc while it is thinking.
 const Orb = ({ rec, busy, lvl, onPress }: { rec: boolean; busy: boolean; lvl: number; onPress?: () => void }) => {
@@ -100,6 +101,7 @@ const TR_OPTS: (string | number)[][] = [['off', 'No translation', 112], ['ms', '
 const trLeft = (i: number) => TR_OPTS.slice(0, i).reduce((a, o) => a + (o[2] as number), 3);
 // Translation switch: the green pill slides between the choices
 function TrBar({ tr, setTr, style }: { tr: string; setTr: (k: any) => void; style?: any }) {
+  const rz = useRaisedStyle();
   const idx = Math.max(0, TR_OPTS.findIndex((o) => o[0] === tr));
   const x = useRef(new Animated.Value(trLeft(idx))).current;
   const w = useRef(new Animated.Value(TR_OPTS[idx][2] as number)).current;
@@ -110,7 +112,7 @@ function TrBar({ tr, setTr, style }: { tr: string; setTr: (k: any) => void; styl
     ]).start();
   }, [idx]);
   return (
-    <View style={[{ flexDirection: 'row', alignSelf: 'center', marginTop: 12, padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }, style]}>
+    <View style={[{ flexDirection: 'row', alignSelf: 'center', marginTop: 12, padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', ...rz }, style]}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 0, width: w, transform: [{ translateX: x }], borderRadius: 999, backgroundColor: 'rgba(125,240,198,.3)', borderWidth: 1, borderColor: 'rgba(125,240,198,.5)' }} />
       {TR_OPTS.map(([k, t, wd]) => (
         <Pressable key={k as string} onPress={() => setTr(k)} style={{ width: wd as number, paddingVertical: 6, alignItems: 'center' }}><Text style={{ color: tr === k ? W : 'rgba(255,255,255,.65)', fontSize: 11.5, fontWeight: '700' }}>{t}</Text></Pressable>
@@ -125,6 +127,7 @@ function FadeText({ text, style }: { text: string; style?: any }) {
   return <Animated.Text style={[{ color: 'rgba(255,255,255,.8)', fontSize: 13, lineHeight: 19, textAlign: 'center' }, style, { opacity: o }]}>{text}</Animated.Text>;
 }
 export default function Hafazan() {
+  const rz = useRaisedStyle();
   const asr = useAsr();
   const [sKey, setSKey] = useState(SURAH_LIST[0].key);
   const [from, setFrom] = useState('1');
@@ -266,7 +269,7 @@ export default function Hafazan() {
     <Pressable onPress={onPress} style={{ alignSelf: 'center', marginTop: 10, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999, backgroundColor: 'rgba(125,240,198,.2)', borderWidth: 1, borderColor: 'rgba(125,240,198,.5)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{label}</Text></Pressable>
   );
   const askBlock = micAsk && !msg ? (
-    <View style={{ alignSelf: 'stretch', marginTop: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)' }}>
+    <View style={{ alignSelf: 'stretch', marginTop: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', ...rz }}>
       <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>Allow the microphone</Text>
       <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>The app needs the microphone to hear your recitation. The recording stays on this phone. Choose "While using the app" when the phone asks. If the phone's box does not react to your taps, use the second button.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
@@ -339,7 +342,7 @@ export default function Hafazan() {
             </Glass>
           ) : (<>
             {/* three ways to practise */}
-            <View style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', gap: 4 }}>
+            <View style={{ flexDirection: 'row', padding: 5, borderRadius: 24, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', gap: 4, ...rz }}>
               {tabs.map(([m, ic, t]) => (
                 <Pressable key={m} onPress={() => pickMode(m)} style={{ flex: 1, paddingVertical: 10, borderRadius: 19, alignItems: 'center', backgroundColor: mode === m ? 'rgba(94,231,181,.38)' : 'transparent', borderWidth: 1, borderColor: mode === m ? TEAL : 'transparent' }}>
                   <Text style={{ fontSize: 18 }}>{ic}</Text>
@@ -547,7 +550,7 @@ export default function Hafazan() {
                 {legendOff ? (
                   <Pressable onPress={() => setLegendOff(false)} style={{ alignSelf: 'flex-start', marginTop: 10 }}><Text style={{ color: '#bff7e1', fontSize: 12, fontWeight: '700', textDecorationLine: 'underline' }}>How to read this result</Text></Pressable>
                 ) : (
-                  <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+                  <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', ...rz }}>
                     <Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>How to read this result</Text>
                     {[['ok', 'Green', 'The word was heard.'], ['wrong', 'Yellow', 'The app is not sure about this word. It still counts as read. If you said it right, tap it and mark it as correct.'], ['missing', 'Red', 'The word was not heard, so it was skipped. A line through it means skipped. If you did say it, tap it and mark it as correct.'], ['pending', 'Grey', 'You stopped before this word, so it is not counted.']].map(([k, c, d]) => (
                       <View key={k} style={{ flexDirection: 'row', gap: 8, marginTop: 7, alignItems: 'flex-start' }}>
@@ -582,7 +585,7 @@ export default function Hafazan() {
                 {open >= 0 && res.words[open] ? (() => {
                   const w = res.words[open]; const tips = tajwidTips(w.word);
                   return (
-                    <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.08)' }}>
+                    <View style={{ marginTop: 12, padding: 12, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.08)', ...rz }}>
                       <Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{'Verse ' + w.verse + ' · ' + (w.was ? 'You marked this word as correct' : w.status === 'ok' || w.status === 'close' ? 'Heard' : w.status === 'wrong' ? 'Not sure about this word' : w.status === 'missing' ? 'Skipped, not heard' : 'Not reached')}</Text>
                       {w.status !== 'ok' && w.status !== 'close' && w.status !== 'pending' ? (
                         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>

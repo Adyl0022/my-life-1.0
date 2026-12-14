@@ -5,6 +5,7 @@ import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Glass } from '../components/Glass';
+import { useRaisedStyle } from '../lib/useRaised';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Header, VerseBlock, ReadBg } from '../components/IslamicUi';
 import { W } from '../components/Ui';
@@ -32,6 +33,7 @@ const DlBtn = ({ state, pct, onPress }: { state: 'none' | 'busy' | 'done' | 'wai
 );
 
 export default function QuranAudio() {
+  const rz = useRaisedStyle();
   const [qid, setQid] = useStored<string>('ml_qari', 'alafasy');
   const [qs, setQs] = useState<QariOpt[] | null>(null);
   const [bad, setBad] = useState(false);
@@ -81,7 +83,7 @@ export default function QuranAudio() {
                 {([['ar', 'Arabic only'], ['ms', 'Melayu'], ['en', 'English']] as [string, string][]).map(([k, t]) => {
                   const on = k === 'ar' ? arOnly : !arOnly && lang === k;
                   return (
-                    <Pressable key={k} onPress={() => { if (k === 'ar') setArOnly(true); else { setArOnly(false); setLang(k as 'ms' | 'en'); } }} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: on ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? TEAL : 'rgba(255,255,255,.14)' }}>
+                    <Pressable key={k} onPress={() => { if (k === 'ar') setArOnly(true); else { setArOnly(false); setLang(k as 'ms' | 'en'); } }} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: on ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? TEAL : 'rgba(255,255,255,.14)', ...(on ? null : rz) }}>
                       <Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{t}</Text>
                     </Pressable>
                   );
@@ -140,7 +142,7 @@ export default function QuranAudio() {
               {(qs || []).map((q) => {
                 const on = !!cur && cur.id === q.id; const off = !q.identifier;
                 return (
-                  <Pressable key={q.id} disabled={off} onPress={() => setQid(q.id)} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: on ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? TEAL : 'rgba(255,255,255,.14)', opacity: off ? 0.4 : 1 }}>
+                  <Pressable key={q.id} disabled={off} onPress={() => setQid(q.id)} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: on ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: on ? TEAL : 'rgba(255,255,255,.14)', ...(on ? null : rz), opacity: off ? 0.4 : 1 }}>
                     <Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{q.name}{off ? ' (not available)' : ''}</Text>
                   </Pressable>
                 );
@@ -168,7 +170,7 @@ export default function QuranAudio() {
           {tab === 0 ? JUZ_NAMES.map((n, i) => (
             fq && String(i + 1) !== fq && !n.toLowerCase().includes(fq) && !('juz ' + (i + 1)).includes(fq) ? null :
             <Pressable key={i} disabled={!cur} onPress={() => run((q) => playJuz(i + 1, q))}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', ...rz }}>
                 <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{i + 1}</Text></View>
                 <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>Juz {i + 1}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{n}</Text></View>
                 {dlSupported && cur ? <DlBtn state={juzDone(cur.id, i + 1) ? 'done' : d.busy ? (d.label === 'Juz ' + (i + 1) + ' · ' + n ? 'busy' : 'wait') : 'none'} pct={pct} onPress={() => (d.busy ? cancelDownload() : downloadJuz(cur.id, cur.identifier as string, i + 1, 'Juz ' + (i + 1) + ' · ' + n))} /> : null}
@@ -178,7 +180,7 @@ export default function QuranAudio() {
           )) : tab === 1 ? SURAH_LIST.map((x) => (
             !matchSurah(fq, x) ? null :
             <Pressable key={x.key} disabled={!cur} onPress={() => run((q) => playSurah(x.num, x.title, q))}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', ...rz }}>
                 <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(94,231,181,.3)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{x.num}</Text></View>
                 <View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>{x.title}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5, marginTop: 2 }}>{x.sub}</Text></View>
                 {dlSupported && cur ? <DlBtn state={surahDone(cur.id, x.num) ? 'done' : d.busy ? (d.label === x.title ? 'busy' : 'wait') : 'none'} pct={pct} onPress={() => (d.busy ? cancelDownload() : downloadSurah(cur.id, cur.identifier as string, x.num, x.title))} /> : null}
@@ -191,7 +193,7 @@ export default function QuranAudio() {
                 <Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Download over</Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                   {([['wifi', 'Wi-Fi only (recommended)'], ['any', 'Wi-Fi or mobile data']] as [NetPref, string][]).map(([k, t]) => (
-                    <Pressable key={k} onPress={() => setNet(k)} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: net === k ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: net === k ? TEAL : 'rgba(255,255,255,.14)' }}>
+                    <Pressable key={k} onPress={() => setNet(k)} style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: net === k ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: net === k ? TEAL : 'rgba(255,255,255,.14)', ...(net === k ? null : rz) }}>
                       <Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{t}</Text>
                     </Pressable>
                   ))}
@@ -271,7 +273,7 @@ export default function QuranAudio() {
                       <Text numberOfLines={1} style={{ color: W, fontSize: 15, fontWeight: '800' }}>{a.title}</Text>
                       <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.72)', fontSize: 11.5, marginTop: 2 }}>{a.phase === 'loading' ? 'Loading…' : a.qari + (it ? ' · ' + it.label + ' · ' + (a.index + 1) + '/' + a.items.length : '')}</Text>
                     </View>
-                    <Pressable onPress={() => setText(!text)} hitSlop={6} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: text ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.12)' }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{text ? 'List' : 'Text'}</Text></Pressable>
+                    <Pressable onPress={() => setText(!text)} hitSlop={6} style={{ paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, backgroundColor: text ? 'rgba(94,231,181,.4)' : 'rgba(255,255,255,.12)', ...(text ? null : rz) }}><Text style={{ color: W, fontSize: 12.5, fontWeight: '800' }}>{text ? 'List' : 'Text'}</Text></Pressable>
                     <Btn label="Close player" ic={<CloseIcon size={18} />} onPress={() => stop()} />
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 18, marginTop: 10 }}>
