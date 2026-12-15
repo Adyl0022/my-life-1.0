@@ -1,5 +1,6 @@
 import { LiveHost } from '../components/LiveWork';
 import { ShortAlertRunner } from '../components/ShortAlertRunner';
+import { useDeviceNote } from '../lib/admin';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
@@ -132,7 +133,7 @@ function FamilySync() {
 // The Play edition has no activation step, so it syncs for every signed-in account; the first step of a sync also
 // puts the sign-up name on the Dashboard.
 function SyncRunner() {
-  const [sess] = useSession(); const lic = useLicense();
+  const [sess] = useSession(); const lic = useLicense(); useDeviceNote();
   useEffect(() => { if (sess && (FREEMIUM || lic.status === 'active')) { startSync(); syncNow(); } }, [sess?.user?.id, lic.status]);
   return null;
 }
