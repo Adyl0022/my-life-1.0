@@ -86,7 +86,7 @@ export default function Forecast() {
       {parts.length > 0 ? (
         <Rise i={1}>
           <Pressable onPress={() => router.push('/forecast-date' as any)} accessibilityLabel="Open Life on a date">
-            <Glass radius={22} style={{ marginTop: 12, paddingVertical: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Glass radius={22} style={{ marginTop: 12, paddingVertical: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: 'rgba(143,233,226,.55)' }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#8fe9e22e', borderWidth: 1, borderColor: '#8fe9e255' }}><LineIcon name="calclock" c="#8fe9e2" size={22} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>Life on a date</Text>
@@ -100,7 +100,7 @@ export default function Forecast() {
       {parts.length > 0 && Platform.OS === 'web' && hid.on('finance') && hasDebt ? (
         <Rise i={1}>
           <Pressable onPress={() => router.push('/forecast-slip' as any)} accessibilityLabel="Open If I slip">
-            <Glass radius={22} style={{ marginTop: 12, paddingVertical: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Glass radius={22} style={{ marginTop: 12, paddingVertical: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: 'rgba(255,143,171,.55)' }}>
               <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ff8fab2e', borderWidth: 1, borderColor: '#ff8fab55' }}><LineIcon name="trend" c="#ff8fab" size={22} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>If I slip</Text>
