@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { View, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { Pressable } from '../components/Press';
@@ -13,7 +13,7 @@ import { useStored } from '../lib/store';
 import { useCore } from '../lib/insights';
 import { useRegion } from '../lib/region';
 import { useToday } from '../lib/useToday';
-import { offLabel } from '../lib/debts';
+import { offLabel, remaining } from '../lib/debts';
 import { debtFreeOff } from '../components/DebtPlan';
 import { moneyBase, monthEndFor } from '../lib/forecastData';
 import { money } from '../components/forecast/Parts';
@@ -32,6 +32,7 @@ export default function Forecast() {
   useRegion(); useToday();
   const router = useRouter(); const hid = useHidden(); const core = useCore();
   const lk = links(linkDays(core, 60));
+  const hasDebt = ((core.debts && core.debts.debts) || []).some((x) => !x.fixed && x.monthly > 0 && remaining(x) > 0);
   const [gentle] = useStored<{ rest?: string[] }>('ml_gentle', {});
   const parts: { k: string; t: string; icon: string; c: string; line: string; lineC: string; n: number; go: string }[] = [];
   if (hid.on('finance')) {
@@ -90,6 +91,20 @@ export default function Forecast() {
               <View style={{ flex: 1 }}>
                 <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>Life on a date</Text>
                 <Text style={{ color: '#8fe9e2', fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>Pick a day, see where things stand</Text>
+              </View>
+              <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 22 }}>›</Text>
+            </Glass>
+          </Pressable>
+        </Rise>
+      ) : null}
+      {parts.length > 0 && Platform.OS === 'web' && hid.on('finance') && hasDebt ? (
+        <Rise i={1}>
+          <Pressable onPress={() => router.push('/forecast-slip' as any)} accessibilityLabel="Open If I slip">
+            <Glass radius={22} style={{ marginTop: 12, paddingVertical: 13, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ff8fab2e', borderWidth: 1, borderColor: '#ff8fab55' }}><LineIcon name="trend" c="#ff8fab" size={22} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontSize: 14.5, fontWeight: '800' }}>If I slip</Text>
+                <Text style={{ color: '#ff8fab', fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>See what missed payments cost</Text>
               </View>
               <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 22 }}>›</Text>
             </Glass>
