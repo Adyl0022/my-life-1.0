@@ -761,6 +761,14 @@ export const SEARCH_INDEX: SearchItem[] = [
   "k": "life on a date hidup pada tarikh future masa depan big payments bayaran besar same date last year tahun lepas done by then debt left money left renewals sleep debt forecast ramalan"
  },
  {
+  "t": "If I slip",
+  "s": "See what a few days or months off track costs, and the way back",
+  "m": "Forecast",
+  "c": "#ff8fab",
+  "h": "Forecast.dc.html",
+  "k": "if i slip what if gagal tertunggak miss payments skip tak bayar hutang debt commitments saving wait lambat simpan retirement tasks tugasan sleep tidur steps documents dokumen vehicle kenderaan qadha faith all together what happens kalau forecast ramalan"
+ },
+ {
   "t": "Lowest point and If your goal slips",
   "s": "Your lowest money in 30 days, and what could slow a savings goal",
   "m": "Forecast",
