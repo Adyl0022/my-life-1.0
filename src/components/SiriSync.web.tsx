@@ -2,14 +2,16 @@ import React, { useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useSession } from '../lib/auth';
 import { photoSyncOn } from '../lib/sync';
-import { getItemStrict, setItem } from '../lib/store';
-import { HEMPTY } from '../lib/habit';
+import { getItemStrict, setItem, useStored } from '../lib/store';
+import { HEMPTY, getDay } from '../lib/habit';
 import { useReal } from '../lib/assistantData';
 import { ymOf, debtSummary } from '../lib/debts';
 import { calcLeft } from '../lib/moneyLeft';
 import { cw } from '../lib/region';
+import { usePrayer } from '../lib/prayer';
+import { ACC_EMPTY, AccData, balanceOf, incomeFeed, isLiab } from '../lib/accounts';
 import { cleanRow, addSpend, addTask, addNote, addWater, setSleep, addWorkout, dayKey, seen, remember, SiriRow } from '../lib/siriInbox';
-import { buildSnapshot, SnapIn } from '../lib/siriSnapshot';
+import { buildSnapshot, SnapIn, Avg, periodsOf, sumSpends } from '../lib/siriSnapshot';
 
 // iPhone web version, owner account only. Picks up what was said to Siri (through the Shortcut) and saves it the way the app saves it, and keeps a short
 // summary online so Siri can answer questions. Both only happen while the app is open, so a spoken item shows up the next time the app is opened.
@@ -51,7 +53,7 @@ export default function SiriSync() {
 }
 function SiriOn({ uid }: { uid: string }) {
   const on = true; const sess = { user: { id: uid } };
-  const r = useReal([]); const last = useRef(''); const pend = useRef(''); const lastAt = useRef(0); const timer = useRef<any>(null);
+  const r = useReal([]); const [accD, , accOk] = useStored<AccData>('ml_accounts', ACC_EMPTY); const pray = usePrayer(true); const last = useRef(''); const pend = useRef(''); const lastAt = useRef(0); const timer = useRef<any>(null);
   useEffect(() => {
     if (!on) return;
     const go = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') pull(); };
@@ -64,7 +66,18 @@ function SiriOn({ uid }: { uid: string }) {
     let left: number | null = null; try { if (r.income > 0) left = calcLeft({ ym, income: r.income, commit: r.commit, spends: r.spends as any }).left; } catch { left = null; }
     const top = Object.entries(r.cats || {}).sort((a, b) => b[1] - a[1])[0];
     const sum = debtSummary(r.debts);
+    // Yesterday, and this week (Monday to today) against the same days last week.
+    const pr = periodsOf(today); const sp = (r.spends || []) as any[];
+    const avgOf = (offs: number[]): Avg => { const l = offs.map((o) => getDay(r.hd, o)); const m = (f: (x: any) => number) => { const v = l.map(f).filter((n) => n > 0); return v.length ? v.reduce((a, n) => a + n, 0) / v.length : 0; }; return { cups: m((x) => x.cups), sleep: m((x) => x.sleep), steps: m((x) => x.steps) }; };
+    const thisOffs: number[] = []; const lastOffs: number[] = []; for (let i = 0; i < pr.days; i++) { thisOffs.push(-i); lastOffs.push(-i - 7); }
+    let accounts: SnapIn['accounts'];
+    try {
+      if (accOk && r.fin) { const feeds = { debts: (r.debts && r.debts.debts) || [], incomes: incomeFeed((r.fin as any).inc || {}, (r.fin as any).incAcc) }; accounts = accD.accs.map((a) => ({ name: a.name, bal: balanceOf(a, accD, sp as any, feeds), owe: isLiab(a) })); }
+    } catch { accounts = undefined; }
     const inp: SnapIn = {
+      spendYest: sumSpends(sp, pr.yest, pr.yest), spendWeek: sumSpends(sp, pr.thisFrom, today), spendLastWeek: sumSpends(sp, pr.lastFrom, pr.lastTo),
+      prayer: pray.times.length ? { today: pray.times.filter((t) => t.key !== 'syuruk'), tomorrow: (pray.tomorrow || []).filter((t) => t.key !== 'syuruk') } : undefined,
+      yest: avgOf([-1]), weekAvg: avgOf(thisOffs), lastWeekAvg: avgOf(lastOffs), accounts,
       unit: cw(), today, spendToday: r.spendToday, spendMonth: r.spendMonth, topCat: top ? top[0] : '', topCatAmt: top ? top[1] : 0, left,
       unpaid: sum.unpaid.map((d) => ({ name: d.name, day: d.due, amt: d.monthly })),
       subs: r.subs.map((s) => ({ name: s.name, days: s.n, price: s.price })), docs: r.docs.filter((d) => d.n != null).map((d) => ({ title: d.title, days: d.n as number })),
