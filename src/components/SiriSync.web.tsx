@@ -53,13 +53,18 @@ export default function SiriSync() {
 }
 function SiriOn({ uid }: { uid: string }) {
   const on = true; const sess = { user: { id: uid } };
-  const r = useReal([]); const [accD, , accOk] = useStored<AccData>('ml_accounts', ACC_EMPTY); const pray = usePrayer(true); const last = useRef(''); const pend = useRef(''); const lastAt = useRef(0); const timer = useRef<any>(null);
+  const r = useReal([]); const [accD, , accOk] = useStored<AccData>('ml_accounts', ACC_EMPTY); const pray = usePrayer(true); const [lastPl] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null); const prRetry = useRef(0); const last = useRef(''); const pend = useRef(''); const lastAt = useRef(0); const timer = useRef<any>(null);
   useEffect(() => {
     if (!on) return;
     const go = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') pull(); };
     go(); const t = setInterval(go, 45000); document.addEventListener('visibilitychange', go);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', go); };
   }, [on, sess?.user?.id]);
+  // This starts at the very top of the app, before the last known place is read from storage, so the first try can fail. Try again once the place is there (at most 3 times).
+  useEffect(() => {
+    if (!on || !lastPl || pray.times.length || pray.status === 'loading' || pray.status === 'ready' || prRetry.current >= 3) return;
+    prRetry.current += 1; pray.retry();
+  }, [on, lastPl && lastPl.zone, pray.status, pray.times.length]);
   useEffect(() => {
     if (!on || !r.ready) return;
     const today = dayKey(new Date()); const ym = ymOf(new Date());
