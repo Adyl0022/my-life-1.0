@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Path, Line, Rect, Circle, Text as SvgText } from 'react-native-svg';
 import { Text } from '../Txt';
@@ -22,8 +22,12 @@ type Props = {
 export function SlipChart({ plan, slip, skip, unit = 'Months from now', a = 'Keep paying', b = 'If you skip', label = 'Chart of what you owe each month, if you keep paying and if you skip', fmt = short, onSkip, min = 1, max = 12, scale = 1, tag }: Props) {
   const [w, setW] = useState(280);
   const can = !!onSkip; const T = can ? 34 : 12;
-  const N = Math.max(plan.length - 1, slip.length - 1, 6, Math.ceil(max / scale));
-  const top = Math.max(...plan, ...slip, 1) * 1.08;
+  const N0 = Math.max(plan.length - 1, slip.length - 1, 6, Math.ceil(max / scale));
+  const top0 = Math.max(...plan, ...slip, 1) * 1.08;
+  // While the dot is dragged the axes only grow, never shrink, so the chart does not jump about under the finger.
+  const hold = useRef<{ N: number; top: number } | null>(null);
+  const N = hold.current ? Math.max(hold.current.N, N0) : N0;
+  const top = hold.current ? Math.max(hold.current.top, top0) : top0;
   const cw = w - L - R, ch = H - T - B;
   const X = (i: number) => L + (i / N) * cw;
   const Y = (v: number) => T + ch - (v / top) * ch;
@@ -34,6 +38,7 @@ export function SlipChart({ plan, slip, skip, unit = 'Months from now', a = 'Kee
 
   const scrub = useScrub({ value: skip * scale, min, max, onChange: onSkip, px: (v) => L + (v / scale / N) * (w - L - R), val: (x) => ((x - L) / (w - L - R)) * N * scale });
   const pan = scrub.pan; const shownVal = scrub.shown;
+  hold.current = scrub.dragging ? { N, top } : null;
   const sx = Math.min(N, Math.max(0, shownVal / scale));
   const text = tag ? tag(shownVal) : String(shownVal);
   const tw = Math.max(54, text.length * 7 + 18);

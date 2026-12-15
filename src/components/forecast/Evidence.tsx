@@ -36,7 +36,7 @@ export const MONEY_DEBT: Ev[] = [
   { t: 'Researchers describe a loop: debt can worsen mental health, and the costs of poor mental health can add to debt.', src: 'University of Georgia, Gaurav Sinha on financial stress', url: 'https://news.uga.edu/financial-stress' },
 ];
 export const MONEY_DEBT_MY: Ev[] = [
-  { t: 'Licensed moneylenders in Malaysia may not charge more than 18% a year on unsecured loans or 12% on secured ones. The ministry warns that unlicensed lenders (Ah Long) take advantage of people in hardship, with very high interest, harassment and violence.', src: 'Ministry of Housing and Local Government, reported by The Star, 2025', url: 'https://www.thestar.com.my/news/nation/2025/06/28/avoid-loan-sharks-so-you-dont-get-039home-visits039-borrowers-told' },
+  { t: 'Licensed moneylenders in Malaysia may not charge more than 18% a year on unsecured loans or 12% on secured ones. The ministry advises borrowing only from licensed lenders, because unlicensed lenders may charge very high interest and use harassment when payments are missed.', src: 'Ministry of Housing and Local Government, reported by The Star, 2025', url: 'https://www.thestar.com.my/news/nation/2025/06/28/avoid-loan-sharks-so-you-dont-get-039home-visits039-borrowers-told' },
   { t: 'AKPK, set up by Bank Negara Malaysia, gives free counselling and debt restructuring to individuals. Contact them early, before payments are missed.', src: 'Bank Negara Malaysia, AKPK', url: 'https://www.bnm.gov.my/-/agensi-kaunseling-dan-pengurusan-kredit-commences-operations' },
 ];
 export const MONEY_SAVE_MY: Ev[] = [

@@ -34,5 +34,5 @@ export function useScrub(o: { value: number; min: number; max: number; onChange?
     onPanResponderRelease: end,
     onPanResponderTerminate: end,
   })).current;
-  return { pan, shown: drag ?? clamp(o.value) };
+  return { pan, shown: drag ?? clamp(o.value), dragging: drag !== null };
 }

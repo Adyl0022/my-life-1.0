@@ -30,6 +30,10 @@ export function TaskSlip({ ts, rest }: { ts: FTask[]; rest?: string[] }) {
   const p0 = usualPace(b);
   const plan = taskRun(b, 0, p0), slip = taskRun(b, skip, p0);
   const aft = afterSkip(b, skip);
+  // The chart shows the week's trend, not each day: repeating tasks fall due on some days and not others, which makes a daily zigzag.
+  const smooth = (a: number[]) => a.map((_, i) => { const lo = Math.max(0, i - 3), hi = Math.min(a.length - 1, i + 3); let t = 0; for (let k = lo; k <= hi; k++) t += a[k]; return t / (hi - lo + 1); });
+  const sp = smooth(plan.path), ss = smooth(slip.path);
+  const small = Math.max(...sp, ...ss, 1) < 4;
   const base = Math.round(plan.path[Math.min(skip, plan.end)] || 0);
   const more = Math.max(0, aft.waiting - base);
   const back = daysBack(b, skip, p0);
@@ -43,7 +47,7 @@ export function TaskSlip({ ts, rest }: { ts: FTask[]; rest?: string[] }) {
       how={how1}
       why={['Right now ' + tk(b.late) + (b.late === 1 ? ' is' : ' are') + ' late' + (b.lateHigh ? ', ' + b.lateHigh + ' of high priority.' : '.'), 'In ' + dy(skip) + ' with nothing done, tasks that fall due join them. That makes ' + tk(aft.waiting) + ' waiting' + (aft.high ? ', ' + aft.high + ' of high priority.' : '.')]}>
       <Slide q="How many days do you leave your tasks?" value={skip} onChange={setSkip} min={1} max={14} unit={dy} label="Days left" chips={[1, 3, 7, 14]}
-        chart={<SlipChart plan={plan.path} slip={slip.path} skip={skip} unit="Days from now" a="Keep going" b="If you leave them" label="Chart of tasks waiting each day, if you keep going and if you leave them" fmt={(v) => String(Math.round(v))} onSkip={setSkip} min={1} max={14} tag={dy} />} />
+        chart={<SlipChart plan={sp} slip={ss} skip={skip} unit="Days from now (average of a week)" a="Keep going" b="If you leave them" label="Chart of tasks waiting each day, if you keep going and if you leave them" fmt={(v) => (small ? String(Math.round(v * 10) / 10) : String(Math.round(v)))} onSkip={setSkip} min={1} max={14} tag={dy} />} />
       <R a="Waiting now" b={tk(b.late)} />
       <R a={'Waiting after ' + dy(skip)} b={tk(aft.waiting)} c={none ? undefined : PINK} />
       {aft.high ? <R a="High priority among them" b={String(aft.high)} c={PINK} /> : null}
