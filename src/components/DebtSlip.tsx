@@ -7,7 +7,7 @@ import { slideOpen } from './EditBox';
 import { DebtData, remaining, paidThisMonth, offLabel } from '../lib/debts';
 import { SlipTerms, hasTerms, slipCompare, slipRun, backOnTime, termNum, SLIP_MAX } from '../lib/slip';
 import { FCard, Step, Result, Note, Chips, GREEN, PINK, DIM, money, mths } from './forecast/Parts';
-import { DaySlider } from './forecast/DaySlider';
+import { Slide } from './forecast/SlipUi';
 import { SlipChart, BLUE } from './forecast/SlipChart';
 
 // Forecast > Money > If I slip. What a stretch of missed payments does to one debt.
@@ -115,20 +115,14 @@ export function DebtSlip({ data }: { data: DebtData }) {
     </>);
   }
 
-  const how1 = ['Pick the debt, if you have more than one.', 'Drag the line to the number of months you might skip.', 'The next cards show what that does to what you owe.'];
+  const how1 = ['Pick the debt, if you have more than one.', 'Drag the white dot along the chart, or tap a quick choice, for the months you might skip.', 'The next cards show what that does to what you owe.'];
   return (<>
     <FCard icon="calclock" color={PINK} title="If you miss payments" head={lateWord} headC={late > 0 || cmp.slip.capped ? PINK : GREEN}
       how={how1}
       why={['You owe ' + money(bal) + ' on ' + d.name + ' and pay ' + money(pay) + ' a month, so it ends in ' + when(cmp.plan.end) + '.', 'If you skip ' + mths(skip) + ', nothing is paid down, so the end moves to ' + away(cmp.slip) + '.']}>
       {list.length > 1 ? <View style={{ marginTop: 6 }}><Chips items={list.map((x) => x.name)} sel={Math.min(sel, list.length - 1)} onSel={(i) => { setSel(i); setStep(0); }} /></View> : null}
-      <View style={{ marginTop: 14 }}>
-        <Step t="How many months do you skip?">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
-            <View style={{ flex: 1, minWidth: 0 }}><DaySlider value={skip} onChange={setSkip} max={12} color={PINK} label="Months skipped" /></View>
-            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', minWidth: 74, textAlign: 'right' }}>{mths(skip)}</Text>
-          </View>
-        </Step>
-      </View>
+      <Slide q="How many months do you skip?" value={skip} onChange={setSkip} min={1} max={12} unit={mths} label="Months skipped" chips={[1, 2, 3, 6, 12]}
+        chart={<SlipChart plan={cmp.plan.bal} slip={cmp.slip.bal} skip={skip} onSkip={setSkip} min={1} max={12} tag={mths} />} />
     </FCard>
 
     <FCard icon="filter" color={BLUE} title="Your terms" head="Optional. Fill in what you know." headC={DIM}
@@ -146,7 +140,6 @@ export function DebtSlip({ data }: { data: DebtData }) {
     <FCard icon="chart" color={PINK} title="Where it leads" head="What you owe, month by month" headC={DIM}
       how={['Read the blue line as what you owe if you keep paying.', 'The pink line is what you owe if you skip. The pink band is the months you skip.', 'Where each line reaches zero is the month you are debt-free.']}
       why={[has ? 'Your terms add interest and late charges while you skip, so the pink line rises or stays higher.' : 'No terms are filled in, so the pink line only stays flat during the skip and then falls later.', 'You pay about ' + money(cmp.extra) + (has ? ' more in total than if you keep paying.' : ' more. That is only counted once you enter your terms.')]}>
-      <View style={{ marginTop: 14 }}><Step t="Amount you owe"><View style={{ marginTop: 10 }}><SlipChart plan={cmp.plan.bal} slip={cmp.slip.bal} skip={skip} /></View></Step></View>
       <Result t={cmp.slip.capped ? 'Not paid off within 5 years' : 'Debt-free ' + away(cmp.slip) + (cmp.plan.capped ? '' : ' (was ' + away(cmp.plan) + ')')} c={PINK}
         s={has ? 'You pay about ' + money(cmp.extra) + ' more in total than if you keep paying.' : 'Only the delay is counted. Add your terms above to see the money cost.'} />
     </FCard>
