@@ -7,7 +7,7 @@ import { Pressable } from '../components/Press';
 import { Rise } from '../components/Anim';
 import { SlidePills } from '../components/TabSlide';
 import { FScreen } from '../components/forecast/Screen';
-import { DaySlider } from '../components/forecast/DaySlider';
+import { Slide } from '../components/forecast/SlipUi';
 import { FCard, Row, Step, Result, Note, Empty, GREEN, GOLD, PINK, money, money2 } from '../components/forecast/Parts';
 import { useCore } from '../lib/insights';
 import { useHidden } from '../lib/hidden';
@@ -75,7 +75,7 @@ export default function ForecastDate() {
     <FScreen title="Life on a date" sub="Pick a date and see where things stand then.">
       <Rise i={0}>
         <FCard icon="calclock" color="#8fe9e2" title={when(R.date)} head={'In ' + dayWord} headC={GOLD}
-          how={['Pick a date with the buttons or drag the slider, up to 1 year ahead.', 'Tap a row to see how it is worked out, step by step. Open the full card goes to that part of Forecast.', 'Only parts with data are shown. Nothing to type.']}
+          how={['Pick a date with the buttons, or drag the white dot along the track, up to 1 year ahead.', 'Tap a row to see how it is worked out, step by step. Open the full card goes to that part of Forecast.', 'Only parts with data are shown. Nothing to type.']}
           why={[
             'Every row uses the same sums as its own Forecast card, so the numbers agree: the daily spending pace is the one in End of this month, and debt payments fall on their own due dates.',
             'Income is spread evenly over the days, because the app does not know your pay day. Lowest point, next 30 days leaves income out, so it can show a lower number for a nearby date.',
@@ -83,7 +83,7 @@ export default function ForecastDate() {
             'Far dates are less sure, because pay and spending change. Money far ahead says "about". These are estimates, not financial advice.',
           ]}>
           <View style={{ marginTop: 10 }}><SlidePills key={idx < 0 ? 'free' : 'preset'} tabs={TABS} index={idx} onChange={(i) => { slideOpen(); setDays(PRESETS[i]); }} colors={['#7c9cff', '#b794ff']} fontSize={12} padX={11} /></View>
-          <DaySlider value={days} onChange={setDays} />
+          <Slide q="Or drag to any day" value={days} onChange={setDays} min={1} max={365} unit={(n) => plural(n, 'day', 'days')} label="Days ahead" color={GOLD} />
           {nothing ? <Empty t="Nothing to show yet. Add your accounts, tasks or documents and this fills in by itself." /> : null}
 
           {m ? (
