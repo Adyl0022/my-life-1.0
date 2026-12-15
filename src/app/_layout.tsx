@@ -1,5 +1,6 @@
 import { LiveHost } from '../components/LiveWork';
 import { ShortAlertRunner } from '../components/ShortAlertRunner';
+import { useDeviceNote } from '../lib/admin';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
@@ -128,7 +129,7 @@ function FamilySync() {
 }
 // Starts syncing as soon as the user is signed in, and again when the app comes back to the front.
 function SyncRunner() {
-  const [sess] = useSession(); const lic = useLicense();
+  const [sess] = useSession(); const lic = useLicense(); useDeviceNote();
   useEffect(() => { if (sess && lic.status === 'active') { startSync(); syncNow(); } }, [sess?.user?.id, lic.status]);
   return null;
 }
