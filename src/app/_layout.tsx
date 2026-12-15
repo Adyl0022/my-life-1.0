@@ -11,6 +11,7 @@ import { warmKey } from '../lib/secure';
 warmKey();
 import '../lib/webMotion';
 import SiriSync from '../components/SiriSync';
+import { useDeviceNote } from '../lib/admin';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { Platform, View, ActivityIndicator, AppState } from 'react-native';
@@ -131,7 +132,7 @@ function FamilySync() {
 }
 // Starts syncing as soon as the user is signed in, and again when the app comes back to the front.
 function SyncRunner() {
-  const [sess] = useSession(); const lic = useLicense();
+  const [sess] = useSession(); const lic = useLicense(); useDeviceNote();
   useEffect(() => { if (sess && lic.status === 'active') { startSync(); syncNow(); } }, [sess?.user?.id, lic.status]);
   return null;
 }
