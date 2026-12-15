@@ -18,6 +18,9 @@ const TOPICS: Record<string, string[]> = {
   all: ['due', 'tasks', 'prayer', 'spend', 'money', 'healthShort'],
   full: ['due', 'tasks', 'prayer', 'spend', 'money', 'topCat', 'health', 'healthDay', 'week', 'healthWeek', 'accounts'],
 };
+// Names that are easier for Siri to hear. The old names (all, full) still work.
+TOPICS['today summary'] = TOPICS.all; TOPICS['today'] = TOPICS.all; TOPICS['summary'] = TOPICS.all;
+TOPICS['full report summary'] = TOPICS.full; TOPICS['full report'] = TOPICS.full; TOPICS['report'] = TOPICS.full;
 const MAX_WAITING = 200;
 const STALE_MS = 24 * 60 * 60 * 1000; // a summary older than a day gets a warning first
 
@@ -79,7 +82,7 @@ Deno.serve(async (req) => {
       return out({ ok: true, text: 'Cancelled ' + heard(row.kind, row.payload) + '.' });
     }
     if (b.action === 'ask') {
-      const want = TOPICS[String(b.topic || 'all').toLowerCase()] || TOPICS.all;
+      const want = TOPICS[String(b.topic || 'all').toLowerCase().replace(/\s+/g, ' ').trim()] || TOPICS.all;
       const { data } = await admin.from('siri_snapshot').select('body,updated_at').eq('user_id', uid).maybeSingle();
       if (!data) return out({ ok: true, text: 'Open My Life 1.0 once so I can learn your latest details.' });
       const body = data.body || {}; const parts = want.flatMap((k) => (k === 'prayer' ? nextPrayer(body.prayerTimes) : asLines(body[k])));

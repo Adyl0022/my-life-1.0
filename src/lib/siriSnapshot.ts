@@ -45,7 +45,11 @@ const gap = (now: number, before: number, u: string) => { const d = Math.round((
 export function buildSnapshot(x: SnapIn): Snap {
   const u = x.unit;
   const spend: string[] = [x.spendToday > 0 ? 'You spent ' + r2(x.spendToday) + ' ' + u + ' today and ' + r2(x.spendMonth) + ' ' + u + ' this month.' : x.spendMonth > 0 ? 'You have not spent anything today. This month you spent ' + r2(x.spendMonth) + ' ' + u + '.' : 'You have not logged any spending this month.'];
-  if (x.spendYest != null && (x.spendYest > 0 || x.spendToday > 0)) spend.push('Yesterday you spent ' + r2(x.spendYest) + ' ' + u + '. Today is ' + (x.spendToday === x.spendYest ? 'the same.' : gap(x.spendToday, x.spendYest, u) + '.'));
+  if (x.spendYest != null && (x.spendYest > 0 || x.spendToday > 0)) {
+    const ys = x.spendYest > 0 ? 'Yesterday you spent ' + r2(x.spendYest) + ' ' + u + '.' : 'Yesterday you did not spend anything.';
+    // A day with nothing spent is said as that, not as "300 less", which sounds like a spending amount.
+    spend.push(ys + ' ' + (x.spendToday === x.spendYest ? 'Today is the same.' : x.spendToday === 0 ? 'Today you have spent nothing yet.' : 'Today is ' + gap(x.spendToday, x.spendYest, u) + '.'));
+  }
   const topCat = x.topCat && x.topCatAmt > 0 ? ['Most of this month went on ' + x.topCat.toLowerCase() + ': ' + r2(x.topCatAmt) + ' ' + u + '.'] : [];
   const money = x.left == null ? [] : [x.left >= 0 ? 'You have about ' + r2(x.left) + ' ' + u + ' left to spend this month.' : 'You are over this month by about ' + r2(-x.left) + ' ' + u + '.'];
   const dd = new Date(x.today + 'T00:00:00'); const dayN = dd.getDate();

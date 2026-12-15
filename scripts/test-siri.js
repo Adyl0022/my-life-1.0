@@ -64,6 +64,8 @@ ok(q.spend[1] === 'Yesterday you spent 20 ringgit. Today is 8 ringgit less.', 'y
 q = N.buildSnapshot({ ...base, spendToday: 30, spendMonth: 100, spendYest: 20 }); ok(q.spend[1] === 'Yesterday you spent 20 ringgit. Today is 10 ringgit more.', 'more than yesterday');
 q = N.buildSnapshot({ ...base, spendToday: 20, spendMonth: 100, spendYest: 20 }); ok(q.spend[1] === 'Yesterday you spent 20 ringgit. Today is the same.', 'same as yesterday');
 ok(N.buildSnapshot({ ...base, spendYest: 0 }).spend.length === 1, 'no yesterday line when nothing was spent either day');
+q = N.buildSnapshot({ ...base, spendToday: 0, spendMonth: 100, spendYest: 300.1 }); ok(q.spend[1] === 'Yesterday you spent 300.1 ringgit. Today you have spent nothing yet.', 'empty today is said as nothing spent yet', q.spend);
+q = N.buildSnapshot({ ...base, spendToday: 15, spendMonth: 100, spendYest: 0 }); ok(q.spend[1] === 'Yesterday you did not spend anything. Today is 15 ringgit more.', 'empty yesterday is said as nothing spent', q.spend);
 q = N.buildSnapshot({ ...base, spendWeek: 150, spendLastWeek: 200, weekAvg: { cups: 5, sleep: 6.5, steps: 4000 }, lastWeekAvg: { cups: 6, sleep: 7, steps: 5200 }, yest: { cups: 6, sleep: 7, steps: 5000 } });
 ok(q.week[0] === 'This week you spent 150 ringgit, against 200 ringgit on the same days last week. That is 50 ringgit less.', 'week spending', q.week);
 ok(J(q.healthWeek) === J(['Sleep: 6.5 hours a night this week, 7 last week.', 'Water: 5 cups a day this week, 6 last week.', 'Steps: 4000 a day this week, 5200 last week.']), 'week health', q.healthWeek);
