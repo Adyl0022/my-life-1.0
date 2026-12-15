@@ -44,7 +44,7 @@ import { PinDialog } from '../../components/LockScreen';
 import { useKb } from '../../lib/keyboard';
 import { storageInfo, clearTemp, fmtBytes, pickText, parseBackup, applyBackup, Backup } from '../../lib/storage';
 import { Toggle } from '../../components/Toggle';
-import { showAlert } from '../../lib/dialog';
+import { showAlert, confirmDelete } from '../../lib/dialog';
 import { useConsent, consentDate, setConsent } from '../../lib/consent';
 import { micAllowed, voiceOk } from '../../lib/voice';
 
@@ -81,18 +81,66 @@ function Glyph({ k }: { k: string }) {
 const Dot = ({ c = 'rgba(255,255,255,.14)', k }: { c?: string; k?: string }) => k && TILE[k]
   ? <LinearGradient colors={TILE[k]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Glyph k={k} /></LinearGradient>
   : <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /></View>;
-// Admin only: how many devices are signed in to this account, and a button to sign out the others.
+// Admin only: the devices signed in to this account, where each came from, a warning for a new sign-in, and sign out.
+type SessionDev = { id: string; last: string | null; created: string | null; name: string; ip: string | null; country: string | null; current: boolean; fresh: boolean };
+const ago = (iso: string | null) => {
+  if (!iso) return '';
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 3) return 'Active now';
+  if (m < 60) return 'Active ' + m + ' minutes ago';
+  if (m < 60 * 24) { const h = Math.round(m / 60); return 'Active ' + h + (h === 1 ? ' hour' : ' hours') + ' ago'; }
+  return 'Last active ' + new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+};
+const countryName = (cc: string | null) => { if (!cc) return ''; try { return (new (Intl as any).DisplayNames(['en'], { type: 'region' })).of(cc) || cc; } catch { return cc; } };
+function Tag({ t, c }: { t: string; c: string }) {
+  return <View style={{ paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: c + '2e', borderWidth: 1, borderColor: c + '66' }}><Text style={{ color: c, fontSize: 11.5, fontWeight: '800' }}>{t}</Text></View>;
+}
 function Devices() {
-  const [d, setD] = useState<{ count: number; last: string | null } | null>(null); const [busy, setB] = useState(false); const [done, setDone] = useState(false);
-  const load = () => { supabase.rpc('my_devices').then(({ data, error }) => { if (!error && data) setD(data as any); }, () => {}); };
+  const [list, setList] = useState<SessionDev[] | null>(null); const [basic, setBasic] = useState<{ count: number; last: string | null } | null>(null);
+  const [busy, setB] = useState(false); const [done, setDone] = useState(false);
+  const load = () => {
+    supabase.rpc('my_devices_list').then(({ data, error }) => {
+      if (!error && Array.isArray(data)) { setList(data as SessionDev[]); return; }
+      // The newer SQL has not been run yet: show the simple count, as before.
+      supabase.rpc('my_devices').then(({ data: d2, error: e2 }) => { if (!e2 && d2) setBasic(d2 as any); }, () => {});
+    }, () => {});
+  };
   React.useEffect(() => { load(); }, []);
-  if (!d) return null;
-  const out = async () => { setB(true); try { await supabase.auth.signOut({ scope: 'others' }); setDone(true); load(); } catch {} setB(false); };
+  const outOthers = async () => { setB(true); try { await supabase.auth.signOut({ scope: 'others' }); setDone(true); load(); } catch {} setB(false); };
+  const outOne = (d: SessionDev) => confirmDelete(d.name, async () => { try { await supabase.rpc('my_signout_device', { p_session: d.id }); } catch {} load(); }, { title: 'Sign out this device?', message: d.name + ' will be signed out of My Life 1.0.', yes: 'Sign out' });
+  const mine = async (d: SessionDev) => { try { await supabase.rpc('my_device_known', { p_session: d.id }); } catch {} load(); };
+  if (!list && !basic) return null;
+  if (!list && basic) return (
+    <Glass style={{ padding: 16 }}>
+      <Ttl t="Devices signed in" />
+      <Lbl t={basic.count + (basic.count === 1 ? ' device' : ' devices') + ' use your account' + (basic.last ? '. Last active ' + new Date(basic.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')} />
+      <View style={{ flexDirection: 'row', marginTop: 12 }}><Btn t={busy ? 'Signing out…' : done ? 'Other devices signed out' : 'Sign out other devices'} onPress={outOthers} /></View>
+    </Glass>
+  );
+  const ds = list as SessionDev[]; const fresh = ds.filter((d) => d.fresh).length; const others = ds.filter((d) => !d.current).length;
   return (
     <Glass style={{ padding: 16 }}>
       <Ttl t="Devices signed in" />
-      <Lbl t={d.count + (d.count === 1 ? ' device' : ' devices') + ' use your account' + (d.last ? '. Last active ' + new Date(d.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')} />
-      <View style={{ flexDirection: 'row', marginTop: 12 }}><Btn t={busy ? 'Signing out…' : done ? 'Other devices signed out' : 'Sign out other devices'} onPress={out} /></View>
+      <Lbl t={ds.length + (ds.length === 1 ? ' device uses' : ' devices use') + ' your account.' + (fresh ? ' ' + fresh + (fresh === 1 ? ' is' : ' are') + ' new.' : ' None are new.')} style={{ color: fresh ? '#ff8fab' : DIM }} />
+      {ds.map((d, i) => {
+        const place = [countryName(d.country), d.ip].filter(Boolean).join(' · ');
+        return (
+          <View key={d.id} style={{ marginTop: 12, paddingTop: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: 'rgba(255,255,255,.12)' }}>
+            <Text style={{ color: W, fontSize: 14, fontWeight: '700', lineHeight: 19 }}>{d.name}</Text>
+            {d.current || d.fresh ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{d.current ? <Tag t="This device" c="#8fe9e2" /> : null}{d.fresh ? <Tag t="New sign-in" c="#ff8fab" /> : null}</View> : null}
+            {place ? <Lbl t={place} style={{ marginTop: 6 }} /> : null}
+            <Lbl t={(d.current ? 'Active now' : ago(d.last)) + (d.created ? ' · Signed in ' + new Date(d.created).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')} style={{ marginTop: place ? 2 : 6 }} />
+            {!d.current ? (
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                {d.fresh ? <Btn t="That is me" onPress={() => mine(d)} /> : null}
+                <Btn t="Sign out" kind="danger" onPress={() => outOne(d)} />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+      {others > 1 ? <View style={{ flexDirection: 'row', marginTop: 14 }}><Btn t={busy ? 'Signing out…' : done ? 'Other devices signed out' : 'Sign out all other devices'} onPress={outOthers} /></View> : null}
+      <Lbl t="The country comes from the network, so a VPN or mobile data can show another place. Only your account keeps this list." style={{ marginTop: 12 }} />
     </Glass>
   );
 }

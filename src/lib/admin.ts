@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { useSession } from './auth';
+import { deviceName } from './deviceName';
 
 // Only the owner's account is an admin. The server checks this on every call, so hiding the screen is just for looks.
 export function useIsAdmin(): boolean {
@@ -18,4 +19,13 @@ export async function adminCall<T>(fn: string, args?: Record<string, unknown>): 
     if (error) return { ok: false, err: error.message.includes('admin_locked') ? 'admin_locked' : error.message.includes('not_admin') ? 'This account is not an admin.' : 'Could not load. Check your internet and try again.' };
     return { ok: true, data: data as T };
   } catch { return { ok: false, err: 'No internet connection.' }; }
+}
+
+/** Notes this device for the admin account when the app opens, so the Devices card can show it and warn about a new sign-in. Other accounts are not noted. */
+export function useDeviceNote() {
+  const [sess] = useSession(); const id = sess?.user?.id || '';
+  useEffect(() => {
+    if (!id) return;
+    supabase.rpc('touch_device', { p_name: deviceName() }).then(() => {}, () => {});
+  }, [id]);
 }
