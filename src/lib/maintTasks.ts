@@ -66,11 +66,19 @@ export async function doneStored(cat: string, id: number): Promise<void> {
   const n = markDone(rec, cat, id, 0); if (n !== rec) await setItem('ml_record', n);
 }
 
+let lastSig = '';
+const taskSig = (rec: any, tg: Toggles, on: boolean) => JSON.stringify([on, !!tg.ev, (tg as any).qh, (tg as any).qs, (tg as any).qe, new Date().toDateString(),
+  Object.entries((rec && rec.data) || {}).map(([cat, v]: [string, any]) => [cat, v && v.trem, ((v && v.tasks) || []).map((t: Tk) => [t.id, t.name, t.kind, t.days, t.last])])]);
+
 // A reminder at 9 am when a task falls due, with a Done button. A task that is already late gets one reminder the next morning.
 export async function syncTaskAlerts(rec: any, tg: Toggles, on: boolean): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
+    // iPhone: work out the reminders first and skip the slow clear-and-reschedule when nothing has changed since the last run.
+    const sig = Platform.OS === 'ios' ? taskSig(rec, tg, on) : '';
+    if (sig && sig === lastSig) return;
     await cancelPrefix('mtask-');
+    if (sig) lastSig = sig;
     if (!on || !tg.ev) return;
     const now = Date.now(); const todo: { id: string; at: Date; title: string; body: string; cat: string; tid: number }[] = [];
     Object.entries((rec && rec.data) || {}).forEach(([cat, v]: [string, any], vi) => {
