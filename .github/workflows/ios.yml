@@ -51,7 +51,11 @@ jobs:
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 40
+            build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              echo "---- Build failed. The lines below are the real errors (noise removed) ----"
+              grep -v "note: Disabling previews" "$RUNNER_TEMP/xcodebuild.log" | grep -n -i -B2 -A12 "error\|failed\|fatal\|xcframework" | tail -n 150
+              exit 1
+            }
       - name: Pack the .ipa
         run: |
           APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -1)
