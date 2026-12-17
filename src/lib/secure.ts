@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import aesjs from 'aes-js';
+import { bootMark } from './bootlog';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -30,7 +31,12 @@ const wait = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 const goodKey = (h: string | null): h is string => typeof h === 'string' && /^[0-9a-f]{64}$/i.test(h);
 
 // Reads the keystore, but never waits on it forever. Rejects when it cannot answer; resolves to null only when it answers "nothing saved".
-const readKey = (): Promise<string | null> => Promise.race([SecureStore.getItemAsync(KEY_NAME), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('keystore timeout')), 6000))]);
+const readKey = (): Promise<string | null> => {
+  const s0 = Date.now();
+  return Promise.race([SecureStore.getItemAsync(KEY_NAME), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('keystore timeout')), 6000))]).then(
+    (v) => { bootMark('keychain read ' + (Date.now() - s0) + 'ms ' + (v == null ? 'empty' : 'ok')); return v; },
+    (e) => { bootMark('keychain read FAILED ' + (Date.now() - s0) + 'ms ' + ((e && e.message) || '')); throw e; });
+};
 
 function getKey(): Promise<Uint8Array | null> {
   if (Platform.OS === 'web') return Promise.resolve(null);
