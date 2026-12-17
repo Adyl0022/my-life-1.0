@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, ToastAndroid } from 'react-native';
 import { seal, open, isSealed } from './secure';
+import { bootMark } from './bootlog';
 
 export const DEFAULT_NAME = '';
 const listeners = new Set<() => void>();
@@ -161,12 +162,20 @@ export async function warmStore() {
   if (warming) return; warming = true;
   try {
     const ks = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('ml_') && !isPlainKey(k) && !mem.has(k));
+    bootMark('warm keys ' + ks.length);
+    let n = 0;
     for (const k of ks) {
       const st = stamp(k);
+      const s0 = Date.now();
+      let len = 0;
       try {
         const r = await AsyncStorage.getItem(k);
+        len = r ? r.length : 0;
         if (r != null && r.length < 300000) { const t = await open(r); JSON.parse(t); keep(k, st, r, t); }
       } catch (e) {}
+      n++;
+      const dt = Date.now() - s0;
+      if (dt > 150) bootMark('warm ' + k.slice(3, 16) + ' ' + Math.round(len / 1000) + 'KB ' + dt + 'ms (' + n + '/' + ks.length + ')');
       await new Promise((res) => setTimeout(res, 0)); // let the screen breathe between keys
     }
   } catch (e) {}

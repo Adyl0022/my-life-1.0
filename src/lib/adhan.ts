@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { bootMark } from './bootlog';
 import { useEffect, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { withNavBar } from './permNav';
@@ -66,7 +67,11 @@ async function cancelPrayer() {
   for (const n of all) if (!OWN.some((p) => String(n.identifier).startsWith(p))) await Notifications.cancelScheduledNotificationAsync(n.identifier);
 }
 export async function cancelPrefix(prefix: string) {
+  const t0 = Date.now();
   const all = await Notifications.getAllScheduledNotificationsAsync();
-  for (const n of all) if (String(n.identifier).startsWith(prefix)) await Notifications.cancelScheduledNotificationAsync(n.identifier);
+  const t1 = Date.now(); let c = 0;
+  for (const n of all) if (String(n.identifier).startsWith(prefix)) { c++; await Notifications.cancelScheduledNotificationAsync(n.identifier); }
+  const t2 = Date.now();
+  if (t2 - t0 > 300) bootMark('cancel ' + prefix + ' list ' + all.length + ' in ' + (t1 - t0) + 'ms, cancel ' + c + ' in ' + (t2 - t1) + 'ms');
 }
 export async function clearPrayerAlerts() { try { if (Platform.OS !== 'web') await cancelPrayer(); } catch (e) {} }

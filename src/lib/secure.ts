@@ -98,6 +98,13 @@ export async function seal(plain: string): Promise<string> {
 export async function open(raw: string): Promise<string> {
   if (raw.startsWith(NEW)) {
     const key = await getKey(); if (!key) throw new Error('no key');
+    const s0 = Date.now();
+    try { return openNew(key, raw); } finally { const dt = Date.now() - s0; if (dt > 100) bootMark('decrypt ' + Math.round(raw.length / 1000) + 'KB ' + dt + 'ms'); }
+  }
+  return openOld(raw);
+}
+function openNew(key: Uint8Array, raw: string): string {
+  {
     const h = raw.slice(NEW.length);
     if (h.length < 96 || !/^[0-9a-f]+$/i.test(h)) throw new Error('bad value');
     const iv = fromHex(h.slice(0, 32)); const tag = fromHex(h.slice(32, 96)); const body = fromHex(h.slice(96));
@@ -105,6 +112,8 @@ export async function open(raw: string): Promise<string> {
     const ctr = new aesjs.ModeOfOperation.ctr(key as any, new aesjs.Counter(iv as any));
     return aesjs.utils.utf8.fromBytes(ctr.decrypt(body));
   }
+}
+async function openOld(raw: string): Promise<string> {
   if (!raw.startsWith(OLD)) return raw;
   const key = await getKey(); if (!key) throw new Error('no key');
   if (await keyLost()) throw new Error('key lost');
