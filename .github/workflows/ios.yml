@@ -1,0 +1,77 @@
+name: Build iOS IPA (unsigned, for sideloading)
+# Builds an unsigned .ipa on a GitHub macOS machine. Sideloadly or AltStore signs it with your own free Apple ID on your computer.
+# Runs when the ios-ipa branch is pushed. It never touches main, play-aab, the Android builds or the web iPhone site.
+on:
+  push:
+    branches: [ios-ipa]
+permissions:
+  contents: read
+concurrency:
+  group: ios
+  cancel-in-progress: true
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check the build uses Supabase production
+        run: node scripts/check-supabase-target.js .github/workflows/ios.yml
+      - name: Show tool versions
+        run: |
+          xcodebuild -version
+          pod --version
+          node -v
+      - name: Generate native iOS project
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform ios --no-install
+      - name: Prepare iOS project (no push entitlement, no Android-only pods)
+        run: bash scripts/ios-prepare.sh
+      - name: Install pods
+        working-directory: ios
+        run: pod install
+      - name: Check Android-only pods are left out
+        working-directory: ios
+        run: |
+          for p in whisper-rn RNAudioPcmStream; do
+            if grep -q "^  - $p " Podfile.lock; then echo "::warning::$p is still in the pods"; else echo "OK: $p is not in the pods"; fi
+          done
+      - name: Build (no signing)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          echo "Workspace: $WS  Scheme: $SCHEME"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 40
+      - name: Pack the .ipa
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos" -maxdepth 1 -name '*.app' | head -1)
+          test -n "$APP" || { echo "::error::No .app was built"; exit 1; }
+          rm -rf Payload MyLife-ios.ipa; mkdir Payload; cp -R "$APP" Payload/
+          zip -qry MyLife-ios.ipa Payload
+          ls -lh MyLife-ios.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyLife-ios-ipa
+          path: MyLife-ios.ipa
+          retention-days: 14
+      - name: Keep the build log if something failed
+        if: failure()
+        run: cp "$RUNNER_TEMP/xcodebuild.log" ./xcodebuild.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-build-log
+          path: |
+            xcodebuild.log
+            ios/Podfile.lock
+          retention-days: 7
