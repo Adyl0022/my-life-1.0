@@ -7,7 +7,7 @@ export function BootLog() {
   const [, tick] = useState(0); const [hide, setHide] = useState(false);
   useEffect(() => bootSub(() => tick((n) => n + 1)), []);
   if (!BOOT_ON || hide) return null;
-  const ls = bootLines().slice(-12);
+  const ls = bootLines().slice(-16);
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 8, right: 8, bottom: 34, zIndex: 999 }}>
       <Pressable onPress={() => setHide(true)} style={{ backgroundColor: 'rgba(0,0,0,.82)', borderRadius: 12, padding: 8 }}>

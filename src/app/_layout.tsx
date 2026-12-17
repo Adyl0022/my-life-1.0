@@ -5,7 +5,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
 import { useEffect, useRef } from 'react';
-import { bootMark } from '../lib/bootlog';
+import { bootMark, timed } from '../lib/bootlog';
 import { BootLog } from '../components/BootLog';
 import { trackModule } from '../lib/modules';
 import { useRegion } from '../lib/region';
@@ -36,13 +36,31 @@ import { cycleInfo } from '../lib/cycle';
 import { syncTaskAlerts } from '../lib/maintTasks';
 import { useSubsG } from '../lib/subs';
 import { expState } from '../lib/patterns';
-import { healthWatch } from '../lib/healthWatch';
+import { healthWatch as _healthWatch } from '../lib/healthWatch';
 import type { Exp } from '../lib/habit';
-import { syncEventAlerts, syncPlannerTaskAlerts, syncNoteAlerts, syncZikirAlerts, syncBackupAlert, syncRenewAlerts, syncDocAlerts, syncSubAlerts, syncColAlerts, syncWeekAlert, clearOldAlerts, syncRelaxAlert, syncGentleNudge, syncExpAlerts, syncCycleAlert, syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
+import { syncEventAlerts as _syncEventAlerts, syncPlannerTaskAlerts as _syncPlannerTaskAlerts, syncNoteAlerts as _syncNoteAlerts, syncZikirAlerts as _syncZikirAlerts, syncBackupAlert as _syncBackupAlert, syncRenewAlerts as _syncRenewAlerts, syncDocAlerts as _syncDocAlerts, syncSubAlerts as _syncSubAlerts, syncColAlerts as _syncColAlerts, syncWeekAlert as _syncWeekAlert, clearOldAlerts as _clearOldAlerts, syncRelaxAlert as _syncRelaxAlert, syncGentleNudge as _syncGentleNudge, syncExpAlerts as _syncExpAlerts, syncCycleAlert as _syncCycleAlert, syncHealthAlert as _syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
 import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen } from '../lib/adhan';
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
-import { syncFamilyAlerts } from '../lib/familyAlerts';
+import { syncFamilyAlerts as _syncFamilyAlerts } from '../lib/familyAlerts';
+const syncEventAlerts = timed('syncEventAlerts', _syncEventAlerts);
+const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', _syncPlannerTaskAlerts);
+const syncNoteAlerts = timed('syncNoteAlerts', _syncNoteAlerts);
+const syncZikirAlerts = timed('syncZikirAlerts', _syncZikirAlerts);
+const syncBackupAlert = timed('syncBackupAlert', _syncBackupAlert);
+const syncRenewAlerts = timed('syncRenewAlerts', _syncRenewAlerts);
+const syncDocAlerts = timed('syncDocAlerts', _syncDocAlerts);
+const syncSubAlerts = timed('syncSubAlerts', _syncSubAlerts);
+const syncColAlerts = timed('syncColAlerts', _syncColAlerts);
+const syncWeekAlert = timed('syncWeekAlert', _syncWeekAlert);
+const clearOldAlerts = timed('clearOldAlerts', _clearOldAlerts);
+const syncRelaxAlert = timed('syncRelaxAlert', _syncRelaxAlert);
+const syncGentleNudge = timed('syncGentleNudge', _syncGentleNudge);
+const syncExpAlerts = timed('syncExpAlerts', _syncExpAlerts);
+const syncCycleAlert = timed('syncCycleAlert', _syncCycleAlert);
+const syncHealthAlert = timed('syncHealthAlert', _syncHealthAlert);
+const healthWatch = timed('healthWatch', _healthWatch);
+const syncFamilyAlerts = timed('syncFamilyAlerts', _syncFamilyAlerts);
 
 // Keeps prayer alerts scheduled after the user has opened Prayer Times once (never asks for location on first launch).
 function Runner() { usePrayer(); return null; }
@@ -152,7 +170,7 @@ function Checking() {
 export { ErrorBoundary } from 'expo-router';
 // Opening any screen except Home, Stats, Insights and Settings counts as entering a module, which is when the notification popup may show.
 const NOT_MODULE = ['/', '/index', '/stats', '/insights', '/settings'];
-function Tracker() { const p = usePathname(); useEffect(() => { trackModule(p); if (NOT_MODULE.indexOf(p) < 0) openPrompts(); }, [p]); return null; }
+function Tracker() { const p = usePathname(); useEffect(() => { bootMark('open ' + p); trackModule(p); if (NOT_MODULE.indexOf(p) < 0) openPrompts(); }, [p]); return null; }
 export default function Root() {
   useRegion(); // keeps the chosen currency ready for every screen and notification
   useLockWatcher();

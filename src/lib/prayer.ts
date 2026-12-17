@@ -3,7 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStored } from './store';
-import { syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
+import { syncPrayerAlerts as _syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
+import { timed } from './bootlog';
+const syncPrayerAlerts = timed('syncPrayerAlerts', _syncPrayerAlerts);
 import { Platform, AppState } from 'react-native';
 import { withNavBar } from './permNav';
 
@@ -79,7 +81,8 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return v;
 }
 // ask = false (the Dashboard card and the assistant): never opens the permission popup, only uses a location you already allowed.
-async function whereAmI(fresh = false, ask = true): Promise<{ lat: number; lon: number }> {
+const whereAmI = timed('whereAmI', _whereAmI);
+async function _whereAmI(fresh = false, ask = true): Promise<{ lat: number; lon: number }> {
   const perm = ask ? await withNavBar(() => Location.requestForegroundPermissionsAsync()) : await Location.getForegroundPermissionsAsync();
   if (perm.status !== 'granted') throw new Error('denied');
   const last = fresh ? null : await Location.getLastKnownPositionAsync({ maxAge: 10 * 60 * 1000 }).catch(() => null);

@@ -27,3 +27,17 @@ if (BOOT_ON) {
     if (EU && EU.setGlobalHandler) EU.setGlobalHandler((e: any, fatal: any) => { bootMark('ERROR ' + ((e && e.message) || String(e))); if (old) old(e, fatal); });
   } catch (e) { /* notes only */ }
 }
+
+// Times a function that the app calls. Logs only the slow ones: the time the call kept the app busy, and (for async ones) the time until it finished.
+export function timed<F extends (...a: any[]) => any>(name: string, f: F): F {
+  if (!BOOT_ON) return f;
+  return ((...a: any[]) => {
+    const s0 = Date.now();
+    let r: any;
+    try { r = f(...a); } catch (e) { bootMark(name + ' threw'); throw e; }
+    const d = Date.now() - s0;
+    if (d > 100) bootMark(name + ' busy ' + d + 'ms');
+    if (r && typeof r.then === 'function') r.then(() => { const d2 = Date.now() - s0; if (d2 > 1500) bootMark(name + ' done after ' + d2 + 'ms'); }, () => {});
+    return r;
+  }) as F;
+}
