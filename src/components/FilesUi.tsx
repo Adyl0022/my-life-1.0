@@ -8,7 +8,7 @@ import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
 import { SafeAreaView } from './SafeArea';
-import { BlurView } from 'expo-blur';
+import { Blur as BlurView } from './Blur';
 import { Text } from './Txt';
 import { W, Sheet as UiSheet } from './Ui';
 import { SheetHead } from './TaskSheet';

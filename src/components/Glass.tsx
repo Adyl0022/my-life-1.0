@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, ViewStyle, StyleProp } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+import { Blur as BlurView } from './Blur';
 
 export function Glass({ style, children, radius = 24, blur = 30, solid, flat }: { style?: StyleProp<ViewStyle>; children?: React.ReactNode; radius?: number; blur?: number; solid?: boolean; flat?: boolean }) {
   // solid = a nearly opaque panel with no blur (clearer to read and lighter to draw than the frosted glass)

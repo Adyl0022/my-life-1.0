@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, ScrollView, Animated, Platform, Keyboard } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+import { Blur as BlurView } from './Blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from './Txt';
 import { W, Sheet } from './Ui';

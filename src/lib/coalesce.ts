@@ -2,18 +2,20 @@ import { Platform } from 'react-native';
 
 // iPhone only (every other platform gets the function back unchanged).
 // Reminder scheduling is asked for many times in a row while the app starts, because each piece of data that loads asks again.
-// On the iPhone every call takes seconds and they all pile up. This lets one run at a time, and keeps only the newest request that arrived meanwhile,
-// so the reminders still end up set from the latest data, with far less work.
+// On the iPhone every call takes seconds and they all pile up and compete with each other.
+let tail: Promise<void> = Promise.resolve();
 export function coalesced<F extends (...a: any[]) => any>(f: F): F {
   if (Platform.OS !== 'ios') return f;
-  let running = false; let pending: any[] | null = null;
-  const run = async (a: any[]): Promise<void> => {
-    running = true;
-    try { await f(...a); } catch (e) { /* the same errors the plain call would have swallowed */ }
-    running = false;
-    if (pending) { const p = pending; pending = null; run(p); }
-  };
-  return ((...a: any[]) => { if (running) { pending = a; return Promise.resolve(); } return run(a); }) as F;
+  let waiting = false; let latest: any[] = [];
+  // All reminder functions share one line: one runs at a time. A run that is still waiting for its turn is not repeated; it simply uses the newest data.
+  return ((...a: any[]) => {
+    latest = a;
+    if (waiting) return Promise.resolve();
+    waiting = true;
+    const p = tail.then(async () => { waiting = false; try { await f(...latest); } catch (e) { /* the same errors the plain call would have swallowed */ } });
+    tail = p;
+    return p;
+  }) as F;
 }
 
 // iPhone only. Many screens ask for the same thing at the same moment (for example the phone's position, ten times over).

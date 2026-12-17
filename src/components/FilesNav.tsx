@@ -1,7 +1,7 @@
 // Files: the floating glass bar at the bottom (Recent | Browse) and the round add button. Frosted glass with a soft shine on the edge.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, Easing } from 'react-native';
-import { BlurView } from 'expo-blur';
+import { Blur as BlurView } from './Blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable } from './Press';

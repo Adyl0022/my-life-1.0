@@ -7,7 +7,7 @@ import { View, Animated, Easing, Modal, ScrollView, Image, Platform, KeyboardAvo
 import { Pressable } from '../components/Press';
 import { HoldMenu, holdBuzz } from '../components/HoldMenu';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
+import { Blur as BlurView } from '../components/Blur';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Text } from '../components/Txt';
 import { RecordPage, Intro, StillBg } from '../components/RecordHubUi';
