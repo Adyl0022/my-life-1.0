@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Share, ActivityIndicator, RefreshControl, Alert, AppState } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import Svg, { Defs, Pattern, Path, Rect } from 'react-native-svg';

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView } from 'react-native';
 import { Pressable } from '../components/Press';
 import { showAlert } from '../lib/dialog';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { Text } from '../components/Txt';
 import { Glass } from '../components/Glass';
 import { Header } from '../components/IslamicUi';

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform, Animated, Easing, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from './SafeArea';
 import { Text } from './Txt';
 import { Pressable } from './Press';
 import { Glass } from './Glass';

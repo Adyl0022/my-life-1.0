@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, ScrollView, Platform, Keyboard, TextInput, Animated, Easing } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, G, Line, Path, Pattern, Rect, Polyline } from 'react-native-svg';
 import { useRouter } from 'expo-router';

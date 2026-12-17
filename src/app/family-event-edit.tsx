@@ -3,7 +3,7 @@ import { View, ScrollView, TextInput, Platform } from 'react-native';
 import { Pressable } from '../components/Press';
 import { showAlert } from '../lib/dialog';
 import { KbScroll } from '../components/KbScroll';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Text } from '../components/Txt';

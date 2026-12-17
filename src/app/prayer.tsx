@@ -5,7 +5,7 @@ import { TurnIcon } from '../components/TurnIcon';
 import { Pressable } from '../components/Press';
 import * as Location from 'expo-location';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path, G, Text as SText } from 'react-native-svg';
 import { Glass } from '../components/Glass';

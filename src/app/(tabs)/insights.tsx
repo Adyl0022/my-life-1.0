@@ -9,7 +9,7 @@ import { navScroll } from '../../lib/navbar';
 import { View, ScrollView, Animated, useWindowDimensions } from 'react-native';
 import { Pressable } from '../../components/Press';
 import { Text } from '../../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, Path, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { useRouter } from 'expo-router';

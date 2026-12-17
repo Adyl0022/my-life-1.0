@@ -3,7 +3,7 @@ import { Animated, Easing, View, ScrollView, TextInput, Platform, Linking, AppSt
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, useTabPill } from '../components/TabSlide';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { Glass } from '../components/Glass';

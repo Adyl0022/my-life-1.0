@@ -3,7 +3,7 @@ import { View, ScrollView, TextInput, Dimensions } from 'react-native';
 import { matchSurah } from '../lib/surahSearch';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { Glass } from '../components/Glass';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Header, VerseBlock, ReadBg } from '../components/IslamicUi';

@@ -3,7 +3,7 @@ import { View, ScrollView, Alert, Animated, Easing } from 'react-native';
 import Svg, { Circle, Path, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { Text } from '../components/Txt';
 import { Pressable } from '../components/Press';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { InsightsBg } from '../components/PageBg';

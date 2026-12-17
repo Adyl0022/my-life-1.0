@@ -2,7 +2,7 @@
 // It reads those records and never changes or deletes them. Each country is shown on its own; amounts of different countries are never added together.
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Linking, LayoutAnimation, Platform, UIManager } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';

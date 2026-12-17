@@ -3,7 +3,7 @@ import { View, ScrollView, Share } from 'react-native';
 import { Pressable } from '../components/Press';
 import { showAlert } from '../lib/dialog';
 import { KbScroll } from '../components/KbScroll';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { useRouter } from 'expo-router';
 import { Text } from '../components/Txt';
 import { Glass } from '../components/Glass';

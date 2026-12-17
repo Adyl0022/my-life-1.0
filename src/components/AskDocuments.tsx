@@ -3,7 +3,7 @@
 // The chat is not saved: closing this screen removes it.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, Platform, Image, Animated, Easing, ScrollView, TextInput, Keyboard } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from './SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { router } from 'expo-router';

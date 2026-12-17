@@ -11,7 +11,7 @@ import { AmountField } from '../components/AmountField';
 import { EqPills } from '../components/TabSlide';
 import { SheetFrame, Lab, Sections, BigBtn, chip, dim } from '../components/ColUi';
 import { ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
 import { Blob } from '../components/Bg';

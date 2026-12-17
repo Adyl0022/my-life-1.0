@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from '../lib/haptics';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Text } from './Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from './SafeArea';
 import { Glass } from './Glass';
 import { Shine } from './Shine';
 import { CountButton } from './CountButton';

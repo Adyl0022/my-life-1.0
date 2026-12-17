@@ -3,7 +3,7 @@ import { View, ScrollView, Animated, Easing, AccessibilityInfo, Vibration, Platf
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useTabSlide, useTabPill } from '../components/TabSlide';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import * as Haptics from '../lib/haptics';

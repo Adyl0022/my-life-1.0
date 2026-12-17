@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, ScrollView } from 'react-native';
 import { Text } from '../../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../../components/SafeArea';
 import { useLocalSearchParams } from 'expo-router';
 import { Glass } from '../../components/Glass';
 import { ReadBg, Header, ToolBar, VerseBlock, Credit, ReadPicker } from '../../components/IslamicUi';

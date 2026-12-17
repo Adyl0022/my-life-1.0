@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStored } from './store';
 import { syncPrayerAlerts as _syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
 import { timed } from './bootlog';
-const syncPrayerAlerts = timed('syncPrayerAlerts', _syncPrayerAlerts);
+import { coalesced, shared } from './coalesce';
+const syncPrayerAlerts = timed('syncPrayerAlerts', coalesced(_syncPrayerAlerts));
 import { Platform, AppState } from 'react-native';
 import { withNavBar } from './permNav';
 
@@ -74,14 +75,15 @@ function dayFrom(m: Month, d: Date): PT[] | null {
   const f: any = { fajr: 'fajr', syuruk: 'syuruk', dhuhr: 'dhuhr', asr: 'asr', maghrib: 'maghrib', isha: 'isha' };
   return NAMES.map(([k, n]) => { const p = String(row[f[k]]).split(':'); return mk(k, n, +p[0], +p[1]); });
 }
-async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> { return shared('c:' + key, () => _cached(key, load)); }
+async function _cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   try { const c = await AsyncStorage.getItem(key); if (c) return JSON.parse(c); } catch (e) {}
   const v = await load();
   try { await AsyncStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
   return v;
 }
 // ask = false (the Dashboard card and the assistant): never opens the permission popup, only uses a location you already allowed.
-const whereAmI = timed('whereAmI', _whereAmI);
+const whereAmI = timed('whereAmI', (fresh = false, ask = true) => shared('loc:' + fresh + ':' + ask, () => _whereAmI(fresh, ask), fresh ? 0 : 60000));
 async function _whereAmI(fresh = false, ask = true): Promise<{ lat: number; lon: number }> {
   const perm = ask ? await withNavBar(() => Location.requestForegroundPermissionsAsync()) : await Location.getForegroundPermissionsAsync();
   if (perm.status !== 'granted') throw new Error('denied');
@@ -149,7 +151,7 @@ export function usePrayer(passive = false) {
           });
           m = await get(y, mo);
           if (alive) setLastPlace({ lat, lon, zone: m.zone });
-          if (Platform.OS !== 'web') Location.reverseGeocodeAsync({ latitude: lat, longitude: lon }).then((r) => { const a: any = r && r[0]; if (a && alive) setLocName([a.district || a.subregion || a.city, a.region].filter(Boolean).join(', ')); }).catch(() => {});
+          if (Platform.OS !== 'web') shared('geo:' + lat.toFixed(3) + ',' + lon.toFixed(3), () => Location.reverseGeocodeAsync({ latitude: lat, longitude: lon }), 600000).then((r) => { const a: any = r && r[0]; if (a && alive) setLocName([a.district || a.subregion || a.city, a.region].filter(Boolean).join(', ')); }).catch(() => {});
         } else {
           const z = ZONES.find((x) => x.code === mode.zone) || ZONES[0]; lat = z.lat; lon = z.lon; auto = false;
           get = (yy, mm) => cached(`ml_pt_${z.code}_${yy}-${mm}`, async () => { try { return await monthByZoneWs(z.code, yy, mm); } catch (e) { return monthJakim(z.code, yy, mm); } });

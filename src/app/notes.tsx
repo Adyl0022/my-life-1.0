@@ -3,7 +3,7 @@ import { View, ScrollView, TextInput, Keyboard, Platform, BackHandler } from 're
 import { PopCard } from '../components/PopCard';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Glass } from '../components/Glass';
