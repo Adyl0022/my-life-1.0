@@ -12,6 +12,9 @@ const act = (r: Notifications.NotificationResponse | null | undefined) => {
 
 // Keeps the app in step with the sleep timer. On Android the timer runs inside the phone; this saves the finished sleeps when the app opens.
 export function SleepNowSync() {
+  // iPhone: left out. Its notification call waits for the phone's notification system at the moment the app starts, and together with the other reminder work that made the iPhone close the app.
+  // Only the two buttons inside notifications ("I'm awake" and the task done button) need it; the sleep timer and tasks inside the app work as before.
+  if (Platform.OS === 'ios') return null;
   const last = Platform.OS === 'web' ? null : Notifications.useLastNotificationResponse();
   useEffect(() => {
     if (Platform.OS === 'web') return;
