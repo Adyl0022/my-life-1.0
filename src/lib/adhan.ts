@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import { withNavBar } from './permNav';
 import { getItem } from './store';
+import { shared } from './coalesce';
 
 export type Toggles = { ev: boolean; pr: boolean; zk: boolean; qh: boolean; md: boolean };
 export const TG_DEFAULT: Toggles = { ev: true, pr: true, zk: true, qh: true, md: true };
@@ -68,7 +69,8 @@ async function cancelPrayer() {
 }
 export async function cancelPrefix(prefix: string) {
   const t0 = Date.now();
-  const all = await Notifications.getAllScheduledNotificationsAsync();
+  // iPhone only: many reminder types ask for the full list at start-up; they share one list for 2 seconds (cancelling one that is already gone is harmless).
+  const all = await shared('sched-list', () => Notifications.getAllScheduledNotificationsAsync(), 2000);
   const t1 = Date.now(); let c = 0;
   for (const n of all) if (String(n.identifier).startsWith(prefix)) { c++; await Notifications.cancelScheduledNotificationAsync(n.identifier); }
   const t2 = Date.now();
