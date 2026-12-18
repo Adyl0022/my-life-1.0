@@ -45,23 +45,25 @@ import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpe
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
 import { syncFamilyAlerts as _syncFamilyAlerts } from '../lib/familyAlerts';
-const syncEventAlerts = timed('syncEventAlerts', coalesced(_syncEventAlerts));
-const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', coalesced(_syncPlannerTaskAlerts));
-const syncNoteAlerts = timed('syncNoteAlerts', coalesced(_syncNoteAlerts));
-const syncZikirAlerts = timed('syncZikirAlerts', coalesced(_syncZikirAlerts));
-const syncBackupAlert = timed('syncBackupAlert', coalesced(_syncBackupAlert));
-const syncRenewAlerts = timed('syncRenewAlerts', coalesced(_syncRenewAlerts));
-const syncDocAlerts = timed('syncDocAlerts', coalesced(_syncDocAlerts));
-const syncTaskAlerts = timed('syncTaskAlerts', coalesced(_syncTaskAlerts));
-const syncSubAlerts = timed('syncSubAlerts', coalesced(_syncSubAlerts));
-const syncColAlerts = timed('syncColAlerts', coalesced(_syncColAlerts));
-const syncWeekAlert = timed('syncWeekAlert', coalesced(_syncWeekAlert));
-const clearOldAlerts = timed('clearOldAlerts', coalesced(_clearOldAlerts));
-const syncRelaxAlert = timed('syncRelaxAlert', coalesced(_syncRelaxAlert));
-const syncGentleNudge = timed('syncGentleNudge', coalesced(_syncGentleNudge));
-const syncExpAlerts = timed('syncExpAlerts', coalesced(_syncExpAlerts));
-const syncCycleAlert = timed('syncCycleAlert', coalesced(_syncCycleAlert));
-const syncHealthAlert = timed('syncHealthAlert', coalesced(_syncHealthAlert));
+// TEMPORARY iPhone test: a group of reminder calls can be switched off from the test screen (to find what makes the phone close the app).
+const grp = <F extends (...a: any[]) => any>(g: string, f: F): F => ((...a: any[]) => { const v = (globalThis as any).__AG; return v && v[g] === false ? Promise.resolve() : f(...a); }) as F;
+const syncEventAlerts = timed('syncEventAlerts', grp('A', coalesced(_syncEventAlerts)));
+const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', grp('A', coalesced(_syncPlannerTaskAlerts)));
+const syncNoteAlerts = timed('syncNoteAlerts', grp('A', coalesced(_syncNoteAlerts)));
+const syncZikirAlerts = timed('syncZikirAlerts', grp('A', coalesced(_syncZikirAlerts)));
+const syncBackupAlert = timed('syncBackupAlert', grp('C', coalesced(_syncBackupAlert)));
+const syncRenewAlerts = timed('syncRenewAlerts', grp('C', coalesced(_syncRenewAlerts)));
+const syncDocAlerts = timed('syncDocAlerts', grp('C', coalesced(_syncDocAlerts)));
+const syncTaskAlerts = timed('syncTaskAlerts', grp('C', coalesced(_syncTaskAlerts)));
+const syncSubAlerts = timed('syncSubAlerts', grp('C', coalesced(_syncSubAlerts)));
+const syncColAlerts = timed('syncColAlerts', grp('C', coalesced(_syncColAlerts)));
+const syncWeekAlert = timed('syncWeekAlert', grp('A', coalesced(_syncWeekAlert)));
+const clearOldAlerts = timed('clearOldAlerts', grp('A', coalesced(_clearOldAlerts)));
+const syncRelaxAlert = timed('syncRelaxAlert', grp('A', coalesced(_syncRelaxAlert)));
+const syncGentleNudge = timed('syncGentleNudge', grp('A', coalesced(_syncGentleNudge)));
+const syncExpAlerts = timed('syncExpAlerts', grp('B', coalesced(_syncExpAlerts)));
+const syncCycleAlert = timed('syncCycleAlert', grp('B', coalesced(_syncCycleAlert)));
+const syncHealthAlert = timed('syncHealthAlert', grp('B', coalesced(_syncHealthAlert)));
 const healthWatch = timed('healthWatch', _healthWatch);
 const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts));
 
@@ -178,6 +180,7 @@ type On = Record<string, boolean>;
 function AppRoot({ on }: { on: On }) {
   // TEMPORARY iPhone test: parts of the app can be switched off (the switches never change while the app runs).
   const nop = (): any => null;
+  (globalThis as any).__AG = { A: on.ga !== false, B: on.gb !== false, C: on.gc !== false };
   (on.region ? useRegion : nop)(); // keeps the chosen currency ready for every screen and notification
   (on.lockw ? useLockWatcher : nop)();
   const [sess, authReady] = on.session ? useSession() : [null as any, false]; const lic: any = on.session ? useLicense() : { status: 'unknown' };
@@ -206,6 +209,7 @@ const ITEMS: [string, string][] = [
   ['region', 'Account: currency (useRegion)'], ['lockw', 'Account: lock watcher'], ['session', 'Account: sign-in, licence, saved data'],
   ['sync', 'Runner: SyncRunner'], ['live', 'Runner: LiveHost'], ['short', 'Runner: ShortAlertRunner'], ['prayer', 'Runner: PrayerSync'],
   ['debt', 'Runner: DebtSync'], ['alert', 'Runner: AlertSync'], ['family', 'Runner: FamilySync'], ['sleep', 'Runner: SleepNowSync'],
+  ['ga', 'AlertSync calls A: planner, events, zikir, notes, week, relax, gentle'], ['gb', 'AlertSync calls B: experiments, cycle, health'], ['gc', 'AlertSync calls C: renewals, documents, subscriptions, collection, tasks, backup'],
   ['dialog', 'Host: DialogHost'], ['photo', 'Host: OwnPhotoHost'], ['onb', 'Gate: OnboardingGate'], ['consent', 'Gate: SensitiveConsent'],
   ['intro', 'Gate: ModuleIntro'], ['lock', 'Gate: LockScreen'], ['stack', 'Screens: Home and the tabs'], ['login', 'Login screen overlay'],
 ];
