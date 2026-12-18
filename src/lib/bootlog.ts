@@ -13,6 +13,8 @@ export function bootMark(s: string) {
   if (lines.length > 60) lines.shift();
   subs.forEach((f) => { try { f(); } catch (e) {} });
 }
+// The app's JavaScript memory in MB (undefined if the phone does not tell).
+export const heapMB = (): number | undefined => { try { const m = (globalThis as any).performance && (globalThis as any).performance.memory; return m && m.usedJSHeapSize != null ? Math.round(m.usedJSHeapSize / 1048576) : undefined; } catch (e) { return undefined; } };
 export const bootLines = (): string[] => lines;
 export const bootSub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
@@ -38,10 +40,10 @@ if (BOOT_ON) {
     const t00 = Date.now(); let st: string = String(AppState.currentState); let mem = 0;
     const hm = (t: number) => new Date(t).toTimeString().slice(0, 8);
     AppState.addEventListener('change', (n) => { st = String(n); bootMark('app state ' + n); });
-    AppState.addEventListener('memoryWarning', () => { mem++; bootMark('MEMORY WARNING ' + mem); });
+    AppState.addEventListener('memoryWarning', () => { mem++; bootMark('MEMORY WARNING ' + mem + ', JS memory ' + (heapMB() == null ? '?' : heapMB() + 'MB')); });
     AS.getItem(K2).then((v: any) => {
-      if (v) { const o = JSON.parse(v); bootMark('earlier start ' + hm(o.s) + ' lived ' + Math.round((o.a - o.s) / 1000) + 's, last state ' + o.st + ', memory warnings ' + o.m); }
-      setInterval(() => { AS.setItem(K2, JSON.stringify({ s: t00, a: Date.now(), st, m: mem })).catch(() => {}); }, 2000);
+      if (v) { const o = JSON.parse(v); bootMark('earlier start ' + hm(o.s) + ' lived ' + Math.round((o.a - o.s) / 1000) + 's, last state ' + o.st + ', memory warnings ' + o.m + ', JS memory ' + (o.h == null ? '?' : o.h + 'MB')); }
+      setInterval(() => { AS.setItem(K2, JSON.stringify({ s: t00, a: Date.now(), st, m: mem, h: heapMB() })).catch(() => {}); }, 2000);
     }).catch(() => {});
   } catch (e) { /* notes only */ }
   try {

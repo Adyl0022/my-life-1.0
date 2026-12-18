@@ -5,7 +5,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
 import { useEffect, useRef } from 'react';
-import { bootMark, timed } from '../lib/bootlog';
+import { bootMark, timed, heapMB } from '../lib/bootlog';
 import { coalesced } from '../lib/coalesce';
 import { BootLog } from '../components/BootLog';
 import { trackModule } from '../lib/modules';
@@ -215,7 +215,7 @@ export default function Root() {
   useEffect(() => { const id = setInterval(() => setS((n) => n + 1), 1000); return () => clearInterval(id); }, []);
   useEffect(() => { try { SplashScreen.hideAsync(); } catch (e) { /* test screen only */ } }, []);
   useEffect(() => { try { const AS = require('@react-native-async-storage/async-storage').default; AS.getItem(KEY).then((v: any) => { if (v) setPick((p) => ({ ...p, ...JSON.parse(v) })); }).catch(() => {}); } catch (e) { /* test screen only */ } }, []);
-  const counter = <View pointerEvents="none" style={{ position: 'absolute', top: 54, right: 10, zIndex: 9999 }}><Text style={{ color: '#ffd24a', fontSize: 16, fontWeight: '700' }}>{s}s</Text></View>;
+  const counter = <View pointerEvents="none" style={{ position: 'absolute', top: 54, right: 10, zIndex: 9999 }}><Text style={{ color: '#ffd24a', fontSize: 16, fontWeight: '700' }}>{s}s {heapMB() == null ? '' : heapMB() + 'MB'}</Text></View>;
   const setAll = (v: boolean) => { const o: On = {}; ITEMS.forEach(([k]) => { o[k] = v; }); setPick(o); };
   const start = () => { try { const AS = require('@react-native-async-storage/async-storage').default; AS.setItem(KEY, JSON.stringify(pick)).catch(() => {}); } catch (e) { /* test screen only */ } setOn(pick); };
   const count = ITEMS.filter(([k]) => pick[k]).length;
