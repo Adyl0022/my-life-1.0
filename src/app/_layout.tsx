@@ -174,55 +174,65 @@ export { ErrorBoundary } from 'expo-router';
 // Opening any screen except Home, Stats, Insights and Settings counts as entering a module, which is when the notification popup may show.
 const NOT_MODULE = ['/', '/index', '/stats', '/insights', '/settings'];
 function Tracker() { const p = usePathname(); useEffect(() => { bootMark('open ' + p); trackModule(p); if (NOT_MODULE.indexOf(p) < 0) openPrompts(); }, [p]); return null; }
-type On = { hooks: boolean; runners: boolean; gates: boolean; stack: boolean; login: boolean };
+type On = Record<string, boolean>;
 function AppRoot({ on }: { on: On }) {
   // TEMPORARY iPhone test: parts of the app can be switched off (the switches never change while the app runs).
   const nop = (): any => null;
-  (on.hooks ? useRegion : nop)(); // keeps the chosen currency ready for every screen and notification
-  (on.hooks ? useLockWatcher : nop)();
-  const [sess, authReady] = on.hooks ? useSession() : [null as any, false]; const lic: any = on.hooks ? useLicense() : { status: 'unknown' };
+  (on.region ? useRegion : nop)(); // keeps the chosen currency ready for every screen and notification
+  (on.lockw ? useLockWatcher : nop)();
+  const [sess, authReady] = on.session ? useSession() : [null as any, false]; const lic: any = on.session ? useLicense() : { status: 'unknown' };
   // Signing out from Settings leaves the app standing on the Settings tab. Whoever signs in next (or registers) must start on Home, not on that old screen.
   const rt = useRouter(); const lastUid = useRef<string | null | undefined>(undefined); const nowUid = sess ? sess.user.id : '';
   useEffect(() => {
-    if (!on.hooks || !authReady) return;
+    if (!on.session || !authReady) return;
     if (lastUid.current === undefined) { lastUid.current = nowUid; return; }
     if (!lastUid.current && nowUid) setTimeout(() => { try { rt.navigate('/' as any); } catch (e) { /* stays where it is */ } }, 0);
     lastUid.current = nowUid;
   }, [nowUid, authReady]);
-  useEffect(() => { if (!on.hooks) return; bootMark('encrypt pass start'); Promise.resolve(encryptExisting()).then(() => bootMark('encrypt pass done')); }, []);
+  useEffect(() => { if (!on.session) return; bootMark('encrypt pass start'); Promise.resolve(encryptExisting()).then(() => bootMark('encrypt pass done')); }, []);
   useEffect(() => { if (authReady) bootMark('account check done'); }, [authReady]);
   useEffect(() => { bootMark('licence ' + String((lic as any).status)); }, [(lic as any).status]);
   // Shortly after Home is up, read every module's saved data into memory once, so opening any module draws it at once with no empty flash.
-  useEffect(() => { if (!on.hooks || !sess || lic.status !== 'active') return; const t = setTimeout(() => { bootMark('warm store start'); Promise.resolve(warmStore()).then(() => bootMark('warm store done')); }, 1500); return () => clearTimeout(t); }, [sess?.user?.id, lic.status]);
+  useEffect(() => { if (!on.session || !sess || lic.status !== 'active') return; const t = setTimeout(() => { bootMark('warm store start'); Promise.resolve(warmStore()).then(() => bootMark('warm store done')); }, 1500); return () => clearTimeout(t); }, [sess?.user?.id, lic.status]);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
-  const R = on.runners;
-  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{R ? <SyncRunner /> : null}{R ? <LiveHost /> : null}{R ? <ShortAlertRunner /> : null}{R ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{R ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{R ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{R ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{R ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}{on.gates ? <DialogHost /> : null}{on.gates ? <OwnPhotoHost /> : null}<View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}>{on.stack ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /> : null}{on.gates ? <OnboardingGate /> : null}{on.gates ? <SensitiveConsent /> : null}{on.gates ? <ModuleIntro /> : null}{on.gates ? <LockScreen /> : null}{on.login && sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{on.login && sess && lic.status === 'unknown' ? <Checking /> : null}{on.login && authReady && !sess ? <AuthScreen /> : null}</View><BootLog /></View></>);
+  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{on.sync ? <SyncRunner /> : null}{on.live ? <LiveHost /> : null}{on.short ? <ShortAlertRunner /> : null}{on.prayer ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{on.debt ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{on.alert ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{on.family ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{on.sleep ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}{on.dialog ? <DialogHost /> : null}{on.photo ? <OwnPhotoHost /> : null}<View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}>{on.stack ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /> : null}{on.onb ? <OnboardingGate /> : null}{on.consent ? <SensitiveConsent /> : null}{on.intro ? <ModuleIntro /> : null}{on.lock ? <LockScreen /> : null}{on.login && sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{on.login && sess && lic.status === 'unknown' ? <Checking /> : null}{on.login && authReady && !sess ? <AuthScreen /> : null}</View><BootLog /></View></>);
 }
 
 // TEMPORARY iPhone test: a start screen. Each button starts the app with only one part switched on, to find which part makes the iPhone close it.
-const PRESETS: { t: string; on: On }[] = [
-  { t: '1  Only the account check (sign-in state, licence, saved data)', on: { hooks: true, runners: false, gates: false, stack: false, login: false } },
-  { t: '2  Only the background runners (sync, prayer, alerts)', on: { hooks: false, runners: true, gates: false, stack: false, login: false } },
-  { t: '3  Only the popup hosts and gates (lock, intro, consent)', on: { hooks: false, runners: false, gates: true, stack: false, login: false } },
-  { t: '4  Only the screens (Home and the tabs)', on: { hooks: false, runners: false, gates: false, stack: true, login: false } },
-  { t: '5  Account check and the login screen', on: { hooks: true, runners: false, gates: false, stack: false, login: true } },
-  { t: '6  EVERYTHING (the real app)', on: { hooks: true, runners: true, gates: true, stack: true, login: true } },
+const ITEMS: [string, string][] = [
+  ['region', 'Account: currency (useRegion)'], ['lockw', 'Account: lock watcher'], ['session', 'Account: sign-in, licence, saved data'],
+  ['sync', 'Runner: SyncRunner'], ['live', 'Runner: LiveHost'], ['short', 'Runner: ShortAlertRunner'], ['prayer', 'Runner: PrayerSync'],
+  ['debt', 'Runner: DebtSync'], ['alert', 'Runner: AlertSync'], ['family', 'Runner: FamilySync'], ['sleep', 'Runner: SleepNowSync'],
+  ['dialog', 'Host: DialogHost'], ['photo', 'Host: OwnPhotoHost'], ['onb', 'Gate: OnboardingGate'], ['consent', 'Gate: SensitiveConsent'],
+  ['intro', 'Gate: ModuleIntro'], ['lock', 'Gate: LockScreen'], ['stack', 'Screens: Home and the tabs'], ['login', 'Login screen overlay'],
 ];
+const KEY = 'mylife-bisect';
 export default function Root() {
   const [on, setOn] = useState<On | null>(null);
+  const [pick, setPick] = useState<On>(() => { const o: On = {}; ITEMS.forEach(([k]) => { o[k] = true; }); return o; });
   const [s, setS] = useState(0);
   const t0 = useState(() => new Date().toTimeString().slice(0, 8))[0];
   useEffect(() => { const id = setInterval(() => setS((n) => n + 1), 1000); return () => clearInterval(id); }, []);
   useEffect(() => { try { SplashScreen.hideAsync(); } catch (e) { /* test screen only */ } }, []);
+  useEffect(() => { try { const AS = require('@react-native-async-storage/async-storage').default; AS.getItem(KEY).then((v: any) => { if (v) setPick((p) => ({ ...p, ...JSON.parse(v) })); }).catch(() => {}); } catch (e) { /* test screen only */ } }, []);
   const counter = <View pointerEvents="none" style={{ position: 'absolute', top: 54, right: 10, zIndex: 9999 }}><Text style={{ color: '#ffd24a', fontSize: 16, fontWeight: '700' }}>{s}s</Text></View>;
+  const setAll = (v: boolean) => { const o: On = {}; ITEMS.forEach(([k]) => { o[k] = v; }); setPick(o); };
+  const start = () => { try { const AS = require('@react-native-async-storage/async-storage').default; AS.setItem(KEY, JSON.stringify(pick)).catch(() => {}); } catch (e) { /* test screen only */ } setOn(pick); };
+  const count = ITEMS.filter(([k]) => pick[k]).length;
   if (!on) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#1a1aa0', paddingTop: 70, paddingHorizontal: 14 }}>
-        <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center' }}>ML Test 3</Text>
-        <Text style={{ color: '#fff', fontSize: 13, textAlign: 'center', marginVertical: 8 }}>Opened at {t0}. Press ONE button, then wait 40 seconds and note if the app closes.</Text>
-        {PRESETS.map((p) => (
-          <Pressable key={p.t} onPress={() => setOn(p.on)} style={{ backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 10, padding: 12, marginBottom: 8 }}>
-            <Text style={{ color: '#fff', fontSize: 14 }}>{p.t}</Text>
+      <View style={{ flex: 1, backgroundColor: '#1a1aa0', paddingTop: 64, paddingHorizontal: 12 }}>
+        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' }}>ML Test 4</Text>
+        <Text style={{ color: '#fff', fontSize: 12, textAlign: 'center', marginBottom: 6 }}>Opened at {t0}. Tap a line to switch it on or off. Your choice is remembered. Press Start, wait 40 seconds.</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
+          <Pressable onPress={() => setAll(true)} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,.22)', borderRadius: 10, padding: 9 }}><Text style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>All on</Text></Pressable>
+          <Pressable onPress={() => setAll(false)} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,.22)', borderRadius: 10, padding: 9 }}><Text style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>All off</Text></Pressable>
+          <Pressable onPress={start} style={{ flex: 1.4, backgroundColor: 'rgba(120,255,160,.4)', borderRadius: 10, padding: 9 }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center' }}>Start ({count} on)</Text></Pressable>
+        </View>
+        {ITEMS.map(([k, t]) => (
+          <Pressable key={k} onPress={() => setPick((p) => ({ ...p, [k]: !p[k] }))} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
+            <Text style={{ color: pick[k] ? '#7dffb0' : '#ff9a9a', fontSize: 14, width: 52 }}>{pick[k] ? 'ON' : 'off'}</Text>
+            <Text style={{ color: '#fff', fontSize: 13 }}>{t}</Text>
           </Pressable>
         ))}
         {counter}
