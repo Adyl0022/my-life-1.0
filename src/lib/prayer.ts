@@ -4,8 +4,9 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStored } from './store';
 import { syncPrayerAlerts as _syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
-import { timed } from './bootlog';
+import { timed, bootMark } from './bootlog';
 import { coalesced, shared } from './coalesce';
+let prayerSig = ''; let prayerSkips = 0;
 const syncPrayerAlerts = timed('syncPrayerAlerts', coalesced(_syncPrayerAlerts));
 import { Platform, AppState } from 'react-native';
 import { withNavBar } from './permNav';
@@ -180,7 +181,15 @@ export function usePrayer(passive = false) {
       day.filter((p) => p.key !== 'syuruk' && alarms[p.key]).forEach((p) => list.push({ key: p.key, name: p.name, at: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), p.h - 8, p.m)) }));
     }
     const zn = ZONES.find((x) => x.code === place.zone)?.name.split(' (')[0] || place.zone;
-    if (list.length) syncPrayerAlerts(list, zn); else clearPrayerAlerts();
+    if (list.length) {
+      // iPhone only: the same list (same times, lead and switches) is planned once per app start; asking again changes nothing but costs seconds and memory each time.
+      if (Platform.OS === 'ios') {
+        const sig = [zn, lead, tgs.pr, tgs.qh, list.map((a) => a.key + a.at.getTime()).join(',')].join('|');
+        if (sig === prayerSig) { prayerSkips++; if (prayerSkips <= 3 || prayerSkips % 25 === 0) bootMark('prayer: same list again, skipped ' + prayerSkips); return; }
+        prayerSig = sig;
+      }
+      syncPrayerAlerts(list, zn);
+    } else clearPrayerAlerts();
   }, [month, month2, place, JSON.stringify(alarms), tgs.pr, tgs.qh, lead, hid.ready, hid.on('islamic')]);
 
   const nd = myNow(); const mins = nd.getUTCHours() * 60 + nd.getUTCMinutes();
