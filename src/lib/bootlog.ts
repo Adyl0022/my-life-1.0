@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, AppState } from 'react-native';
 
 // iPhone start-up notes. Only the iPhone build keeps them (every other platform does nothing here), so Android and the web are not touched.
 // They are shown in a small box at the bottom of the screen, to find out what makes the first start slow.
@@ -31,6 +31,19 @@ if (BOOT_ON) {
   // Tells when the app's own code is stuck busy (no screen can draw while this happens).
   let last = Date.now();
   setInterval(() => { const n = Date.now(); if (n - last > 1500) bootMark('app busy for ' + ((n - last) / 1000).toFixed(1) + 's'); last = n; }, 500);
+  // How the earlier start ended: it saves "still alive" every 2 seconds, with the app's state and the number of memory warnings, and the next start reads it.
+  try {
+    const AS = require('@react-native-async-storage/async-storage').default;
+    const K2 = 'mylife-alive';
+    const t00 = Date.now(); let st: string = String(AppState.currentState); let mem = 0;
+    const hm = (t: number) => new Date(t).toTimeString().slice(0, 8);
+    AppState.addEventListener('change', (n) => { st = String(n); bootMark('app state ' + n); });
+    AppState.addEventListener('memoryWarning', () => { mem++; bootMark('MEMORY WARNING ' + mem); });
+    AS.getItem(K2).then((v: any) => {
+      if (v) { const o = JSON.parse(v); bootMark('earlier start ' + hm(o.s) + ' lived ' + Math.round((o.a - o.s) / 1000) + 's, last state ' + o.st + ', memory warnings ' + o.m); }
+      setInterval(() => { AS.setItem(K2, JSON.stringify({ s: t00, a: Date.now(), st, m: mem })).catch(() => {}); }, 2000);
+    }).catch(() => {});
+  } catch (e) { /* notes only */ }
   try {
     const EU = (globalThis as any).ErrorUtils;
     const old = EU && EU.getGlobalHandler ? EU.getGlobalHandler() : null;
