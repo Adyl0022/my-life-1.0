@@ -18,6 +18,16 @@ export const bootSub = (f: () => void) => { subs.add(f); return () => { subs.del
 
 if (BOOT_ON) {
   bootMark('app code loaded');
+  try {
+    const g: any = globalThis;
+    const hm = (t: number) => { const d = new Date(t); return d.toTimeString().slice(0, 8); };
+    setTimeout(() => { if (g.__ENTRY_EVAL_MS != null) bootMark('all code loaded in ' + (g.__ENTRY_EVAL_MS / 1000).toFixed(1) + 's'); }, 0);
+    Promise.resolve(g.__ENTRY_PREV).then((v: any) => {
+      let m = 'no earlier start noted';
+      if (v) { const o = JSON.parse(v); m = o.e ? 'earlier start ' + hm(o.s) + ': code loaded in ' + ((o.e - o.s) / 1000).toFixed(1) + 's' : 'earlier start ' + hm(o.s) + ': NEVER FINISHED loading'; }
+      bootMark(m);
+    }).catch(() => {});
+  } catch (e) { /* notes only */ }
   // Tells when the app's own code is stuck busy (no screen can draw while this happens).
   let last = Date.now();
   setInterval(() => { const n = Date.now(); if (n - last > 1500) bootMark('app busy for ' + ((n - last) / 1000).toFixed(1) + 's'); last = n; }, 500);
