@@ -6,18 +6,34 @@ export const BOOT_ON = Platform.OS === 'ios';
 const t0 = Date.now();
 const lines: string[] = [];
 const subs = new Set<() => void>();
+// The notes are also kept in a small file, so a start that gets stuck (and is closed by the phone) can still be read on the next start.
+let prev: string[] = [];
+let fileRef: any = null;
+let saveT: any = null;
+function save() {
+  if (!fileRef || saveT) return;
+  saveT = setTimeout(() => { saveT = null; try { fileRef.write(lines.join('\n')); } catch (e) {} }, 250);
+}
 
 export function bootMark(s: string) {
   if (!BOOT_ON) return;
   lines.push(((Date.now() - t0) / 1000).toFixed(1) + 's  ' + s);
   if (lines.length > 60) lines.shift();
+  save();
   subs.forEach((f) => { try { f(); } catch (e) {} });
 }
 export const bootLines = (): string[] => lines;
+export const bootPrev = (): string[] => prev;
 export const bootSub = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 
 if (BOOT_ON) {
-  bootMark('app code loaded');
+  try {
+    const FS = require('expo-file-system');
+    fileRef = new FS.File(FS.Paths.document, 'bootlog.txt');
+    if (fileRef.exists) prev = String(fileRef.textSync() || '').split('\n').filter(Boolean);
+    else fileRef.create();
+  } catch (e) { fileRef = null; }
+  bootMark('app code loaded ' + new Date().toTimeString().slice(0, 8));
   // Tells when the app's own code is stuck busy (no screen can draw while this happens).
   let last = Date.now();
   setInterval(() => { const n = Date.now(); if (n - last > 1500) bootMark('app busy for ' + ((n - last) / 1000).toFixed(1) + 's'); last = n; }, 500);
