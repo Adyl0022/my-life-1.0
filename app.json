@@ -8,8 +8,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.adyl0022.mylife.test",
-      "infoPlist": { "CFBundleDisplayName": "ML Test" }
+      "bundleIdentifier": "com.adyl0022.mylife"
     },
     "android": {
       "adaptiveIcon": {
