@@ -7,7 +7,9 @@ export function BootLog() {
   const [, tick] = useState(0); const [hide, setHide] = useState(false);
   useEffect(() => bootSub(() => tick((n) => n + 1)), []);
   if (!BOOT_ON || hide) return null;
-  const ls = bootLines().slice(-16);
+  const all = bootLines();
+  // The first 7 notes stay on top (they say how the earlier start went); the rest show the newest ones.
+  const ls = all.length > 17 ? [...all.slice(0, 7), '...', ...all.slice(-9)] : all;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 8, right: 8, bottom: 34, zIndex: 999 }}>
       <Pressable onPress={() => setHide(true)} style={{ backgroundColor: 'rgba(0,0,0,.82)', borderRadius: 12, padding: 8 }}>
