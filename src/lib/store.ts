@@ -6,6 +6,9 @@ import { bootMark } from './bootlog';
 
 export const DEFAULT_NAME = '';
 const listeners = new Set<() => void>();
+// TEMPORARY iPhone diagnostics: how many screens listen, how many reads and writes happen each 5 seconds.
+let nRead = 0, nWrite = 0;
+if (Platform.OS === 'ios') setInterval(() => { if (nRead || nWrite) { bootMark('store: listeners ' + listeners.size + ', reads ' + nRead + ', writes ' + nWrite + ' /5s'); nRead = 0; nWrite = 0; } }, 5000);
 // The last value each key was read as (its saved text and the parsed value), kept in memory so a screen opens with its data already
 // drawn instead of an empty state that then jumps. Every write path below drops the copy first, a read that overlaps a write is never kept,
 // and a screen still checks the saved text in the background and redraws only if it changed. Every write to these keys goes through
@@ -64,7 +67,7 @@ function saveFailed() {
   if (Platform.OS === 'android' && Date.now() - toldAt > 30000) { toldAt = Date.now(); ToastAndroid.show('Your phone is slow to unlock the safe. Your change is kept and will be saved in a moment.', ToastAndroid.LONG); }
 }
 export async function setItem(k: string, v: unknown) {
-  begin(k);
+  nWrite++; begin(k);
   if (!(await writeNow(k, JSON.stringify(v)))) saveFailed();
   end(k);
   listeners.forEach((f) => f());
@@ -73,7 +76,7 @@ export async function setItem(k: string, v: unknown) {
 }
 // Writes a value that came from the cloud: saved like normal but not marked as a local edit.
 export async function applyRemote(k: string, v: unknown) {
-  begin(k);
+  nWrite++; begin(k);
   if (!(await writeNow(k, JSON.stringify(v), true))) saveFailed();
   end(k);
   listeners.forEach((f) => f());
@@ -137,7 +140,7 @@ export function useStored<T>(k: string, d: T): [T, (v: T) => void, boolean, bool
   useEffect(() => {
     let alive = true; let last: string | null | undefined = c0 ? c0.r : undefined; let retries = 0; // last saved text we showed; undefined = nothing shown yet
     // Every write in the app re-reads every screen's data. Only update the screen when this key's saved text really changed, so the first sync after install does not make everything re-render and blink.
-    const load = () => { const st = stamp(k); return AsyncStorage.getItem(k).then(async (r) => {
+    const load = () => { nRead++; const st = stamp(k); return AsyncStorage.getItem(k).then(async (r) => {
       if (!alive || r === last) return;
       let x: T = d, good = true, t: string | null = null;
       try { if (r != null) { t = await open(r); x = JSON.parse(t) as T; } } catch (e) { good = false; }
