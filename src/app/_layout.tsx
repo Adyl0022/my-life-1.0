@@ -4,7 +4,7 @@ import { useDeviceNote } from '../lib/admin';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, memo } from 'react';
 import { bootMark, timed, heapMB } from '../lib/bootlog';
 import { coalesced } from '../lib/coalesce';
 import { BootLog } from '../components/BootLog';
@@ -213,6 +213,8 @@ const ITEMS: [string, string][] = [
   ['dialog', 'Host: DialogHost'], ['photo', 'Host: OwnPhotoHost'], ['onb', 'Gate: OnboardingGate'], ['consent', 'Gate: SensitiveConsent'],
   ['intro', 'Gate: ModuleIntro'], ['lock', 'Gate: LockScreen'], ['stack', 'Screens: Home and the tabs'], ['login', 'Login screen overlay'],
 ];
+// The test screen's seconds counter re-draws the test screen every second; the app below it must not be re-drawn with it (that was a side effect of the test itself).
+const AppRootOnce = memo(AppRoot);
 const KEY = 'mylife-bisect';
 export default function Root() {
   const [on, setOn] = useState<On | null>(null);
@@ -246,5 +248,5 @@ export default function Root() {
       </View>
     );
   }
-  return <><AppRoot on={on} />{counter}</>;
+  return <><AppRootOnce on={on} />{counter}</>;
 }
