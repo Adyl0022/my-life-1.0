@@ -7,7 +7,7 @@ import { syncPrayerAlerts as _syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEF
 import { timed, bootMark } from './bootlog';
 import { coalesced, shared } from './coalesce';
 let prayerSig = ''; let prayerSkips = 0;
-const syncPrayerAlerts = timed('syncPrayerAlerts', coalesced(_syncPrayerAlerts));
+const syncPrayerAlerts = timed('syncPrayerAlerts', coalesced(_syncPrayerAlerts, 'syncPrayerAlerts'));
 import { Platform, AppState } from 'react-native';
 import { withNavBar } from './permNav';
 

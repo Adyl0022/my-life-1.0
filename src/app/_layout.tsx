@@ -47,25 +47,25 @@ import { useFamTasks, useFamEvents } from '../lib/familyData';
 import { syncFamilyAlerts as _syncFamilyAlerts } from '../lib/familyAlerts';
 // TEMPORARY iPhone test: a group of reminder calls can be switched off from the test screen (to find what makes the phone close the app).
 const grp = <F extends (...a: any[]) => any>(g: string, f: F): F => ((...a: any[]) => { const v = (globalThis as any).__AG; return v && v[g] === false ? Promise.resolve() : f(...a); }) as F;
-const syncEventAlerts = timed('syncEventAlerts', grp('A', coalesced(_syncEventAlerts)));
-const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', grp('A', coalesced(_syncPlannerTaskAlerts)));
-const syncNoteAlerts = timed('syncNoteAlerts', grp('A', coalesced(_syncNoteAlerts)));
-const syncZikirAlerts = timed('syncZikirAlerts', grp('A', coalesced(_syncZikirAlerts)));
-const syncBackupAlert = timed('syncBackupAlert', grp('C', coalesced(_syncBackupAlert)));
-const syncRenewAlerts = timed('syncRenewAlerts', grp('C', coalesced(_syncRenewAlerts)));
-const syncDocAlerts = timed('syncDocAlerts', grp('C', coalesced(_syncDocAlerts)));
-const syncTaskAlerts = timed('syncTaskAlerts', grp('C', coalesced(_syncTaskAlerts)));
-const syncSubAlerts = timed('syncSubAlerts', grp('C', coalesced(_syncSubAlerts)));
-const syncColAlerts = timed('syncColAlerts', grp('C', coalesced(_syncColAlerts)));
-const syncWeekAlert = timed('syncWeekAlert', grp('A', coalesced(_syncWeekAlert)));
-const clearOldAlerts = timed('clearOldAlerts', grp('A', coalesced(_clearOldAlerts)));
-const syncRelaxAlert = timed('syncRelaxAlert', grp('A', coalesced(_syncRelaxAlert)));
-const syncGentleNudge = timed('syncGentleNudge', grp('A', coalesced(_syncGentleNudge)));
-const syncExpAlerts = timed('syncExpAlerts', grp('B', coalesced(_syncExpAlerts)));
-const syncCycleAlert = timed('syncCycleAlert', grp('B', coalesced(_syncCycleAlert)));
-const syncHealthAlert = timed('syncHealthAlert', grp('B', coalesced(_syncHealthAlert)));
+const syncEventAlerts = timed('syncEventAlerts', grp('A', coalesced(_syncEventAlerts, 'syncEventAlerts')));
+const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', grp('A', coalesced(_syncPlannerTaskAlerts, 'syncPlannerTaskAlerts')));
+const syncNoteAlerts = timed('syncNoteAlerts', grp('A', coalesced(_syncNoteAlerts, 'syncNoteAlerts')));
+const syncZikirAlerts = timed('syncZikirAlerts', grp('A', coalesced(_syncZikirAlerts, 'syncZikirAlerts')));
+const syncBackupAlert = timed('syncBackupAlert', grp('C', coalesced(_syncBackupAlert, 'syncBackupAlert')));
+const syncRenewAlerts = timed('syncRenewAlerts', grp('C', coalesced(_syncRenewAlerts, 'syncRenewAlerts')));
+const syncDocAlerts = timed('syncDocAlerts', grp('C', coalesced(_syncDocAlerts, 'syncDocAlerts')));
+const syncTaskAlerts = timed('syncTaskAlerts', grp('C', coalesced(_syncTaskAlerts, 'syncTaskAlerts')));
+const syncSubAlerts = timed('syncSubAlerts', grp('C', coalesced(_syncSubAlerts, 'syncSubAlerts')));
+const syncColAlerts = timed('syncColAlerts', grp('C', coalesced(_syncColAlerts, 'syncColAlerts')));
+const syncWeekAlert = timed('syncWeekAlert', grp('A', coalesced(_syncWeekAlert, 'syncWeekAlert')));
+const clearOldAlerts = timed('clearOldAlerts', grp('A', coalesced(_clearOldAlerts, 'clearOldAlerts')));
+const syncRelaxAlert = timed('syncRelaxAlert', grp('A', coalesced(_syncRelaxAlert, 'syncRelaxAlert')));
+const syncGentleNudge = timed('syncGentleNudge', grp('A', coalesced(_syncGentleNudge, 'syncGentleNudge')));
+const syncExpAlerts = timed('syncExpAlerts', grp('B', coalesced(_syncExpAlerts, 'syncExpAlerts')));
+const syncCycleAlert = timed('syncCycleAlert', grp('B', coalesced(_syncCycleAlert, 'syncCycleAlert')));
+const syncHealthAlert = timed('syncHealthAlert', grp('B', coalesced(_syncHealthAlert, 'syncHealthAlert')));
 const healthWatch = timed('healthWatch', _healthWatch);
-const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts));
+const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts, 'syncFamilyAlerts'));
 
 // Keeps prayer alerts scheduled after the user has opened Prayer Times once (never asks for location on first launch).
 function Runner() { usePrayer(); return null; }

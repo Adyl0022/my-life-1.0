@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { cs } from './region';
 import * as Notifications from 'expo-notifications';
-import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
+import { setup, cancelPrefix, inQuiet, Toggles, iosCap } from './adhan';
 import { remParse } from './taskRemind';
 import { nudgeDates } from './gentleDay';
 
@@ -27,7 +27,7 @@ export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<vo
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('events', { name: 'Event reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#6a4df0' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 50)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(50, 6))) {
       await Notifications.scheduleNotificationAsync({
         identifier: 'event-' + t.e.id + '-' + t.at.getTime(),
         content: { title: t.e.name, body: 'Event ' + t.when + '. Open Planner for details.', sound: true },
@@ -59,7 +59,7 @@ export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promis
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('ptasks', { name: 'Task reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#6a4df0' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 40)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(40, 6))) {
       await Notifications.scheduleNotificationAsync({
         identifier: 'ptask-' + t.e.id + '-' + t.at.getTime(),
         content: { title: t.e.name, body: t.label + '. Open Planner to tick it off.', sound: true },
@@ -132,7 +132,7 @@ export async function syncRenewAlerts(rec: RenData, tg: Toggles, on: boolean): P
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('renewals', { name: 'Renewal reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(30, 5))) {
       await Notifications.scheduleNotificationAsync({
         identifier: t.id,
         content: { title: t.title, body: t.body, sound: true },
@@ -170,7 +170,7 @@ export async function syncDocAlerts(store: { docs?: { id: string; title: string;
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('renewals', { name: 'Renewal reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(60, 6))) {
       await Notifications.scheduleNotificationAsync({
         identifier: t.id,
         content: { title: t.title, body: t.body, sound: true },
@@ -203,7 +203,7 @@ export async function syncSubAlerts(store: { subs?: any[] }, tg: Toggles, on: bo
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('subs', { name: 'Subscription reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#7c9cff' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(30, 4))) {
       await Notifications.scheduleNotificationAsync({ identifier: t.id, content: { title: t.title, body: t.body, sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'subs' } as any });
     }
   } catch (e) { /* ignore */ }
@@ -231,7 +231,7 @@ export async function syncColAlerts(col: { items?: any[]; loans?: any[] }, tg: T
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('renewals', { name: 'Renewal reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(30, 4))) {
       await Notifications.scheduleNotificationAsync({ identifier: t.id, content: { title: t.title, body: t.body, sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'renewals' } as any });
     }
   } catch (e) { /* ignore */ }
@@ -364,7 +364,7 @@ export async function syncNoteAlerts(notes: NoteRem[], on: boolean): Promise<voi
       todo.push({ id: 'note-' + n.id + '-' + n.rm, at: n.rm as number, title, body: line.slice(0, 120) || 'Open Notes & Reminders for your note.' });
       for (const m of (n.ra || []).filter((v) => v > 0 && v <= 10080).slice(0, 5)) todo.push({ id: 'note-' + n.id + '-' + n.rm + '-b' + m, at: (n.rm as number) - m * 60000, title, body: 'Coming up ' + AHEAD(m) + (line ? ' · ' + line.slice(0, 80) : '') });
     }
-    const list = todo.filter((x) => x.at > now + 5000).sort((a, b) => a.at - b.at).slice(0, 60);
+    const list = todo.filter((x) => x.at > now + 5000).sort((a, b) => a.at - b.at).slice(0, iosCap(60, 4));
     if (!list.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('notes', { name: 'Note reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ffc46b' });

@@ -1,10 +1,18 @@
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { bootMark } from './bootlog';
 
 // iPhone only (every other platform gets the function back unchanged).
 // Reminder scheduling is asked for many times in a row while the app starts, because each piece of data that loads asks again.
 // On the iPhone every call takes seconds and they all pile up and compete with each other.
 let tail: Promise<void> = Promise.resolve();
-export function coalesced<F extends (...a: any[]) => any>(f: F): F {
+// iPhone only. Planning a reminder type again with exactly the same data on the same day changes nothing, so it is skipped.
+// Each planning call costs the phone's notification system seconds (cancelling 28 reminders took 6.6 s), so repeating them at every start adds up.
+let sigs: Record<string, string> | null = null; let sigsLoad: Promise<void> | null = null;
+const SIG_KEY = 'mylife-ios-sigs';
+const loadSigs = () => sigsLoad || (sigsLoad = AsyncStorage.getItem(SIG_KEY).then((v) => { try { sigs = v ? JSON.parse(v) : {}; } catch (e) { sigs = {}; } }, () => { sigs = {}; }));
+const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+export function coalesced<F extends (...a: any[]) => any>(f: F, name?: string): F {
   if (Platform.OS !== 'ios') return f;
   let waiting = false; let latest: any[] = [];
   // All reminder functions share one line: one runs at a time. A run that is still waiting for its turn is not repeated; it simply uses the newest data.
@@ -12,7 +20,15 @@ export function coalesced<F extends (...a: any[]) => any>(f: F): F {
     latest = a;
     if (waiting) return Promise.resolve();
     waiting = true;
-    const p = tail.then(async () => { waiting = false; try { await f(...latest); } catch (e) { /* the same errors the plain call would have swallowed */ } });
+    const p = tail.then(async () => {
+      waiting = false;
+      try {
+        let sig = '';
+        if (name) { try { sig = dayKey() + '|' + JSON.stringify(latest); await loadSigs(); if (sigs && sigs[name] === sig) { bootMark('skip ' + name + ' (same as last time)'); return; } } catch (e) { sig = ''; } }
+        await f(...latest);
+        if (name && sig && sigs) { sigs[name] = sig; AsyncStorage.setItem(SIG_KEY, JSON.stringify(sigs)).catch(() => {}); }
+      } catch (e) { /* the same errors the plain call would have swallowed */ }
+    });
     tail = p;
     return p;
   }) as F;

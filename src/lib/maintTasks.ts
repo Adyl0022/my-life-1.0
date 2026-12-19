@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getItem, setItem } from './store';
-import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
+import { setup, cancelPrefix, inQuiet, Toggles, iosCap } from './adhan';
 import { numLoc } from './numLoc';
 
 // Repeating maintenance tasks for a vehicle (spray the chain, check tyre pressure, oil level ...).
@@ -96,7 +96,7 @@ export async function syncTaskAlerts(rec: any, tg: Toggles, on: boolean): Promis
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('maintenance', { name: 'Maintenance reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
     await Notifications.setNotificationCategoryAsync('taskdone', [{ identifier: 'taskdone', buttonTitle: 'Done', options: { opensAppToForeground: true } }]);
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, iosCap(30, 4))) {
       await Notifications.scheduleNotificationAsync({
         identifier: t.id,
         content: { title: t.title, body: t.body, sound: true, categoryIdentifier: 'taskdone', data: { cat: t.cat, tid: t.tid } } as any,

@@ -13,6 +13,8 @@ export const readToggles = async (): Promise<Toggles> => ({ ...TG_DEFAULT, ...(a
 export const inQuiet = (at: Date, tg: Toggles) => !!tg.qh && at.getHours() < 5;
 const OWN = ['debt-', 'event-', 'ptask-', 'zikir-', 'backup-', 'fam-', 'note-', 'renew-', 'week-', 'med-', 'rlx-', 'cyc-'];
 
+// iPhone only: the phone keeps at most 64 planned reminders for the whole app (the newest win), so each type plans only the soonest few there.
+export const iosCap = (all: number, ios: number) => (Platform.OS === 'ios' ? ios : all);
 export type Alert = { key: string; name: string; at: Date };
 let ready = false;
 let handled = false;
@@ -53,7 +55,7 @@ export async function syncPrayerAlerts(list: Alert[], zoneName: string): Promise
     const now = Date.now();
     const lead = Number(await getItem<number>('ml_prayer_lead', 0)) || 0;
     const fire = (x: Alert) => new Date(x.at.getTime() - lead * 60000);
-    for (const a of list.filter((x) => fire(x).getTime() > now + 5000 && !inQuiet(fire(x), tg)).slice(0, 60)) {
+    for (const a of list.filter((x) => fire(x).getTime() > now + 5000 && !inQuiet(fire(x), tg)).slice(0, iosCap(60, 20))) {
       await Notifications.scheduleNotificationAsync({
         identifier: 'prayer-' + a.key + '-' + a.at.getTime(),
         content: lead ? { title: a.name + ' in ' + lead + ' minutes', body: 'Get ready for ' + a.name + (zoneName ? ' · ' + zoneName : ''), sound: true }
@@ -65,7 +67,8 @@ export async function syncPrayerAlerts(list: Alert[], zoneName: string): Promise
 }
 async function cancelPrayer() {
   const all = await Notifications.getAllScheduledNotificationsAsync();
-  for (const n of all) if (!OWN.some((p) => String(n.identifier).startsWith(p))) await Notifications.cancelScheduledNotificationAsync(n.identifier);
+  // iPhone: only the prayer alerts themselves (the broad clean-up here also removed other reminder types that are not planned again until their data changes).
+  for (const n of all) if (Platform.OS === 'ios' ? String(n.identifier).startsWith('prayer-') : !OWN.some((p) => String(n.identifier).startsWith(p))) await Notifications.cancelScheduledNotificationAsync(n.identifier);
 }
 export async function cancelPrefix(prefix: string) {
   const t0 = Date.now();
