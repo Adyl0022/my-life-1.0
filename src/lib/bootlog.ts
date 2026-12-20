@@ -69,4 +69,24 @@ export function timed<F extends (...a: any[]) => any>(name: string, f: F): F {
 }
 
 // TEMPORARY diagnostics: says when a runner appears on or leaves the screen.
-export function useMountLog(name: string) { useEffect(() => { bootMark('mount ' + name); return () => bootMark('UNMOUNT ' + name); }, []); }
+const alive: Record<string, number> = {}; const mounts: Record<string, number> = {}; const unmounts: Record<string, number> = {}; const renders: Record<string, number> = {};
+// Counts how many times a part was drawn (called inside the part's body).
+export function countRender(name: string, info?: string) { if (!BOOT_ON) return; renders[name] = (renders[name] || 0) + 1; if (info != null) lastInfo[name] = info; }
+const lastInfo: Record<string, string> = {};
+export function useMountLog(name: string) {
+  useEffect(() => {
+    alive[name] = (alive[name] || 0) + 1; mounts[name] = (mounts[name] || 0) + 1;
+    if (mounts[name] <= 3) bootMark('mount ' + name + ' (alive ' + alive[name] + ')');
+    return () => { alive[name]--; unmounts[name] = (unmounts[name] || 0) + 1; if (unmounts[name] <= 3) bootMark('UNMOUNT ' + name + ' (alive ' + alive[name] + ')'); };
+  }, []);
+}
+if (BOOT_ON) {
+  let prev = '';
+  setInterval(() => {
+    const names = Object.keys(mounts);
+    const a = names.map((n) => n.replace('Sync', '') + ' alive ' + (alive[n] || 0) + ' mounted ' + mounts[n] + ' unmounted ' + (unmounts[n] || 0)).join(' | ');
+    const r = Object.keys(renders).map((n) => n + ' drawn ' + renders[n] + (lastInfo[n] ? ' (' + lastInfo[n] + ')' : '')).join(' | ');
+    const m = a + ' || ' + r;
+    if (m !== prev) { prev = m; if (a) bootMark(a); if (r) bootMark(r); }
+  }, 5000);
+}
