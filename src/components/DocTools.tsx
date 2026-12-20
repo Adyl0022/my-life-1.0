@@ -279,6 +279,8 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
     r = r.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
     setAi(r ? { text: r, cut, bad: unsupported(r, full) } : { text: '', cut, bad: [], none: 'The AI model did not give an answer. Try again.' }); setAiBusy(false);
   };
+  // On the iPhone the list only has Apple's languages, so a target Apple does not have (the first choice is Bahasa Malaysia) moves to one it has.
+  useEffect(() => { if (!packs.can(to)) setTo(from === 'en' ? 'id' : 'en'); }, [to, from, packs.loaded]);
   const lack = [from, to].filter((c) => !packs.can(c)); const need = [from, to].filter((c) => c !== 'en' && packs.can(c) && packs.have.indexOf(c) < 0);
   const lname = (c: string) => (LANGS.find((x) => x.code === c) || { name: c }).name;
   const runTr = async (d: Doc) => {
@@ -593,10 +595,10 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
               <Step n={2} title="Languages">
                 {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set], i) => (
                   <View key={lb}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: i ? 14 : 0, marginBottom: 8 }}>{lb}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {LANGS.map((l) => <Chip key={l.code} c="#7df0c6" on={cur === l.code} label={(l.flag ? l.flag + ' ' : '') + l.name + (!packs.can(l.code) ? '  (not on this phone)' : l.code !== 'en' && packs.ready(l.code) ? '  ✓' : '')} onPress={() => { set(l.code); setTr(''); }} />)}
+                    {LANGS.filter((l) => packs.can(l.code) || l.code === cur).map((l) => <Chip key={l.code} c="#7df0c6" on={cur === l.code} label={(l.flag ? l.flag + ' ' : '') + l.name + (l.code !== 'en' && packs.ready(l.code) ? '  ✓' : '')} onPress={() => { set(l.code); setTr(''); }} />)}
                   </View></View>
                 ))}
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{Platform.OS === 'ios' ? "Apple's on-phone translator is used. A tick means that language is already on your iPhone. The first time you use a language, your iPhone asks to download it, so you need internet once. After that it works offline. Languages marked \"not on this phone\" are not in Apple's translator." : "Google's on-phone translator is used. A tick means that language is already on your phone. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline."}</Text>
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{Platform.OS === 'ios' ? "Apple's on-phone translator is used (Apple Translation, built into iOS 18 and later). Only the languages Apple has are shown here. A tick means that language is already on your iPhone. The first time you use a language, your iPhone asks to download it, so you need internet once. After that it works offline." : "Google's on-phone translator is used. A tick means that language is already on your phone. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline."}</Text>
               </Step>
               <Step n={3} title="Translate">
                 {from === to ? <Text style={{ color: '#ffd593', fontSize: 12.5 }}>Choose two different languages.</Text> : (

@@ -4,7 +4,8 @@ import { renderDoc, slipHeight, PAPER, type Design, type Pics } from './bizDocHt
 import { DOC_META, type BizDoc, type BizProfile } from './bizDocs';
 import { pdfRenderAvailable, pdfPageCount, pdfRenderPage } from '../../modules/pdf-render';
 import { keepFile, removeFromPhone, type FileRec, type FileStore } from './files';
-import { calmWhile, holdAnim } from './liveGate';
+import { holdAnim } from './liveGate';
+import { printFile } from './printPdf';
 
 export const fileNameFor = (d: BizDoc, ext: string) => DOC_META[d.kind].n + '-' + (d.no.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'document') + '-my-life-export' + ext;
 const noFile = (u: string) => decodeURIComponent(u.replace(/^file:\/\//, ''));
@@ -24,38 +25,10 @@ export async function picsOf(p: BizProfile): Promise<Pics> {
 export const htmlFor = (d: BizDoc, p: BizProfile, design: Design, accent: string, pics: Pics, my: boolean) => renderDoc(d, p, { design, accent, pics, useSign: !!d.useSign, logoTile: !!d.logoTile });
 export const sizeFor = (d: BizDoc, p: BizProfile, design: Design) => (design === 'slip' ? { width: PAPER.slipWidth, height: slipHeight(d, p) } : PAPER.a4);
 
-// iPhone only. The iPhone prints a page at 1 CSS pixel = 1 point and ignores the page margin written in the paper's own style (@page), while Android
-// prints at 96 pixels to the inch and keeps the margin. So on the iPhone the page is made 96/72 bigger, the margin is given to the printer as a number,
-// and afterwards the finished PDF is shrunk back to the real size. The paper then looks the same as on Android. Other phones are not touched.
-const IOS_K = 96 / 72;
-const toPx = (v: string): number => {
-  const m = /^(-?[\d.]+)\s*(mm|cm|in|pt|px)?$/.exec(v.trim()); if (!m) return 0; const n = parseFloat(m[1]);
-  return m[2] === 'mm' ? (n * 96) / 25.4 : m[2] === 'cm' ? (n * 96) / 2.54 : m[2] === 'in' ? n * 96 : m[2] === 'pt' ? (n * 96) / 72 : n;
-};
-function pageMargins(html: string): { top: number; right: number; bottom: number; left: number } {
-  const pg = /@page\s*\{([^}]*)\}/.exec(html); const mg = pg ? /(?:^|;)\s*margin\s*:\s*([^;}]+)/.exec(pg[1]) : null;
-  if (!mg) return { top: 0, right: 0, bottom: 0, left: 0 };
-  const v = mg[1].trim().split(/\s+/).map(toPx);
-  const top = v[0] || 0; const right = v.length > 1 ? v[1] : top; const bottom = v.length > 2 ? v[2] : top; const left = v.length > 3 ? v[3] : right;
-  return { top, right, bottom, left };
-}
-/** Shrinks every page of a PDF made at the bigger iPhone size back to its real size. If anything goes wrong the PDF is left as it is. */
-async function shrinkPages(uri: string, sx: number, sy: number): Promise<void> {
-  try {
-    const FS: any = await import('expo-file-system/legacy'); const L: any = await import('pdf-lib');
-    const b64: string = await FS.readAsStringAsync(uri, { encoding: 'base64' });
-    const doc = await L.PDFDocument.load(b64); doc.getPages().forEach((pg: any) => pg.scale(sx, sy));
-    await FS.writeAsStringAsync(uri, await doc.saveAsBase64(), { encoding: 'base64' });
-  } catch (e) { /* keep the PDF as it is */ }
-}
-
 /** Makes the PDF and gives it the document's own name. */
 export async function makePdf(html: string, size: { width: number; height: number }, name: string): Promise<string> {
-  const Print = await import('expo-print'); const FS: any = await import('expo-file-system/legacy');
-  const ios = Platform.OS === 'ios'; const w = ios ? Math.round(size.width * IOS_K) : size.width; const h = ios ? Math.round(size.height * IOS_K) : size.height;
-  const opts: any = ios ? { html, width: w, height: h, margins: pageMargins(html) } : { html, ...size };
-  const r = await calmWhile(() => Print.printToFileAsync(opts));
-  if (ios) await shrinkPages(r.uri, size.width / w, size.height / h);
+  const FS: any = await import('expo-file-system/legacy');
+  const r = await printFile(html, size);
   const to = (FS.cacheDirectory || '') + name; await FS.deleteAsync(to, { idempotent: true }).catch(() => {}); await FS.copyAsync({ from: r.uri, to });
   return to;
 }

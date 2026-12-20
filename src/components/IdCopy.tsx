@@ -145,7 +145,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
         <Lab t="WHAT ARE YOU COPYING?" />
         <View style={{ gap: 8 }}>{ID_KINDS.map((x) => (<Pressable key={x.k} onPress={() => { hap(); setKind(x.k); setShot(''); setNote(''); setPics([null, null]); }} accessibilityLabel={x.n} style={{ ...box, padding: 12, flexDirection: 'row', alignItems: 'center', borderColor: kind === x.k ? '#8fe9e2' : (box as any).borderColor }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700', width: 92 }}>{x.n}</Text><Text style={{ color: dim, fontSize: 12, flex: 1 }}>{x.sub}</Text></Pressable>))}</View>
         {K.sides === 2 ? (<><Lab t="SIDES" /><EqPills tabs={['Front and back', 'Front only']} index={n === 2 ? 0 : 1} onChange={(i) => { hap(); setSides(i === 0 ? 2 : 1); setShot(''); }} colors={['#7c9cff', '#b794ff']} fontSize={13} /></>) : null}
-        {labels.slice(0, n).map((l, i) => (<Side key={kind + i} label={l} pic={pics[i]} onPick={(cam) => pick(i, cam)} onCrop={() => setCropping(i)} onScan={Platform.OS === 'android' ? () => scan(i) : null} />))}
+        {labels.slice(0, n).map((l, i) => (<Side key={kind + i} label={l} pic={pics[i]} onPick={(cam) => pick(i, cam)} onCrop={() => setCropping(i)} onScan={Platform.OS === 'android' || Platform.OS === 'ios' ? () => scan(i) : null} />))}
         <Lab t="SIZE ON THE PAGE" />
         <EqPills tabs={['Real size', 'Bigger']} index={big ? 1 : 0} onChange={(i) => { hap(); setBig(i === 1); setShot(''); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
         <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>Real size is the same size as the card. Print at 100% (actual size), not "fit to page".</Text>

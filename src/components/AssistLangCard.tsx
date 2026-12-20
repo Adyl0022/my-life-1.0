@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ActivityIndicator, Modal, ScrollView, Animated, Easing } from 'react-native';
+import { View, ActivityIndicator, Modal, ScrollView, Animated, Easing, Platform } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
@@ -37,12 +37,12 @@ export function AssistLangList({ onDone, auto }: { onDone?: (code: string) => vo
     <>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderRadius: 18, backgroundColor: 'rgba(94,231,223,.1)', borderWidth: 1, borderColor: 'rgba(94,231,223,.3)', marginBottom: 16 }}>
         <Svg width={18} height={18} viewBox="0 0 24 24" style={{ marginTop: 1 }}><Path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" {...sv} stroke="#8fe9e2" /><Path d="M9 12l2.2 2.2L15.5 10" {...sv} stroke="#8fe9e2" /></Svg>
-        <Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18 }}>Your words are translated on this phone. Download a language once (about 30 MB) and it works without internet.</Text>
+        <Text style={{ flex: 1, color: 'rgba(255,255,255,.85)', fontSize: 12.5, lineHeight: 18 }}>{Platform.OS === 'ios' ? "Your words are translated on this iPhone by Apple's translator (Apple Translation, built into iOS 18 and later). Only the languages Apple has are shown here. Your iPhone asks to download a language once, and after that it works without internet." : 'Your words are translated on this phone. Download a language once (about 30 MB) and it works without internet.'}</Text>
       </View>
       <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginBottom: 8, marginLeft: 4 }}>BUILT IN</Text>
       <Item mono="EN·BM" tone={TONES[0]} t="English / Bahasa Malaysia" sub="Works offline, no download" on={!cur} have onPress={() => pick('')} />
       <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginTop: 10, marginBottom: 8, marginLeft: 4 }}>MORE LANGUAGES</Text>
-      {XLANGS.map((x, i) => {
+      {XLANGS.filter((x) => packs.can(x.code) || cur === x.code).map((x, i) => {
         const have = packs.ready(x.code); const busy = packs.busy === x.code;
         return <Item key={x.code} mono={flagOf(x.code)} flag tone={TONES[(i + 1) % TONES.length]} t={x.native} sub={x.name} on={cur === x.code} have={have} busy={busy} onPress={() => { if (!packs.busy) pick(x.code); }} onRemove={xlCanRemove && have && cur !== x.code && !busy ? () => packs.del(x.code) : undefined} />;
       })}

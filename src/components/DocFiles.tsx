@@ -178,6 +178,8 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     for (const f of cand) if ((await md5Of(f.uri)) === h) return f;
     return null;
   };
+  // The iPhone cannot open its file picker, scanner or a message while the Add to Files page is still closing, so it opens them a moment after it has closed.
+  const after = (fn: () => void) => { onMenuClose(); if (Platform.OS === 'ios') setTimeout(fn, 700); else fn(); };
   const addPicked = async () => {
     setMsg('');
     try {
@@ -683,11 +685,11 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
           <View style={BOX}>
             <Text style={LAB}>CHOOSE HOW</Text>
             <View style={{ gap: 10, marginTop: 10 }}>
-              <Btn main label="Add files" onPress={() => { onMenuClose(); addPicked(); }} />
-              <Btn label="Open a ZIP" onPress={() => { onMenuClose(); openZipFromPhone(); }} />
+              <Btn main label="Add files" onPress={() => after(addPicked)} />
+              <Btn label="Open a ZIP" onPress={() => after(openZipFromPhone)} />
               <Btn label="New text file" onPress={() => { onMenuClose(); setEd({ id: 0, name: '', text: '', first: '', bad: '' }); }} />
-              <Btn label="Scan pages" onPress={() => { onMenuClose(); get('scan'); }} />
-              <Btn label="Scan from gallery" onPress={() => { onMenuClose(); fromGallery(); }} />
+              <Btn label="Scan pages" onPress={() => after(() => get('scan'))} />
+              <Btn label="Scan from gallery" onPress={() => after(() => fromGallery())} />
               <Btn label="New folder" onPress={() => { onMenuClose(); setSec('folders'); setFolder(0); setMsg(''); setFd({ id: 0, name: '' }); }} />
             </View>
             <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>A file you add here stays in Files. To save a paper with its number and expiry date, use Home.</Text>

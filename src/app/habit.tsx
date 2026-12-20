@@ -147,7 +147,8 @@ export default function Habit() {
   const [hcOn, setHcOn] = useState(false); const [retry, setRetry] = useState(0); const [stepIn, setStepIn] = useState('');
   const setSteps = (n: number) => { const x = getDay(hRef.current, 0); put({ steps: n, ...(x.hc != null ? { adj: n - x.hc } : {}) }); };
   useEffect(() => {
-    if (!h.auto || Platform.OS === 'web') { setHcOn(false); setAutoMsg(''); return; }
+    // The iPhone does not count steps. It shows the steps your Android phone counted, which come in through sync, so the two never overwrite each other.
+    if (!h.auto || Platform.OS === 'web' || Platform.OS === 'ios') { setHcOn(false); setAutoMsg(''); return; }
     let sub: { remove: () => void } | null = null; let alive = true; let timer: any = null; let last = 0;
     const saveToday = (f: (td: HDay) => HDay) => { const cur = hRef.current; const key = keyOfDate(dateOf(0)); const td = { ...BLANKD, ...(cur.days[key] || {}) }; setH({ ...cur, days: { ...cur.days, [key]: f(td) } }); };
     // The phone's own step counter keeps counting while My Life is closed. Needs the Physical activity permission.
@@ -375,7 +376,8 @@ export default function Habit() {
               <Pressable onPress={() => { const n = parseInt(stepIn, 10); if (n >= 0 && stepIn !== '') { setSteps(Math.min(n, 200000)); setStepIn(''); } }} style={{ paddingVertical: 11, paddingHorizontal: 14, borderRadius: 14, backgroundColor: T }}><Text style={{ color: '#0d1030', fontWeight: '800', fontSize: 13 }}>Set total</Text></Pressable>
             </View>
             <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 6 }}>Add puts the number on top of today's steps. Set total replaces today's steps with the number.</Text>
-            {Platform.OS !== 'web' && (
+            {Platform.OS === 'ios' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, lineHeight: 16, marginTop: 12 }}>Steps on this iPhone come from your Android phone. Open My Life 1.0 on that phone to refresh them, and they appear here after sync. You can still add or correct steps by hand.</Text> : null}
+            {Platform.OS !== 'web' && Platform.OS !== 'ios' && (
               <Pressable onPress={() => setH({ ...h, auto: !h.auto })} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Toggle on={!!h.auto} colors={T} w={46} />
                 <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '700' }}>Count steps automatically</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 4 }}>All-day count from Health Connect or your phone's step sensor.</Text></View>
@@ -392,7 +394,7 @@ export default function Habit() {
                 </View>
               </View>
             )}
-            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{Platform.OS === 'web' ? 'Add steps by hand here. On the phone app you can turn on automatic counting.' : !h.auto ? 'Turn this on to count steps. You can always add or correct steps by hand.' : hcOn ? 'Counting all day through Health Connect and your phone\'s step sensor. Open My Life 1.0 to refresh the total.' : 'You can always add or correct steps by hand.'}</Text>
+            <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{Platform.OS === 'ios' ? 'Add steps by hand here, or let them come from your Android phone by sync.' : Platform.OS === 'web' ? 'Add steps by hand here. On the phone app you can turn on automatic counting.' : !h.auto ? 'Turn this on to count steps. You can always add or correct steps by hand.' : hcOn ? 'Counting all day through Health Connect and your phone\'s step sensor. Open My Life 1.0 to refresh the total.' : 'You can always add or correct steps by hand.'}</Text>
           </Glass>
           <Glass radius={24} style={{ marginTop: 12, paddingVertical: 16, paddingHorizontal: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Ttl nm k="mood" t="Mood" /><Text style={{ color: t.mood >= 0 ? MOODS[t.mood][1] : 'rgba(255,255,255,.6)', fontSize: 13, fontWeight: '800' }}>{t.mood >= 0 ? MOODS[t.mood][0] : 'How do you feel?'}</Text></View>
