@@ -12,7 +12,7 @@ import { confirmDelete } from '../lib/dialog';
 import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, previewPage, shareUri, keepInFiles, imageOk, noPicMsg } from '../lib/bizDocOut';
+import { makePdf, pageOne, previewPage, shareUri, keepInFiles, imageOk, noPicMsg, waitMsg } from '../lib/bizDocOut';
 import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, BAND_ANGLE, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, bandGeo, PAGE, type Mark, type Slot } from '../lib/idCopy';
 import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
 import { CropScreen, type CropPic } from './CropScreen';
@@ -157,7 +157,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
           <Lab t="HOW STRONG" /><EqPills tabs={MARK_STRENGTH.map((x) => x.n)} index={Math.max(0, MARK_STRENGTH.findIndex((x) => x.v === mark.strength))} onChange={(i) => { hap(); putM({ strength: MARK_STRENGTH[i].v }); }} colors={['#7c9cff', '#b794ff']} fontSize={13} />
           <Lab t="COLOUR" /><View style={{ flexDirection: 'row', gap: 12 }}>{MARK_COLORS.map((c) => (<Pressable key={c} onPress={() => { hap(); putM({ color: c }); }} accessibilityLabel={'Band colour ' + c} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: mark.color === c ? 3 : 1, borderColor: mark.color === c ? '#fff' : 'rgba(255,255,255,.4)' }} />))}</View>
         </>) : null}
-        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : making ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>Making the preview...</Text> : failed && have && !issues.length ? (
+        {shot ? <View style={{ ...box, padding: 10, alignItems: 'center', marginTop: 12 }}><Image source={{ uri: shot }} style={{ width: '100%', aspectRatio: 210 / 297, backgroundColor: '#fff' }} resizeMode="contain" /></View> : making ? <Text style={{ color: dim, fontSize: 12.5, marginTop: 12, textAlign: 'center' }}>{waitMsg()}</Text> : failed && have && !issues.length ? (
           <View style={{ ...box, padding: 10, marginTop: 12 }}>
             <QuickPage slots={slots} pics={pics.slice(0, n)} mark={mark} />
             <Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 10, textAlign: 'center' }}>The exact page could not be made just now. This quick picture shows the same places and band. You can still share or save the page.</Text>

@@ -5,7 +5,7 @@ import { saveFile, zipB64, type PdfOut } from './pdfTools';
 
 export const MAX_PICTURE_PAGES = 40;
 /** True when this build can draw PDF pages on the phone. Older builds and the web cannot. */
-export const picturesOnPhoneOk = () => Platform.OS === 'android' && pdfRenderAvailable;
+export const picturesOnPhoneOk = () => pdfRenderAvailable;
 
 /** One picture for each page, packed in one ZIP. `fmt` is jpeg or png. Reports the page being drawn, counted from 0. */
 export async function picturesOnPhone(uri: string, fmt: 'jpeg' | 'png', onProgress?: (done: number, total: number) => void): Promise<PdfOut> {

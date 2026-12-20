@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { useStored } from './store';
 import { mlAvailable, mlDownloaded, mlDownload, mlRemove, mlTranslate } from '../../modules/ml-translate';
 
@@ -33,6 +34,8 @@ export const XFLAG: Record<string, string> = { id: 'ID', zh: 'CN', ar: 'SA', th:
 export const flagOf = (code: string) => { const c = XFLAG[code]; return c ? String.fromCodePoint(...Array.from(c).map((ch) => 127397 + ch.charCodeAt(0))) : ''; };
 export const XKEY = 'ml_assist_lang';
 export const xlOk = mlAvailable;
+/** Apple keeps its language packs in Settings, so on the iPhone the app cannot remove one (no remove button there). */
+export const xlCanRemove = Platform.OS !== 'ios';
 
 // The language the person chose for the Assistant: '' means the built-in English or Bahasa Malaysia.
 export function useAssistLang(): [string, (c: string) => void] {

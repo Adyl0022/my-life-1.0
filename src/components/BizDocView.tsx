@@ -18,7 +18,8 @@ import { regionCC } from '../lib/region';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { ACCENTS, DESIGNS, type Design } from '../lib/bizDocHtml';
 import { DOC_META, calcTotals, money, DOC_KINDS, type BizDoc, type BizProfile, type DocKind } from '../lib/bizDocs';
-import { htmlFor, sizeFor, picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, fileNameFor, imageOk, noPicMsg, previewPage } from '../lib/bizDocOut';
+import { htmlFor, sizeFor, picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, fileNameFor, imageOk, noPicMsg, waitMsg, previewPage } from '../lib/bizDocOut';
+import { HtmlPreview } from './HtmlPreview';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -80,7 +81,7 @@ export function BizDocView({ doc, profile, onChange, onProfile, onEdit, onConver
         <View style={{ ...box, padding: 10, alignItems: 'center' }}>
           <View style={{ width: '100%', aspectRatio: ratio, borderRadius: 8, overflow: 'hidden', backgroundColor: '#fff' }}>
             {web ? React.createElement('iframe', { srcDoc: html, title: 'Preview', style: { width: design === 'slip' ? '302px' : '794px', height: design === 'slip' ? Math.round(sizeFor(doc, profile, 'slip').height * 1.333) + 'px' : '1123px', border: 0, flexShrink: 0, transform: 'scale(var(--s,0.44))', transformOrigin: '0 0', pointerEvents: 'none' }, ref: (el: any) => { if (el && el.parentElement) el.style.setProperty('--s', String(el.parentElement.clientWidth / (design === 'slip' ? 302 : 794))); } })
-              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>{bad ? 'No preview' : 'Making the preview...'}</Text></View>}
+              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : Platform.OS === 'ios' && !imageOk() && html ? <HtmlPreview html={html} w={design === 'slip' ? 302 : 794} h={design === 'slip' ? Math.round(sizeFor(doc, profile, 'slip').height * 1.333) : 1123} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>{bad ? 'No preview' : waitMsg()}</Text></View>}
           </View>
         </View>
         <View style={box}>

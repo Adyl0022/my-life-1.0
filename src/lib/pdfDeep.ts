@@ -11,7 +11,7 @@ const solid = (t: string) => t.replace(/\s/g, '').length;
 export async function deepPdfText(uri: string, b64: string, onPage?: (done: number, total: number) => void): Promise<string> {
   const { pdfTextLayer } = await import('./pdfWords'); const pages: string[] = [];
   try { await pdfTextLayer(b64, 40, pages); } catch (e) { /* the pictures are tried below */ }
-  const canDraw = Platform.OS === 'android' && pdfRenderAvailable; const path = decodeURIComponent(uri.replace(/^file:\/\//, ''));
+  const canDraw = pdfRenderAvailable; const path = decodeURIComponent(uri.replace(/^file:\/\//, ''));
   let total = pages.length; if (canDraw) { try { total = Math.max(total, await pdfPageCount(path)); } catch (e) { /* keep the count of the saved words */ } }
   if (canDraw) {
     const FS: any = await import('expo-file-system/legacy'); const { scanPhoto } = await import('./documents'); const stamp = Date.now();

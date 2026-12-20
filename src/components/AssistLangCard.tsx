@@ -4,7 +4,7 @@ import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { Text } from './Txt';
-import { XLANGS, xlOk, useAssistLang, useLangPacks, flagOf, xlLang } from '../lib/xlate';
+import { XLANGS, xlOk, xlCanRemove, useAssistLang, useLangPacks, flagOf, xlLang } from '../lib/xlate';
 
 import { confirmDelete } from '../lib/dialog';
 const DIM = 'rgba(255,255,255,.7)';
@@ -43,7 +43,7 @@ export function AssistLangList({ onDone, auto }: { onDone?: (code: string) => vo
       <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.4, marginTop: 10, marginBottom: 8, marginLeft: 4 }}>MORE LANGUAGES</Text>
       {XLANGS.map((x, i) => {
         const have = packs.ready(x.code); const busy = packs.busy === x.code;
-        return <Item key={x.code} mono={flagOf(x.code)} flag tone={TONES[(i + 1) % TONES.length]} t={x.native} sub={x.name} on={cur === x.code} have={have} busy={busy} onPress={() => { if (!packs.busy) pick(x.code); }} onRemove={have && cur !== x.code && !busy ? () => packs.del(x.code) : undefined} />;
+        return <Item key={x.code} mono={flagOf(x.code)} flag tone={TONES[(i + 1) % TONES.length]} t={x.native} sub={x.name} on={cur === x.code} have={have} busy={busy} onPress={() => { if (!packs.busy) pick(x.code); }} onRemove={xlCanRemove && have && cur !== x.code && !busy ? () => packs.del(x.code) : undefined} />;
       })}
       {msg ? <Text style={{ color: '#ffd9a0', fontSize: 12.5, marginTop: 4, marginBottom: 6 }}>{msg}</Text> : null}
       <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 17, marginTop: 6 }}>Menus and buttons stay in English. The phone makes the translation, so check amounts and dates.</Text>

@@ -16,7 +16,8 @@ import { dim, box, hap, Lab, Btn, Act, DelBtn, AddBtn, AgainBtn } from './PaySli
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, previewPage } from '../lib/bizDocOut';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, waitMsg, previewPage } from '../lib/bizDocOut';
+import { HtmlPreview } from './HtmlPreview';
 import { dateText } from '../lib/letter';
 import { renderAgreement } from '../lib/agreementHtml';
 import { AG_FORMATS, AG_KINDS, agFileName, agIssues, agSearch, baseClauses, copyAg, fmtOf, instalments, kindOfAg, labels, newAgreement, type AgKind, type Agreement, type Party } from '../lib/agreement';
@@ -126,7 +127,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
         <View style={{ ...box, padding: 10, alignItems: 'center' }}>
           <View style={{ width: '100%', aspectRatio: 210 / 297, borderRadius: 8, overflow: 'hidden', backgroundColor: '#fff' }}>
             {web ? React.createElement('iframe', { srcDoc: html, title: 'Preview', style: { width: '794px', height: '1123px', border: 0, flexShrink: 0, transform: 'scale(var(--s,0.44))', transformOrigin: '0 0', pointerEvents: 'none' }, ref: (el: any) => { if (el && el.parentElement) el.style.setProperty('--s', String(el.parentElement.clientWidth / 794)); } })
-              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>Making the preview...</Text></View>}
+              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : Platform.OS === 'ios' && !imageOk() && html ? <HtmlPreview html={html} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>{waitMsg()}</Text></View>}
           </View>
           <Text style={{ color: dim, fontSize: 11.5, marginTop: 6 }}>Page 1. A longer agreement continues on page 2 in the PDF.</Text>
         </View>

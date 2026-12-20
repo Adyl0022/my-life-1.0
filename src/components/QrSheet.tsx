@@ -14,7 +14,8 @@ import { EMPTY_QR, QR_KINDS, qrText, type QrForm } from '../lib/qrPayload';
 import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, previewPage } from '../lib/bizDocOut';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, waitMsg, previewPage } from '../lib/bizDocOut';
+import { HtmlPreview } from './HtmlPreview';
 import { EMPTY_CARD, QR_ACCENTS, QR_CODE_COLORS, QR_DESIGNS, QR_SIZES, qrFileName, qrIssues, renderQrCard, sizeOf, type QrCard } from '../lib/qrCard';
 import * as Haptics from '../lib/haptics';
 
@@ -65,7 +66,7 @@ export function QrSheet({ onClose, onPutOnPdf }: { onClose: () => void; onPutOnP
         <View style={{ ...box, padding: 10, alignItems: 'center' }}>
           <View style={{ width: '100%', aspectRatio: 210 / 297, borderRadius: 8, overflow: 'hidden', backgroundColor: '#fff' }}>
             {web ? React.createElement('iframe', { srcDoc: html, title: 'Preview', style: { width: '794px', height: '1123px', border: 0, flexShrink: 0, transform: 'scale(var(--s,0.44))', transformOrigin: '0 0', pointerEvents: 'none' }, ref: (el: any) => { if (el && el.parentElement) el.style.setProperty('--s', String(el.parentElement.clientWidth / 794)); } })
-              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: '#667', fontSize: 12.5, textAlign: 'center' }}>{long ? 'This is too long for one QR code. Make it shorter.' : ready ? 'Making the preview...' : 'Fill in the form below. Your page appears here.'}</Text></View>}
+              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : Platform.OS === 'ios' && !imageOk() && html && ready && !long ? <HtmlPreview html={html} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}><Text style={{ color: '#667', fontSize: 12.5, textAlign: 'center' }}>{long ? 'This is too long for one QR code. Make it shorter.' : ready ? waitMsg() : 'Fill in the form below. Your page appears here.'}</Text></View>}
           </View>
         </View>
         {k === 'link' ? T('WEB ADDRESS OR LINK', 'link', 'www.example.com', { keyboardType: 'url' }) : null}

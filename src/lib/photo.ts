@@ -63,7 +63,9 @@ export async function scanDocument(gallery = false): Promise<string | null> {
 }
 /** The automatic scanner on its own, without asking. */
 export async function autoScan(gallery = false): Promise<string | null> {
-  if (Platform.OS !== 'android') return takePhoto(true, { crop: true });
+  // On the iPhone the scanner is Apple's own, and it has no gallery button, so a photo from the gallery is cut by hand as before.
+  if (Platform.OS === 'ios' && gallery) return takePhoto(false, { crop: true });
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') return takePhoto(true, { crop: true });
   let DS: any = null;
   try { DS = require('react-native-document-scanner-plugin').default; } catch (e) { DS = null; }
   if (!DS) return takePhoto(true, { crop: true });
@@ -90,7 +92,7 @@ export function docFromGallery(): Promise<string | null> {
 /** Scans several pages in one go (up to 30). The phone's scanner shows the filters (auto clean, colour, grey, black and white) before the pages are kept.
  *  Without the scanner (the web or a phone without Google Play services) the camera or the gallery gives one picture at a time. */
 export async function scanPages(max = 30): Promise<string[]> {
-  if (Platform.OS === 'android') {
+  if (Platform.OS === 'android' || Platform.OS === 'ios') {
     let DS: any = null;
     try { DS = require('react-native-document-scanner-plugin').default; } catch (e) { DS = null; }
     if (DS) {
@@ -99,7 +101,7 @@ export async function scanPages(max = 30): Promise<string[]> {
       try {
         const r: any = await DS.scanDocument({ maxNumDocuments: max, croppedImageQuality: 100, galleryImport: true });
         if (!r || r.status === 'cancel' || !r.scannedImages) return [];
-        return (r.scannedImages as string[]).map(String);
+        return (r.scannedImages as string[]).map(String).slice(0, max); // the iPhone scanner has no page limit of its own
       } catch (e) { /* fall through to the camera */ }
     }
   }

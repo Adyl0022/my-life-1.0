@@ -24,7 +24,8 @@ import { renderLetter } from '../lib/letterHtml';
 import { useCompany } from '../lib/useCompany';
 import { stampReady, stampUri, stampDims, mergeStamp } from '../lib/stamp';
 import { StampPlacer, SignPlacer } from './StampPlacer';
-import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, cleanBizCache, previewPage } from '../lib/bizDocOut';
+import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, waitMsg, cleanBizCache, previewPage } from '../lib/bizDocOut';
+import { HtmlPreview } from './HtmlPreview';
 import { FORMATS, GROUPS, KINDS, layoutsFor, layoutOf, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
 import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
@@ -162,7 +163,7 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
         <View style={{ ...box, padding: 10, alignItems: 'center' }}>
           <View style={{ width: '100%', aspectRatio: 210 / 297, borderRadius: 8, overflow: 'hidden', backgroundColor: '#fff' }}>
             {web ? React.createElement('iframe', { srcDoc: html, title: 'Preview', style: { width: '794px', height: '1123px', border: 0, flexShrink: 0, transform: 'scale(var(--s,0.44))', transformOrigin: '0 0', pointerEvents: 'none' }, ref: (el: any) => { if (el && el.parentElement) el.style.setProperty('--s', String(el.parentElement.clientWidth / 794)); } })
-              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>{bad ? 'No preview' : 'Making the preview...'}</Text></View>}
+              : shot ? <Image source={{ uri: shot }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : Platform.OS === 'ios' && !imageOk() && html ? <HtmlPreview html={html} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#667', fontSize: 12.5 }}>{bad ? 'No preview' : waitMsg()}</Text></View>}
           </View>
         </View>
         <View style={box}>
