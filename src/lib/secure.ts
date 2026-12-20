@@ -3,7 +3,6 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import aesjs from 'aes-js';
-import { bootMark } from './bootlog';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 
@@ -31,12 +30,7 @@ const wait = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 const goodKey = (h: string | null): h is string => typeof h === 'string' && /^[0-9a-f]{64}$/i.test(h);
 
 // Reads the keystore, but never waits on it forever. Rejects when it cannot answer; resolves to null only when it answers "nothing saved".
-const readKey = (): Promise<string | null> => {
-  const s0 = Date.now();
-  return Promise.race([SecureStore.getItemAsync(KEY_NAME), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('keystore timeout')), 6000))]).then(
-    (v) => { bootMark('keychain read ' + (Date.now() - s0) + 'ms ' + (v == null ? 'empty' : 'ok')); return v; },
-    (e) => { bootMark('keychain read FAILED ' + (Date.now() - s0) + 'ms ' + ((e && e.message) || '')); throw e; });
-};
+const readKey = (): Promise<string | null> => Promise.race([SecureStore.getItemAsync(KEY_NAME), new Promise<never>((_, rej) => setTimeout(() => rej(new Error('keystore timeout')), 6000))]);
 
 function getKey(): Promise<Uint8Array | null> {
   if (Platform.OS === 'web') return Promise.resolve(null);
@@ -98,13 +92,6 @@ export async function seal(plain: string): Promise<string> {
 export async function open(raw: string): Promise<string> {
   if (raw.startsWith(NEW)) {
     const key = await getKey(); if (!key) throw new Error('no key');
-    const s0 = Date.now();
-    try { return openNew(key, raw); } finally { const dt = Date.now() - s0; if (dt > 100) bootMark('decrypt ' + Math.round(raw.length / 1000) + 'KB ' + dt + 'ms'); }
-  }
-  return openOld(raw);
-}
-function openNew(key: Uint8Array, raw: string): string {
-  {
     const h = raw.slice(NEW.length);
     if (h.length < 96 || !/^[0-9a-f]+$/i.test(h)) throw new Error('bad value');
     const iv = fromHex(h.slice(0, 32)); const tag = fromHex(h.slice(32, 96)); const body = fromHex(h.slice(96));
@@ -112,8 +99,6 @@ function openNew(key: Uint8Array, raw: string): string {
     const ctr = new aesjs.ModeOfOperation.ctr(key as any, new aesjs.Counter(iv as any));
     return aesjs.utils.utf8.fromBytes(ctr.decrypt(body));
   }
-}
-async function openOld(raw: string): Promise<string> {
   if (!raw.startsWith(OLD)) return raw;
   const key = await getKey(); if (!key) throw new Error('no key');
   if (await keyLost()) throw new Error('key lost');

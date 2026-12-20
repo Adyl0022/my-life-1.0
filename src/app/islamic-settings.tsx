@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Platform } from 'react-native';
 import { Pressable } from '../components/Press';
 import { SafeAreaView } from '../components/SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,7 +17,8 @@ const Sw = ({ on }: { on: boolean }) => <Toggle on={on} colors={['#34d399', '#5e
 export default function IslamicSettings() {
   const [tg, setTg] = useStored<Record<string, boolean>>('ml_toggles', { ev: true, pr: true, zk: true, qh: true });
   const [lead, setLead] = useStored<number>('ml_prayer_lead', 0);
-  const rows: [string, string, string][] = [['pr', 'Prayer times', 'Alert at each solat time'], ['zk', 'Daily zikir', "Morning and evening Al-Ma'thurat"]];
+  // iPhone: prayer alerts are not planned there, so their switch and timing are left out. Every other platform is unchanged.
+  const rows: [string, string, string][] = ([['pr', 'Prayer times', 'Alert at each solat time'], ['zk', 'Daily zikir', "Morning and evening Al-Ma'thurat"]] as [string, string, string][]).filter(([k]) => Platform.OS !== 'ios' || k !== 'pr');
   return (
     <View style={{ flex: 1, backgroundColor: '#0a0f2c' }}>
       <IslamicBg />
@@ -32,6 +33,7 @@ export default function IslamicSettings() {
               </Pressable>
             ))}
           </Glass>
+          {Platform.OS === 'ios' ? null : (
           <Glass style={{ padding: 16 }}>
             <Text style={{ color: W, fontSize: 14.5, fontWeight: '700' }}>Prayer alert timing</Text>
             <Text style={{ color: DIM, fontSize: 12, marginTop: 2, marginBottom: 10 }}>When to ring, relative to the solat time</Text>
@@ -42,6 +44,7 @@ export default function IslamicSettings() {
             </View>
             {lead ? <Text style={{ color: DIM, fontSize: 12, marginTop: 8 }}>{'Rings ' + lead + ' minutes before each prayer'}</Text> : null}
           </Glass>
+          )}
           <Text style={{ color: DIM, fontSize: 12, lineHeight: 17, paddingHorizontal: 4 }}>Alerts only ring when notifications are allowed for My Life 1.0. You can send a test notification from Settings.</Text>
         </ScrollView>
       </SafeAreaView>

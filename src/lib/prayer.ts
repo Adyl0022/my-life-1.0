@@ -4,9 +4,8 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStored } from './store';
 import { syncPrayerAlerts as _syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
-import { timed, bootMark } from './bootlog';
+import { timed } from './bootlog';
 import { coalesced, shared } from './coalesce';
-let prayerSig = ''; let prayerSkips = 0;
 const syncPrayerAlerts = timed('syncPrayerAlerts', coalesced(_syncPrayerAlerts, 'syncPrayerAlerts'));
 import { Platform, AppState } from 'react-native';
 import { withNavBar } from './permNav';
@@ -109,6 +108,7 @@ export function usePrayer(passive = false) {
   const [locName, setLocName] = useState('');
   const [updAt, setUpdAt] = useStored<number>('ml_prayer_upd', 0);
   const freshRef = useRef(false);
+  const readyRef = useRef(false);
   const [lead] = useStored<number>('ml_prayer_lead', 0);
   const [tgRaw] = useStored<Partial<Toggles>>('ml_toggles', {});
   const tgs = { ...TG_DEFAULT, ...tgRaw };
@@ -160,7 +160,7 @@ export function usePrayer(passive = false) {
           if (alive) setLocName('');
         }
         const t = dayFrom(m, nd); if (!t) throw new Error('nodate');
-        if (alive) { setMonth(m); setTimes(t); setPlace({ zone: m.zone, lat, lon, auto }); setStatus('ready'); setUpdAt(Date.now()); }
+        if (alive) { readyRef.current = true; setMonth(m); setTimes(t); setPlace({ zone: m.zone, lat, lon, auto }); setStatus('ready'); setUpdAt(Date.now()); }
         // Next month too, when the alert window (12 days) crosses the month end.
         const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
         if (nd.getUTCDate() + 12 > dim) { try { const m2 = await get(mo === 12 ? y + 1 : y, mo === 12 ? 1 : mo + 1); if (alive) setMonth2(m2); } catch (e) { if (alive) setMonth2(null); } } else if (alive) setMonth2(null);
@@ -169,8 +169,26 @@ export function usePrayer(passive = false) {
     return () => { alive = false; };
   }, [mode.auto, mode.zone, tick, dayId]);
 
+  // iPhone only: show the times at once from the last place and the month already saved on the phone, while the real location is still being found (about 1.5 s or more).
+  // The normal check above still runs and replaces this as soon as it has the answer; this never changes what is saved or planned.
   useEffect(() => {
-    if (passive || Platform.OS === 'web' || !month || !place || !hid.ready) return;
+    if (Platform.OS !== 'ios' || !mode.auto || !lastPlace || readyRef.current) return;
+    let alive = true;
+    (async () => {
+      try {
+        const nd = myNow(); const y = nd.getUTCFullYear(), mo = nd.getUTCMonth() + 1;
+        const raw = await AsyncStorage.getItem(`ml_pt_gps_${lastPlace.lat.toFixed(2)}_${lastPlace.lon.toFixed(2)}_${y}-${mo}`);
+        const qm: Month | null = raw ? JSON.parse(raw) : null;
+        const qt = qm ? dayFrom(qm, nd) : null;
+        if (alive && !readyRef.current && qm && qt) { setMonth(qm); setTimes(qt); setPlace({ zone: qm.zone, lat: lastPlace.lat, lon: lastPlace.lon, auto: true }); setStatus('ready'); }
+      } catch (e) { /* the normal check carries on */ }
+    })();
+    return () => { alive = false; };
+  }, [mode.auto, lastPlace ? lastPlace.lat : 0, lastPlace ? lastPlace.lon : 0, dayId]);
+
+  useEffect(() => {
+    // iPhone: prayer notifications are not planned here (the phone uses another app for the call to prayer). The times are only shown.
+    if (passive || Platform.OS === 'web' || Platform.OS === 'ios' || !month || !place || !hid.ready) return;
     if (!hid.on('islamic')) { clearPrayerAlerts(); return; } // Islamic Hub is off: no prayer alerts
     const list: Alert[] = [];
     for (let i = 0; i < 12; i++) {
@@ -181,15 +199,7 @@ export function usePrayer(passive = false) {
       day.filter((p) => p.key !== 'syuruk' && alarms[p.key]).forEach((p) => list.push({ key: p.key, name: p.name, at: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), p.h - 8, p.m)) }));
     }
     const zn = ZONES.find((x) => x.code === place.zone)?.name.split(' (')[0] || place.zone;
-    if (list.length) {
-      // iPhone only: the same list (same times, lead and switches) is planned once per app start; asking again changes nothing but costs seconds and memory each time.
-      if (Platform.OS === 'ios') {
-        const sig = [zn, lead, tgs.pr, tgs.qh, list.map((a) => a.key + a.at.getTime()).join(',')].join('|');
-        if (sig === prayerSig) { prayerSkips++; if (prayerSkips <= 3 || prayerSkips % 25 === 0) bootMark('prayer: same list again, skipped ' + prayerSkips); return; }
-        prayerSig = sig;
-      }
-      syncPrayerAlerts(list, zn);
-    } else clearPrayerAlerts();
+    if (list.length) syncPrayerAlerts(list, zn); else clearPrayerAlerts();
   }, [month, month2, place, JSON.stringify(alarms), tgs.pr, tgs.qh, lead, hid.ready, hid.on('islamic')]);
 
   const nd = myNow(); const mins = nd.getUTCHours() * 60 + nd.getUTCMinutes();

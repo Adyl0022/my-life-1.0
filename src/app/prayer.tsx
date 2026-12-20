@@ -77,7 +77,7 @@ export default function Prayer() {
                   <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: COL[p.key], alignItems: 'center', justifyContent: 'center' }}><Ic n={({ fajr: 'moon', syuruk: 'sunrise', dhuhr: 'sun', asr: 'sun', maghrib: 'sunset', isha: 'moon' } as any)[p.key]} size={20} /></View>
                   <Text style={{ flex: 1, color: n && n.idx === i ? '#7df0c6' : W, fontSize: 15, fontWeight: n && n.idx === i ? '800' : '600' }}>{p.name}</Text>
                   <Text style={{ color: n && n.idx === i ? '#7df0c6' : W, fontSize: 15, fontWeight: '700' }}>{p.time12}</Text>
-                  {p.key !== 'syuruk' ? <Pressable accessibilityLabel="Toggle alert" onPress={() => setAlarms({ ...alarms, [p.key]: !alarms[p.key] })} style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: alarms[p.key] ? 'rgba(52,211,153,.45)' : 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Ic n={alarms[p.key] ? 'bell' : 'bellOff'} size={18} color={alarms[p.key] ? '#fff' : 'rgba(255,255,255,.55)'} /></Pressable> : <View style={{ width: 34 }} />}
+                  {p.key !== 'syuruk' && Platform.OS !== 'ios' ? <Pressable accessibilityLabel="Toggle alert" onPress={() => setAlarms({ ...alarms, [p.key]: !alarms[p.key] })} style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: alarms[p.key] ? 'rgba(52,211,153,.45)' : 'rgba(255,255,255,.1)', alignItems: 'center', justifyContent: 'center' }}><Ic n={alarms[p.key] ? 'bell' : 'bellOff'} size={18} color={alarms[p.key] ? '#fff' : 'rgba(255,255,255,.55)'} /></Pressable> : <View style={{ width: 34 }} />}
                 </View>
               ))}
             </Glass>

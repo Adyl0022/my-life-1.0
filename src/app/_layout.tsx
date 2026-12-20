@@ -39,7 +39,7 @@ import { expState } from '../lib/patterns';
 import { healthWatch as _healthWatch } from '../lib/healthWatch';
 import type { Exp } from '../lib/habit';
 import { syncEventAlerts as _syncEventAlerts, syncPlannerTaskAlerts as _syncPlannerTaskAlerts, syncNoteAlerts as _syncNoteAlerts, syncZikirAlerts as _syncZikirAlerts, syncBackupAlert as _syncBackupAlert, syncRenewAlerts as _syncRenewAlerts, syncDocAlerts as _syncDocAlerts, syncSubAlerts as _syncSubAlerts, syncColAlerts as _syncColAlerts, syncWeekAlert as _syncWeekAlert, clearOldAlerts as _clearOldAlerts, syncRelaxAlert as _syncRelaxAlert, syncGentleNudge as _syncGentleNudge, syncExpAlerts as _syncExpAlerts, syncCycleAlert as _syncCycleAlert, syncHealthAlert as _syncHealthAlert, hwTarget, PEvent } from '../lib/alerts';
-import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen } from '../lib/adhan';
+import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpen, clearPrayerAlerts } from '../lib/adhan';
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
 import { syncFamilyAlerts as _syncFamilyAlerts } from '../lib/familyAlerts';
@@ -67,7 +67,9 @@ const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts, 
 function Runner() { usePrayer(); return null; }
 function PrayerSyncInner() {
   const [last] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);
-  return Platform.OS !== 'web' && last ? <Runner /> : null;
+  // iPhone: no prayer notifications (another app does the call to prayer). Any that an earlier version planned are removed once at each start.
+  useEffect(() => { if (Platform.OS === 'ios') clearPrayerAlerts(); }, []);
+  return Platform.OS !== 'web' && Platform.OS !== 'ios' && last ? <Runner /> : null;
 }
 // Re-plans debt due reminders whenever the app opens or the debts change.
 function DebtSyncInner() {
