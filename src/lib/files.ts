@@ -284,6 +284,15 @@ export async function shareFile(r: FileRec): Promise<boolean> {
 export async function shareFileWhy(r: FileRec): Promise<string> {
   try { const SH = await import('expo-sharing'); if (!(await SH.isAvailableAsync())) return 'Sharing is not available on this phone.'; await SH.shareAsync(r.uri, { mimeType: r.mime, dialogTitle: r.name }); return ''; } catch (e: any) { return 'Could not open the share sheet' + (e && e.message ? ' (' + String(e.message).slice(0, 80) + ')' : '') + '. Try Save to my phone.'; }
 }
+/** What to tell the person when opening or sharing a file did not work. Empty means it worked. On the iPhone the real reason is said (the old text talked about Android). */
+export async function openMsg(r: FileRec, share = false): Promise<string> {
+  if (Platform.OS === 'ios') {
+    try { const FS = await import('expo-file-system/legacy'); const i = await FS.getInfoAsync(r.uri); if (!i.exists) return 'This file is not on this iPhone yet. Open the Files page and wait for it to finish syncing, then try again.'; } catch (e) { /* go on and try */ }
+    return shareFileWhy(r);
+  }
+  const ok = share ? await shareFile(r) : await openOutside(r);
+  return ok ? '' : share ? 'Sharing works in the Android app.' : 'Opening with another app works in the Android app.';
+}
 /** Opens the file with another app on the phone. */
 export async function openOutside(r: FileRec): Promise<boolean> {
   if (Platform.OS === 'web') return false;

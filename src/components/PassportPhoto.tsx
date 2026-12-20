@@ -12,7 +12,7 @@ import { Act, box, AgainBtn } from './PaySlipUi';
 import { TurnIcon } from './TurnIcon';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, pictureOf, shareUri, keepInFiles, imageOk, noPicMsg } from '../lib/bizDocOut';
 import { PHOTO_SIZES, CUSTOM_KEY, PAPERS, sizeOfKey, clampMm, cropRect, clampCenter, layoutSheet, renderSheet, paperOf, mmToPt, pxOf, photoFileName } from '../lib/passportPhoto';
 import { turnPic } from '../lib/cropTurn';
 import { TiltSlider } from './TiltSlider';
@@ -85,10 +85,10 @@ export function PassportSheet({ onClose }: { onClose: () => void }) {
       const name = photoFileName('.pdf');
       if (what === 'one') { const src = await cutPhoto(); const FS: any = await import('expo-file-system/legacy'); const to = (FS.cacheDirectory || '') + 'Passport-photo-my-life-export.jpg'; await FS.writeAsStringAsync(to, src.split(',')[1], { encoding: 'base64' }); if (!(await shareUri(to, 'image/jpeg', 'Passport-photo-my-life-export.jpg'))) setBad('Sharing is not available on this phone.'); }
       else { const { pdf } = await sheetPdf(name);
-        if (what === 'show') { if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.'); else { setShot(await pictureOf(pdf, 700, 'passport-preview')); } }
+        if (what === 'show') { if (!imageOk()) setBad(noPicMsg()); else { setShot(await pictureOf(pdf, 700, 'passport-preview')); } }
         else if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
         else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
-        else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+        else if (!imageOk()) setBad(noPicMsg());
         else { const r = await pageOne(pdf, 1600, photoFileName('.png')); if (!(await shareUri(r.uri, 'image/png', photoFileName('.png')))) setBad('Sharing is not available on this phone.'); } }
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);

@@ -23,6 +23,7 @@ import {
   arrange, search, usage, NO_FILTER, filterOn, pickFiles, keepFile, copyFile, removeFromPhone, md5Of, findDuplicates, phoneSpace, saveToPhone, shareFile, shareFileWhy, openOutside,
   getTrashDays, moduleItems, usedByMods, MODS, modMeta, type ModItem, readContent, wordsOfFile, viewHere, sizeOf, canEdit, textName, readPlain, writeText, newTextFile, MAX_TEXT, MAX_FILE_MB, type FileRec, type FileStore, type FileFilter, type SortBy, type Content, type ScanLike,
   setTrashDays,
+  openMsg,
 } from '../lib/files';
 
 type Props = { jump: string; onJumpDone: () => void; menu: boolean; onMenuClose: () => void; docs: Doc[]; setDocs: (d: Doc[]) => void; otx: Record<string, string>; onOpenDoc: (id: number) => void; home?: number; onSection?: (sec: string) => void; onDeep?: (deep: boolean) => void; onExit?: () => void; onSettings?: () => void; onAdd?: () => void };
@@ -331,7 +332,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
   const hold = (r: FileRec) => { if (!selMode) { hap(true); setPop(r.id); } };
   const copyOne = async (cur: FileRec) => { setPop(0); setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); };
   const saveOne = async (cur: FileRec) => { setPop(0); const s = await saveToPhone(cur); setMsg(s === 'ok' ? 'Saved in the folder you chose.' : s === 'share' ? '' : s === 'big' ? 'This file is over 40 MB. Use Share instead.' : s === 'fail' ? 'Could not save the file.' : ''); if (s === 'share' && !(await shareFile(cur))) setMsg('Sharing is not available here.'); };
-  const outsideOne = async (cur: FileRec) => { setPop(0); if (!(await openOutside(cur))) setMsg('Opening with another app works in the Android app.'); };
+  const outsideOne = async (cur: FileRec) => { setPop(0); const w = await openMsg(cur); if (w) setMsg(w); };
   // ---- ZIP: make one from files, or open one into a new folder ----
   const zipErr = (e: any) => (e && e.message === 'web' ? 'ZIP files work in the Android app.' : e && e.message === 'big' ? 'These files are over ' + MAX_ZIP_MB + ' MB together. Choose fewer files.' : e && e.message === 'none' ? 'There is nothing to put in a ZIP.' : 'Could not make the ZIP. Please try again.');
   const startZip = (recs: FileRec[], name: string) => {
@@ -405,7 +406,7 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
     setMsg(''); try { const ps = await pickFiles(); const p = ps.find((x) => extOf(x.name) === 'zip'); if (!ps.length) return; if (!p) { setMsg('Choose a .zip file.'); return; } await openZip({ uri: p.uri, name: p.name, size: p.size }); } catch (e) { setMsg('Could not open the file picker.'); }
   };
   const startSelect = (r: FileRec) => { setPop(0); setSelMode(true); setSel([r.id]); };
-  const shareOne = async (r: FileRec) => { setPop(0); if (r.kind === 'scan') setAsk({ r, name: r.name }); else if (!(await shareFile(r))) setMsg('Sharing works in the Android app.'); };
+  const shareOne = async (r: FileRec) => { setPop(0); if (r.kind === 'scan') setAsk({ r, name: r.name }); else { const w = await openMsg(r, true); if (w) setMsg(w); } };
   const startRename = (r: FileRec) => { setPop(0); const e = r.kind === 'scan' ? '' : extOf(r.name); setRn({ id: r.id, name: e ? r.name.slice(0, -(e.length + 1)) : r.name, ext: e, bad: '' }); };
   const saveRename = () => { if (!rn) return; const n = cleanName(rn.name); if (!n) { setRn({ ...rn, bad: 'Not valid. Type a name for the file.' }); return; } upd([rn.id], (x) => ({ ...x, name: n + (rn.ext ? '.' + rn.ext : '') })); setRn(null); };
   const menuFor = (r: FileRec): PopAction[] => {
@@ -759,8 +760,8 @@ export function DocFiles({ jump, onJumpDone, menu, onMenuClose, docs, setDocs, o
         onMove={() => setMove([cur.id])} onTrash={() => trash([cur])} onForever={() => forever([cur])} onRestore={() => restore([cur])}
         onCopy={async () => { setBusy('Making a copy…'); try { const c = ref.current; const e = cur.kind === 'scan' ? '' : extOf(cur.name); const nm = (e ? cur.name.slice(0, -(e.length + 1)) : cur.name) + ' copy' + (e ? '.' + e : ''); const rec = await copyFile(cur, c.next, nm); commit({ ...ref.current, files: [rec, ...ref.current.files], next: c.next + 1 }); setMsg('A separate copy was made: "' + nm + '".'); } catch (e) { setMsg('Could not make a copy.'); } setBusy(''); setOpen(0); }}
         onDownload={async () => { const s = await saveToPhone(cur); setMsg(s === 'ok' ? 'Saved in the folder you chose.' : s === 'share' ? '' : s === 'big' ? 'This file is over 40 MB. Use Share instead.' : s === 'fail' ? 'Could not save the file.' : ''); if (s === 'share' && !(await shareFile(cur))) setMsg('Sharing is not available here.'); }}
-        onEdit={() => openEdit(cur)} onShare={async () => { if (cur.kind === 'scan') setAsk({ r: cur, name: cur.name }); else if (!(await shareFile(cur))) setMsg('Sharing works in the Android app.'); }}
-        onOutside={async () => { if (!(await openOutside(cur))) setMsg('Opening with another app works in the Android app.'); }}
+        onEdit={() => openEdit(cur)} onShare={async () => { if (cur.kind === 'scan') setAsk({ r: cur, name: cur.name }); else { const w = await openMsg(cur, true); if (w) setMsg(w); } }}
+        onOutside={async () => { const w = await openMsg(cur); if (w) setMsg(w); }}
         onZip={() => startZip([cur], cur.name)} onScan={get} onFromGallery={fromGallery} pgMove={pgMove} pgTurn={pgTurn} pgDel={pgDel} msg={msg} /> : null}
 
       {/* Move */}

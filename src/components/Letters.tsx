@@ -24,7 +24,7 @@ import { renderLetter } from '../lib/letterHtml';
 import { useCompany } from '../lib/useCompany';
 import { stampReady, stampUri, stampDims, mergeStamp } from '../lib/stamp';
 import { StampPlacer, SignPlacer } from './StampPlacer';
-import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, previewPage } from '../lib/bizDocOut';
+import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, cleanBizCache, previewPage } from '../lib/bizDocOut';
 import { FORMATS, GROUPS, KINDS, layoutsFor, layoutOf, copyLetter, dateText, daysBetween, formatOf, kindOf, langOf, letterFileName, letterIssues, newLetter, searchLetters, templateText, visible, type FieldDef, type Letter, type LetterKind } from '../lib/letter';
 import { cleanAccount, accountProblem, cleanPhone, cleanPageNo, cleanPageRange, cleanMm } from '../lib/inputLimits';
 
@@ -150,7 +150,7 @@ function LetterView({ letter, me, onChange, onMe, onEdit, onCopy, onBack }: { le
       const name = letterFileName(letter, '.pdf'); const pdf = await makePdf(await build(), { width: 595, height: 842 }, name);
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
-      else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+      else if (!imageOk()) setBad(noPicMsg());
       else { const r = await pageOne(pdf, 1600, letterFileName(letter, '.png')); if (r.pages > 1) setBad('This letter has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', letterFileName(letter, '.png')))) setBad('Sharing is not available on this phone.'); }
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);

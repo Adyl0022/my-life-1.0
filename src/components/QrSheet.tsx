@@ -14,7 +14,7 @@ import { EMPTY_QR, QR_KINDS, qrText, type QrForm } from '../lib/qrPayload';
 import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, previewPage } from '../lib/bizDocOut';
 import { EMPTY_CARD, QR_ACCENTS, QR_CODE_COLORS, QR_DESIGNS, QR_SIZES, qrFileName, qrIssues, renderQrCard, sizeOf, type QrCard } from '../lib/qrCard';
 import * as Haptics from '../lib/haptics';
 
@@ -51,7 +51,7 @@ export function QrSheet({ onClose, onPutOnPdf }: { onClose: () => void; onPutOnP
       const name = qrFileName('.pdf'); const pdf = await makePdf(renderQrCard(card, text), { width: 595, height: 842 }, name);
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
-      else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+      else if (!imageOk()) setBad(noPicMsg());
       else { const r = await pageOne(pdf, 1600, qrFileName('.png')); if (!(await shareUri(r.uri, 'image/png', qrFileName('.png')))) setBad('Sharing is not available on this phone.'); }
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);

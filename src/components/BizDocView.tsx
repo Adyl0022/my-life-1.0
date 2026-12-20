@@ -18,7 +18,7 @@ import { regionCC } from '../lib/region';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
 import { ACCENTS, DESIGNS, type Design } from '../lib/bizDocHtml';
 import { DOC_META, calcTotals, money, DOC_KINDS, type BizDoc, type BizProfile, type DocKind } from '../lib/bizDocs';
-import { htmlFor, sizeFor, picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, fileNameFor, imageOk, previewPage } from '../lib/bizDocOut';
+import { htmlFor, sizeFor, picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, fileNameFor, imageOk, noPicMsg, previewPage } from '../lib/bizDocOut';
 import * as Haptics from '../lib/haptics';
 
 const dim = 'rgba(255,255,255,.62)';
@@ -66,7 +66,7 @@ export function BizDocView({ doc, profile, onChange, onProfile, onEdit, onConver
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', fileNameFor(doc, '.pdf')))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, fileNameFor(doc, '.pdf'), fst || EMPTY_FILES)); setNote('Saved in Files as ' + fileNameFor(doc, '.pdf') + '.'); }
       else {
-        if (!imageOk()) { setBad('Pictures need a newer build of the app. Please share the PDF.'); }
+        if (!imageOk()) { setBad(noPicMsg()); }
         else { const r = await pageOne(pdf, 1600, fileNameFor(doc, '.png')); if (r.pages > 1) setBad('This document has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', fileNameFor(doc, '.png')))) setBad('Sharing is not available on this phone.'); }
       }
     } catch (e) { setBad('Could not make the file. Please try again.'); }

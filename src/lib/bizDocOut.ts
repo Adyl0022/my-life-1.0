@@ -9,6 +9,8 @@ import { calmWhile, holdAnim } from './liveGate';
 export const fileNameFor = (d: BizDoc, ext: string) => DOC_META[d.kind].n + '-' + (d.no.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'document') + '-my-life-export' + ext;
 const noFile = (u: string) => decodeURIComponent(u.replace(/^file:\/\//, ''));
 export const imageOk = () => Platform.OS === 'android' && pdfRenderAvailable;
+/** What a page says when it cannot show the picture of a paper. The iPhone has no picture maker at all, so it says so plainly. */
+export const noPicMsg = () => (Platform.OS === 'ios' ? 'Preview is not available on iPhone. Please share the PDF.' : 'Pictures need a newer build of the app. Please share the PDF.');
 
 /** Turns picture files into data addresses so the PDF always shows them. */
 export async function picsOf(p: BizProfile): Promise<Pics> {

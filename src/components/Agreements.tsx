@@ -16,7 +16,7 @@ import { dim, box, hap, Lab, Btn, Act, DelBtn, AddBtn, AgainBtn } from './PaySli
 import { useStored } from '../lib/store';
 import { confirmDelete } from '../lib/dialog';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, shareUri, keepInFiles, imageOk, previewPage } from '../lib/bizDocOut';
+import { makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, previewPage } from '../lib/bizDocOut';
 import { dateText } from '../lib/letter';
 import { renderAgreement } from '../lib/agreementHtml';
 import { AG_FORMATS, AG_KINDS, agFileName, agIssues, agSearch, baseClauses, copyAg, fmtOf, instalments, kindOfAg, labels, newAgreement, type AgKind, type Agreement, type Party } from '../lib/agreement';
@@ -66,7 +66,7 @@ function Editor({ item, isNew, onSave, onDelete, onBack }: { item: Agreement; is
       const name = agFileName('.pdf'); const pdf = await makePdf(renderAgreement(a), { width: 595, height: 842 }, name);
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
-      else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+      else if (!imageOk()) setBad(noPicMsg());
       else { const r = await pageOne(pdf, 1600, agFileName('.png')); if (r.pages > 1) setBad('This agreement has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', agFileName('.png')))) setBad('Sharing is not available on this phone.'); }
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);

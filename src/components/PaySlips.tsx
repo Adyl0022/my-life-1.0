@@ -31,7 +31,7 @@ import { StampPlacer, SignPlacer } from './StampPlacer';
 import { renderSlip } from '../lib/paySlipHtml';
 import { StaffSheet, BulkSheet, SummarySheet } from './PaySlipStaff';
 import { slipFromStaff, staffSorted, ytdOf, type Staff } from '../lib/paySlipStaff';
-import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, cleanBizCache, sizeFor, previewPage } from '../lib/bizDocOut';
+import { picsOf, keepPng, makePdf, pageOne, shareUri, keepInFiles, imageOk, noPicMsg, cleanBizCache, sizeFor, previewPage } from '../lib/bizDocOut';
 import { thisMonth, DEDUCTION_MORE, EARNING_PRESETS, SLIP_DESIGNS, designOf, calcSlip, newLine, newSlip, nextSlip, periodText, recentPeople, searchSlips, shiftMonth, slipFileName, slipIssues, lineCents, type PayLine, type PaySlip } from '../lib/paySlip';
 import * as Haptics from '../lib/haptics';
 
@@ -120,7 +120,7 @@ function SlipView({ slip, all, profile, onChange, onProfile, onEdit, onNext, onB
       const name = slipFileName(slip, '.pdf'); const pdf = await makePdf(await build(), { width: 595, height: 842 }, name);
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
-      else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+      else if (!imageOk()) setBad(noPicMsg());
       else { const r = await pageOne(pdf, 1600, slipFileName(slip, '.png')); if (r.pages > 1) setBad('This pay slip has ' + r.pages + ' pages. A picture shows one page, so please share the PDF.'); else if (!(await shareUri(r.uri, 'image/png', slipFileName(slip, '.png')))) setBad('Sharing is not available on this phone.'); }
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);

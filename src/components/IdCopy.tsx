@@ -12,7 +12,7 @@ import { confirmDelete } from '../lib/dialog';
 import { Act, box, AgainBtn } from './PaySlipUi';
 import { useStored } from '../lib/store';
 import { EMPTY_FILES, type FileStore } from '../lib/files';
-import { makePdf, pageOne, previewPage, shareUri, keepInFiles, imageOk } from '../lib/bizDocOut';
+import { makePdf, pageOne, previewPage, shareUri, keepInFiles, imageOk, noPicMsg } from '../lib/bizDocOut';
 import { ID_KINDS, DEFAULT_MARK, MARK_COLORS, MARK_PLACES, MARK_STRENGTH, BAND_ANGLE, kindOfId, idSlots, idIssues, renderIdCopy, idFileName, bandGeo, PAGE, type Mark, type Slot } from '../lib/idCopy';
 import { startRect, rectPx, rectAspect, type Rect } from '../lib/cropFree';
 import { CropScreen, type CropPic } from './CropScreen';
@@ -129,7 +129,7 @@ export function IdCopySheet({ onClose }: { onClose: () => void }) {
       const name = idFileName('.pdf'); const pdf = await makeIt(name);
       if (what === 'pdf') { if (!(await shareUri(pdf, 'application/pdf', name))) setBad('Sharing is not available on this phone.'); }
       else if (what === 'files') { setFst(await keepInFiles(pdf, name, fst || EMPTY_FILES)); setNote('Saved in Files as ' + name + '.'); }
-      else if (!imageOk()) setBad('Pictures need a newer build of the app. Please share the PDF.');
+      else if (!imageOk()) setBad(noPicMsg());
       else { const r = await pageOne(pdf, 1600, idFileName('.png')); if (!(await shareUri(r.uri, 'image/png', idFileName('.png')))) setBad('Sharing is not available on this phone.'); }
     } catch (e) { setBad('Could not make the file. Please try again.'); }
     setBusy(false);
