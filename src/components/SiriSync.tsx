@@ -85,8 +85,14 @@ async function makeSnapshot({ r, accD, accOk }: Live) {
     workoutMin: ((r.hd.wk || []) as any[]).filter((w) => w.d === today).reduce((a, w) => a + (w.m || 0), 0),
   };
   const body: any = buildSnapshot(inp);
-  // The last line of every spoken topic says where the answer came from.
-  Object.keys(body).forEach((k) => { const v = body[k]; if (Array.isArray(v) && v.length && v.every((x) => typeof x === 'string')) body[k] = [...v, IPA_NOTE]; });
+  // The server reads topics out as one text and adds its own "last updated" line at the very end. So the note goes only on the last part of the two long
+  // answers (today summary ends with healthShort, full report ends with accounts), and is said once there instead of after every sentence group.
+  // A blank line (one space) is put between the parts, so the long answers read in groups: planner, prayer, money, health, accounts. The server keeps it as a line.
+  const GAP = ' ';
+  const lead = (k: string) => { const v = body[k]; if (Array.isArray(v) && v.length) body[k] = [GAP, ...v]; };
+  if (Array.isArray(body.tasks) && body.tasks.length) body.tasks = [...body.tasks, GAP];
+  ['spend', 'health', 'healthShort', 'accounts'].forEach(lead);
+  (['healthShort', 'accounts'] as const).forEach((k) => { const v = body[k]; if (Array.isArray(v) && v.length) body[k] = [...v, IPA_NOTE]; });
   return body;
 }
 

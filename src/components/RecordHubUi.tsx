@@ -100,6 +100,8 @@ function Gate({ children }: { children: React.ReactNode }) {
   return on ? <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: fade }}>{children}</Animated.View> : null;
 }
 
+// iPhone only: the page runs to the bottom edge like on Android (no empty strip above the home bar); the scrolling content gets that space as its own end padding.
+const IOS = Platform.OS === 'ios';
 export function RecordPage({ title, sub, children, art, right, bg, tone, footer, noBack, onBack, still, cascade, lead, noHead }: { noHead?: boolean; lead?: number; cascade?: boolean; still?: boolean; onBack?: () => void; noBack?: boolean; title: string; sub: string; children: React.ReactNode; art?: boolean; right?: React.ReactNode; footer?: React.ReactNode; bg?: React.ReactNode; tone?: { base: string; grad: [string, string, string]; a: string; b: string } }) {
   const router = useRouter();
   // The phone's top and bottom gaps are read from the app's own measurements (ready from the first frame). The native SafeAreaView measured them
@@ -118,8 +120,8 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {art ? <Sky shooting={false} /> : null}
       {art ? SPARKS.map(([x, y, sz], i) => <Twinkle key={i} x={x} y={y} s={sz} delay={i * 260} />) : null}
       </Gate>
-      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
-        <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: footer ? 180 : 60 }}>
+      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: IOS ? 0 : ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
+        <KbScroll topKey={title + '|' + sub} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: (footer ? 180 : 60) + (IOS ? ins.bottom : 0) }}>
           {noHead ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {noBack ? null : <Pressable onPress={() => (onBack ? onBack() : router.back())} accessibilityLabel={onBack ? 'Close' : 'Back'}><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>}
             <View style={{ flex: 1 }}>

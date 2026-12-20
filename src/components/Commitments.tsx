@@ -9,7 +9,10 @@ function EaseIn({ children }: { children: React.ReactNode }) {
   useEffect(() => { Animated.timing(v, { toValue: 1, duration: 420, delay: 140, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [v]);
   return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-8, 0] }) }] }}>{children}</Animated.View>;
 }
-const slide = () => LayoutAnimation.configureNext({ duration: 520, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } });
+// iPhone only, this card only: the edit form already opens and closes by itself (Collapse), and a page-wide slide at the same time made the two fight and stutter.
+// So on the iPhone the card does not run the page slide, and See all uses a short, light one. Android and web are unchanged.
+const IOS = Platform.OS === 'ios';
+const slide = () => { if (IOS) return; LayoutAnimation.configureNext({ duration: 520, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); };
 import { AmountField } from './AmountField';
 import { Collapse, CloseX } from './EditBox';
 import { EqPills } from './TabSlide';
@@ -247,7 +250,7 @@ export function Commitments({ income }: { income: number }) {
             );
           })}
           {!arrange && shown.length > 5 ? (
-            <Pressable accessibilityLabel={allOpen ? 'Show fewer' : 'See all'} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); LayoutAnimation.configureNext({ duration: 420, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' } }); setAllOpen(!allOpen); }} style={({ pressed }) => ({ marginTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', paddingTop: 12, alignItems: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Pressable accessibilityLabel={allOpen ? 'Show fewer' : 'See all'} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); LayoutAnimation.configureNext(IOS ? { duration: 200, update: { type: 'easeInEaseOut' } } : { duration: 420, update: { type: 'easeInEaseOut' }, create: { type: 'easeInEaseOut', property: 'opacity' } }); setAllOpen(!allOpen); }} style={({ pressed }) => ({ marginTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', paddingTop: 12, alignItems: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
               <View style={{ paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.35)', backgroundColor: 'rgba(255,255,255,.1)' }}><Text style={{ color: W, fontSize: 13, fontWeight: '800' }}>{allOpen ? 'Show fewer' : 'See all ' + shown.length}</Text></View>
             </Pressable>
           ) : null}

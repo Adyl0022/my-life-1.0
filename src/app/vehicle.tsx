@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PopCard } from '../components/PopCard';
 import { Late, Reveal } from '../components/Late';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Platform } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -81,8 +81,8 @@ function VehicleFrame({ scroll, children }: { scroll?: React.ReactNode; children
       <Blob size={320} color="rgba(255,143,171,.38)" style={{ right: -100, top: -40 }} />
       <Blob size={340} color="rgba(124,156,255,.32)" style={{ left: -120, bottom: 10 }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><RecArt /></View>
-      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 }}>
+      <View style={{ flex: 1, paddingTop: ins.top, paddingBottom: Platform.OS === 'ios' ? 0 : ins.bottom, paddingLeft: ins.left, paddingRight: ins.right }}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 60 + (Platform.OS === 'ios' ? ins.bottom : 0) }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass flat radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <View style={{ flex: 1 }}>
