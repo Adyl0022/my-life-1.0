@@ -3,7 +3,7 @@ import { Platform, AppState } from 'react-native';
 
 // iPhone start-up notes. Only the iPhone build keeps them (every other platform does nothing here), so Android and the web are not touched.
 // They are shown in a small box at the bottom of the screen, to find out what makes the first start slow.
-export const BOOT_ON = Platform.OS === 'ios';
+export const BOOT_ON = false; // the iPhone start-up notes are switched off; set to Platform.OS === 'ios' to bring them back for a test build
 const t0 = Date.now();
 const lines: string[] = [];
 const subs = new Set<() => void>();

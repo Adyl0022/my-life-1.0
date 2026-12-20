@@ -4,17 +4,15 @@ import { useDeviceNote } from '../lib/admin';
 import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
-import { useEffect, useRef, memo } from 'react';
-import { bootMark, timed, heapMB, useMountLog, countRender } from '../lib/bootlog';
+import { useEffect, useRef } from 'react';
+import { timed } from '../lib/bootlog';
 import { coalesced } from '../lib/coalesce';
-import { BootLog } from '../components/BootLog';
 import { trackModule } from '../lib/modules';
 import { useRegion } from '../lib/region';
 import { useHidden } from '../lib/hidden';
 import { warmKey } from '../lib/secure';
 warmKey();
 import { StatusBar } from 'expo-status-bar';
-import * as SplashScreen from 'expo-splash-screen';
 import { NavigationBar } from 'expo-navigation-bar';
 import { Platform, View, ActivityIndicator, AppState } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -45,38 +43,34 @@ import { TG_DEFAULT, Toggles, allowPermissionPrompts, openPrompts, usePromptsOpe
 import { useFamily } from '../lib/family';
 import { useFamTasks, useFamEvents } from '../lib/familyData';
 import { syncFamilyAlerts as _syncFamilyAlerts } from '../lib/familyAlerts';
-// TEMPORARY iPhone test: a group of reminder calls can be switched off from the test screen (to find what makes the phone close the app).
-const grp = <F extends (...a: any[]) => any>(g: string, f: F): F => ((...a: any[]) => { const v = (globalThis as any).__AG; return v && v[g] === false ? Promise.resolve() : f(...a); }) as F;
-const syncEventAlerts = timed('syncEventAlerts', grp('A', coalesced(_syncEventAlerts, 'syncEventAlerts')));
-const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', grp('A', coalesced(_syncPlannerTaskAlerts, 'syncPlannerTaskAlerts')));
-const syncNoteAlerts = timed('syncNoteAlerts', grp('A', coalesced(_syncNoteAlerts, 'syncNoteAlerts')));
-const syncZikirAlerts = timed('syncZikirAlerts', grp('A', coalesced(_syncZikirAlerts, 'syncZikirAlerts')));
-const syncBackupAlert = timed('syncBackupAlert', grp('C', coalesced(_syncBackupAlert, 'syncBackupAlert')));
-const syncRenewAlerts = timed('syncRenewAlerts', grp('C', coalesced(_syncRenewAlerts, 'syncRenewAlerts')));
-const syncDocAlerts = timed('syncDocAlerts', grp('C', coalesced(_syncDocAlerts, 'syncDocAlerts')));
-const syncTaskAlerts = timed('syncTaskAlerts', grp('C', coalesced(_syncTaskAlerts, 'syncTaskAlerts')));
-const syncSubAlerts = timed('syncSubAlerts', grp('C', coalesced(_syncSubAlerts, 'syncSubAlerts')));
-const syncColAlerts = timed('syncColAlerts', grp('C', coalesced(_syncColAlerts, 'syncColAlerts')));
-const syncWeekAlert = timed('syncWeekAlert', grp('A', coalesced(_syncWeekAlert, 'syncWeekAlert')));
-const clearOldAlerts = timed('clearOldAlerts', grp('A', coalesced(_clearOldAlerts, 'clearOldAlerts')));
-const syncRelaxAlert = timed('syncRelaxAlert', grp('A', coalesced(_syncRelaxAlert, 'syncRelaxAlert')));
-const syncGentleNudge = timed('syncGentleNudge', grp('A', coalesced(_syncGentleNudge, 'syncGentleNudge')));
-const syncExpAlerts = timed('syncExpAlerts', grp('B', coalesced(_syncExpAlerts, 'syncExpAlerts')));
-const syncCycleAlert = timed('syncCycleAlert', grp('B', coalesced(_syncCycleAlert, 'syncCycleAlert')));
-const syncHealthAlert = timed('syncHealthAlert', grp('B', coalesced(_syncHealthAlert, 'syncHealthAlert')));
+const syncEventAlerts = timed('syncEventAlerts', coalesced(_syncEventAlerts, 'syncEventAlerts'));
+const syncPlannerTaskAlerts = timed('syncPlannerTaskAlerts', coalesced(_syncPlannerTaskAlerts, 'syncPlannerTaskAlerts'));
+const syncNoteAlerts = timed('syncNoteAlerts', coalesced(_syncNoteAlerts, 'syncNoteAlerts'));
+const syncZikirAlerts = timed('syncZikirAlerts', coalesced(_syncZikirAlerts, 'syncZikirAlerts'));
+const syncBackupAlert = timed('syncBackupAlert', coalesced(_syncBackupAlert, 'syncBackupAlert'));
+const syncRenewAlerts = timed('syncRenewAlerts', coalesced(_syncRenewAlerts, 'syncRenewAlerts'));
+const syncDocAlerts = timed('syncDocAlerts', coalesced(_syncDocAlerts, 'syncDocAlerts'));
+const syncTaskAlerts = timed('syncTaskAlerts', coalesced(_syncTaskAlerts, 'syncTaskAlerts'));
+const syncSubAlerts = timed('syncSubAlerts', coalesced(_syncSubAlerts, 'syncSubAlerts'));
+const syncColAlerts = timed('syncColAlerts', coalesced(_syncColAlerts, 'syncColAlerts'));
+const syncWeekAlert = timed('syncWeekAlert', coalesced(_syncWeekAlert, 'syncWeekAlert'));
+const clearOldAlerts = timed('clearOldAlerts', coalesced(_clearOldAlerts, 'clearOldAlerts'));
+const syncRelaxAlert = timed('syncRelaxAlert', coalesced(_syncRelaxAlert, 'syncRelaxAlert'));
+const syncGentleNudge = timed('syncGentleNudge', coalesced(_syncGentleNudge, 'syncGentleNudge'));
+const syncExpAlerts = timed('syncExpAlerts', coalesced(_syncExpAlerts, 'syncExpAlerts'));
+const syncCycleAlert = timed('syncCycleAlert', coalesced(_syncCycleAlert, 'syncCycleAlert'));
+const syncHealthAlert = timed('syncHealthAlert', coalesced(_syncHealthAlert, 'syncHealthAlert'));
 const healthWatch = timed('healthWatch', _healthWatch);
 const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts, 'syncFamilyAlerts'));
 
 // Keeps prayer alerts scheduled after the user has opened Prayer Times once (never asks for location on first launch).
 function Runner() { usePrayer(); return null; }
 function PrayerSyncInner() {
-  useMountLog('PrayerSync');
   const [last] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);
   return Platform.OS !== 'web' && last ? <Runner /> : null;
 }
 // Re-plans debt due reminders whenever the app opens or the debts change.
 function DebtSyncInner() {
-  useMountLog('DebtSync');
   const [d, , ok] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
   const hid = useHidden(); const fin = hid.on('finance');
   // The reminder text carries the currency, so wait until the chosen one is loaded and re-plan if it changes.
@@ -87,7 +81,6 @@ function DebtSyncInner() {
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
 function AlertSyncInner() {
-  useMountLog('AlertSync');
   const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { id: number; name: string; due?: string; time?: string; remind?: string; status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
   const [tg, , ok2] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
@@ -137,7 +130,6 @@ function AlertSyncInner() {
 }
 // Plans reminders for family tasks and activities. It waits until the family lists are loaded, so a slow start never wipes them.
 function FamilySyncInner() {
-  useMountLog('FamilySync');
   const [sess] = useSession(); const lic = useLicense();
   const [tg, , ok] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
@@ -179,14 +171,12 @@ function Checking() {
 export { ErrorBoundary } from 'expo-router';
 // Opening any screen except Home, Stats, Insights and Settings counts as entering a module, which is when the notification popup may show.
 const NOT_MODULE = ['/', '/index', '/stats', '/insights', '/settings'];
-function Tracker() { const p = usePathname(); useEffect(() => { bootMark('open ' + p); trackModule(p); if (NOT_MODULE.indexOf(p) < 0) openPrompts(); }, [p]); return null; }
-type On = Record<string, boolean>;
+function Tracker() { const p = usePathname(); useEffect(() => { trackModule(p); if (NOT_MODULE.indexOf(p) < 0) openPrompts(); }, [p]); return null; }
 // iPhone only: the runners must only ever have ONE working copy. The phone was seen creating a new copy at every redraw without removing the old ones (39 copies after 40 seconds), which made the app busy until it was closed. Extra copies here do nothing at all.
 const taken: Record<string, boolean> = {};
 function single(name: string, Inner: () => any): () => any {
   if (Platform.OS !== 'ios') return Inner;
   return function Single() {
-    useMountLog(name + ' copy');
     const [mine, setMine] = useState(false);
     useEffect(() => { if (taken[name]) return; taken[name] = true; setMine(true); return () => { taken[name] = false; }; }, []);
     return mine ? <Inner /> : null;
@@ -197,81 +187,29 @@ const DebtSync = single('DebtSync', DebtSyncInner);
 const AlertSync = single('AlertSync', AlertSyncInner);
 const FamilySync = single('FamilySync', FamilySyncInner);
 
-function AppRoot({ on }: { on: On }) {
-  // TEMPORARY iPhone test: parts of the app can be switched off (the switches never change while the app runs).
-  const nop = (): any => null;
-  (globalThis as any).__AG = { A: on.ga !== false, B: on.gb !== false, C: on.gc !== false };
-  (on.region ? useRegion : nop)(); // keeps the chosen currency ready for every screen and notification
-  (on.lockw ? useLockWatcher : nop)();
-  const [sess, authReady] = on.session ? useSession() : [null as any, false]; const lic: any = on.session ? useLicense() : { status: 'unknown' };
+function AppRoot() {
+  useRegion(); // keeps the chosen currency ready for every screen and notification
+  useLockWatcher();
+  const [sess, authReady] = useSession(); const lic: any = useLicense();
   // Signing out from Settings leaves the app standing on the Settings tab. Whoever signs in next (or registers) must start on Home, not on that old screen.
   const rt = useRouter(); const lastUid = useRef<string | null | undefined>(undefined); const nowUid = sess ? sess.user.id : '';
   useEffect(() => {
-    if (!on.session || !authReady) return;
+    if (!authReady) return;
     if (lastUid.current === undefined) { lastUid.current = nowUid; return; }
     if (!lastUid.current && nowUid) setTimeout(() => { try { rt.navigate('/' as any); } catch (e) { /* stays where it is */ } }, 0);
     lastUid.current = nowUid;
   }, [nowUid, authReady]);
-  useEffect(() => { if (!on.session) return; bootMark('encrypt pass start'); Promise.resolve(encryptExisting()).then(() => bootMark('encrypt pass done')); }, []);
-  useEffect(() => { if (authReady) bootMark('account check done'); }, [authReady]);
-  useEffect(() => { bootMark('licence ' + String((lic as any).status)); }, [(lic as any).status]);
+  useEffect(() => { encryptExisting(); }, []);
   // Shortly after Home is up, read every module's saved data into memory once, so opening any module draws it at once with no empty flash.
-  useEffect(() => { if (!on.session || !sess || lic.status !== 'active') return; const t = setTimeout(() => { bootMark('warm store start'); Promise.resolve(warmStore()).then(() => bootMark('warm store done')); }, 1500); return () => clearTimeout(t); }, [sess?.user?.id, lic.status]);
+  useEffect(() => { if (!sess || lic.status !== 'active') return; const t = setTimeout(() => { warmStore(); }, 1500); return () => clearTimeout(t); }, [sess?.user?.id, lic.status]);
   // iPhone only: the family reminders runner is only started once someone is signed in (starting it earlier, with the other runners, got the app closed). When the person signs out, the old account's family reminders are still cleared here.
   const hadSess = useRef(false);
   useEffect(() => { if (Platform.OS !== 'ios') return; if (sess) hadSess.current = true; else if (hadSess.current) { hadSess.current = false; syncFamilyAlerts('', [], [], TG_DEFAULT as Toggles, false); } }, [!!sess]);
   // iPhone only: the notification runners start one by one (every 4 s) so the phone's notification system and memory are not hit all at once.
   const [stage, setStage] = useState(Platform.OS === 'ios' ? 0 : 99);
-  useEffect(() => { if (Platform.OS !== 'ios') return; const t = setInterval(() => setStage((n) => { if (n >= 9) { clearInterval(t); return n; } bootMark('start runner ' + (n + 1)); return n + 1; }), 4000); return () => clearInterval(t); }, []);
+  useEffect(() => { if (Platform.OS !== 'ios') return; const t = setInterval(() => setStage((n) => { if (n >= 9) { clearInterval(t); return n; } return n + 1; }), 4000); return () => clearInterval(t); }, []);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
-  countRender('AppRoot', 'stage ' + stage + ', gate ' + gate + ', session ' + !!sess);
-  useEffect(() => { bootMark('gate ' + gate + ' (session ' + !!sess + ', licence ' + String((lic as any).status) + ', popup ' + popOpen + ')'); }, [gate]);
-  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{on.sync && stage >= 6 ? <SyncRunner /> : null}{on.live && stage >= 7 ? <LiveHost /> : null}{on.short && stage >= 5 ? <ShortAlertRunner /> : null}{on.prayer && stage >= 1 ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{on.debt && stage >= 2 ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{on.alert && stage >= 3 ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{on.family && stage >= 4 && (Platform.OS !== 'ios' || !!sess) ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{on.sleep && stage >= 8 ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}{on.dialog ? <DialogHost /> : null}{on.photo ? <OwnPhotoHost /> : null}<View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}>{on.stack ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /> : null}{on.onb ? <OnboardingGate /> : null}{on.consent ? <SensitiveConsent /> : null}{on.intro ? <ModuleIntro /> : null}{on.lock ? <LockScreen /> : null}{on.login && sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{on.login && sess && lic.status === 'unknown' ? <Checking /> : null}{on.login && authReady && !sess ? <AuthScreen /> : null}</View><BootLog /></View></>);
+  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{stage >= 6 ? <SyncRunner /> : null}{stage >= 7 ? <LiveHost /> : null}{stage >= 5 ? <ShortAlertRunner /> : null}{stage >= 1 ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{stage >= 2 ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{stage >= 3 ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{stage >= 4 && (Platform.OS !== 'ios' || !!sess) ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{stage >= 8 ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}<DialogHost /><OwnPhotoHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><SensitiveConsent /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
 }
 
-// TEMPORARY iPhone test: a start screen. Each button starts the app with only one part switched on, to find which part makes the iPhone close it.
-const ITEMS: [string, string][] = [
-  ['region', 'Account: currency (useRegion)'], ['lockw', 'Account: lock watcher'], ['session', 'Account: sign-in, licence, saved data'],
-  ['sync', 'Runner: SyncRunner'], ['live', 'Runner: LiveHost'], ['short', 'Runner: ShortAlertRunner'], ['prayer', 'Runner: PrayerSync'],
-  ['debt', 'Runner: DebtSync'], ['alert', 'Runner: AlertSync'], ['family', 'Runner: FamilySync'], ['sleep', 'Runner: SleepNowSync'],
-  ['ga', 'AlertSync calls A: planner, events, zikir, notes, week, relax, gentle'], ['gb', 'AlertSync calls B: experiments, cycle, health'], ['gc', 'AlertSync calls C: renewals, documents, subscriptions, collection, tasks, backup'],
-  ['dialog', 'Host: DialogHost'], ['photo', 'Host: OwnPhotoHost'], ['onb', 'Gate: OnboardingGate'], ['consent', 'Gate: SensitiveConsent'],
-  ['intro', 'Gate: ModuleIntro'], ['lock', 'Gate: LockScreen'], ['stack', 'Screens: Home and the tabs'], ['login', 'Login screen overlay'],
-];
-// The test screen's seconds counter re-draws the test screen every second; the app below it must not be re-drawn with it (that was a side effect of the test itself).
-const AppRootOnce = memo(AppRoot);
-const KEY = 'mylife-bisect';
-export default function Root() {
-  const [on, setOn] = useState<On | null>(null);
-  const [pick, setPick] = useState<On>(() => { const o: On = {}; ITEMS.forEach(([k]) => { o[k] = true; }); return o; });
-  const [s, setS] = useState(0);
-  const t0 = useState(() => new Date().toTimeString().slice(0, 8))[0];
-  useEffect(() => { const id = setInterval(() => setS((n) => n + 1), 1000); return () => clearInterval(id); }, []);
-  useEffect(() => { try { SplashScreen.hideAsync(); } catch (e) { /* test screen only */ } }, []);
-  useEffect(() => { try { const AS = require('@react-native-async-storage/async-storage').default; AS.getItem(KEY).then((v: any) => { if (v) setPick((p) => ({ ...p, ...JSON.parse(v) })); }).catch(() => {}); } catch (e) { /* test screen only */ } }, []);
-  const counter = <View pointerEvents="none" style={{ position: 'absolute', top: 54, right: 10, zIndex: 9999 }}><Text style={{ color: '#ffd24a', fontSize: 16, fontWeight: '700' }}>{s}s {heapMB() == null ? '' : heapMB() + 'MB'}</Text></View>;
-  const setAll = (v: boolean) => { const o: On = {}; ITEMS.forEach(([k]) => { o[k] = v; }); setPick(o); };
-  const start = () => { try { const AS = require('@react-native-async-storage/async-storage').default; AS.setItem(KEY, JSON.stringify(pick)).catch(() => {}); } catch (e) { /* test screen only */ } setOn(pick); };
-  const count = ITEMS.filter(([k]) => pick[k]).length;
-  if (!on) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#1a1aa0', paddingTop: 64, paddingHorizontal: 12 }}>
-        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '700', textAlign: 'center' }}>ML Test 4</Text>
-        <Text style={{ color: '#fff', fontSize: 12, textAlign: 'center', marginBottom: 6 }}>Opened at {t0}. Tap a line to switch it on or off. Your choice is remembered. Press Start, wait 40 seconds.</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
-          <Pressable onPress={() => setAll(true)} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,.22)', borderRadius: 10, padding: 9 }}><Text style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>All on</Text></Pressable>
-          <Pressable onPress={() => setAll(false)} style={{ flex: 1, backgroundColor: 'rgba(255,255,255,.22)', borderRadius: 10, padding: 9 }}><Text style={{ color: '#fff', fontSize: 13, textAlign: 'center' }}>All off</Text></Pressable>
-          <Pressable onPress={start} style={{ flex: 1.4, backgroundColor: 'rgba(120,255,160,.4)', borderRadius: 10, padding: 9 }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', textAlign: 'center' }}>Start ({count} on)</Text></Pressable>
-        </View>
-        {ITEMS.map(([k, t]) => (
-          <Pressable key={k} onPress={() => setPick((p) => ({ ...p, [k]: !p[k] }))} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 5 }}>
-            <Text style={{ color: pick[k] ? '#7dffb0' : '#ff9a9a', fontSize: 14, width: 52 }}>{pick[k] ? 'ON' : 'off'}</Text>
-            <Text style={{ color: '#fff', fontSize: 13 }}>{t}</Text>
-          </Pressable>
-        ))}
-        {counter}
-      </View>
-    );
-  }
-  return <><AppRootOnce on={on} />{counter}</>;
-}
+export default function Root() { return <AppRoot />; }

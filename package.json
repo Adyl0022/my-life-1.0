@@ -2,7 +2,7 @@
   "name": "app",
   "version": "1.0.2",
   "license": "UNLICENSED",
-  "main": "index.js",
+  "main": "expo-router/entry",
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
     "@expo/metro-runtime": "~58.0.17",

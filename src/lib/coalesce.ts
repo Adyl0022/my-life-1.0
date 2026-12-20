@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { bootMark } from './bootlog';
+import { bootMark, BOOT_ON } from './bootlog';
 
 // iPhone only (every other platform gets the function back unchanged).
 // Reminder scheduling is asked for many times in a row while the app starts, because each piece of data that loads asks again.
@@ -14,7 +14,7 @@ const loadSigs = () => sigsLoad || (sigsLoad = AsyncStorage.getItem(SIG_KEY).the
 const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
 // TEMPORARY: skipped calls are counted and reported once every 5 seconds.
 let skipN = 0;
-if (Platform.OS === 'ios') setInterval(() => { if (skipN) { bootMark('skips: ' + skipN + ' /5s'); skipN = 0; } }, 5000);
+if (BOOT_ON) setInterval(() => { if (skipN) { bootMark('skips: ' + skipN + ' /5s'); skipN = 0; } }, 5000);
 export function coalesced<F extends (...a: any[]) => any>(f: F, name?: string): F {
   if (Platform.OS !== 'ios') return f;
   let waiting = false; let latest: any[] = [];

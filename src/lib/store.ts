@@ -2,13 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, ToastAndroid } from 'react-native';
 import { seal, open, isSealed } from './secure';
-import { bootMark } from './bootlog';
+import { bootMark, BOOT_ON } from './bootlog';
 
 export const DEFAULT_NAME = '';
 const listeners = new Set<() => void>();
 // TEMPORARY iPhone diagnostics: how many screens listen, how many reads and writes happen each 5 seconds.
 let nRead = 0, nWrite = 0;
-if (Platform.OS === 'ios') setInterval(() => { if (nRead || nWrite) { bootMark('store: listeners ' + listeners.size + ', reads ' + nRead + ', writes ' + nWrite + ' /5s'); nRead = 0; nWrite = 0; } }, 5000);
+if (BOOT_ON) setInterval(() => { if (nRead || nWrite) { bootMark('store: listeners ' + listeners.size + ', reads ' + nRead + ', writes ' + nWrite + ' /5s'); nRead = 0; nWrite = 0; } }, 5000);
 // The last value each key was read as (its saved text and the parsed value), kept in memory so a screen opens with its data already
 // drawn instead of an empty state that then jumps. Every write path below drops the copy first, a read that overlaps a write is never kept,
 // and a screen still checks the saved text in the background and redraws only if it changed. Every write to these keys goes through
