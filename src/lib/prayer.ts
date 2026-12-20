@@ -2,7 +2,7 @@ import { useHidden } from './hidden';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useStored } from './store';
+import { useStored, getItem } from './store';
 import { syncPrayerAlerts as _syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
 import { timed } from './bootlog';
 import { coalesced, shared } from './coalesce';
@@ -96,6 +96,21 @@ async function _whereAmI(fresh = false, ask = true): Promise<{ lat: number; lon:
 export const inMalaysia = (lat: number, lon: number) => lat >= 0.8 && lat <= 7.5 && lon >= 99.5 && lon <= 119.5;
 
 export type Mode = { auto: boolean; zone: string };
+// Today's and tomorrow's times (Syuruk left out) from the month already saved on the phone. No location, no network and no screen logic, so it is safe to call
+// from a background timer (used by Siri on the iPhone). Gives null when no month is saved yet.
+export async function savedPrayerTimes(): Promise<{ today: PT[]; tomorrow: PT[] } | null> {
+  try {
+    const mode = await getItem<Mode>('ml_prayer_mode', { auto: true, zone: 'WLY01' });
+    const last = await getItem<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);
+    const nd = myNow(); const td = new Date(nd.getTime() + 86400000);
+    const keyOf = (d: Date) => { const y = d.getUTCFullYear(), mo = d.getUTCMonth() + 1; return mode.auto ? (last ? `ml_pt_gps_${last.lat.toFixed(2)}_${last.lon.toFixed(2)}_${y}-${mo}` : '') : `ml_pt_${(ZONES.find((x) => x.code === mode.zone) || ZONES[0]).code}_${y}-${mo}`; };
+    const read = async (d: Date): Promise<PT[] | null> => { const k = keyOf(d); if (!k) return null; const raw = await AsyncStorage.getItem(k); const m: Month | null = raw ? JSON.parse(raw) : null; return m ? dayFrom(m, d) : null; };
+    const today = await read(nd); if (!today) return null;
+    const tomorrow = (await read(td)) || [];
+    return { today: today.filter((t) => t.key !== 'syuruk'), tomorrow: tomorrow.filter((t) => t.key !== 'syuruk') };
+  } catch (e) { return null; }
+}
+
 export function usePrayer(passive = false) {
   const [mode, setMode] = useStored<Mode>('ml_prayer_mode', { auto: true, zone: 'WLY01' });
   const [lastPlace, setLastPlace] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);

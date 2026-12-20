@@ -22,6 +22,7 @@ import { usePrayer } from '../lib/prayer';
 import { useStored, encryptExisting, warmStore } from '../lib/store';
 import { useLockWatcher } from '../lib/lock';
 import { SleepNowSync } from '../components/SleepNowSync';
+import SiriSyncRaw from '../components/SiriSync';
 import { LockScreen } from '../components/LockScreen';
 import { AuthScreen } from '../components/AuthScreen';
 import { useSession } from '../lib/auth';
@@ -188,6 +189,8 @@ const PrayerSync = single('PrayerSync', PrayerSyncInner);
 const DebtSync = single('DebtSync', DebtSyncInner);
 const AlertSync = single('AlertSync', AlertSyncInner);
 const FamilySync = single('FamilySync', FamilySyncInner);
+// iPhone only, owner account only (the component checks both): Siri, started last.
+const SiriSync = single('SiriSync', SiriSyncRaw);
 
 function AppRoot() {
   useRegion(); // keeps the chosen currency ready for every screen and notification
@@ -211,7 +214,7 @@ function AppRoot() {
   const [stage, setStage] = useState(Platform.OS === 'ios' ? 0 : 99);
   useEffect(() => { if (Platform.OS !== 'ios') return; const t = setInterval(() => setStage((n) => { if (n >= 9) { clearInterval(t); return n; } return n + 1; }), 4000); return () => clearInterval(t); }, []);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
-  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{stage >= 6 ? <SyncRunner /> : null}{stage >= 7 ? <LiveHost /> : null}{stage >= 5 ? <ShortAlertRunner /> : null}{stage >= 1 ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{stage >= 2 ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{stage >= 3 ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{stage >= 4 && (Platform.OS !== 'ios' || !!sess) ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{stage >= 8 ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}<DialogHost /><OwnPhotoHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><SensitiveConsent /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
+  return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{stage >= 6 ? <SyncRunner /> : null}{stage >= 7 ? <LiveHost /> : null}{stage >= 5 ? <ShortAlertRunner /> : null}{stage >= 1 ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{stage >= 2 ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{stage >= 3 ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{stage >= 4 && (Platform.OS !== 'ios' || !!sess) ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{stage >= 8 ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}{Platform.OS === 'ios' && stage >= 9 ? <SiriSync /> : null}<DialogHost /><OwnPhotoHost /><View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}><Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /><OnboardingGate /><SensitiveConsent /><ModuleIntro /><LockScreen />{sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{sess && lic.status === 'unknown' ? <Checking /> : null}{authReady && !sess ? <AuthScreen /> : null}</View></View></>);
 }
 
 export default function Root() { return <AppRoot />; }
