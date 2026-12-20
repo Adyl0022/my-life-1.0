@@ -279,7 +279,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
     r = r.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').trim();
     setAi(r ? { text: r, cut, bad: unsupported(r, full) } : { text: '', cut, bad: [], none: 'The AI model did not give an answer. Try again.' }); setAiBusy(false);
   };
-  const need = [from, to].filter((c) => c !== 'en' && packs.have.indexOf(c) < 0);
+  const lack = [from, to].filter((c) => !packs.can(c)); const need = [from, to].filter((c) => c !== 'en' && packs.can(c) && packs.have.indexOf(c) < 0);
   const lname = (c: string) => (LANGS.find((x) => x.code === c) || { name: c }).name;
   const runTr = async (d: Doc) => {
     setTrBusy(true); setTr(''); setTrMsg('');
@@ -593,15 +593,16 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
               <Step n={2} title="Languages">
                 {([['FROM', from, setFrom], ['TO', to, setTo]] as const).map(([lb, cur, set], i) => (
                   <View key={lb}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: i ? 14 : 0, marginBottom: 8 }}>{lb}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                    {LANGS.map((l) => <Chip key={l.code} c="#7df0c6" on={cur === l.code} label={(l.flag ? l.flag + ' ' : '') + l.name + (l.code !== 'en' && packs.ready(l.code) ? '  ✓' : '')} onPress={() => { set(l.code); setTr(''); }} />)}
+                    {LANGS.map((l) => <Chip key={l.code} c="#7df0c6" on={cur === l.code} label={(l.flag ? l.flag + ' ' : '') + l.name + (!packs.can(l.code) ? '  (not on this phone)' : l.code !== 'en' && packs.ready(l.code) ? '  ✓' : '')} onPress={() => { set(l.code); setTr(''); }} />)}
                   </View></View>
                 ))}
-                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Google's on-phone translator is used. A tick means that language is already on your phone. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline.</Text>
+                <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>{Platform.OS === 'ios' ? "Apple's on-phone translator is used. A tick means that language is already on your iPhone. The first time you use a language, your iPhone asks to download it, so you need internet once. After that it works offline. Languages marked \"not on this phone\" are not in Apple's translator." : "Google's on-phone translator is used. A tick means that language is already on your phone. The first time you use a language it downloads a pack of about 30 MB, so you need internet once. After that it works offline."}</Text>
               </Step>
               <Step n={3} title="Translate">
                 {from === to ? <Text style={{ color: '#ffd593', fontSize: 12.5 }}>Choose two different languages.</Text> : (
                   <View>
-                    {[from, to].filter((c, k, a) => c !== 'en' && a.indexOf(c) === k).map((c) => (packs.ready(c) ? (
+                    {lack.filter((c, k, a) => a.indexOf(c) === k).map((c) => (<View key={'x' + c} style={{ ...box, marginTop: 0, marginBottom: 8, borderColor: 'rgba(255,213,147,.6)', backgroundColor: 'rgba(255,213,147,.1)' }}><Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{lname(c) + ' is not on this phone'}</Text><Text style={{ color: dim, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{"Apple's translator does not have this language." + (c === 'ms' ? ' Indonesian is the closest one it has, or choose English.' : ' Please choose another language.')}</Text></View>))}
+                    {[from, to].filter((c, k, a) => c !== 'en' && packs.can(c) && a.indexOf(c) === k).map((c) => (packs.ready(c) ? (
                       <View key={c} style={{ ...box, marginTop: 0, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 10, borderColor: 'rgba(94,231,181,.5)', backgroundColor: 'rgba(94,231,181,.1)' }}>
                         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(94,231,181,.25)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#5ee7b5', fontSize: 14, fontWeight: '800' }}>✓</Text></View>
                         <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{lname(c) + ' pack is on your phone'}</Text><Text style={{ color: dim, fontSize: 11.5, marginTop: 1 }}>Works without internet</Text></View>
@@ -614,7 +615,7 @@ export function DocTools({ docs: docs0, cats, otx: otx0, onOpen, howto }: { docs
                         </View>
                       </Pressable>
                     )))}
-                    <Go label={trBusy ? 'Translating…' : need.length ? 'Download the pack first' : 'Translate'} disabled={trBusy || need.length > 0} onPress={() => { light(); runTr(one); }} />
+                    <Go label={trBusy ? 'Translating…' : lack.length ? 'Choose another language' : need.length ? 'Download the pack first' : 'Translate'} disabled={trBusy || need.length > 0 || lack.length > 0} onPress={() => { light(); runTr(one); }} />
                     {trBusy ? <PlainWork label="Translating your paper…" /> : null}
                   </View>
                 )}

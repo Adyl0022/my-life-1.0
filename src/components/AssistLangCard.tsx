@@ -23,6 +23,7 @@ export function AssistLangList({ onDone, auto }: { onDone?: (code: string) => vo
   const pick = async (code: string) => {
     setMsg('');
     if (!code) { setCur(''); onDone && onDone(''); return; }
+    if (!packs.can(code)) { setMsg("Apple's translator does not have this language on this phone. Please choose another one."); return; }
     if (!packs.ready(code)) {
       const ok = await packs.get(code);
       if (!ok) { setMsg('Could not download the language pack. Check your internet and try again.'); return; }

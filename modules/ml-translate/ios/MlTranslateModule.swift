@@ -123,6 +123,22 @@ public class MlTranslateModule: Module {
       promise.resolve([String]())
     }
 
+    // The languages Apple's translator has at all, as two-letter codes. Apple has no Bahasa Malaysia, for example.
+    AsyncFunction("languages") { (promise: Promise) in
+      #if canImport(Translation)
+      if #available(iOS 18.0, *) {
+        Task { @MainActor in
+          let all = await LanguageAvailability().supportedLanguages
+          var out = Set<String>()
+          for l in all { if let c = l.languageCode?.identifier { out.insert(c) } }
+          promise.resolve(Array(out))
+        }
+        return
+      }
+      #endif
+      promise.resolve([String]())
+    }
+
     // Downloads the pack for one language (the English side comes with it). Apple asks the person first. Resolves true when it is ready.
     AsyncFunction("download") { (lang: String, promise: Promise) in
       #if canImport(Translation)

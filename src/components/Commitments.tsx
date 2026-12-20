@@ -45,16 +45,59 @@ const Stat = ({ l, v, c }: { l: string; v: string; c?: string }) => (
 );
 const Sw = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) => <Toggle on={on} onPress={() => set(!on)} label={label} colors="#ffc46b" thumbOn="#2a1030" />;
 
+// The edit / add form. It keeps what is typed in its own state, so typing and opening it never redraw the whole card (the list of commitments above).
+type CommitVals = { n: string; bal: string; mo: string; day: string; fixed: boolean; gl: number; pf: number };
+const NEW_VALS: CommitVals = { n: '', bal: '', mo: '', day: '', fixed: false, gl: 0, pf: 0 };
+function CommitForm({ init, edit, inline, accs, onSave, onClose }: { init: CommitVals; edit: number; inline: boolean; accs: AccData['accs']; onSave: (v: CommitVals) => void; onClose: () => void }) {
+  const [n, setN] = useState(init.n); const [bal, setBal] = useState(init.bal); const [mo, setMo] = useState(init.mo); const [day, setDay] = useState(init.day);
+  const [fixed, setFixed] = useState(init.fixed); const [pf, setPf] = useState(init.pf); const gl = init.gl;
+  const doSubmit = () => onSave({ n, bal, mo, day, fixed, gl, pf });
+  return (
+        <View style={{ marginTop: inline ? 0 : 12, gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+            <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
+            <CloseX onPress={onClose} />
+          </View>
+          <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
+          <Text style={{ color: dim, fontSize: 11.5 }}>{fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.'}</Text>
+          {!edit ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {([['Motor loan', false], ['Instalment', false], ['Investment', true], ['Phone bill', true], ['Savings', true]] as [string, boolean][]).map(([t, f]) => (
+                <Pressable key={t} onPress={() => { setN(t); setFixed(f); }} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{t}</Text></Pressable>
+              ))}
+            </View>
+          ) : null}
+          <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
+          {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
+          <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
+          <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 4 }}>DUE DAY OF THE MONTH</Text>
+          <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={doSubmit} />
+          {accs.length ? (
+            <View>
+              <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>PAY FROM (OPTIONAL)</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {[{ id: 0, name: 'Not linked', c: '' }, ...accs.map((a) => ({ id: a.id, name: a.name, c: groupOf(a.g).c }))].map((o) => (
+                  <Pressable key={o.id} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setPf(o.id); }} accessibilityLabel={o.name} style={({ pressed }) => ({ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: pf === o.id ? (o.c || '#ffc46b') : 'rgba(255,255,255,.2)', backgroundColor: pf === o.id ? (o.c || '#ffc46b') + '40' : 'rgba(255,255,255,.08)', transform: [{ scale: pressed ? 0.95 : 1 }] })}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{o.name}</Text></Pressable>
+                ))}
+              </View>
+              <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>When you tick a month as paid, that amount comes off this account. Months you already ticked before are not counted.</Text>
+            </View>
+          ) : null}
+          <Pressable onPress={doSubmit}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 13, fontWeight: '800' }}>{edit ? 'Save changes' : fixed ? 'Add commitment' : 'Add debt'}</Text></LinearGradient></Pressable>
+        </View>
+  );
+}
+
 export function Commitments({ income }: { income: number }) {
   const router = useRouter(); const [asked, setAsked] = useStored<number[]>('ml_commit_asset', []);
   const [d, setD] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
-  const [sav] = useStored<SavData>('ml_savings', SAV_EMPTY); const [gl, setGl] = useState(0); const [accD] = useStored<AccData>('ml_accounts', ACC_EMPTY); const [pf, setPf] = useState(0);
+  const [sav] = useStored<SavData>('ml_savings', SAV_EMPTY); const [accD] = useStored<AccData>('ml_accounts', ACC_EMPTY);
   const [adding, setAdding] = useState(false); const [edit, setEdit] = useSlideState(0); const [allOpen, setAllOpen] = useState(false);
-  const [n, setN] = useState(''); const [bal, setBal] = useState(''); const [mo, setMo] = useState(''); const [day, setDay] = useState('');
+  const [init, setInit] = useState<CommitVals>(NEW_VALS);
   // The order is kept in its own small record. The bills themselves are never changed by sorting.
   const [co, setOrd] = useStored<{ mode: string; ids: number[] }>('ml_commit_order', { mode: 'my', ids: [] });
   const [arrange, setArrange] = useState(false); const [sortMenu, setSortMenu] = useState(false);
-  const [msg, setMsg] = useState(''); const [fixed, setFixed] = useState(false); const [fb, setFb] = useState(''); const [fe, setFe] = useState(false);
+  const [msg, setMsg] = useState(''); const [fb, setFb] = useState(''); const [fe, setFe] = useState(false);
   const now = new Date(); const ym = ymOf(now); const today = now.getDate();
   const lastD = new Date(now.getFullYear(), now.getMonth() - 1, 1); const lastYm = ymOf(lastD); const LM = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][lastD.getMonth()];
   const list = d.debts || [];
@@ -88,10 +131,10 @@ export function Commitments({ income }: { income: number }) {
   const after = income - commit - food;
   const free = income - commit - food;
   const save = (nd: DebtData) => setD(nd);
-  const reset = () => { slide(); setFixed(false); setAdding(false); setEdit(0); setN(''); setBal(''); setMo(''); setDay(''); setGl(0); setPf(0); };
-  const startEdit = (x: Debt) => { slide(); setEdit(x.id); setAdding(true); setN(x.name); setFixed(!!x.fixed); setBal(x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0))); setMo(String(x.monthly)); setDay(String(x.due)); setGl(x.goal || 0); setPf(x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0); };
-  const submit = () => {
-    const b = pn(bal), m = pn(mo), dd = Math.round(pn(day));
+  const reset = () => { slide(); setAdding(false); setEdit(0); setInit(NEW_VALS); };
+  const startEdit = (x: Debt) => { slide(); setInit({ n: x.name, bal: x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0)), mo: String(x.monthly), day: String(x.due), fixed: !!x.fixed, gl: x.goal || 0, pf: x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0 }); setEdit(x.id); setAdding(true); };
+  const submit = (v: CommitVals) => {
+    const { n, bal, mo, day, fixed, gl, pf } = v; const b = pn(bal), m = pn(mo), dd = Math.round(pn(day));
     if (!n.trim() || (!fixed && !(b > 0)) || !(m > 0) || !(dd >= 1 && dd <= 31)) { tryForm('commit'); setMsg(fixed ? 'Fill in the name, the monthly amount and a due day from 1 to 31.' : 'Fill in the name, balance, monthly payment and a due day from 1 to 31.'); return; }
     setMsg('');
     if (edit) {
@@ -124,40 +167,7 @@ export function Commitments({ income }: { income: number }) {
 
   const rowsShown = arrange || allOpen ? shown : shown.slice(0, 5);
   const inlineEdit = adding && edit > 0 && rowsShown.some((x) => x.id === edit);
-  const formEl = adding ? (
-        <View style={{ marginTop: inlineEdit ? 0 : 12, gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
-            <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
-            <CloseX onPress={reset} />
-          </View>
-          <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
-          <Text style={{ color: dim, fontSize: 11.5 }}>{fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.'}</Text>
-          {!edit ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {([['Motor loan', false], ['Instalment', false], ['Investment', true], ['Phone bill', true], ['Savings', true]] as [string, boolean][]).map(([t, f]) => (
-                <Pressable key={t} onPress={() => { setN(t); setFixed(f); }} style={{ paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{t}</Text></Pressable>
-              ))}
-            </View>
-          ) : null}
-          <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
-          {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
-          <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
-          <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginTop: 4 }}>DUE DAY OF THE MONTH</Text>
-          <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={submit} />
-          {accD.accs.length ? (
-            <View>
-              <Text style={{ color: dim, fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginBottom: 6 }}>PAY FROM (OPTIONAL)</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {[{ id: 0, name: 'Not linked', c: '' }, ...accD.accs.map((a) => ({ id: a.id, name: a.name, c: groupOf(a.g).c }))].map((o) => (
-                  <Pressable key={o.id} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setPf(o.id); }} accessibilityLabel={o.name} style={({ pressed }) => ({ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: pf === o.id ? (o.c || '#ffc46b') : 'rgba(255,255,255,.2)', backgroundColor: pf === o.id ? (o.c || '#ffc46b') + '40' : 'rgba(255,255,255,.08)', transform: [{ scale: pressed ? 0.95 : 1 }] })}><Text style={{ color: W, fontSize: 11.5, fontWeight: '700' }}>{o.name}</Text></Pressable>
-                ))}
-              </View>
-              <Text style={{ color: dim, fontSize: 11.5, lineHeight: 16, marginTop: 6 }}>When you tick a month as paid, that amount comes off this account. Months you already ticked before are not counted.</Text>
-            </View>
-          ) : null}
-          <Pressable onPress={submit}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 42, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 13, fontWeight: '800' }}>{edit ? 'Save changes' : fixed ? 'Add commitment' : 'Add debt'}</Text></LinearGradient></Pressable>
-        </View>
-  ) : null;
+  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit} accs={accD.accs} onSave={submit} onClose={reset} /> : null;
   return (
     <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
       <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(255,196,107,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
