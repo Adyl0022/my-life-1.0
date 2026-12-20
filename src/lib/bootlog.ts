@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Platform, AppState } from 'react-native';
 
 // iPhone start-up notes. Only the iPhone build keeps them (every other platform does nothing here), so Android and the web are not touched.
@@ -66,3 +67,6 @@ export function timed<F extends (...a: any[]) => any>(name: string, f: F): F {
     return r;
   }) as F;
 }
+
+// TEMPORARY diagnostics: says when a runner appears on or leaves the screen.
+export function useMountLog(name: string) { useEffect(() => { bootMark('mount ' + name); return () => bootMark('UNMOUNT ' + name); }, []); }

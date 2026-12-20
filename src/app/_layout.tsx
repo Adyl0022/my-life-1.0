@@ -5,7 +5,7 @@ import { Stack, usePathname, useRouter } from 'expo-router';
 import { DialogHost } from '../components/DialogHost';
 import { OwnPhotoHost } from '../components/OwnPhotoHost';
 import { useEffect, useRef, memo } from 'react';
-import { bootMark, timed, heapMB } from '../lib/bootlog';
+import { bootMark, timed, heapMB, useMountLog } from '../lib/bootlog';
 import { coalesced } from '../lib/coalesce';
 import { BootLog } from '../components/BootLog';
 import { trackModule } from '../lib/modules';
@@ -70,11 +70,13 @@ const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts, 
 // Keeps prayer alerts scheduled after the user has opened Prayer Times once (never asks for location on first launch).
 function Runner() { usePrayer(); return null; }
 function PrayerSync() {
+  useMountLog('PrayerSync');
   const [last] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);
   return Platform.OS !== 'web' && last ? <Runner /> : null;
 }
 // Re-plans debt due reminders whenever the app opens or the debts change.
 function DebtSync() {
+  useMountLog('DebtSync');
   const [d, , ok] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
   const hid = useHidden(); const fin = hid.on('finance');
   // The reminder text carries the currency, so wait until the chosen one is loaded and re-plan if it changes.
@@ -85,6 +87,7 @@ function DebtSync() {
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
 function AlertSync() {
+  useMountLog('AlertSync');
   const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { id: number; name: string; due?: string; time?: string; remind?: string; status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
   const [tg, , ok2] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
@@ -134,6 +137,7 @@ function AlertSync() {
 }
 // Plans reminders for family tasks and activities. It waits until the family lists are loaded, so a slow start never wipes them.
 function FamilySync() {
+  useMountLog('FamilySync');
   const [sess] = useSession(); const lic = useLicense();
   const [tg, , ok] = useStored<Partial<Toggles>>('ml_toggles', {});
   const hid = useHidden();
@@ -204,6 +208,7 @@ function AppRoot({ on }: { on: On }) {
   const [stage, setStage] = useState(Platform.OS === 'ios' ? 0 : 99);
   useEffect(() => { if (Platform.OS !== 'ios') return; const t = setInterval(() => setStage((n) => { if (n >= 9) { clearInterval(t); return n; } bootMark('start runner ' + (n + 1)); return n + 1; }), 4000); return () => clearInterval(t); }, []);
   const popOpen = usePromptsOpen(); const gate = !!sess && lic.status === 'active' && popOpen; allowPermissionPrompts(gate);
+  useEffect(() => { bootMark('gate ' + gate + ' (session ' + !!sess + ', licence ' + String((lic as any).status) + ', popup ' + popOpen + ')'); }, [gate]);
   return (<><Tracker /><StatusBar style="light" />{Platform.OS === 'android' ? <NavigationBar hidden style="light" /> : null}{on.sync && stage >= 6 ? <SyncRunner /> : null}{on.live && stage >= 7 ? <LiveHost /> : null}{on.short && stage >= 5 ? <ShortAlertRunner /> : null}{on.prayer && stage >= 1 ? <PrayerSync key={gate ? 'on' : 'off'} /> : null}{on.debt && stage >= 2 ? <DebtSync key={gate ? 'on' : 'off'} /> : null}{on.alert && stage >= 3 ? <AlertSync key={gate ? 'on' : 'off'} /> : null}{on.family && stage >= 4 && (Platform.OS !== 'ios' || !!sess) ? <FamilySync key={gate ? 'on' : 'off'} /> : null}{on.sleep && stage >= 8 ? <SleepNowSync key={gate ? 'on' : 'off'} /> : null}{on.dialog ? <DialogHost /> : null}{on.photo ? <OwnPhotoHost /> : null}<View style={{ flex: 1, backgroundColor: '#0a0f2c', alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 520, overflow: 'hidden' }}>{on.stack ? <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0a0f2c' }, animation: 'slide_from_right' }} /> : null}{on.onb ? <OnboardingGate /> : null}{on.consent ? <SensitiveConsent /> : null}{on.intro ? <ModuleIntro /> : null}{on.lock ? <LockScreen /> : null}{on.login && sess && lic.status === 'locked' ? <ActivationScreen email={sess.user.email || ''} expired={!!lic.expires} /> : null}{on.login && sess && lic.status === 'unknown' ? <Checking /> : null}{on.login && authReady && !sess ? <AuthScreen /> : null}</View><BootLog /></View></>);
 }
 

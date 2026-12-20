@@ -12,6 +12,9 @@ let sigs: Record<string, string> | null = null; let sigsLoad: Promise<void> | nu
 const SIG_KEY = 'mylife-ios-sigs';
 const loadSigs = () => sigsLoad || (sigsLoad = AsyncStorage.getItem(SIG_KEY).then((v) => { try { sigs = v ? JSON.parse(v) : {}; } catch (e) { sigs = {}; } }, () => { sigs = {}; }));
 const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+// TEMPORARY: skipped calls are counted and reported once every 5 seconds.
+let skipN = 0;
+if (Platform.OS === 'ios') setInterval(() => { if (skipN) { bootMark('skips: ' + skipN + ' /5s'); skipN = 0; } }, 5000);
 export function coalesced<F extends (...a: any[]) => any>(f: F, name?: string): F {
   if (Platform.OS !== 'ios') return f;
   let waiting = false; let latest: any[] = [];
@@ -24,7 +27,7 @@ export function coalesced<F extends (...a: any[]) => any>(f: F, name?: string): 
       waiting = false;
       try {
         let sig = '';
-        if (name) { try { sig = dayKey() + '|' + JSON.stringify(latest); await loadSigs(); if (sigs && sigs[name] === sig) { bootMark('skip ' + name + ' (same as last time)'); return; } } catch (e) { sig = ''; } }
+        if (name) { try { sig = dayKey() + '|' + JSON.stringify(latest); await loadSigs(); if (sigs && sigs[name] === sig) { skipN++; return; } } catch (e) { sig = ''; } }
         await f(...latest);
         if (name && sig && sigs) { sigs[name] = sig; AsyncStorage.setItem(SIG_KEY, JSON.stringify(sigs)).catch(() => {}); }
       } catch (e) { /* the same errors the plain call would have swallowed */ }
