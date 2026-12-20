@@ -69,13 +69,13 @@ const syncFamilyAlerts = timed('syncFamilyAlerts', coalesced(_syncFamilyAlerts, 
 
 // Keeps prayer alerts scheduled after the user has opened Prayer Times once (never asks for location on first launch).
 function Runner() { usePrayer(); return null; }
-function PrayerSync() {
+function PrayerSyncInner() {
   useMountLog('PrayerSync');
   const [last] = useStored<{ lat: number; lon: number; zone: string } | null>('ml_prayer_last', null);
   return Platform.OS !== 'web' && last ? <Runner /> : null;
 }
 // Re-plans debt due reminders whenever the app opens or the debts change.
-function DebtSync() {
+function DebtSyncInner() {
   useMountLog('DebtSync');
   const [d, , ok] = useStored<DebtData>('ml_debts', DEBT_EMPTY);
   const hid = useHidden(); const fin = hid.on('finance');
@@ -86,7 +86,7 @@ function DebtSync() {
   return null;
 }
 // Re-plans Planner event and daily zikir reminders when the app opens, or when events or the switches in Settings change.
-function AlertSync() {
+function AlertSyncInner() {
   useMountLog('AlertSync');
   const [pl, , ok] = useStored<{ events: PEvent[]; tasks?: { id: number; name: string; due?: string; time?: string; remind?: string; status: string; doneAt?: string }[] }>('ml_planner', { events: [] });
   const [tg, , ok2] = useStored<Partial<Toggles>>('ml_toggles', {});
@@ -136,7 +136,7 @@ function AlertSync() {
   return null;
 }
 // Plans reminders for family tasks and activities. It waits until the family lists are loaded, so a slow start never wipes them.
-function FamilySync() {
+function FamilySyncInner() {
   useMountLog('FamilySync');
   const [sess] = useSession(); const lic = useLicense();
   const [tg, , ok] = useStored<Partial<Toggles>>('ml_toggles', {});
@@ -181,6 +181,22 @@ export { ErrorBoundary } from 'expo-router';
 const NOT_MODULE = ['/', '/index', '/stats', '/insights', '/settings'];
 function Tracker() { const p = usePathname(); useEffect(() => { bootMark('open ' + p); trackModule(p); if (NOT_MODULE.indexOf(p) < 0) openPrompts(); }, [p]); return null; }
 type On = Record<string, boolean>;
+// iPhone only: the runners must only ever have ONE working copy. The phone was seen creating a new copy at every redraw without removing the old ones (39 copies after 40 seconds), which made the app busy until it was closed. Extra copies here do nothing at all.
+const taken: Record<string, boolean> = {};
+function single(name: string, Inner: () => any): () => any {
+  if (Platform.OS !== 'ios') return Inner;
+  return function Single() {
+    useMountLog(name + ' copy');
+    const [mine, setMine] = useState(false);
+    useEffect(() => { if (taken[name]) return; taken[name] = true; setMine(true); return () => { taken[name] = false; }; }, []);
+    return mine ? <Inner /> : null;
+  };
+}
+const PrayerSync = single('PrayerSync', PrayerSyncInner);
+const DebtSync = single('DebtSync', DebtSyncInner);
+const AlertSync = single('AlertSync', AlertSyncInner);
+const FamilySync = single('FamilySync', FamilySyncInner);
+
 function AppRoot({ on }: { on: On }) {
   // TEMPORARY iPhone test: parts of the app can be switched off (the switches never change while the app runs).
   const nop = (): any => null;
