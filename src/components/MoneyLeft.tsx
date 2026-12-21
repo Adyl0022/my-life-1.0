@@ -1,6 +1,6 @@
 import { useSubsG } from '../lib/subs';
-import React from 'react';
-import { View, Platform, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Platform, Animated, Easing, useWindowDimensions } from 'react-native';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -74,7 +74,10 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
   else if (projLeft < 0) tip = 'At your usual pace of ' + cs() + rnd(pace) + ' a day, your money runs out around the ' + (runOutDay || dimDays) + 'th. Try to keep to ' + cs() + rnd(allowance) + ' a day.';
   else tip = 'At your usual pace you would finish the month with about ' + cs() + rnd(projLeft) + ' left. Keep to ' + cs() + rnd(allowance) + ' a day or less.';
 
-  return (
+  // iPhone: the card fades in slowly instead of appearing all at once.
+  const fade = useRef(new Animated.Value(IOS ? 0 : 1)).current;
+  useEffect(() => { if (IOS) Animated.timing(fade, { toValue: 1, duration: 1100, delay: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [fade]);
+  const card = (
     <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
       <LinearGradient colors={[state === 'over' ? 'rgba(255,122,138,.28)' : 'rgba(94,231,181,.2)', 'rgba(124,156,255,.12)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -156,4 +159,5 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
       ) : null}
     </Glass>
   );
+  return IOS ? <Animated.View style={{ opacity: fade }}>{card}</Animated.View> : card;
 }

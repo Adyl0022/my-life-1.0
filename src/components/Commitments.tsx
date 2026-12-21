@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import { AppState } from 'react-native';
 import { LayoutAnimation, UIManager, Animated, Easing } from 'react-native';
@@ -33,7 +33,7 @@ import { cs, cu } from '../lib/region';
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from './Toggle';
-import { Sheet } from './FilesUi';
+import { SheetFrame } from './ColUi';
 import { numLoc } from '../lib/numLoc';
 const WARM = ['#ffc46b', '#ff8fab'] as [string, string];
 const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -133,7 +133,13 @@ export function Commitments({ income }: { income: number }) {
   const free = income - commit - food;
   const save = (nd: DebtData) => setD(nd);
   const reset = () => { slide(); setAdding(false); setEdit(0); setInit(NEW_VALS); };
-  const startEdit = (x: Debt) => { slide(); setInit({ n: x.name, bal: x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0)), mo: String(x.monthly), day: String(x.due), fixed: !!x.fixed, gl: x.goal || 0, pf: x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0 }); setEdit(x.id); setAdding(true); };
+  // iPhone: editing opens a page that fades in and rises, and fades out the same way, exactly like the Add spending form in My Finance.
+  // The form stays mounted until the page has gone, so closing never leaves a frozen screen.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const tm = useRef<any>(null);
+  const closeEdit = () => { setSheetOpen(false); if (tm.current) clearTimeout(tm.current); tm.current = setTimeout(reset, 520); };
+  const doneEdit = () => (IOS && edit > 0 ? closeEdit() : reset());
+  const startEdit = (x: Debt) => { slide(); setInit({ n: x.name, bal: x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0)), mo: String(x.monthly), day: String(x.due), fixed: !!x.fixed, gl: x.goal || 0, pf: x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0 }); setEdit(x.id); setAdding(true); if (IOS) { if (tm.current) clearTimeout(tm.current); setSheetOpen(true); } };
   const submit = (v: CommitVals) => {
     const { n, bal, mo, day, fixed, gl, pf } = v; const b = pn(bal), m = pn(mo), dd = Math.round(pn(day));
     if (!n.trim() || (!fixed && !(b > 0)) || !(m > 0) || !(dd >= 1 && dd <= 31)) { tryForm('commit'); setMsg(fixed ? 'Fill in the name, the monthly amount and a due day from 1 to 31.' : 'Fill in the name, balance, monthly payment and a due day from 1 to 31.'); return; }
@@ -143,7 +149,7 @@ export function Commitments({ income }: { income: number }) {
     } else {
       save({ ...d, nextId: d.nextId + 1, debts: [...list, { id: d.nextId, name: n.trim(), monthly: m, due: dd, since: ym, paid: {}, remind: true, fixed, goal: gl || undefined, acc: pf || undefined, accSince: pf ? ym : undefined, bal: fixed ? 0 : b }] });
     }
-    reset();
+    doneEdit();
   };
   const missed = (x: Debt) => x.since <= lastYm && !((x.paid || {})[lastYm] > 0) && (x.fixed || remaining(x) > 0);
   const tickLast = (x: Debt) => save({ ...d, debts: list.map((y) => (y.id === x.id ? { ...y, paid: { ...(y.paid || {}), [lastYm]: y.fixed ? y.monthly : Math.min(y.monthly, remaining(y)) } } : y)) });
@@ -170,7 +176,7 @@ export function Commitments({ income }: { income: number }) {
   // iPhone: editing opens the form as a page that slides up from the bottom, so the list behind it never moves (no title jumping, no lag). Android and web keep the form inside the list.
   const sheetEdit = IOS && adding && edit > 0;
   const inlineEdit = !IOS && adding && edit > 0 && rowsShown.some((x) => x.id === edit);
-  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit || sheetEdit} bare={sheetEdit} accs={accD.accs} onSave={submit} onClose={reset} /> : null;
+  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit || sheetEdit} bare={sheetEdit} accs={accD.accs} onSave={submit} onClose={sheetEdit ? closeEdit : reset} /> : null;
   return (
     <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
       <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(255,196,107,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
@@ -204,7 +210,7 @@ export function Commitments({ income }: { income: number }) {
       ) : null}
 
       {!inlineEdit && !sheetEdit ? formEl : null}
-      {sheetEdit ? <Sheet title="Edit commitment" onClose={reset}>{formEl}</Sheet> : null}
+      {IOS ? <SheetFrame noNote finance smooth open={sheetOpen} title="Edit commitment" sub="Change the name, amount or due day" onClose={closeEdit}><View>{sheetEdit ? formEl : null}</View></SheetFrame> : null}
       {msg ? <Text style={{ color: '#ffb3a0', fontSize: 12, marginTop: 8 }}>{msg}</Text> : null}
 
       {act.length > 1 ? (

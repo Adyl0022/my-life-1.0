@@ -27,7 +27,7 @@ import { cycleInfo, statusText, SYMS, fmtD } from '../../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns } from '../../lib/patterns';
 import { debtSummary, remainingAt, amountDue, yearsMonths, payoffLabel, remaining, monthsLeft, endOff, offLabel } from '../../lib/debts';
 import { TOP } from '../../lib/layout';
-import { IncomeSplit } from '../../components/IncomeSplit';
+import { ThisMonthCard, CommitCard, SpendList } from '../../components/IncomeSplit';
 import { monthRows } from '../../lib/financeStats';
 import { goalSaved } from '../../lib/savings';
 import { healthMonths } from '../../components/BodyCards';
@@ -90,8 +90,9 @@ export default function Stats() {
   const curM = monthRows(core, 1)[0];
   // Spending and money put into savings goals this month are part of where the income goes, so what is left matches Money Left in My Finance.
   const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const monthSpends = ((core.fin && core.fin.spends) || []).filter((x: any) => x.cat !== 'Savings' && (x.date || '').slice(0, 7) === ds.ym && x.amt > 0)
-    .sort((x: any, y: any) => (y.date || '').localeCompare(x.date || '')).map((x: any) => ({ n: x.name || x.cat || 'Spending', v: x.amt, sub: (x.cat && x.name && x.cat !== x.name ? x.cat + ' · ' : '') + Number((x.date || '').slice(8, 10)) + ' ' + MONS[Math.max(0, Number((x.date || '').slice(5, 7)) - 1)] }));
+  const toRow = (x: any) => ({ n: x.name || x.cat || 'Spending', v: x.amt, sub: (x.cat && x.name && x.cat !== x.name ? x.cat + ' · ' : '') + Number((x.date || '').slice(8, 10)) + ' ' + MONS[Math.max(0, Number((x.date || '').slice(5, 7)) - 1)] });
+  const fixedRows = ds.act.filter((x) => x.fixed).map((x) => ({ n: x.name, v: amountDue(x, ds.ym) }));
+  const debtRows = ds.act.filter((x) => !x.fixed).map((x) => ({ n: x.name, v: amountDue(x, ds.ym) }));
   const dm6 = [5, 4, 3, 2, 1, 0].map((b) => { const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() - b); const k = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0'); const has = ds.list.filter((x) => !x.fixed && x.since <= k); return { k, l: MON[d0.getMonth()], v: has.reduce((a, x) => a + remainingAt(x, k), 0), has: has.length > 0 }; });
   const dmax = Math.max(...dm6.map((x) => x.v), 1);
   const wk = weekly(core);
@@ -494,6 +495,119 @@ export default function Stats() {
           </Rise>
           </>)}
           {tab === 'money' && (<>
+          <Rise i={3}>
+            <ThisMonthCard income={incNow} spent={curM.spent > 0 ? curM.spent : 0} savings={curM.savings > 0 ? curM.savings : 0} fixed={fixedRows} debts={debtRows}>
+          {(() => {
+            const rows = monthRows(core, 6); const cur = rows[rows.length - 1]; const any = rows.some((r) => r.has);
+            const fm = (n: number) => cs() + Math.round(Math.abs(n)).toLocaleString(numLoc());
+            const mxL = Math.max(...rows.map((r) => Math.abs(r.left)), 1);
+            const best = rows.filter((r) => r.income > 0).sort((a, b) => b.left - a.left)[0];
+            if (!any) return null;
+            return (<>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Money left each month</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Last 6 months</Text></View>
+<View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
+                    {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: r.income > 0 ? Math.max(4, Math.round((Math.abs(r.left) / mxL) * 56)) : 4, borderRadius: 5, backgroundColor: r.income <= 0 ? 'rgba(255,255,255,.18)' : r.left < 0 ? '#ff7a8a' : i === rows.length - 1 ? '#5ee7b5' : 'rgba(94,231,181,.5)' }} /></View>)}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{rows.map((r) => <Text key={r.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 12 }}>{r.label}</Text>)}</View>
+                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, marginTop: 8 }}>{best && best.ym !== cur.ym ? 'Your best month was ' + best.label + ' with ' + fm(best.left) + ' left. ' : ''}Green bars are money left, red bars are months over budget, and grey means no income was added.</Text>
+            </>);
+          })()}
+            </ThisMonthCard>
+          </Rise>
+          {ds.commit + ds.food > 0 ? (
+            <Rise i={4}>
+              <CommitCard fixed={fixedRows} debts={debtRows} />
+            </Rise>
+          ) : null}
+          <Rise i={5}>
+          <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+            {(() => {
+              // Week: Monday to today. Month: the 1st to today. Tap a bar to see that day.
+              const month = spMode === 1; const nowD = new Date(); const dom = nowD.getDate();
+              const offs = month ? Array.from({ length: dom }, (_, k) => k - (dom - 1)) : last7;
+              const vals = offs.map((o, k) => (!month && k >= el ? 0 : spendOn(o))); const upTo = month ? dom : el;
+              const tot = vals.slice(0, upTo).reduce((a, b) => a + b, 0); const avgD = upTo ? tot / upTo : 0; const mx = Math.max(...vals, 1);
+              const zero = vals.slice(0, upTo).filter((v) => v === 0).length; const top = vals.indexOf(Math.max(...vals));
+              const money = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+              const dayName = (o: number) => { const d = dateOf(o); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; };
+              const sel = spSel >= 0 && spSel < upTo ? spSel : -1; const H = month ? 70 : 44;
+              return (<>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '700' }}>{month ? 'Spending this month' : 'Spending this week'}</Text>
+                  <EqPills tabs={['Week', 'Month']} index={spMode} onChange={(k) => { setSpSel(-1); setSpMode(k); }} colors={['#ffc46b', '#ff9f6b']} textOn="#2a1600" fontSize={12} width={150} />
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12 }}>
+                  <Text style={{ color: '#ffc46b', fontSize: 20, fontWeight: '800' }}>{money(tot)}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>{month ? 'from 1 ' + MON[nowD.getMonth()] + ' to today' : 'from Monday to today'}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: month ? 2 : 6, height: H + (month ? 0 : 18), marginTop: 12 }}>
+                  {vals.map((v, k) => (
+                    <Pressable key={spMode + '-' + k} onPress={() => setSpSel(sel === k ? -1 : k)} disabled={k >= upTo} accessibilityLabel={dayName(offs[k]) + ', ' + money(v)} style={{ flex: 1, height: H + (month ? 0 : 18), justifyContent: 'flex-end' }}>
+                      {!month ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ textAlign: 'center', color: v > 0 ? '#fff' : 'rgba(255,255,255,.35)', fontSize: 12, fontWeight: '700', marginBottom: 3 }}>{k >= upTo ? '' : v > 0 ? (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : String(Math.round(v))) : '0'}</Text> : null}
+                      <GrowBar h={v > 0 ? Math.max(5, Math.round((v / mx) * (H - 2))) : 3} delay={k * (month ? 12 : 40)} dep={spMode + vals.join()} style={{ width: '100%' }}>
+                        <View style={{ flex: 1, borderRadius: month ? 2 : 4, backgroundColor: v > 0 ? '#ffc46b' : 'rgba(255,255,255,.18)', opacity: sel === k ? 1 : v > 0 ? (sel >= 0 ? 0.4 : k === upTo - 1 ? 1 : 0.6) : 1 }} />
+                      </GrowBar>
+                    </Pressable>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', gap: month ? 2 : 6, marginTop: 4 }}>
+                  {offs.map((o, k) => <Text key={k} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }} numberOfLines={1}>{month ? ((k + 1) % 5 === 1 || k === dom - 1 ? String(k + 1) : '') : wd[k]}</Text>)}
+                </View>
+                <View style={{ marginTop: 10, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 11, backgroundColor: 'rgba(255,255,255,.08)' }}>
+                  <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{sel >= 0 ? dayName(offs[sel]) + ': ' + money(vals[sel]) : 'Tap a bar to see that day'}</Text>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  {[['Per day', money(avgD)], ['Highest', tot > 0 ? dayName(offs[top]).split(' ').slice(1).join(' ') : '-'], ['No-spend days', String(zero)]].map(([a, b]) => (
+                    <View key={a} style={{ flex: 1, borderRadius: 12, paddingVertical: 7, paddingHorizontal: 9, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.9}>{a}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 13.5, fontWeight: '800', marginTop: 2 }}>{b}</Text></View>
+                  ))}
+                </View>
+                <View style={{ marginTop: 12, paddingTop: 4, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+                  <SpendList key={spMode} empty={month ? 'Nothing spent yet this month.' : 'Nothing spent yet this week.'} rows={(((fin && (fin as any).spends) || []) as any[]).filter((x) => x.cat !== 'Savings' && x.amt > 0 && offs.slice(0, upTo).some((o) => keyOfDate(dateOf(o)) === x.date)).sort((x, y) => (y.date || '').localeCompare(x.date || '')).map(toRow)} />
+                </View>
+                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12, marginTop: 8, lineHeight: 16 }}>Money put into savings goals is not counted as spending.</Text>
+              </>);
+            })()}
+          </Glass>
+          </Rise>
+          {accD.accs.length > 0 && (() => {
+            const ymN = keyOfDate(dateOf(0)).slice(0, 7); const sp = ((fin && (fin as any).spends) || []).filter((x: any) => x.cat !== 'Savings' && (x.date || '').slice(0, 7) === ymN);
+            const by: Record<string, number> = {}; sp.forEach((x: any) => { const a = x.acc ? accD.accs.find((q) => q.id === x.acc) : null; const k = a ? a.name : 'Not linked'; by[k] = (by[k] || 0) + (x.amt || 0); });
+            const list = Object.keys(by).map((k) => ({ k, v: by[k] })).sort((x, y) => y.v - x.v); const tot = list.reduce((q, x) => q + x.v, 0);
+            if (!list.some((x) => x.k !== 'Not linked')) return null;
+            return (<Rise i={4}><Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Spending by account</Text>
+              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 2 }}>This month, where the money came out from.</Text>
+              <View style={{ gap: 10, marginTop: 12 }}>{list.slice(0, 6).map((x) => (<View key={x.k}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.k}</Text><Text style={{ color: '#ffc46b', fontSize: 12.5, fontWeight: '800' }}>{cs()}{Math.round(x.v).toLocaleString(numLoc())}</Text></View>
+                <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.12)', marginTop: 4 }}><View style={{ height: 6, borderRadius: 3, width: Math.max(4, Math.round((x.v / (tot || 1)) * 100)) + '%', backgroundColor: x.k === 'Not linked' ? 'rgba(255,255,255,.4)' : '#7c9cff' }} /></View>
+              </View>))}</View>
+            </Glass></Rise>);
+          })()}
+          <Rise i={4}>
+          <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
+            {(() => {
+              const rows = monthRows(core, 6); const cur = rows[rows.length - 1]; const mxS = Math.max(...rows.map((r) => r.savings), 1);
+              const rate = cur.income > 0 ? Math.round((cur.savings / cur.income) * 100) : 0;
+              const goalsSaved = ((core.sav && core.sav.goals) || []).reduce((a, g) => a + goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts), 0);
+              const nGoals = ((core.sav && core.sav.goals) || []).length; const totS = rows.reduce((a, r) => a + r.savings, 0);
+              return (<>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Savings</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 6 months</Text></View>
+                <Text style={{ color: '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cs()}{Math.round(cur.savings).toLocaleString(numLoc())}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  saved this month' + (cur.income > 0 && cur.savings > 0 ? ' (' + rate + '% of income)' : '')}</Text></Text>
+                {nGoals > 0 ? (<>
+                  {totS > 0 ? (<>
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
+                      {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: Math.max(4, Math.round((r.savings / mxS) * 56)), borderRadius: 5, backgroundColor: i === rows.length - 1 ? '#7c9cff' : 'rgba(255,255,255,.35)' }} /></View>)}
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{rows.map((r) => <Text key={r.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{r.label}</Text>)}</View>
+                  </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Nothing saved in the last 6 months. Choose Savings in the Spending Tracker to start.</Text>}
+                  {(() => { const gl = ((core.sav && core.sav.goals) || []).filter((g: any) => g.target > 0); const rem = gl.reduce((a: number, g: any) => a + Math.max(0, g.target - goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts)), 0); const act = rows.filter((r) => r.savings > 0); const av = act.length ? act.reduce((a, r) => a + r.savings, 0) / act.length : 0; if (!gl.length || av <= 0) return null; if (rem <= 0) return <Text style={{ color: '#7df0c6', fontSize: 11.5, marginTop: 8 }}>All your goals with a target are fully saved.</Text>; const mo = Math.ceil(rem / av); return <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{'Est. at about ' + cs() + Math.round(av).toLocaleString(numLoc()) + ' a month (your usual of the last 6 months), ' + cs() + Math.round(rem).toLocaleString(numLoc()) + ' still to save takes about ' + mo + (mo === 1 ? ' month.' : ' months.')}</Text>; })()}
+                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{'All goals together: ' + cs() + Math.round(goalsSaved).toLocaleString(numLoc()) + ' across ' + nGoals + (nGoals === 1 ? ' goal.' : ' goals.')}</Text>
+                </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Create a goal in My Finance, Savings Goals, then put money into it from the Spending Tracker or a monthly commitment.</Text>}
+              </>);
+            })()}
+          </Glass>
+          </Rise>
+
           {(accD.accs.length > 0 || subS.subs.some(live)) && (
           <Rise i={3}>
           <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
@@ -525,129 +639,6 @@ export default function Stats() {
           </Glass>
           </Rise>
           )}
-          <Rise i={4}>
-          <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            {(() => {
-              const rows = monthRows(core, 6); const cur = rows[rows.length - 1]; const any = rows.some((r) => r.has);
-              const fm = (n: number) => cs() + Math.round(Math.abs(n)).toLocaleString(numLoc());
-              const mxL = Math.max(...rows.map((r) => Math.abs(r.left)), 1); const mxS = Math.max(...rows.map((r) => r.savings), 1);
-              const totS = rows.reduce((a, r) => a + r.savings, 0); const rate = cur.income > 0 ? Math.round((cur.savings / cur.income) * 100) : 0;
-              const best = rows.filter((r) => r.income > 0).sort((a, b) => b.left - a.left)[0];
-              const goalsSaved = ((core.sav && core.sav.goals) || []).reduce((a, g) => a + goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts), 0);
-              return (<>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Money left each month</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 6 months</Text></View>
-                {any ? (<>
-                  {cur.income <= 0 ? (<>
-                    <Text style={{ color: '#ffd593', fontSize: 15, fontWeight: '800', marginTop: 8 }}>No income added for this month yet</Text>
-                    <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, lineHeight: 17, marginTop: 3 }}>{(cur.left < 0 ? fm(cur.left) + ' is already planned this month (subscriptions and spending). ' : '') + 'Add this month\'s income in My Finance to see how much is left.'}</Text>
-                  </>) : (
-                  <Text style={{ color: cur.left < 0 ? '#ff9aa9' : '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cur.left < 0 ? '-' : ''}{fm(cur.left)}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  ' + (cur.left < 0 ? 'over budget' : 'left') + ' this month'}</Text></Text>)}
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
-                    {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: r.income > 0 ? Math.max(4, Math.round((Math.abs(r.left) / mxL) * 56)) : 4, borderRadius: 5, backgroundColor: r.income <= 0 ? 'rgba(255,255,255,.18)' : r.left < 0 ? '#ff7a8a' : i === rows.length - 1 ? '#5ee7b5' : 'rgba(94,231,181,.5)' }} /></View>)}
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{rows.map((r) => <Text key={r.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{r.label}</Text>)}</View>
-                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{best && best.ym !== cur.ym ? 'Your best month was ' + best.label + ' with ' + fm(best.left) + ' left. ' : ''}Green bars are money left, red bars are months over budget, and grey means no income was added.</Text>
-                </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Add your income and spending in My Finance to see how much you keep each month.</Text>}
-              </>);
-            })()}
-          </Glass>
-          </Rise>
-
-          <Rise i={4}>
-          <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            {(() => {
-              const rows = monthRows(core, 6); const cur = rows[rows.length - 1]; const mxS = Math.max(...rows.map((r) => r.savings), 1);
-              const rate = cur.income > 0 ? Math.round((cur.savings / cur.income) * 100) : 0;
-              const goalsSaved = ((core.sav && core.sav.goals) || []).reduce((a, g) => a + goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts), 0);
-              const nGoals = ((core.sav && core.sav.goals) || []).length; const totS = rows.reduce((a, r) => a + r.savings, 0);
-              return (<>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}><Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Savings</Text><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11 }}>Last 6 months</Text></View>
-                <Text style={{ color: '#7df0c6', fontSize: 20, fontWeight: '800', marginTop: 8 }}>{cs()}{Math.round(cur.savings).toLocaleString(numLoc())}<Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12, fontWeight: '500' }}>{'  saved this month' + (cur.income > 0 && cur.savings > 0 ? ' (' + rate + '% of income)' : '')}</Text></Text>
-                {nGoals > 0 ? (<>
-                  {totS > 0 ? (<>
-                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 60, marginTop: 12 }}>
-                      {rows.map((r, i) => <View key={r.ym} style={{ flex: 1, height: 60, justifyContent: 'flex-end' }}><View style={{ height: Math.max(4, Math.round((r.savings / mxS) * 56)), borderRadius: 5, backgroundColor: i === rows.length - 1 ? '#7c9cff' : 'rgba(255,255,255,.35)' }} /></View>)}
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>{rows.map((r) => <Text key={r.ym} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }}>{r.label}</Text>)}</View>
-                  </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Nothing saved in the last 6 months. Choose Savings in the Spending Tracker to start.</Text>}
-                  {(() => { const gl = ((core.sav && core.sav.goals) || []).filter((g: any) => g.target > 0); const rem = gl.reduce((a: number, g: any) => a + Math.max(0, g.target - goalSaved(g, ((fin && (fin as any).spends) || []) as any, core.debts)), 0); const act = rows.filter((r) => r.savings > 0); const av = act.length ? act.reduce((a, r) => a + r.savings, 0) / act.length : 0; if (!gl.length || av <= 0) return null; if (rem <= 0) return <Text style={{ color: '#7df0c6', fontSize: 11.5, marginTop: 8 }}>All your goals with a target are fully saved.</Text>; const mo = Math.ceil(rem / av); return <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{'Est. at about ' + cs() + Math.round(av).toLocaleString(numLoc()) + ' a month (your usual of the last 6 months), ' + cs() + Math.round(rem).toLocaleString(numLoc()) + ' still to save takes about ' + mo + (mo === 1 ? ' month.' : ' months.')}</Text>; })()}
-                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 8 }}>{'All goals together: ' + cs() + Math.round(goalsSaved).toLocaleString(numLoc()) + ' across ' + nGoals + (nGoals === 1 ? ' goal.' : ' goals.')}</Text>
-                </>) : <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, marginTop: 8 }}>Create a goal in My Finance, Savings Goals, then put money into it from the Spending Tracker or a monthly commitment.</Text>}
-              </>);
-            })()}
-          </Glass>
-          </Rise>
-
-          {accD.accs.length > 0 && (() => {
-            const ymN = keyOfDate(dateOf(0)).slice(0, 7); const sp = ((fin && (fin as any).spends) || []).filter((x: any) => x.cat !== 'Savings' && (x.date || '').slice(0, 7) === ymN);
-            const by: Record<string, number> = {}; sp.forEach((x: any) => { const a = x.acc ? accD.accs.find((q) => q.id === x.acc) : null; const k = a ? a.name : 'Not linked'; by[k] = (by[k] || 0) + (x.amt || 0); });
-            const list = Object.keys(by).map((k) => ({ k, v: by[k] })).sort((x, y) => y.v - x.v); const tot = list.reduce((q, x) => q + x.v, 0);
-            if (!list.some((x) => x.k !== 'Not linked')) return null;
-            return (<Rise i={4}><Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Spending by account</Text>
-              <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 2 }}>This month, where the money came out from.</Text>
-              <View style={{ gap: 10, marginTop: 12 }}>{list.slice(0, 6).map((x) => (<View key={x.k}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '600' }}>{x.k}</Text><Text style={{ color: '#ffc46b', fontSize: 12.5, fontWeight: '800' }}>{cs()}{Math.round(x.v).toLocaleString(numLoc())}</Text></View>
-                <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.12)', marginTop: 4 }}><View style={{ height: 6, borderRadius: 3, width: Math.max(4, Math.round((x.v / (tot || 1)) * 100)) + '%', backgroundColor: x.k === 'Not linked' ? 'rgba(255,255,255,.4)' : '#7c9cff' }} /></View>
-              </View>))}</View>
-            </Glass></Rise>);
-          })()}
-          <Rise i={5}>
-          <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-            {(() => {
-              // Week: Monday to today. Month: the 1st to today. Tap a bar to see that day.
-              const month = spMode === 1; const nowD = new Date(); const dom = nowD.getDate();
-              const offs = month ? Array.from({ length: dom }, (_, k) => k - (dom - 1)) : last7;
-              const vals = offs.map((o, k) => (!month && k >= el ? 0 : spendOn(o))); const upTo = month ? dom : el;
-              const tot = vals.slice(0, upTo).reduce((a, b) => a + b, 0); const avgD = upTo ? tot / upTo : 0; const mx = Math.max(...vals, 1);
-              const zero = vals.slice(0, upTo).filter((v) => v === 0).length; const top = vals.indexOf(Math.max(...vals));
-              const money = (n: number) => cs() + (Math.round(n * 100) / 100).toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-              const dayName = (o: number) => { const d = dateOf(o); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; };
-              const sel = spSel >= 0 && spSel < upTo ? spSel : -1; const H = month ? 70 : 44;
-              return (<>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                  <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: '700' }}>{month ? 'Spending this month' : 'Spending this week'}</Text>
-                  <EqPills tabs={['Week', 'Month']} index={spMode} onChange={(k) => { setSpSel(-1); setSpMode(k); }} colors={['#ffc46b', '#ff9f6b']} textOn="#2a1600" fontSize={12} width={150} />
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 12 }}>
-                  <Text style={{ color: '#ffc46b', fontSize: 20, fontWeight: '800' }}>{money(tot)}</Text>
-                  <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5 }}>{month ? 'from 1 ' + MON[nowD.getMonth()] + ' to today' : 'from Monday to today'}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: month ? 2 : 6, height: H + (month ? 0 : 16), marginTop: 12 }}>
-                  {vals.map((v, k) => (
-                    <Pressable key={spMode + '-' + k} onPress={() => setSpSel(sel === k ? -1 : k)} disabled={k >= upTo} accessibilityLabel={dayName(offs[k]) + ', ' + money(v)} style={{ flex: 1, height: H + (month ? 0 : 16), justifyContent: 'flex-end' }}>
-                      {!month ? <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ textAlign: 'center', color: v > 0 ? '#fff' : 'rgba(255,255,255,.35)', fontSize: 9.5, fontWeight: '700', marginBottom: 3 }}>{k >= upTo ? '' : v > 0 ? (v >= 1000 ? (Math.round(v / 100) / 10) + 'k' : String(Math.round(v))) : '0'}</Text> : null}
-                      <GrowBar h={v > 0 ? Math.max(5, Math.round((v / mx) * (H - 2))) : 3} delay={k * (month ? 12 : 40)} dep={spMode + vals.join()} style={{ width: '100%' }}>
-                        <View style={{ flex: 1, borderRadius: month ? 2 : 4, backgroundColor: v > 0 ? '#ffc46b' : 'rgba(255,255,255,.18)', opacity: sel === k ? 1 : v > 0 ? (sel >= 0 ? 0.4 : k === upTo - 1 ? 1 : 0.6) : 1 }} />
-                      </GrowBar>
-                    </Pressable>
-                  ))}
-                </View>
-                <View style={{ flexDirection: 'row', gap: month ? 2 : 6, marginTop: 4 }}>
-                  {offs.map((o, k) => <Text key={k} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.55)', fontSize: 9.5 }} numberOfLines={1}>{month ? ((k + 1) % 5 === 1 || k === dom - 1 ? String(k + 1) : '') : wd[k]}</Text>)}
-                </View>
-                <View style={{ marginTop: 10, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 11, backgroundColor: 'rgba(255,255,255,.08)' }}>
-                  <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{sel >= 0 ? dayName(offs[sel]) + ': ' + money(vals[sel]) : 'Tap a bar to see that day'}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-                  {[['Per day', money(avgD)], ['Highest', tot > 0 ? dayName(offs[top]).split(' ').slice(1).join(' ') : '-'], ['No-spend days', String(zero)]].map(([a, b]) => (
-                    <View key={a} style={{ flex: 1, borderRadius: 12, paddingVertical: 7, paddingHorizontal: 9, backgroundColor: 'rgba(255,255,255,.08)' }}><Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 10.5 }}>{a}</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: '#fff', fontSize: 13.5, fontWeight: '800', marginTop: 2 }}>{b}</Text></View>
-                  ))}
-                </View>
-                <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8, lineHeight: 15 }}>Money put into savings goals is not counted as spending.</Text>
-              </>);
-            })()}
-          </Glass>
-          </Rise>
-          {ds.commit + ds.food > 0 ? (
-            <Rise i={4}>
-              <IncomeSplit income={incNow} spent={curM.spent > 0 ? curM.spent : 0} savings={curM.savings > 0 ? curM.savings : 0}
-                fixed={ds.act.filter((x) => x.fixed).map((x) => ({ n: x.name, v: amountDue(x, ds.ym) }))}
-                debts={ds.act.filter((x) => !x.fixed).map((x) => ({ n: x.name, v: amountDue(x, ds.ym) }))}
-                spends={monthSpends} />
-            </Rise>
-          ) : null}
-
           {ds.debts.length > 0 ? (
             <Rise i={4}>
             <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
@@ -668,9 +659,12 @@ export default function Stats() {
                     <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Debt remaining</Text>
                     <Text style={{ color: '#ffd593', fontSize: 13, fontWeight: '800' }}>{cs()}{Math.round(ds.totalLeft).toLocaleString()}</Text>
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 10 }}>
-                    <EqPills tabs={['Past 12 months', 'Ahead']} index={dbMode} onChange={setDbMode} colors={['#ffc46b', '#ff9f6b']} textOn="#2a1600" fontSize={12} width={200} />
-                    <View style={{ alignItems: 'flex-end', flexShrink: 1 }}><Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5 }}>Debt-free</Text><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: '#7df0c6', fontSize: 12.5, fontWeight: '800' }}>{offLabel(Math.max(...ds.debts.map(endOff)))}</Text></View>
+                  <View style={{ marginTop: 10 }}>
+                    <EqPills tabs={['Past 12 months', 'Ahead']} index={dbMode} onChange={setDbMode} colors={['#ffc46b', '#ff9f6b']} textOn="#2a1600" fontSize={12} />
+                  </View>
+                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', gap: 6, marginTop: 8 }}>
+                    <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>Debt-free</Text>
+                    <Text style={{ color: '#7df0c6', fontSize: 13, fontWeight: '800' }}>{offLabel(Math.max(...ds.debts.map(endOff)))}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 96, marginTop: 14 }}>
                     {bars.map((x, i) => {
@@ -688,13 +682,13 @@ export default function Stats() {
                     })}
                   </View>
                   <View style={{ flexDirection: 'row', gap: 4, marginTop: 5 }}>{bars.map((x, i) => <Text key={i} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ flex: 1, textAlign: 'center', color: 'rgba(255,255,255,.6)', fontSize: 9.5 }}>{x.l}</Text>)}</View>
-                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8, lineHeight: 15 }}>{ahead ? 'Dashed bars are estimates, if you keep paying every month as you do now.' + (step > 1 ? ' Each bar is about ' + step + ' months apart.' : '') : past.some((x) => !x.has) ? 'A dash means no debt was recorded that month yet. Amounts are what was left to pay at the end of each month.' : 'Amounts are what was left to pay at the end of each month.'}</Text>
+                  <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 12, marginTop: 8, lineHeight: 16 }}>{ahead ? 'Dashed bars are estimates, if you keep paying every month as you do now.' + (step > 1 ? ' Each bar is about ' + step + ' months apart.' : '') : past.some((x) => !x.has) ? 'A dash means no debt was recorded that month yet. Amounts are what was left to pay at the end of each month.' : 'Amounts are what was left to pay at the end of each month.'}</Text>
                   <View style={{ marginTop: 10 }}>
                     {list.map((x) => (
                       <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.09)' }}>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{x.name}</Text>
-                          <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.6)', fontSize: 11, marginTop: 1 }}>{cs() + Math.round(x.monthly).toLocaleString() + ' a month · ends ' + payoffLabel(monthsLeft(x), paidNow(x))}</Text>
+                          <Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.6)', fontSize: 12, marginTop: 1 }}>{cs() + Math.round(x.monthly).toLocaleString() + ' a month · ends ' + payoffLabel(monthsLeft(x), paidNow(x))}</Text>
                         </View>
                         <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '800', flexShrink: 0 }}>{cs()}{Math.round(remaining(x)).toLocaleString()}</Text>
                       </View>
