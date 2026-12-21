@@ -112,7 +112,7 @@ export function RecordPage({ title, sub, children, art, right, bg, tone, footer,
       {still ? (<></>) : (<>
       <Drift dx={-28} dy={26} dur={7000}><Blob size={320} color={tone ? tone.a : "rgba(255,143,171,.38)"} style={{ right: -100, top: -40 }} /></Drift>
       <Drift dx={30} dy={-24} dur={8500} delay={1200}><Blob size={340} color={tone ? tone.b : "rgba(124,156,255,.2)"} style={{ left: -120, bottom: -150 }} /></Drift></>)}
-      {still ? <StillArt /> : null}
+      {still ? <StillArt animate={false} /> : null}
       {art ? <PageArt /> : null}
       {bg}
       {art ? <Sky shooting={false} /> : null}
@@ -185,7 +185,8 @@ export function StillBg() {
     </>
   );
 }
-export function StillArt() {
+// animate={false}: the same picture, but the dots stay still and the rings do not turn. Pages full of fields and previews use it, so the phone does not redraw five full-screen layers on every frame.
+export function StillArt({ animate = true }: { animate?: boolean } = {}) {
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
       <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
@@ -203,10 +204,17 @@ export function StillArt() {
         </G>
         <Path d="M0 640 C 90 600, 160 690, 260 650 S 380 610, 400 640" fill="none" stroke="#7df0e6" strokeOpacity={0.18} strokeWidth={1.4} strokeDasharray="1 7" />
         <Path d="M0 668 C 100 630, 170 716, 270 676 S 380 640, 400 668" fill="none" stroke="#b9a0ff" strokeOpacity={0.14} strokeWidth={1.4} strokeDasharray="1 7" />
+        {animate ? null : (<>
+          <Circle cx="94%" cy="7%" r={140} fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2} strokeDasharray="2 8" />
+          <Circle cx="2%" cy="90%" r={160} fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2} strokeDasharray="2 8" />
+          {DOTS.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3] * 0.55} />)}
+        </>)}
       </Svg>
-      <StillTwinkle />
-      <SpinRing left="94%" top="7%" r={140} secs={150} />
-      <SpinRing left="2%" top="90%" r={160} secs={190} rev />
+      {animate ? (<>
+        <StillTwinkle />
+        <SpinRing left="94%" top="7%" r={140} secs={150} />
+        <SpinRing left="2%" top="90%" r={160} secs={190} rev />
+      </>) : null}
     </View>
   );
 }
@@ -224,7 +232,7 @@ function TwinkleGroup({ dots, ms, delay }: { dots: [number, number, number, numb
     l.start(); return () => l.stop();
   }, [a, ms, delay, calm]);
   return (
-    <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: a }}>
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: a }}>
       <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         {dots.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3]} />)}
       </Svg>
@@ -250,7 +258,7 @@ function SpinRing({ left, top, r, secs, rev }: { left: string; top: string; r: n
   }, [a, secs, calm]);
   const d = 2 * r + 4;
   return (
-    <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={{ position: 'absolute', left: left as any, top: top as any, width: d, height: d, marginLeft: -d / 2, marginTop: -d / 2, transform: [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: rev ? ['360deg', '0deg'] : ['0deg', '360deg'] }) }] }}>
+    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: left as any, top: top as any, width: d, height: d, marginLeft: -d / 2, marginTop: -d / 2, transform: [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: rev ? ['360deg', '0deg'] : ['0deg', '360deg'] }) }] }}>
       <Svg width={d} height={d}><Circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2} strokeDasharray="2 8" /></Svg>
     </Animated.View>
   );
