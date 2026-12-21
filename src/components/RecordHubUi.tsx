@@ -227,7 +227,7 @@ function TwinkleGroup({ dots, ms, delay }: { dots: [number, number, number, numb
     l.start(); return () => l.stop();
   }, [a, ms, delay, calm]);
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: a }}>
+    <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: a }}>
       <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
         {dots.map((d, i) => <Circle key={i} cx={d[0] + '%'} cy={d[1] + '%'} r={d[2]} fill="#dfe8ff" opacity={d[3]} />)}
       </Svg>
@@ -253,7 +253,7 @@ function SpinRing({ left, top, r, secs, rev }: { left: string; top: string; r: n
   }, [a, secs, calm]);
   const d = 2 * r + 4;
   return (
-    <Animated.View pointerEvents="none" style={{ position: 'absolute', left: left as any, top: top as any, width: d, height: d, marginLeft: -d / 2, marginTop: -d / 2, transform: [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: rev ? ['360deg', '0deg'] : ['0deg', '360deg'] }) }] }}>
+    <Animated.View pointerEvents="none" renderToHardwareTextureAndroid style={{ position: 'absolute', left: left as any, top: top as any, width: d, height: d, marginLeft: -d / 2, marginTop: -d / 2, transform: [{ rotate: a.interpolate({ inputRange: [0, 1], outputRange: rev ? ['360deg', '0deg'] : ['0deg', '360deg'] }) }] }}>
       <Svg width={d} height={d}><Circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke="#bcd0ff" strokeOpacity={0.13} strokeWidth={1.2} strokeDasharray="2 8" /></Svg>
     </Animated.View>
   );
