@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bootMark, BOOT_ON } from './bootlog';
 
@@ -10,6 +11,7 @@ let tail: Promise<void> = Promise.resolve();
 // Each planning call costs the phone's notification system seconds (cancelling 28 reminders took 6.6 s), so repeating them at every start adds up.
 let sigs: Record<string, string> | null = null; let sigsLoad: Promise<void> | null = null;
 const SIG_KEY = 'mylife-ios-sigs';
+const STEP_MS = 20000;
 const loadSigs = () => sigsLoad || (sigsLoad = AsyncStorage.getItem(SIG_KEY).then((v) => { try { sigs = v ? JSON.parse(v) : {}; } catch (e) { sigs = {}; } }, () => { sigs = {}; }));
 const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
 // TEMPORARY: skipped calls are counted and reported once every 5 seconds.
@@ -28,8 +30,12 @@ export function coalesced<F extends (...a: any[]) => any>(f: F, name?: string): 
       try {
         let sig = '';
         if (name) { try { sig = dayKey() + '|' + JSON.stringify(latest); await loadSigs(); if (sigs && sigs[name] === sig) { skipN++; return; } } catch (e) { sig = ''; } }
-        await f(...latest);
-        if (name && sig && sigs) { sigs[name] = sig; AsyncStorage.setItem(SIG_KEY, JSON.stringify(sigs)).catch(() => {}); }
+        // One step that never finishes must not hold back every reminder behind it: after 20 seconds the line moves on (and this one is planned again next time).
+        let late = false;
+        await Promise.race([Promise.resolve(f(...latest)), new Promise<void>((res) => setTimeout(() => { late = true; res(); }, STEP_MS))]);
+        // "Already planned for today" is remembered only when the phone allows notifications (without that nothing could be planned) and the step finished in time.
+        let allowed = false; try { allowed = (await Notifications.getPermissionsAsync()).status === 'granted'; } catch (e) { allowed = false; }
+        if (name && sig && sigs && allowed && !late) { sigs[name] = sig; AsyncStorage.setItem(SIG_KEY, JSON.stringify(sigs)).catch(() => {}); }
       } catch (e) { /* the same errors the plain call would have swallowed */ }
     });
     tail = p;
@@ -46,5 +52,8 @@ export function shared<T>(key: string, fn: () => Promise<T>, ttlMs = 0): Promise
   const k = kept.get(key); if (k && Date.now() - k.t < ttlMs) return Promise.resolve(k.v as T);
   const f = flight.get(key); if (f) return f as Promise<T>;
   const p = fn().then((v) => { flight.delete(key); if (ttlMs) kept.set(key, { t: Date.now(), v }); return v; }, (e) => { flight.delete(key); throw e; });
-  flight.set(key, p); return p;
+  flight.set(key, p);
+  // A call that never answers must not be shared forever: after 15 seconds new callers start their own.
+  setTimeout(() => { if (flight.get(key) === p) flight.delete(key); }, 15000);
+  return p;
 }
