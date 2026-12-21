@@ -536,7 +536,7 @@ export default function Stats() {
           </Rise>
           {ds.commit + ds.food > 0 ? (
             <Rise i={4}>
-              <Locked on={!pro} title="Commitments"><CommitCard fixed={fixedRows} debts={debtRows} /></Locked>
+              <Locked on={!pro} title="Commitments" mt={12}><CommitCard fixed={fixedRows} debts={debtRows} flush /></Locked>
             </Rise>
           ) : null}
           <Rise i={4}>
