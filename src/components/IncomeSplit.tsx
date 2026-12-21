@@ -85,12 +85,12 @@ export function ThisMonthCard({ income, fixed, debts, spent, savings, children }
 }
 
 /** One Commitments box: Fixed monthly and Debts together, with one See all. */
-export function CommitCard({ fixed, debts }: { fixed: SplitRow[]; debts: SplitRow[] }) {
+export function CommitCard({ fixed, debts, flush }: { fixed: SplitRow[]; debts: SplitRow[]; flush?: boolean }) {
   const [open, setOpen] = useState(false);
   const fx = sum(fixed), db = sum(debts), commit = fx + db;
   if (commit <= 0) return null;
   return (
-    <Glass style={cm}>
+    <Glass style={flush ? { ...cm, marginTop: 0 } : cm}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Commitments</Text>
         <Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{money(commit)}</Text>
