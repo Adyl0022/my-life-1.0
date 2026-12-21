@@ -48,7 +48,7 @@ export function HeartLog({ h, setH, off = 0 }: { h: HData; setH: (v: HData) => v
   const [bpm, setBpm] = useState(''); const [sys, setSys] = useState(''); const [dia, setDia] = useState(''); const [err, setErr] = useState(''); const [all, setAll] = useState(false);
   // Pulse from a smart watch, through Health Connect. Read on this phone, about once a minute while this page is open.
   const hRef = useRef(h); hRef.current = h; const [wh, setWh] = useState<WatchHeart | null>(null); const [retry, setRetry] = useState(0);
-  const watchOn = Platform.OS !== 'web' && off === 0 && !!h.hrAuto;
+  const watchOn = Platform.OS !== 'web' && Platform.OS !== 'ios' && off === 0 && !!h.hrAuto;
   useEffect(() => {
     if (!watchOn) { setWh(null); return; }
     let alive = true;
@@ -79,7 +79,7 @@ export function HeartLog({ h, setH, off = 0 }: { h: HData; setH: (v: HData) => v
   const drop = (id: string) => setH({ ...h, heart: (h.heart || []).filter((x) => x.id !== id), ...(id.startsWith('w') ? { hrDel: [...(h.hrDel || []), id].slice(-300) } : {}) });
   return (
     <View>
-      {Platform.OS !== 'web' && off === 0 ? (
+      {Platform.OS !== 'web' && Platform.OS !== 'ios' && off === 0 ? (
         <View style={{ marginTop: 6, marginBottom: 10, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.05)' }}>
           <Pressable onPress={() => { setRetry(h.hrAuto ? 0 : 1); setH({ ...h, hrAuto: !h.hrAuto }); }} accessibilityLabel="Pulse from my watch" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Toggle on={!!h.hrAuto} colors={T} w={46} />
