@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { View, PanResponder, Platform, ScrollView } from 'react-native';
+import { View, PanResponder, Platform } from 'react-native';
 import { Modal } from './AppModal';
 import Svg, { Path } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { W } from './Ui';
 import { PopCard } from './PopCard';
+import { SheetHead, Lbl, BigBtn } from './TaskSheet';
 import * as Haptics from '../lib/haptics';
 
 const INKS = [['#111111', 'Black'], ['#1d3fbf', 'Blue']] as const;
@@ -33,11 +33,12 @@ export function SignPad({ onClose, onDone }: { onClose: () => void; onDone: (uri
   };
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.72)', justifyContent: 'center', padding: 18 }}>
-        <PopCard tone="info" badge={false} rings pad={18}>
-          <Text style={{ color: W, fontSize: 19, fontWeight: '800' }}>Sign here</Text>
-          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12.5, marginTop: 4, lineHeight: 18 }}>Draw your signature with your finger. Only the ink is put on the PDF, with no box around it.</Text>
-          <View style={{ marginTop: 14, borderRadius: 16, backgroundColor: '#f4f5fb', overflow: 'hidden' }} onLayout={(e) => setSz({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}>
+      {/* The same box as the Add task and Edit task popups: same dim background, same glowing card, same title row with the round close button. */}
+      <View style={{ flex: 1, backgroundColor: 'rgba(5,8,25,.72)', justifyContent: 'center', padding: 20 }}>
+        <PopCard tone="info" badge={false} inner={{ gap: 0 }}>
+          <SheetHead kind="edit" title="Sign here" onClose={onClose} icon={<Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 20h16M5.5 16.5l9.8-9.8a2.1 2.1 0 013 3L8.5 19.5 4.5 20z" /></Svg>} />
+          <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12.5, marginTop: 12, lineHeight: 18 }}>Draw your signature with your finger. Only the ink is put on the PDF, with no box around it.</Text>
+          <View style={{ marginTop: 12, borderRadius: 16, backgroundColor: '#f4f5fb', overflow: 'hidden' }} onLayout={(e) => setSz({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) })}>
             <View style={{ height: 220 }}>
               <View ref={ref} collapsable={false} style={{ flex: 1, backgroundColor: 'transparent' }}>
                 <Svg width="100%" height="100%">
@@ -49,8 +50,8 @@ export function SignPad({ onClose, onDone }: { onClose: () => void; onDone: (uri
               <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} {...pan.panHandlers} />
             </View>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
-            <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 12, fontWeight: '700' }}>INK</Text>
+          <Lbl t="ink" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             {INKS.map(([c, n], i) => (
               <Pressable key={n} onPress={() => setInk(i)} accessibilityLabel={n + ' ink'}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1.5, borderColor: ink === i ? '#8ea8ff' : 'rgba(255,255,255,.25)', backgroundColor: ink === i ? 'rgba(142,168,255,.22)' : 'transparent' }}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c, borderWidth: 1, borderColor: '#fff' }} /><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{n}</Text></View></Pressable>
             ))}
@@ -59,10 +60,7 @@ export function SignPad({ onClose, onDone }: { onClose: () => void; onDone: (uri
             <Pressable onPress={() => { setPaths([]); setMsg(''); }} accessibilityLabel="Clear"><Text style={{ color: '#b9a0ff', fontSize: 13, fontWeight: '800', marginLeft: 8 }}>Clear</Text></Pressable>
           </View>
           {msg ? <Text style={{ color: '#ffd593', fontSize: 12.5, marginTop: 10 }}>{msg}</Text> : null}
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-            <Pressable onPress={onClose} accessibilityLabel="Cancel" style={{ flex: 1 }}><View style={{ height: 48, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14.5, fontWeight: '800' }}>Cancel</Text></View></Pressable>
-            <Pressable onPress={save} disabled={busy} accessibilityLabel="Use this signature" style={{ flex: 1.4, opacity: busy ? 0.6 : 1 }}><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{busy ? 'Saving…' : 'Use this signature'}</Text></LinearGradient></Pressable>
-          </View>
+          <BigBtn t="Use this signature" onPress={() => { if (!busy) save(); }} dim={busy} />
         </PopCard>
       </View>
     </Modal>
