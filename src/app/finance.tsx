@@ -10,7 +10,7 @@ import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab
 import React, { useState, useEffect } from 'react';
 import { freeAfterBills } from '../lib/freeAfter';
 import { View, ScrollView, Platform } from 'react-native';
-import { Cascade, CountUp } from '../components/Late';
+import { Cascade, CountUp, NoRise } from '../components/Late';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from '../components/SafeArea';
@@ -257,7 +257,7 @@ export default function Finance() {
 
           <CommitDueCard data={dbt} setData={setDbt} accName={(id) => { const a = accD.accs.find((x) => x.id === id); return a ? a.name : ''; }} accWarn={(id, am) => { const fa = accD.accs.find((x) => x.id === id); if (!fa || !(am > 0) || keepOf(fa) <= 0) return ''; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? 'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.' : ''; }} />
           <SubChargeCard subs={sbs} setSubs={setSbs} nextId={d.nextId} addSpends={(sp) => setD({ ...d, spends: [...sp, ...d.spends], nextId: d.nextId + sp.length })} today={ymdNow()} accName={(id) => { const a = accD.accs.find((x) => x.id === id); return a ? a.name : ''; }} accWarn={(id, am) => { const fa = accD.accs.find((x) => x.id === id); if (!fa || !(am > 0) || keepOf(fa) <= 0) return ''; const left = balanceOf(fa, accD, d.spends as any, { debts: dbt.debts as any, incomes: incomeFeed(d.inc, d.incAcc) }) - am; return left < keepOf(fa) ? 'Careful: this leaves ' + cs() + money(Math.max(0, left)) + ' in ' + fa.name + ', below the ' + cs() + money(keepOf(fa)) + ' you keep in it. You can still continue.' : ''; }} />
-          <MoneyLeft ym={ym} income={total} spends={all} canSpend={accD.accs.some((a) => !isLiab(a)) ? Math.max(0, accTot.assets - reservedTotal(accD)) : undefined} onAdd={() => setAddOpen(true)} />
+          <NoRise><MoneyLeft ym={ym} income={total} spends={all} canSpend={accD.accs.some((a) => !isLiab(a)) ? Math.max(0, accTot.assets - reservedTotal(accD)) : undefined} onAdd={() => setAddOpen(true)} /></NoRise>
           <TodaySpend spends={d.spends} />
 
           <Pressable onPress={() => router.push('/rewind' as any)} accessibilityLabel="Finance Rewind" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', borderTopColor: 'rgba(255,255,255,.4)' })}>

@@ -155,6 +155,9 @@ export function useSlideDone() {
   return ok;
 }
 
+/** iPhone: a card wrapped in this is simply there when the page opens, with no rise or fade (the other cards still rise). */
+export function NoRise({ children }: { children: React.ReactNode }) { return <>{children}</>; }
+
 /** The cards of a page, rising in one after another. `start` says when (default: when the page has slid in). */
 export function Cascade({ children, start }: { children: React.ReactNode; start?: boolean }) {
   const slid = useSlideDone(); const calm = useReduceMotion(); const key = useRouteKey();
@@ -163,7 +166,7 @@ export function Cascade({ children, start }: { children: React.ReactNode; start?
   const [settled, setSettled] = useState(() => settledPage(key));
   useEffect(() => { if (!go || settled) return; const t = setTimeout(() => setSettled(true), 1200); return () => clearTimeout(t); }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = flat(children);
-  return <>{items.map((c, i) => <RiseItem key={c.k} i={i} start={go} calm={calm} born={settled}>{c.el}</RiseItem>)}</>;
+  return <>{items.map((c, i) => <RiseItem key={c.k} i={i} start={go} calm={calm} born={settled || (Platform.OS === 'ios' && !!c.el && (c.el as any).type === NoRise)}>{c.el}</RiseItem>)}</>;
 }
 
 // lead: how many of the first items belong to the page frame (a search bar, the tab bar, an intro card). The page's light copy already shows
