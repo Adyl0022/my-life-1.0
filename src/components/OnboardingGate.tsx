@@ -174,7 +174,7 @@ export function OnboardingGate() {
 
   return (
     <Animated.View pointerEvents="auto" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 52, backgroundColor: '#0a0f2c', opacity: fade, overflow: 'hidden' }}>
-      <StillBg />
+      <StillBg animate={false} />
       {phase === 'check' ? <LateSpin /> : null}
       {showBody ? (
         <Animated.View style={{ flex: 1, opacity: body, transform: [{ translateY: body.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }, { scale: body.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }}>
