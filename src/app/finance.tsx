@@ -9,7 +9,7 @@ import { DEBT_EMPTY, DebtData } from '../lib/debts';
 import { ACC_EMPTY, AccData, balanceOf, commitTotal, groupOf, incomeFeed, isLiab, keepOf, warnOf, reservedTotal, totals } from '../lib/accounts';
 import React, { useState, useEffect } from 'react';
 import { freeAfterBills } from '../lib/freeAfter';
-import { View, ScrollView } from 'react-native';
+import { View, ScrollView, Platform } from 'react-native';
 import { Cascade, CountUp } from '../components/Late';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
@@ -30,7 +30,7 @@ import { MoneyLeft } from '../components/MoneyLeft';
 import { TodaySpend } from '../components/TodaySpend';
 import { SheetFrame } from '../components/ColUi';
 import { Chevron } from '../components/Chevron';
-import { useMergedSpends, useVehMode, VEH_CAT, VEH_COLOR } from '../lib/vehicleSpend';
+import { useMergedSpends, useVehMode, VEH_CAT, VEH_COLOR, VEH_KEY } from '../lib/vehicleSpend';
 import { TOP } from '../lib/layout';
 import { cs, cu, cw, useRegion } from '../lib/region';
 
@@ -86,6 +86,8 @@ export default function Finance() {
   const router = useRouter();
   const [d, setD, , dShown] = useStored<Data>('ml_finance', EMPTY);
   const all = useMergedSpends(d.spends); const [vmode] = useVehMode();
+  // iPhone: Money Left adds the vehicle services from My Record, which are read a moment later. Wait for them, so its numbers do not change after it appears.
+  const [, , , recShown] = useStored<any>('ml_record', { data: {} }); const [, , , vmShown] = useStored<any>(VEH_KEY, 'ask');
   const now = new Date(); const curY = now.getFullYear(); const curKey = keyOf(curY, now.getMonth());
   const [ym, setYm] = useState(curKey);
   const [editKey, setEditKey] = useSlideState(''); const [editUnit, setEditUnit] = useState<'rm' | 'cnt'>('rm'); const [editVal, setEditVal] = useState(''); const [editAcc, setEditAcc] = useState(0);
@@ -197,7 +199,7 @@ export default function Finance() {
   const dim = 'rgba(255,255,255,.65)';
   // The cards below the title wait until your saved money data has been read (so the screen never flashes "Add your cash…" and RM 0.00 and then jumps),
   // then rise in one after another like every module page; cards further down rise when you scroll to them.
-  const dataIn = dShown && accShown && dbtShown && savShown && subShown;
+  const dataIn = dShown && accShown && dbtShown && savShown && subShown && (Platform.OS !== 'ios' || (recShown && vmShown));
 
   return (
     <View style={{ flex: 1, backgroundColor: '#1a1030' }}>

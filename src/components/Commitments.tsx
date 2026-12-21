@@ -49,10 +49,57 @@ const Sw = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label:
 // The edit / add form. It keeps what is typed in its own state, so typing and opening it never redraw the whole card (the list of commitments above).
 type CommitVals = { n: string; bal: string; mo: string; day: string; fixed: boolean; gl: number; pf: number };
 const NEW_VALS: CommitVals = { n: '', bal: '', mo: '', day: '', fixed: false, gl: 0, pf: 0 };
+const BOXS = { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', padding: 14, gap: 8 } as const;
+const BoxHead = ({ t, opt }: { t: string; opt?: boolean }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+    <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: '#ffc46b' }} />
+    <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800', letterSpacing: 0.3 }}>{t}</Text>
+    {opt ? <Text style={{ color: '#ffd593', fontSize: 12, fontWeight: '800' }}>Optional</Text> : null}
+  </View>
+);
+
 function CommitForm({ init, edit, inline, bare, accs, onSave, onClose }: { init: CommitVals; edit: number; inline: boolean; bare?: boolean; accs: AccData['accs']; onSave: (v: CommitVals) => void; onClose: () => void }) {
   const [n, setN] = useState(init.n); const [bal, setBal] = useState(init.bal); const [mo, setMo] = useState(init.mo); const [day, setDay] = useState(init.day);
   const [fixed, setFixed] = useState(init.fixed); const [pf, setPf] = useState(init.pf); const gl = init.gl;
   const doSubmit = () => onSave({ n, bal, mo, day, fixed, gl, pf });
+  const note = fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.';
+  const chips = accs.length ? (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {[{ id: 0, name: 'Not linked', c: '' }, ...accs.map((a) => ({ id: a.id, name: a.name, c: groupOf(a.g).c }))].map((o) => (
+        <Pressable key={o.id} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setPf(o.id); }} accessibilityLabel={o.name} style={({ pressed }) => ({ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: pf === o.id ? (o.c || '#ffc46b') : 'rgba(255,255,255,.2)', backgroundColor: pf === o.id ? (o.c || '#ffc46b') + '40' : 'rgba(255,255,255,.08)', transform: [{ scale: pressed ? 0.95 : 1 }] })}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{o.name}</Text></Pressable>
+      ))}
+    </View>
+  ) : null;
+  if (bare) {
+    return (
+      <View>
+        <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 14 }}>Change the name, amount or due day, then tap Save changes.</Text>
+        <View style={BOXS}>
+          <BoxHead t="Type" />
+          <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
+          <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>{note}</Text>
+        </View>
+        <View style={BOXS}>
+          <BoxHead t="Name and amount" />
+          <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
+          {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
+          <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
+        </View>
+        <View style={BOXS}>
+          <BoxHead t="Due day of the month" />
+          <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={doSubmit} />
+        </View>
+        {chips ? (
+          <View style={BOXS}>
+            <BoxHead t="Pay from" opt />
+            {chips}
+            <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>When you tick a month as paid, that amount comes off this account. Months you already ticked before are not counted.</Text>
+          </View>
+        ) : null}
+        <Pressable onPress={doSubmit} style={{ marginTop: 16 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>Save changes</Text></LinearGradient></Pressable>
+      </View>
+    );
+  }
   return (
         <View style={{ marginTop: inline ? 0 : 12, gap: 8 }}>
           {bare ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
