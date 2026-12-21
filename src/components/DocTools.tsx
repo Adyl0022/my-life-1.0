@@ -4,7 +4,8 @@ import { EMPTY_FILES, live, readableFile, wordsOfFile, kindMeta, type FileStore,
 import Svg, { Path } from 'react-native-svg';
 import { setOnline, onlineOn } from '../lib/onlineAi';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Modal, ActivityIndicator, TextInput } from 'react-native';
+import { View, ActivityIndicator, TextInput } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';

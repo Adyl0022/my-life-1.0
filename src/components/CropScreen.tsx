@@ -1,6 +1,7 @@
 // The crop screen used everywhere a photo can be cut by hand: the whole photo, with a box moved or dragged by its white corner dots.
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Modal, Image, PanResponder } from 'react-native';
+import { View, Image, PanResponder } from 'react-native';
+import { Modal } from './AppModal';
 import { Text } from './Txt';
 import { RecordPage } from './RecordHubUi';
 import { Act } from './PaySlipUi';

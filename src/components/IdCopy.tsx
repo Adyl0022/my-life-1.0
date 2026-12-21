@@ -1,6 +1,7 @@
 // AI Studio > CREATE > ID copy. Front and back of an IC or card on one A4 page with a "for this use only" band. Nothing is saved or sent.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Platform, Image } from 'react-native';
+import { View, Platform, Image } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';

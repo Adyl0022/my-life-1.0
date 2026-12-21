@@ -1,6 +1,7 @@
 // AI Studio > CREATE > Pay slip. Part of the screens: the home list, the form and the preview. Everything the person types stays on this phone.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Image, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SvgXml } from 'react-native-svg';
 import { Pressable } from './Press';

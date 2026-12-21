@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, ScrollView, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, ScrollView, Animated, Easing, useWindowDimensions } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';

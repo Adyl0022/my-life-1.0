@@ -1,7 +1,8 @@
 // The form for one receipt, invoice or quotation. Fields left empty are simply not printed on the document.
 import { DelBtn, AddBtn } from './PaySlipUi';
 import React, { useState } from 'react';
-import { View, Modal } from 'react-native';
+import { View } from 'react-native';
+import { Modal } from './AppModal';
 import { RecordPage } from './RecordHubUi';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';

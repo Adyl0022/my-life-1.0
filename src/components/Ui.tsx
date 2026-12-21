@@ -1,6 +1,7 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import React from 'react';
-import { View, TextInput, Modal, StatusBar, Platform, Keyboard, Dimensions, ScrollView, StyleSheet, Animated } from 'react-native';
+import { View, TextInput, StatusBar, Platform, Keyboard, Dimensions, ScrollView, StyleSheet, Animated } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import * as Haptics from '../lib/haptics';
 import { Text } from './Txt';

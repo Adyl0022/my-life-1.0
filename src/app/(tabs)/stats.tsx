@@ -27,6 +27,7 @@ import { cycleInfo, statusText, SYMS, fmtD } from '../../lib/cycle';
 import { ENERGY, energyEstimate, restSignal, findPatterns } from '../../lib/patterns';
 import { debtSummary, remainingAt, amountDue, yearsMonths, payoffLabel, remaining, monthsLeft, endOff, offLabel } from '../../lib/debts';
 import { TOP } from '../../lib/layout';
+import { IncomeSplit } from '../../components/IncomeSplit';
 import { monthRows } from '../../lib/financeStats';
 import { goalSaved } from '../../lib/savings';
 import { healthMonths } from '../../components/BodyCards';
@@ -86,14 +87,11 @@ export default function Stats() {
   const cg = cupsGoal(hd);
   const core = useCore();
   const ds = debtSummary(core.debts); const incNow = incomeOf(core);
-  const PAL = ['#ff8fab', '#ffc46b', '#7c9cff', '#b794ff', '#8fe9e2', '#5ee7b5', '#ff8a5c', '#f472b6', '#facc15', '#60a5fa', '#c084fc', '#2dd4bf'];
-  const segs = ds.act.map((x, i) => ({ n: x.name, v: amountDue(x, ds.ym), c: PAL[i % PAL.length] })).concat(ds.food > 0 ? [{ n: 'Food', v: ds.food, c: '#e8d5ff' }] : []);
   const curM = monthRows(core, 1)[0];
   // Spending and money put into savings goals this month are part of where the income goes, so what is left matches Money Left in My Finance.
-  if (curM.spent > 0) segs.push({ n: 'Spending this month', v: curM.spent, c: '#e8d5ff' });
-  if (curM.savings > 0) segs.push({ n: 'Savings goals', v: curM.savings, c: '#a3e635' });
-  const used = segs.reduce((a, b) => a + b.v, 0); const base = Math.max(incNow, used, 1);
-  const freeAmt = Math.max(0, incNow - used);
+  const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthSpends = ((core.fin && core.fin.spends) || []).filter((x: any) => x.cat !== 'Savings' && (x.date || '').slice(0, 7) === ds.ym && x.amt > 0)
+    .sort((x: any, y: any) => (y.date || '').localeCompare(x.date || '')).map((x: any) => ({ n: x.name || x.cat || 'Spending', v: x.amt, sub: (x.cat && x.name && x.cat !== x.name ? x.cat + ' · ' : '') + Number((x.date || '').slice(8, 10)) + ' ' + MONS[Math.max(0, Number((x.date || '').slice(5, 7)) - 1)] }));
   const dm6 = [5, 4, 3, 2, 1, 0].map((b) => { const d0 = new Date(); d0.setDate(1); d0.setMonth(d0.getMonth() - b); const k = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0'); const has = ds.list.filter((x) => !x.fixed && x.since <= k); return { k, l: MON[d0.getMonth()], v: has.reduce((a, x) => a + remainingAt(x, k), 0), has: has.length > 0 }; });
   const dmax = Math.max(...dm6.map((x) => x.v), 1);
   const wk = weekly(core);
@@ -643,24 +641,10 @@ export default function Stats() {
           </Rise>
           {ds.commit + ds.food > 0 ? (
             <Rise i={4}>
-            <Glass style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
-              <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>Where your income goes</Text>
-              <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 2 }}>{incNow > 0 ? 'This month, out of ' + cs() + Math.round(incNow).toLocaleString() : 'Add this month\'s income in My Finance to see the full split.'}</Text>
-              <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', marginTop: 12, backgroundColor: 'rgba(255,255,255,.1)' }}>
-                {segs.map((g) => <View key={g.n} style={{ width: (g.v / base) * 100 + '%', backgroundColor: g.c }} />)}
-                {freeAmt > 0 ? <View style={{ width: (freeAmt / base) * 100 + '%', backgroundColor: '#34d399' }} /> : null}
-              </View>
-              <View style={{ marginTop: 10, gap: 6 }}>
-                {segs.concat(incNow > 0 ? [{ n: freeAmt > 0 ? 'Left' : 'Over budget', v: freeAmt > 0 ? freeAmt : used - incNow, c: freeAmt > 0 ? '#34d399' : '#ff8fab' }] : []).map((g) => (
-                  <View key={g.n} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: g.c }} />
-                    <Text style={{ flex: 1, color: '#fff', fontSize: 12.5 }}>{g.n}</Text>
-                    <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 11.5 }}>{Math.round((g.v / base) * 100)}%</Text>
-                    <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', minWidth: 78, textAlign: 'right' }}>{cs()}{Math.round(g.v).toLocaleString()}</Text>
-                  </View>
-                ))}
-              </View>
-            </Glass>
+              <IncomeSplit income={incNow} spent={curM.spent > 0 ? curM.spent : 0} savings={curM.savings > 0 ? curM.savings : 0}
+                fixed={ds.act.filter((x) => x.fixed).map((x) => ({ n: x.name, v: amountDue(x, ds.ym) }))}
+                debts={ds.act.filter((x) => !x.fixed).map((x) => ({ n: x.name, v: amountDue(x, ds.ym) }))}
+                spends={monthSpends} />
             </Rise>
           ) : null}
 

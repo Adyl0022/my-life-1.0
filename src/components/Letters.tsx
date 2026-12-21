@@ -1,7 +1,8 @@
 // AI Studio > CREATE > Letters. Resignation, leave, complaint, refund and cancel-a-service letters in English or Bahasa Melayu.
 // The wording comes from fixed templates filled with what the person types. Everything stays on this phone.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Image, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';

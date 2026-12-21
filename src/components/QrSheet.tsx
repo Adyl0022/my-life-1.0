@@ -1,6 +1,7 @@
 // AI Studio > CREATE > QR code. Link, Wi-Fi, contact or text, made on the phone and shared as a picture. Nothing is saved or sent anywhere.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Modal, Platform, Image } from 'react-native';
+import { View, Platform, Image } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';

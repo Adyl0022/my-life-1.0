@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Animated, LayoutAnimation, Platform, UIManager, Easing, PanResponder, TextInput, Keyboard, findNodeHandle, Modal, Dimensions } from 'react-native';
+import { View, ScrollView, Animated, LayoutAnimation, Platform, UIManager, Easing, PanResponder, TextInput, Keyboard, findNodeHandle, Dimensions } from 'react-native';
+import { Modal } from '../components/AppModal';
 import { PopCard } from '../components/PopCard';
 import { Chevron } from '../components/Chevron';
 import { Pressable } from '../components/Press';

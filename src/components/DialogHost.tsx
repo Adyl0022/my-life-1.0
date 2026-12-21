@@ -1,30 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, View, Easing } from 'react-native';
+import { Animated, Modal, View, Easing, Platform } from 'react-native';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
-import { onDialog, DialogState, DialogButton } from '../lib/dialog';
+import { subDialog, clearDialog, DialogState, DialogButton } from '../lib/dialog';
+import { useTopModal } from '../lib/modalStack';
 import { PopCard } from './PopCard';
 
 // One nice confirmation box for the whole app: dark card, rounded, with the app's buttons (pink-gold, red for delete).
-export function DialogHost() {
+export function DialogHost({ mode = 'root' }: { mode?: 'root' | number }) {
   const [d, setD] = useState<DialogState | null>(null);
   const a = useRef(new Animated.Value(0)).current; const [fading, setFading] = useState(false);
   const gen = useRef(0); const closing = useRef(false);
   // Opens softly (the dim background and the box fade in, the box grows a touch) and closes the same way, quicker; nothing pops in or out.
-  useEffect(() => { onDialog((x) => { gen.current++; closing.current = false; setD(x); if (x) { a.setValue(0); setFading(true); Animated.timing(a, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setFading(false)); } }); return () => onDialog(null); }, [a]);
-  if (!d) return null;
+  useEffect(() => subDialog((x) => { gen.current++; closing.current = false; setD(x); if (x) { a.setValue(0); setFading(true); Animated.timing(a, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => setFading(false)); } }), [a]);
+  const top = useTopModal();
+  // On iPhone the box is drawn by the Modal that is on top (or by the root host when no page is open). Elsewhere only the root host draws it.
+  const active = Platform.OS === 'ios' ? (mode === 'root' ? top === 0 : top === mode) : mode === 'root';
+  if (!d || !active) return null;
   // The chosen action runs once the box has gone, so a second box it may open never meets the first one.
   const close = (b?: DialogButton) => {
     if (closing.current) return; closing.current = true; const g = gen.current; setFading(true);
     Animated.timing(a, { toValue: 0, duration: 170, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(() => {
-      if (gen.current !== g) return; closing.current = false; setFading(false); setD(null); if (b && b.onPress) b.onPress();
+      if (gen.current !== g) return; closing.current = false; setFading(false); clearDialog(); if (b && b.onPress) b.onPress();
     });
   };
   const stack = !!d.stack || d.buttons.length > 2; // three choices do not fit side by side, so they sit one under another (Cancel last)
   const cancel = d.buttons.find((b) => b.style === 'cancel');
-  return (
-    <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => close(cancel)}>
+  const kids = (
+    <>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5,8,24,.72)', opacity: a }} />
       <Pressable onPress={() => close(cancel)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 }}>
         {/* While it fades in, the box is drawn as one picture and that picture fades. Otherwise Android fades each layer on its own and the
@@ -49,6 +53,8 @@ export function DialogHost() {
           </PopCard></Pressable>
         </Animated.View>
       </Pressable>
-    </Modal>
+    </>
   );
+  if (mode === 'root') return <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => close(cancel)}>{kids}</Modal>;
+  return <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999 }}>{kids}</View>;
 }

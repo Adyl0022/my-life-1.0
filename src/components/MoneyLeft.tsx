@@ -1,6 +1,6 @@
 import { useSubsG } from '../lib/subs';
 import React from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View, Platform, useWindowDimensions } from 'react-native';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,6 +16,10 @@ import { BUDGET_EMPTY, BudgetCfg, checkBudget } from '../lib/budgetAlert';
 import { cs } from '../lib/region';
 import { Toggle } from './Toggle';
 import { useEntrance } from './Late';
+
+// iPhone: no count-up (it redrew the whole card about 100 times while the page was still sliding in) and a fixed font size worked out from the text length, so the big number never jitters. Android and web are unchanged.
+const IOS = Platform.OS === 'ios';
+const useK = IOS ? () => 1 : useEntrance;
 import { numLoc } from '../lib/numLoc';
 
 const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,7 +55,9 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
   const sc = state === 'over' ? COL.over : state === 'care' ? COL.spent : COL.left;
   const sl = state === 'over' ? 'Over budget' : state === 'care' ? (isCur ? 'Be careful' : 'Tight month') : 'On track';
   const R = 46, C = 2 * Math.PI * R;
-  const k = useEntrance(); // the ring fills and the numbers count up once, when this card appears
+  const k = useK(); // the ring fills and the numbers count up once, when this card appears
+  const bigTxt = cs() + money(income <= 0 ? 0 : Math.abs(left) * k); const bigBase = narrow ? 21 : 28;
+  const bigSize = IOS ? Math.round(Math.max(bigBase * 0.6, Math.min(bigBase, (bigBase * 11) / Math.max(1, bigTxt.length))) * 2) / 2 : bigBase;
   const pct = income > 0 ? Math.min(100, Math.round(used * 100)) : 0;
   const seg = (v: number) => (income > 0 ? Math.max(0, Math.min(1, v / income)) : 0);
   const bar = [{ v: commit, c: COL.commit }, { v: spent, c: COL.spent }, { v: savings, c: COL.save }, { v: Math.max(0, left), c: COL.left }];
@@ -89,7 +95,7 @@ export function MoneyLeft({ ym, income, spends, canSpend, onAdd }: Props) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }}>{over ? 'Over by' : 'Left to spend'}</Text>
-          <Text style={{ color: income <= 0 ? 'rgba(255,255,255,.5)' : over ? COL.over : W, fontSize: narrow ? 21 : 28, fontWeight: '800', letterSpacing: -0.5, marginTop: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{cs()}{money(income <= 0 ? 0 : Math.abs(left) * k)}</Text>
+          <Text style={{ color: income <= 0 ? 'rgba(255,255,255,.5)' : over ? COL.over : W, fontSize: bigSize, fontWeight: '800', letterSpacing: -0.5, marginTop: 1 }} numberOfLines={1} {...(IOS ? {} : { adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}>{bigTxt}</Text>
           <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, marginTop: 2 }}>{income > 0 ? 'from ' + cs() + money(income) + ' income' : 'No income saved yet'}</Text>
         </View>
       </View>

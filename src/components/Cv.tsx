@@ -1,6 +1,7 @@
 // AI Studio > CREATE > CV. A resume typed in simple boxes and printed as one clean A4 page. Stays on this phone (ml_cvs).
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Image, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';

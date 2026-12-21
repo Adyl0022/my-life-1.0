@@ -1,7 +1,8 @@
 // Pay slip for many people: the staff list (with import from a CSV file), slips for everyone in one go, and the monthly summary with files to share.
 // Everything stays on this phone.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';

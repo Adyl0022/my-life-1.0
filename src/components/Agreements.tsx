@@ -1,7 +1,8 @@
 // AI Studio > CREATE > Agreement. A simple money agreement (acknowledgment of debt or loan) in Bahasa Melayu or English, with two signatures and two witnesses.
 // Written from a template. It is not legal advice. Everything stays on this phone (ml_agreements).
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Image, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { HoldMenu, holdBuzz } from './HoldMenu';
 import { Text } from './Txt';

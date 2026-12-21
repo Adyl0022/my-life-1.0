@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, ScrollView, Modal, PanResponder } from 'react-native';
+import { View, ScrollView, PanResponder } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from '../lib/haptics';

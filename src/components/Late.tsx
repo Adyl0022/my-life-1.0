@@ -92,7 +92,9 @@ export function useEntrance(dur = 900) {
   return k;
 }
 /** Counts a number up once when its card appears: <CountUp v={total}>{(x) => <Text>{money(x)}</Text>}</CountUp> */
-export function CountUp({ v, children }: { v: number; children: (x: number) => React.ReactNode }) { const k = useEntrance(); return <>{children(v * k)}</>; }
+// iPhone: shows the final number straight away, because counting up redrew the card about 100 times while the page was sliding in.
+const useCount = Platform.OS === 'ios' ? () => 1 : useEntrance;
+export function CountUp({ v, children }: { v: number; children: (x: number) => React.ReactNode }) { const k = useCount(); return <>{children(v * k)}</>; }
 
 function RiseItem({ i, start, calm, born, children }: { i: number; start: boolean; calm: boolean; born: boolean; children: React.ReactNode }) {
   // born: the page had already settled when this card appeared (a tab switch, a new item), so it is simply there with no entrance.

@@ -1,7 +1,8 @@
 // The company chosen at the top of Receipts & Invoices, Pay slip and Company stamp, and the screen to switch, add or remove a company.
 import { DelBtn } from './PaySlipUi';
 import React, { useState } from 'react';
-import { View, Modal } from 'react-native';
+import { View } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';

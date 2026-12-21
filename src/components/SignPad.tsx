@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { View, Modal, PanResponder, Platform, ScrollView } from 'react-native';
+import { View, PanResponder, Platform, ScrollView } from 'react-native';
+import { Modal } from './AppModal';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';

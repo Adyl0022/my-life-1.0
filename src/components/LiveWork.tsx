@@ -1,6 +1,7 @@
 import { OrbMini } from './OrbLive';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ActivityIndicator, Animated, Easing, Modal, useWindowDimensions } from 'react-native';
+import { View, ActivityIndicator, Animated, Easing, useWindowDimensions } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
 import { showWork, hideWork, updateWork, watchWork, currentWork, isCalm } from '../lib/liveGate';

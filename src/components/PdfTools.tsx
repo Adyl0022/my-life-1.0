@@ -1,7 +1,8 @@
 import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
 import { TurnIcon } from './TurnIcon';
-import { View, Modal, Platform, ActivityIndicator, Image } from 'react-native';
+import { View, Platform, ActivityIndicator, Image } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';

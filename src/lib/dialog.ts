@@ -5,13 +5,15 @@ import { Platform } from 'react-native';
 // tone only changes the colour of a main button (violet or teal). It is never red, so a choice cannot be mistaken for a delete.
 export type DialogButton = { text?: string; style?: 'default' | 'cancel' | 'destructive'; tone?: 'violet' | 'teal'; onPress?: () => void };
 export type DialogState = { title: string; message?: string; buttons: DialogButton[]; stack?: boolean };
-let listener: ((d: DialogState | null) => void) | null = null;
-export const onDialog = (fn: ((d: DialogState | null) => void) | null) => { listener = fn; };
+const listeners = new Set<(d: DialogState | null) => void>();
+/** The box is drawn by DialogHost. On iPhone there can be more than one host (one inside each open page); the one on top draws it. */
+export const subDialog = (fn: (d: DialogState | null) => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; };
+export const clearDialog = () => listeners.forEach((f) => f(null));
 
 // opts.stack: put the buttons one under another, full width (the main one on top), for long button words.
 export function showAlert(title: string, message?: string, buttons?: DialogButton[], opts?: { stack?: boolean }) {
   const list = buttons && buttons.length ? buttons : [{ text: 'OK' }];
-  if (listener) { listener({ title, message, buttons: list, stack: !!(opts && opts.stack) }); return; }
+  if (listeners.size) { const st = { title, message, buttons: list, stack: !!(opts && opts.stack) }; listeners.forEach((f) => f(st)); return; }
   // fallback if the host is not mounted yet
   if (Platform.OS === 'web') {
     const w: any = globalThis; const act = list.find((b) => b.style !== 'cancel'); const text = message ? title + '\n\n' + message : title;

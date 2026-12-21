@@ -1,6 +1,7 @@
 // One finished document: look, signature, preview, and sharing as PDF or picture.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Image, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { W } from './Ui';

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, ScrollView, Modal, TextInput } from 'react-native';
+import { View, ScrollView, TextInput } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { SearchField } from './Shine';
 import { LinearGradient } from 'expo-linear-gradient';

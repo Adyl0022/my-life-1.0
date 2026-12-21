@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Platform, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, Platform, Animated, Easing, useWindowDimensions } from 'react-native';
+import { Modal } from './AppModal';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from './SafeArea';

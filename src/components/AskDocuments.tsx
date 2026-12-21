@@ -2,7 +2,8 @@
 // It uses the real tools of AI Studio (on this phone first). It only opens the papers chosen here, shows its plan before it does anything, and never changes or deletes the originals.
 // The chat is not saved: closing this screen removes it.
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Platform, Image, Animated, Easing, ScrollView, TextInput, Keyboard } from 'react-native';
+import { View, Platform, Image, Animated, Easing, ScrollView, TextInput, Keyboard } from 'react-native';
+import { Modal } from './AppModal';
 import { SafeAreaView } from './SafeArea';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';

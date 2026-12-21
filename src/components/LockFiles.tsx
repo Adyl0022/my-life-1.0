@@ -1,6 +1,7 @@
 import { holdAnim } from '../lib/liveGate';
 import React, { useState, useEffect } from 'react';
-import { View, Modal, Platform, ActivityIndicator } from 'react-native';
+import { View, Platform, ActivityIndicator } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Linking } from 'react-native';
 import { SUPPORT_EMAIL, SUPPORT_EMAIL2 } from '../lib/legal';

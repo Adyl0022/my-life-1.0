@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Animated, Easing } from 'react-native';
+import { View, Animated, Easing } from 'react-native';
+import { Modal } from './AppModal';
 import { PopCard } from './PopCard';
 import { Pressable } from './Press';
 import { Text } from './Txt';

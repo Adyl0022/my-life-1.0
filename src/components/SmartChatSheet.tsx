@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Modal, ScrollView } from 'react-native';
+import { View, ScrollView } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';

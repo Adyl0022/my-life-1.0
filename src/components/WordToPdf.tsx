@@ -1,6 +1,7 @@
 import { holdAnim } from '../lib/liveGate';
 import React, { useState } from 'react';
-import { View, Modal, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { W } from './Ui';

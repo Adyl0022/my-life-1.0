@@ -1,6 +1,7 @@
 // AI Studio > CREATE > Receipts & Invoices. Part 1: the home screen and "Your business" (details, payment, numbering, notes).
 import React, { useState } from 'react';
-import { View, Modal, Image, Platform } from 'react-native';
+import { View, Image, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useStored } from '../lib/store';
 import { Pressable } from './Press';

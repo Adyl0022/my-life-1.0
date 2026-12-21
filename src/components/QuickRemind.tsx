@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Modal } from 'react-native';
+import { View } from 'react-native';
+import { Modal } from './AppModal';
 import { PopCard } from './PopCard';
 import { Pressable } from './Press';
 import { Text } from './Txt';

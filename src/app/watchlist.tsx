@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Platform, ScrollView, Image, Modal, Animated, Easing, useWindowDimensions } from 'react-native';
+import { View, Platform, ScrollView, Image, Animated, Easing, useWindowDimensions } from 'react-native';
+import { Modal } from '../components/AppModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KbScroll } from '../components/KbScroll';
 import { useRouter } from 'expo-router';

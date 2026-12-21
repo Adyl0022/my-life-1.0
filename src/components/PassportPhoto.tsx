@@ -1,6 +1,7 @@
 // AI Studio > CREATE > Passport photo. Cut a photo to the size an office asks for and print several copies on one sheet. Nothing is saved or sent.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Modal, Platform, Image, PanResponder } from 'react-native';
+import { View, Platform, Image, PanResponder } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Inp, W } from './Ui';

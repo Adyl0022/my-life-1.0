@@ -33,6 +33,7 @@ import { cs, cu } from '../lib/region';
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from './Toggle';
+import { Sheet } from './FilesUi';
 import { numLoc } from '../lib/numLoc';
 const WARM = ['#ffc46b', '#ff8fab'] as [string, string];
 const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -48,16 +49,16 @@ const Sw = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label:
 // The edit / add form. It keeps what is typed in its own state, so typing and opening it never redraw the whole card (the list of commitments above).
 type CommitVals = { n: string; bal: string; mo: string; day: string; fixed: boolean; gl: number; pf: number };
 const NEW_VALS: CommitVals = { n: '', bal: '', mo: '', day: '', fixed: false, gl: 0, pf: 0 };
-function CommitForm({ init, edit, inline, accs, onSave, onClose }: { init: CommitVals; edit: number; inline: boolean; accs: AccData['accs']; onSave: (v: CommitVals) => void; onClose: () => void }) {
+function CommitForm({ init, edit, inline, bare, accs, onSave, onClose }: { init: CommitVals; edit: number; inline: boolean; bare?: boolean; accs: AccData['accs']; onSave: (v: CommitVals) => void; onClose: () => void }) {
   const [n, setN] = useState(init.n); const [bal, setBal] = useState(init.bal); const [mo, setMo] = useState(init.mo); const [day, setDay] = useState(init.day);
   const [fixed, setFixed] = useState(init.fixed); const [pf, setPf] = useState(init.pf); const gl = init.gl;
   const doSubmit = () => onSave({ n, bal, mo, day, fixed, gl, pf });
   return (
         <View style={{ marginTop: inline ? 0 : 12, gap: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+          {bare ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
             <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
             <CloseX onPress={onClose} />
-          </View>
+          </View>}
           <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
           <Text style={{ color: dim, fontSize: 11.5 }}>{fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.'}</Text>
           {!edit ? (
@@ -166,8 +167,10 @@ export function Commitments({ income }: { income: number }) {
   };
 
   const rowsShown = arrange || allOpen ? shown : shown.slice(0, 5);
-  const inlineEdit = adding && edit > 0 && rowsShown.some((x) => x.id === edit);
-  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit} accs={accD.accs} onSave={submit} onClose={reset} /> : null;
+  // iPhone: editing opens the form as a page that slides up from the bottom, so the list behind it never moves (no title jumping, no lag). Android and web keep the form inside the list.
+  const sheetEdit = IOS && adding && edit > 0;
+  const inlineEdit = !IOS && adding && edit > 0 && rowsShown.some((x) => x.id === edit);
+  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit || sheetEdit} bare={sheetEdit} accs={accD.accs} onSave={submit} onClose={reset} /> : null;
   return (
     <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
       <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(255,196,107,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
@@ -200,7 +203,8 @@ export function Commitments({ income }: { income: number }) {
         <Text style={{ color: dim, fontSize: 12, lineHeight: 18, marginTop: 8 }}>Add the bills and instalments you pay every month, such as a motor loan, a phone bill or an investment. Tick each one when paid, and see when your debts will be cleared.</Text>
       ) : null}
 
-      {!inlineEdit ? formEl : null}
+      {!inlineEdit && !sheetEdit ? formEl : null}
+      {sheetEdit ? <Sheet title="Edit commitment" onClose={reset}>{formEl}</Sheet> : null}
       {msg ? <Text style={{ color: '#ffb3a0', fontSize: 12, marginTop: 8 }}>{msg}</Text> : null}
 
       {act.length > 1 ? (

@@ -1,6 +1,7 @@
 import { holdAnim } from '../lib/liveGate';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Modal, Image, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { View, Image, Platform, ActivityIndicator, useWindowDimensions } from 'react-native';
+import { Modal } from './AppModal';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';
 import { Text } from './Txt';

@@ -1,7 +1,8 @@
 // AI Studio > CREATE > Company stamp. A round or square stamp drawn from text, printed on receipts, invoices, quotations and pay slips.
 import { DelBtn } from './PaySlipUi';
 import React, { useRef, useState } from 'react';
-import { View, Modal, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
+import { Modal } from './AppModal';
 import { SvgXml } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable } from './Press';

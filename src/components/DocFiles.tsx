@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlainWork } from './LiveWork';
 import { SafeImage } from './SafeImage';
-import { View, Modal, ScrollView, ActivityIndicator, Platform, Alert, BackHandler, useWindowDimensions } from 'react-native';
+import { View, ScrollView, ActivityIndicator, Platform, Alert, BackHandler, useWindowDimensions } from 'react-native';
+import { Modal } from './AppModal';
 import { Pressable } from './Press';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Text } from './Txt';
