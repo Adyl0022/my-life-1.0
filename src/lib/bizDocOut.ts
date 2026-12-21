@@ -45,15 +45,23 @@ export async function pictureOf(pdfUri: string, width: number, key: string): Pro
 }
 /** The picture of page one for the preview on screen. It is handed to the screen as the picture itself (base64) and not as a file address, so the phone has no address to
  *  remember: it can never show an older picture. The PDF and picture files get names that were never used before and are removed at once. */
+const lastPreview = new Map<string, string>();
 export async function previewPage(html: string, size: { width: number; height: number }, key: string, width: number): Promise<{ uri: string; pages: number }> {
   const FS: any = await import('expo-file-system/legacy');
   const t = Date.now().toString(36) + (pseq++).toString(36);
-  const pdf = await makePdf(html, size, key + '-' + t + '.pdf'); let png = '';
+  const pdf = await makePdf(html, size, key + '-' + t + '.pdf'); let png = ''; let kept = false;
   try {
     const r = await pageOne(pdf, width, key + '-' + t + '.png'); png = r.uri;
+    // On the phone the picture is handed over as a file with a new name each time (so an older one can never show). The old file is removed a few seconds later.
+    // A long base64 text was slow to pass to the screen, which made scrolling heavy on fast screens.
+    if (Platform.OS !== 'web') {
+      const old = lastPreview.get(key); lastPreview.set(key, png); kept = true;
+      if (old) setTimeout(() => { FS.deleteAsync(old, { idempotent: true }).catch(() => {}); }, 6000);
+      return { uri: png, pages: r.pages };
+    }
     const b64: string = await FS.readAsStringAsync(png, { encoding: FS.EncodingType ? FS.EncodingType.Base64 : 'base64' });
     return { uri: 'data:image/png;base64,' + b64, pages: r.pages };
-  } finally { await FS.deleteAsync(pdf, { idempotent: true }).catch(() => {}); if (png) await FS.deleteAsync(png, { idempotent: true }).catch(() => {}); }
+  } finally { await FS.deleteAsync(pdf, { idempotent: true }).catch(() => {}); if (png && !kept) await FS.deleteAsync(png, { idempotent: true }).catch(() => {}); }
 }
 export async function shareUri(uri: string, mime: string, title: string): Promise<boolean> {
   const Sh = await import('expo-sharing'); if (!(await Sh.isAvailableAsync())) return false;
