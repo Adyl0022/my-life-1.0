@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import * as Notifications from 'expo-notifications';
 import { AppState } from 'react-native';
 import { LayoutAnimation, UIManager, Animated, Easing } from 'react-native';
@@ -33,7 +33,6 @@ import { cs, cu } from '../lib/region';
 import { confirmDelete } from '../lib/dialog';
 import { pn, tryForm } from '../lib/num';
 import { Toggle } from './Toggle';
-import { SheetFrame } from './ColUi';
 import { numLoc } from '../lib/numLoc';
 const WARM = ['#ffc46b', '#ff8fab'] as [string, string];
 const money = (n: number) => n.toLocaleString(numLoc(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -49,63 +48,16 @@ const Sw = ({ on, set, label }: { on: boolean; set: (v: boolean) => void; label:
 // The edit / add form. It keeps what is typed in its own state, so typing and opening it never redraw the whole card (the list of commitments above).
 type CommitVals = { n: string; bal: string; mo: string; day: string; fixed: boolean; gl: number; pf: number };
 const NEW_VALS: CommitVals = { n: '', bal: '', mo: '', day: '', fixed: false, gl: 0, pf: 0 };
-const BOXS = { marginTop: 12, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,.2)', backgroundColor: 'rgba(255,255,255,.06)', padding: 14, gap: 8 } as const;
-const BoxHead = ({ t, opt }: { t: string; opt?: boolean }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-    <View style={{ width: 4, height: 18, borderRadius: 2, backgroundColor: '#ffc46b' }} />
-    <Text style={{ flex: 1, color: W, fontSize: 15, fontWeight: '800', letterSpacing: 0.3 }}>{t}</Text>
-    {opt ? <Text style={{ color: '#ffd593', fontSize: 12, fontWeight: '800' }}>Optional</Text> : null}
-  </View>
-);
-
-function CommitForm({ init, edit, inline, bare, accs, onSave, onClose }: { init: CommitVals; edit: number; inline: boolean; bare?: boolean; accs: AccData['accs']; onSave: (v: CommitVals) => void; onClose: () => void }) {
+function CommitForm({ init, edit, inline, accs, onSave, onClose }: { init: CommitVals; edit: number; inline: boolean; accs: AccData['accs']; onSave: (v: CommitVals) => void; onClose: () => void }) {
   const [n, setN] = useState(init.n); const [bal, setBal] = useState(init.bal); const [mo, setMo] = useState(init.mo); const [day, setDay] = useState(init.day);
   const [fixed, setFixed] = useState(init.fixed); const [pf, setPf] = useState(init.pf); const gl = init.gl;
   const doSubmit = () => onSave({ n, bal, mo, day, fixed, gl, pf });
-  const note = fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.';
-  const chips = accs.length ? (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {[{ id: 0, name: 'Not linked', c: '' }, ...accs.map((a) => ({ id: a.id, name: a.name, c: groupOf(a.g).c }))].map((o) => (
-        <Pressable key={o.id} onPress={() => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); setPf(o.id); }} accessibilityLabel={o.name} style={({ pressed }) => ({ paddingVertical: 5, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: pf === o.id ? (o.c || '#ffc46b') : 'rgba(255,255,255,.2)', backgroundColor: pf === o.id ? (o.c || '#ffc46b') + '40' : 'rgba(255,255,255,.08)', transform: [{ scale: pressed ? 0.95 : 1 }] })}><Text style={{ color: W, fontSize: 12, fontWeight: '700' }}>{o.name}</Text></Pressable>
-      ))}
-    </View>
-  ) : null;
-  if (bare) {
-    return (
-      <View>
-        <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18, marginTop: 14 }}>Change the name, amount or due day, then tap Save changes.</Text>
-        <View style={BOXS}>
-          <BoxHead t="Type" />
-          <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
-          <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>{note}</Text>
-        </View>
-        <View style={BOXS}>
-          <BoxHead t="Name and amount" />
-          <Inp value={n} onChangeText={setN} placeholder="Name, for example Motor loan" />
-          {!fixed ? <AmountField form="commit" value={bal} onChangeText={setBal} label="Balance left to pay" /> : null}
-          <AmountField form="commit" value={mo} onChangeText={setMo} label="Monthly amount" />
-        </View>
-        <View style={BOXS}>
-          <BoxHead t="Due day of the month" />
-          <Inp form="commit" need="a due day" min={1} max={31} keyboardType="number-pad" value={day} onChangeText={setDay} placeholder="Due day (1 to 31)" onSubmitEditing={doSubmit} />
-        </View>
-        {chips ? (
-          <View style={BOXS}>
-            <BoxHead t="Pay from" opt />
-            {chips}
-            <Text style={{ color: dim, fontSize: 12, lineHeight: 17 }}>When you tick a month as paid, that amount comes off this account. Months you already ticked before are not counted.</Text>
-          </View>
-        ) : null}
-        <Pressable onPress={doSubmit} style={{ marginTop: 16 }}><LinearGradient colors={WARM} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#2a1030', fontSize: 14, fontWeight: '800' }}>Save changes</Text></LinearGradient></Pressable>
-      </View>
-    );
-  }
   return (
         <View style={{ marginTop: inline ? 0 : 12, gap: 8 }}>
-          {bare ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
             <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{edit ? 'Edit' : fixed ? 'New commitment' : 'New debt'}</Text>
             <CloseX onPress={onClose} />
-          </View>}
+          </View>
           <EqPills tabs={['Debt with a balance', 'Fixed monthly']} index={fixed ? 1 : 0} onChange={(i) => setFixed(i === 1)} colors={['#ffc46b', '#ff8fab']} fontSize={12.5} />
           <Text style={{ color: dim, fontSize: 11.5 }}>{fixed ? 'For payments with no end date, like a phone bill, an investment or a subscription.' : 'For a loan or instalment that ends once the balance reaches zero.'}</Text>
           {!edit ? (
@@ -180,13 +132,7 @@ export function Commitments({ income }: { income: number }) {
   const free = income - commit - food;
   const save = (nd: DebtData) => setD(nd);
   const reset = () => { slide(); setAdding(false); setEdit(0); setInit(NEW_VALS); };
-  // iPhone: editing opens a page that fades in and rises, and fades out the same way, exactly like the Add spending form in My Finance.
-  // The form stays mounted until the page has gone, so closing never leaves a frozen screen.
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const tm = useRef<any>(null);
-  const closeEdit = () => { setSheetOpen(false); if (tm.current) clearTimeout(tm.current); tm.current = setTimeout(reset, 520); };
-  const doneEdit = () => (IOS && edit > 0 ? closeEdit() : reset());
-  const startEdit = (x: Debt) => { slide(); setInit({ n: x.name, bal: x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0)), mo: String(x.monthly), day: String(x.due), fixed: !!x.fixed, gl: x.goal || 0, pf: x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0 }); setEdit(x.id); setAdding(true); if (IOS) { if (tm.current) clearTimeout(tm.current); setSheetOpen(true); } };
+  const startEdit = (x: Debt) => { slide(); setInit({ n: x.name, bal: x.fixed ? '' : String(remaining(x) + (x.paid[ym] || 0)), mo: String(x.monthly), day: String(x.due), fixed: !!x.fixed, gl: x.goal || 0, pf: x.acc && accD.accs.some((a) => a.id === x.acc) ? x.acc : 0 }); setEdit(x.id); setAdding(true); };
   const submit = (v: CommitVals) => {
     const { n, bal, mo, day, fixed, gl, pf } = v; const b = pn(bal), m = pn(mo), dd = Math.round(pn(day));
     if (!n.trim() || (!fixed && !(b > 0)) || !(m > 0) || !(dd >= 1 && dd <= 31)) { tryForm('commit'); setMsg(fixed ? 'Fill in the name, the monthly amount and a due day from 1 to 31.' : 'Fill in the name, balance, monthly payment and a due day from 1 to 31.'); return; }
@@ -196,7 +142,7 @@ export function Commitments({ income }: { income: number }) {
     } else {
       save({ ...d, nextId: d.nextId + 1, debts: [...list, { id: d.nextId, name: n.trim(), monthly: m, due: dd, since: ym, paid: {}, remind: true, fixed, goal: gl || undefined, acc: pf || undefined, accSince: pf ? ym : undefined, bal: fixed ? 0 : b }] });
     }
-    doneEdit();
+    reset();
   };
   const missed = (x: Debt) => x.since <= lastYm && !((x.paid || {})[lastYm] > 0) && (x.fixed || remaining(x) > 0);
   const tickLast = (x: Debt) => save({ ...d, debts: list.map((y) => (y.id === x.id ? { ...y, paid: { ...(y.paid || {}), [lastYm]: y.fixed ? y.monthly : Math.min(y.monthly, remaining(y)) } } : y)) });
@@ -220,10 +166,8 @@ export function Commitments({ income }: { income: number }) {
   };
 
   const rowsShown = arrange || allOpen ? shown : shown.slice(0, 5);
-  // iPhone: editing opens the form as a page that slides up from the bottom, so the list behind it never moves (no title jumping, no lag). Android and web keep the form inside the list.
-  const sheetEdit = IOS && adding && edit > 0;
-  const inlineEdit = !IOS && adding && edit > 0 && rowsShown.some((x) => x.id === edit);
-  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit || sheetEdit} bare={sheetEdit} accs={accD.accs} onSave={submit} onClose={sheetEdit ? closeEdit : reset} /> : null;
+  const inlineEdit = adding && edit > 0 && rowsShown.some((x) => x.id === edit);
+  const formEl = adding ? <CommitForm key={edit || 'new'} init={init} edit={edit} inline={inlineEdit} accs={accD.accs} onSave={submit} onClose={reset} /> : null;
   return (
     <Glass radius={26} style={{ marginTop: 12, paddingVertical: 14, paddingHorizontal: 16 }}>
       <LinearGradient colors={['rgba(255,143,171,.3)', 'rgba(255,196,107,.16)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: -1 }} />
@@ -256,8 +200,7 @@ export function Commitments({ income }: { income: number }) {
         <Text style={{ color: dim, fontSize: 12, lineHeight: 18, marginTop: 8 }}>Add the bills and instalments you pay every month, such as a motor loan, a phone bill or an investment. Tick each one when paid, and see when your debts will be cleared.</Text>
       ) : null}
 
-      {!inlineEdit && !sheetEdit ? formEl : null}
-      {IOS ? <SheetFrame noNote finance smooth open={sheetOpen} title="Edit commitment" sub="Change the name, amount or due day" onClose={closeEdit}><View>{sheetEdit ? formEl : null}</View></SheetFrame> : null}
+      {!inlineEdit ? formEl : null}
       {msg ? <Text style={{ color: '#ffb3a0', fontSize: 12, marginTop: 8 }}>{msg}</Text> : null}
 
       {act.length > 1 ? (
@@ -281,7 +224,9 @@ export function Commitments({ income }: { income: number }) {
             const pd = (x.paid || {})[ym] > 0; const dday = dueDay(x, now.getFullYear(), now.getMonth()); const late = !pd && today > dday; const diff = dday - today;
             const status = pd ? 'Paid this month' : late ? 'Overdue by ' + (today - dday) + (today - dday === 1 ? ' day' : ' days') : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : 'Due on the ' + ord(dday);
             return (
-              <View key={x.id} style={inlineEdit && edit === x.id ? { marginVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,196,107,.65)', backgroundColor: 'rgba(255,255,255,.07)', paddingHorizontal: 12 } : { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+              <View key={x.id} style={IOS ? { borderTopWidth: 1, borderTopColor: inlineEdit && edit === x.id ? 'transparent' : 'rgba(255,255,255,.1)' } : inlineEdit && edit === x.id ? { marginVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,196,107,.65)', backgroundColor: 'rgba(255,255,255,.07)', paddingHorizontal: 12 } : { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+              {/* iPhone: the frame is drawn over the row, so the row itself never moves or narrows when editing starts. */}
+              {IOS && inlineEdit && edit === x.id ? <View pointerEvents="none" style={{ position: 'absolute', left: -12, right: -12, top: -8, bottom: 0, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,196,107,.65)', backgroundColor: 'rgba(255,255,255,.07)' }} /> : null}
               <View style={{ paddingVertical: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
                 <Pressable accessibilityLabel={pd ? 'Mark as unpaid' : 'Mark as paid'} onPress={() => tick(x)} style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: pd ? '#34d399' : 'rgba(255,255,255,.4)', backgroundColor: pd ? '#34d399' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
