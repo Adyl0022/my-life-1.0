@@ -86,7 +86,19 @@ export async function syncFiles(uid: string): Promise<void> {
       if (gone.has(k)) continue;
       const i = files.findIndex((r) => r.src !== 'doc' && rkey(r) === k);
       if (i >= 0) {
-        const lr = files[i]; const lmt = mt.get(k) || 0;
+        let lr = files[i]; const lmt = mt.get(k) || 0;
+        // The file is gone from where the record says it is (for example the app's folder moved after the app was installed again), but the cloud still has it: fetch it again and fix the record.
+        try {
+          if (rr.uri && rr.uri.startsWith('sb:')) {
+            const gotMain = (await FS.getInfoAsync(lr.uri)).exists; let pagesOk = true;
+            for (const pg of lr.pages || []) { if (!(await FS.getInfoAsync(pg)).exists) { pagesOk = false; break; } }
+            if (!gotMain || (!pagesOk && rr.pages && rr.pages.length === (lr.pages || []).length)) {
+              const u = gotMain ? lr.uri : await downFile(rr.uri); const ps: string[] = []; let ok = !!u;
+              if (ok && lr.pages && lr.pages.length && rr.pages) { for (const pg of rr.pages) { const x = await downFile(pg); if (!x) { ok = false; break; } ps.push(x); } }
+              if (ok) { const nr: FileRec = { ...lr, uri: u }; if (ps.length) nr.pages = ps; files[i] = nr; lr = nr; changed = true; }
+            }
+          }
+        } catch (e) { /* the next sync tries again */ }
         if (rr.mt > lmt) { files = files.map((r, j) => (j === i ? { ...r, name: rr.name, fav: rr.fav, del: rr.del, folder: folderId(rr.fk || 0) } : r)); const nr = files[i]; sig.m[k] = { h: hash(JSON.stringify([nr.name, nr.fav ? 1 : 0, folderAt(nr.folder), nr.del || 0])), mt: rr.mt }; mt.set(k, rr.mt); changed = true; }
         got.set(k, true); void lr;
       } else {
