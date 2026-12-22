@@ -414,7 +414,13 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
   );
 };
 // Opens and closes downwards: the height and the fade are driven by one smooth animation.
-const Expand = ({ open, children, swap }: { open: boolean; children: React.ReactNode; swap?: string }) => {
+// Android only: the phone itself moves the cards below (one native layout animation) instead of JavaScript changing the height on every frame, which stuttered on tall 120 Hz screens.
+const ExpandNative = ({ open, children }: { open: boolean; children: React.ReactNode; swap?: string }) => {
+  const was = useRef(open);
+  if (was.current !== open) { was.current = open; try { LayoutAnimation.configureNext({ duration: 300, create: { type: 'easeInEaseOut', property: 'opacity' }, update: { type: 'easeInEaseOut' }, delete: { type: 'easeInEaseOut', property: 'opacity' } }); } catch (e) { /* plain open and close */ } }
+  return open ? <View style={{ overflow: 'hidden' }}>{children}</View> : null;
+};
+const ExpandJs = ({ open, children, swap }: { open: boolean; children: React.ReactNode; swap?: string }) => {
   const a = useRef(new Animated.Value(open ? 1 : 0)).current; const hv = useRef(new Animated.Value(0)).current; const c = useRef(new Animated.Value(1)).current;
   const hRef = useRef(0); const openRef = useRef(open); openRef.current = open;
   const ease = Easing.bezier(0.33, 1, 0.68, 1);
@@ -427,6 +433,7 @@ const Expand = ({ open, children, swap }: { open: boolean; children: React.React
     </Animated.View>
   );
 };
+const Expand = Platform.OS === 'android' ? ExpandNative : ExpandJs;
 // One stop on the day line. The "now" stop pulses softly.
 const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far' | 'late'; ic: string }) => {
   const p = useRef(new Animated.Value(0)).current;
