@@ -16,3 +16,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # Actions are pinned to reviewed commit SHAs. Major versions are upgraded by hand after testing.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
