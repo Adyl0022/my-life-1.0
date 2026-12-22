@@ -11,13 +11,15 @@ on:
         type: boolean
         default: true
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: play-aab
   cancel-in-progress: true
 jobs:
   aab:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 60
     env:
       EXPO_PUBLIC_EDITION: play
@@ -26,23 +28,25 @@ jobs:
       # Set the RevenueCat public Android key as the repository secret REVENUECAT_ANDROID_KEY. Without it, purchases stay switched off.
       EXPO_PUBLIC_REVENUECAT_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4 (v4.9.1)
         with:
           distribution: temurin
           java-version: 17
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4 (v4.3.0)
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-aab-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
           restore-keys: gradle-aab-${{ runner.os }}-
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Check the build uses Supabase production
         run: node scripts/check-supabase-target.js .github/workflows/play-aab.yml
       - name: Prepare signing key
@@ -75,17 +79,8 @@ jobs:
         run: |
           sed -i 's/^networkTimeout=.*/networkTimeout=120000/' gradle/wrapper/gradle-wrapper.properties || true
           PROPS=gradle/wrapper/gradle-wrapper.properties
-          F=$(sed -n 's/^distributionUrl=//p' "$PROPS" | sed 's#\\##g' | xargs basename)
-          V=$(echo "$F" | sed -E 's/^gradle-(.*)-(bin|all)\.zip$/\1/')
-          for u in "https://services.gradle.org/distributions/$F" "https://downloads.gradle.org/distributions/$F" "https://github.com/gradle/gradle-distributions/releases/download/v$V/$F" "https://mirrors.cloud.tencent.com/gradle/$F" "https://repo.huaweicloud.com/gradle/$F"; do
-            echo "Trying $u"
-            if curl -fL --retry 2 --retry-delay 5 --connect-timeout 20 --max-time 400 -o "$RUNNER_TEMP/$F" "$u" && unzip -tq "$RUNNER_TEMP/$F" >/dev/null 2>&1; then
-              echo "Got Gradle from $u"
-              sed -i "s#^distributionUrl=.*#distributionUrl=file\\\\:$RUNNER_TEMP/$F#" "$PROPS"
-              break
-            fi
-            rm -f "$RUNNER_TEMP/$F"
-          done
+          # Download Gradle ourselves and accept it only if its SHA-256 equals the official checksum (see scripts/fetch-gradle.sh).
+          bash ../scripts/fetch-gradle.sh "$PROPS" "$RUNNER_TEMP"
           for i in 1 2 3 4; do
             ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon && exit 0
             echo "Build attempt $i failed, retrying in 45s..."
@@ -99,11 +94,12 @@ jobs:
       - name: Put the bundle in a private draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           # A draft release is visible only to people who can write to the repo, so it is private. It gives a plain .aab download with no zip.
           gh release delete play-aab-draft --cleanup-tag --yes || true
           gh release create play-aab-draft MyLife-play.aab --draft --target "$GITHUB_SHA" --title "My Life Play bundle (private draft)" --notes "Private draft. Download MyLife-play.aab and upload it in Play Console. Built from commit ${GITHUB_SHA::7}, versionCode ${{ github.run_number }}."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 (v4.6.2)
         with:
           name: MyLife-play-aab
           path: MyLife-play.aab
