@@ -39,3 +39,21 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Security hardening: signing, environment and encrypted backup files
+*.keystore
+*.pfx
+*.cer
+*.certSigningRequest
+*.sql.gpg
+*.gpg
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+!.env.staging.example
+.supabase/
+supabase/.temp/
+supabase/.env
+*.log

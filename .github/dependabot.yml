@@ -1,0 +1,18 @@
+# Weekly update PRs for npm packages and GitHub Actions. Updates arrive as pull requests; nothing merges by itself.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    ignore:
+      # Expo SDK packages move together with the SDK version. Upgrade them by hand with "npx expo install".
+      - dependency-name: "expo*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-native*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
