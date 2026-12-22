@@ -25,7 +25,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (v4.4.0)
+        with:
+          persist-credentials: false
       - name: Build the download site (landing page and privacy policy)
         run: |
           mkdir site
@@ -33,7 +35,7 @@ jobs:
           cp public/privacy.html public/delete-account.html public/recover.html public/icon.png public/robots.txt public/sitemap.xml site/
           cp -r public/welcome site/welcome
           cp site/index.html site/404.html
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
           node-version: 22
           cache: npm
@@ -41,7 +43,7 @@ jobs:
         continue-on-error: true
         run: |
           set -e
-          npm ci
+          npm ci --ignore-scripts
           BASE="/my-life-1.0/$IOS_DIR"
           node -e "const fs=require('fs');const d=JSON.parse(fs.readFileSync('app.json'));d.expo.experiments={...(d.expo.experiments||{}),baseUrl:'$BASE'};fs.writeFileSync('app.json',JSON.stringify(d,null,2));"
           npx expo export --platform web
@@ -51,7 +53,7 @@ jobs:
           cp -r dist "site/$IOS_DIR"
           # Refreshing inside the web version sends the visitor back to its start page instead of the download page.
           sed -i "s#</head>#<script>if(location.pathname.indexOf('$BASE/')===0){location.replace('$BASE/')}</script></head>#" site/404.html
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3 (v3.0.1)
         with:
           path: site
   deploy:
@@ -62,4 +64,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4 (v4.0.5)
