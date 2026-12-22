@@ -35,7 +35,7 @@ jobs:
           cp public/privacy.html public/delete-account.html public/recover.html public/icon.png public/robots.txt public/sitemap.xml site/
           cp -r public/welcome site/welcome
           cp site/index.html site/404.html
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4 (v4.4.0)
         with:
           node-version: 22
           cache: npm
