@@ -35,7 +35,7 @@ import { SubStore, SUB_EMPTY, live, dayN } from '../lib/subs';
 import { DocStore, EMPTY_DOCS } from '../lib/documents';
 
 import { confirmDelete, showAlert } from '../lib/dialog';
-import { remText } from '../lib/taskRemind';
+import { remText, taskRem } from '../lib/taskRemind';
 import { DayBar } from '../components/DayBar';
 import { SheetHead, Lbl, GInp, Field, RepeatPicker, ReminderPicker, rptText, PrioToggle, QuickDays, CategoryPicker, LoadHint, BigBtn, FormScroll } from '../components/TaskSheet';
 import { nextMonthly, anchorOf } from '../lib/repeatDate';
@@ -606,7 +606,7 @@ export default function Planner() {
   useEffect(() => { const p = prevDay.current; if (p === today) return; prevDay.current = today; setSel((s) => (s === p ? today : s)); setCalSel((s) => (s === p ? today : s)); setCalM((m) => (m === p.slice(0, 7) ? today.slice(0, 7) : m)); }, [today]);
   const curCat = d.cats[cat] || d.cats[0] || 'Tasks';
 
-  const openAdd = () => { setEdit(null); setStepIn(''); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'None', steps: [], repeat: 'none', time: '' }); };
+  const openAdd = () => { setEdit(null); setStepIn(''); setAdd({ kind: tab === 'cal' ? 'event' : 'task', name: '', note: '', prio: 'Normal', due: tab === 'today' ? sel : '', cat: curCat, date: tab === 'cal' ? calSel : sel, remind: '1 day before', trem: 'At the time', steps: [], repeat: 'none', time: '' }); };
   const quickAdd = () => {
     const q = qa.trim(); if (!q) return;
     const r = parseQuick(q, today, tab === 'today' ? sel : '');
@@ -623,16 +623,16 @@ export default function Planner() {
     // The same thing on the same day and time must not be added twice.
     if (add.kind === 'event' ? hasEvent(name, add.date, add.time || '') : hasTask(name, add.due || '', add.time || '')) { setAdd(null); say(add.kind === 'event' ? 'This event is already on that day' : 'This task is already in your list'); return; }
     if (add.kind === 'event') setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name, date: add.date, remind: add.remind, done: false, ...(add.time ? { time: add.time } : {}), ...(isP(add.prio) ? { prio: 'High' } : {}) }] });
-    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.trem && add.trem !== 'None' ? { remind: add.trem } : {}), ...((add.steps || []).length ? { steps: add.steps } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
+    else setD({ ...d, nextId: d.nextId + 1, tasks: [...d.tasks, { id: d.nextId, name, note: (add.note || '').trim(), prio: add.prio, due: add.due || '', cat: add.cat || 'Tasks', status: 'todo', ...(add.time ? { time: add.time } : {}), ...(add.trem ? { remind: add.trem } : {}), ...((add.steps || []).length ? { steps: add.steps } : {}), ...(add.repeat && add.repeat !== 'none' ? { repeat: add.repeat, due: add.due || todayStr() } : {}), ...(autoOf(name) ? { auto: autoOf(name) } : {}) }] });
     if (add.kind === 'event' && add.date) { setCalM(add.date.slice(0, 7)); setCalSel(add.date); }
     setAdd(null); say(add.kind === 'event' ? 'Event added' + (add.date ? ' on ' + dueText(add.date) : '') : 'Task added' + (add.due ? ' for ' + dueText(add.due) : ''));
   };
   const setStatus = (id: number, status: Tk['status']) => { if (status === 'done') setD(finish(d, [id])); else setD({ ...d, tasks: d.tasks.map((x) => (x.id === id ? { ...x, status, doneAt: undefined } : x)) }); setEdit(null); };
-  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', trem: x.remind || 'None', steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
+  const editOf = (x: Tk) => ({ id: x.id, kind: 'task', cat: x.cat || 'Tasks', name: x.name, note: x.note, prio: x.prio, date: x.due, remind: 'None', trem: x.remind || (x.auto ? 'None' : 'At the time'), steps: x.steps || [], repeat: x.repeat || 'none', time: x.time || '' });
   const saveEdit = () => {
     const name = edit.name.trim() || 'Untitled';
     if (edit.kind === 'event') setD({ ...d, events: d.events.map((x) => (x.id === edit.id ? { ...x, name, date: edit.date, remind: edit.remind, time: edit.time || undefined, prio: isP(edit.prio) ? 'High' : undefined } : x)) });
-    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, remind: edit.trem && edit.trem !== 'None' ? edit.trem : undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
+    else setD({ ...d, tasks: d.tasks.map((x) => (x.id === edit.id ? { ...x, name, note: edit.note.trim(), prio: edit.prio, cat: edit.cat || x.cat, due: edit.date || (edit.repeat && edit.repeat !== 'none' ? todayStr() : ''), time: edit.time || undefined, remind: edit.trem || undefined, auto: autoOf(name) || undefined, steps: (edit.steps || []).filter((z: any) => (z.t || '').trim()), repeat: edit.repeat && edit.repeat !== 'none' ? edit.repeat : undefined } : x)) });
     setEdit(null);
   };
 
@@ -1078,7 +1078,7 @@ export default function Planner() {
     const chipW = when ? <View style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 0, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999, backgroundColor: od ? 'rgba(255,107,129,.24)' : near ? 'rgba(255,210,74,.2)' : 'rgba(167,139,250,.26)' }}><Svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke={wc} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round"><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></Svg><Text style={{ color: wc, fontSize: 11.5, fontWeight: '800' }}>{when}</Text></View> : null;
     const rows: any[] = [];
     if (when) rows.push(infoRow('w', 'When', when, od ? '#ffb3c0' : near ? '#ffd24a' : undefined));
-    if (x.remind && remText(x.remind) !== 'None') rows.push(infoRow('rm', 'Reminder', remText(x.remind), '#8fe9e2'));
+    if (taskRem(x) !== 'None') rows.push(infoRow('rm', 'Reminder', taskRem(x) === 'At the time' && !x.time ? '9:00 AM on the day' : remText(taskRem(x)), '#8fe9e2'));
     if (rp) rows.push(infoRow('r', 'Repeat', rp, '#8fe9e2'));
     if (isP(x.prio)) rows.push(infoRow('p', 'Priority', 'Yes', PC));
     if (d.cats.length > 1) rows.push(infoRow('c', 'In', x.cat || 'Tasks'));
