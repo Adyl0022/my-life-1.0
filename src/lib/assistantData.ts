@@ -1,5 +1,6 @@
 import { mergeVeh, VEH_KEY, VMode } from './vehicleSpend';
 import { partsOf } from './partsOf';
+import { odoEstimate, taskState } from './maintTasks';
 import { goalSaved } from './savings';
 import { useEffect } from 'react';
 import { useStored, getItem, getItemStrict, setItem } from './store';
@@ -29,10 +30,12 @@ export type Real = {
   P: [string, number, number][]; // prayer times today, empty when the place is not known yet
   spends: { id: number; name: string; cat: string; amt: number; date: string }[]; days: Record<string, { mood: number; cups: number; sleep: number; steps: number }>;
   noteList: { t: string; s: string; rm?: number; rd?: boolean }[];
-  plTasks: { id: number; name: string; due: string; time: string; prio: string; status: string }[]; plEvents: { id: number; name: string; date: string; time: string; done: boolean }[];
+  plTasks: { id: number; name: string; due: string; time: string; prio: string; status: string; doneAt: string; note: string; cat: string; steps: number; stepsDone: number; repeat: boolean }[]; plEvents: { id: number; name: string; date: string; time: string; done: boolean }[];
   parts: { k: string; label: string; pct: number; detail: string }[]; allow: number;
   subs: { name: string; price: number; cycle: string; next: string; n: number; trial: boolean }[]; subsMonth: number; docs: { title: string; type: string; expiry: string; n: number | null }[]; loans: { dir: string; what: string; who: string; title: string; amount: number; left?: number; due: string; done: boolean }[]; itemsN: number; lessons: { tag: string; title: string; text: string; id: number; date: string }[];
   renews: { t: string; v: string; d: string }[]; // road tax, insurance and licence of every vehicle
+  jobs: { n: string; v: string; part: boolean; level: number; dueIn: number | null; kmLeft: number | null }[]; // every repeat job and part of every vehicle
+  warr: { n: string; d: string }[]; // warranties of the things you own
   incomeLast: number; commit: number; limits: Record<string, number>; goals: { id: number; name: string; target: number; place: string; due: string; saved: number }[];
 };
 
@@ -100,13 +103,20 @@ export function useReal(P: [string, number, number][]): Real {
     debts, puasa, tg: { ...TG_DEFAULT, ...tgRaw }, lock: lockRaw, P,
     goals: ((sav && sav.goals) || []).map((g: any) => ({ id: g.id, name: g.name, target: g.target, place: g.place || '', due: g.due || '', saved: goalSaved(g, spends as any, debts) })),
     spends: spends as any, days: (hd.days || {}) as any,
-    plTasks: ((pl && pl.tasks) || []).map((x: any) => ({ id: x.id, name: x.name, due: x.due || '', time: x.time || '', prio: x.prio || 'Medium', status: x.status })),
+    plTasks: ((pl && pl.tasks) || []).map((x: any) => ({ id: x.id, name: x.name, due: x.due || '', time: x.time || '', prio: x.prio || 'Medium', status: x.status, doneAt: x.doneAt || '', note: x.note || '', cat: x.cat || '', steps: (x.steps || []).length, stepsDone: (x.steps || []).filter((z: any) => z.done).length, repeat: !!x.repeat && x.repeat !== 'none' })),
     noteList: ((nts && nts.notes) || []).map((n: any) => ({ t: n.t || '', s: n.s || '', rm: n.rm, rd: n.rd })),
     plEvents: ((pl && pl.events) || []).map((e: any) => ({ id: e.id, name: e.name, date: e.date, time: e.time || '', done: !!e.done })),
     parts: scoreParts(core, false).map((x) => ({ k: x.k, label: x.label, pct: x.pct, detail: x.detail })), allow: (() => { try { const inc = incomeOf(core); return inc > 0 ? calcLeft({ ym, income: inc, commit: commitFor(debts, ym), spends: spends as any }).allowance : 0; } catch (e) { return 0; } })(),
     docs: ((dcs && dcs.docs) || []).map((d) => ({ title: d.title || '', type: typeOf(d.type).label, expiry: d.expiry || '', n: d.expiry && validDate(d.expiry) ? daysLeft(d.expiry) : null })),
     loans: ((col && col.loans) || []).map((l) => ({ dir: l.dir, what: l.what, who: l.who || '', title: l.title || '', left: leftOf(l), amount: parseFloat(String(l.amount || '0').replace(',', '.')) || 0, due: l.due || '', done: !!l.done })),
     renews: Object.keys((rec.data || {}) as any).flatMap((v) => { const r = ((rec.data as any)[v] || {}).renew || {}; return [['roadtax', 'Road tax'], ['insurance', 'Insurance'], ['licence', 'Driving licence']].filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(r[k] || '')).map(([k, t]) => ({ t, v, d: r[k] as string })); }),
+    jobs: Object.keys((rec.data || {}) as any).flatMap((v) => {
+      const d = (rec.data as any)[v] || {}; const oe = odoEstimate(d);
+      const now2 = ((d.tasks || []) as any[]).filter((t) => t && t.name && t.last).map((t) => { const s = taskState(t, oe.odo, oe.est); return { n: t.name as string, v, part: t.kind === 'part', level: s.level as number, dueIn: t.days > 0 ? s.dueIn : null, kmLeft: s.kmLeft }; });
+      const old = ((d.parts || []) as any[]).filter((p) => p && p.name && p.life > 0 && p.odo != null && oe.odo > 0).map((p) => { const left = p.life - (oe.odo - p.odo); return { n: p.name as string, v, part: true, level: left < 0 ? 2 : left <= 300 ? 1 : 0, dueIn: null, kmLeft: left as number | null }; });
+      return [...now2, ...old];
+    }),
+    warr: ((col && col.items) || []).filter((x) => validDate(x.warranty || '')).map((x) => ({ n: x.name, d: x.warranty })),
     itemsN: ((col && col.items) || []).length,
     subs: ((sbs && sbs.subs) || []).filter((s) => !s.status || s.status === 'active').map((s) => { const d = subDue(s, ymdS()); return { name: s.name, price: parseFloat(s.price) || 0, cycle: s.cycle, next: d.date, n: d.days, trial: !!s.trial }; }), subsMonth: subMonthly((sbs && sbs.subs) || []),
     lessons: ((col && col.lessons) || []) as any,
@@ -124,7 +134,7 @@ export async function persist(a: any): Promise<void> {
   } else if (a.type === 'plan') {
     const p: any = await getItemStrict('ml_planner', { events: [], tasks: [], cats: ['Tasks'], nextId: 1 }); if (p === null) return;
     const at: Record<string, string> = {}; (a.items as any[]).forEach((x) => { at[x.id] = x.time; });
-    await setItem('ml_planner', { ...p, tasks: (p.tasks || []).map((t: any) => (at[t.id] && t.status !== 'done' ? { ...t, due: a.date, time: at[t.id] } : t)) });
+    await setItem('ml_planner', { ...p, tasks: (p.tasks || []).map((t: any) => (at[t.id] && t.status !== 'done' ? { ...t, due: a.date, time: at[t.id] } : t)).concat((a.add || []).map((x: any, i: number) => ({ id: (p.nextId || 1) + i, name: x.name, note: '', prio: 'Medium', due: a.date, time: x.time, cat: (p.cats && p.cats[0]) || 'Tasks', status: 'todo' }))), nextId: (p.nextId || 1) + (a.add || []).length });
   } else if (a.type === 'many') {
     // Several entries from one message, one after the other so none of them overwrites another.
     const y = new Date(); y.setDate(y.getDate() - 1); const tm = new Date(); tm.setDate(tm.getDate() + 1);

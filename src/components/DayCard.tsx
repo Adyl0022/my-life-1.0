@@ -15,6 +15,7 @@ import { isActive, paidThisMonth, dueDay, amountDue, ymOf } from '../lib/debts';
 import { rm } from '../lib/subs';
 import { modOn } from '../lib/hidden';
 import * as Haptics from '../lib/haptics';
+import { taskLines, eventLines, spendLines, dayWord, type Line } from '../lib/dayList';
 import type { Real } from '../lib/assistantData';
 
 // "My day today" in the Assistant: one box after another fades in, then the orb writes in it. Water, mood, sleep and habits can be filled in right here
@@ -42,20 +43,34 @@ const Head = ({ k, t, n }: { k: keyof typeof HEAD; t: string; n: number }) => (
     <Part t={t} n={n} style={{ color: W, fontSize: 16, fontWeight: '800' }} />
   </View>
 );
-type Row = { l: string; v: string; c?: string };
+type Row = Line;
 /** The number of a row comes in softly once its name is written. */
 const Soft = ({ on, children }: { on: boolean; children: React.ReactNode }) => {
   const a = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => { if (on) Animated.timing(a, { toValue: 1, duration: 260, useNativeDriver: true }).start(); }, [on]);
   return <Animated.View style={{ opacity: a, flexShrink: 1 }}>{children}</Animated.View>;
 };
+/** One thing with its details: a dot, the name, the time on the right, then a quiet line about it. */
+const Detail = ({ r, n, first, top }: { r: Row; n: number; first: boolean; top: boolean }) => (
+  <View style={{ flexDirection: 'row', gap: 10, paddingTop: first ? (top ? 11 : 0) : 11, marginTop: first ? 0 : 11, borderTopWidth: first ? 0 : 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
+    {r.dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: r.dot, marginTop: 6, opacity: n > 0 ? 1 : 0 }} /> : null}
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+        <Part t={r.l} n={n} lines={2} style={{ color: W, fontSize: 14, lineHeight: 20, fontWeight: '700', flex: 1 }} />
+        {r.v ? <Soft on={n >= r.l.length}><Text style={{ color: r.c || (r.dim ? DIM : W), fontSize: 13, lineHeight: 20, fontWeight: r.dim ? '500' : '700', textAlign: 'right' }}>{r.v}</Text></Soft> : null}
+      </View>
+      {r.s ? <Soft on={n >= r.l.length}><Text numberOfLines={2} style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{r.s}</Text></Soft> : null}
+      {r.note ? <Soft on={n >= r.l.length}><Text numberOfLines={2} style={{ color: 'rgba(255,255,255,.82)', fontSize: 12, lineHeight: 17, marginTop: 2 }}>{r.note}</Text></Soft> : null}
+    </View>
+  </View>
+);
 /** One box: it opens gently, then its words are written, name by name. */
 export function Box({ head, title, rows, note, all, onDone, onShow, children }: { head?: { k: keyof typeof HEAD; t: string }; title?: string; rows?: Row[]; note?: string; all: boolean; onDone: () => void; onShow?: () => void; children?: React.ReactNode }) {
   const a = useRef(new Animated.Value(0)).current; const [inn, setInn] = useState(false);
   useEffect(() => { Animated.timing(a, { toValue: 1, duration: 420, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start(); const t = setTimeout(() => setInn(true), 300); const s = setTimeout(() => onShow && onShow(), 60); return () => { clearTimeout(t); clearTimeout(s); }; }, []);
   const words = [head ? head.t : '', title || '', note || '', ...(rows || []).map((r) => r.l)];
   // A sentence flows like talk; names are written at a steady, readable speed, the heading a little slower.
-  const hl = head ? head.t.length : 0;
+  const hl = head ? head.t.length : 0; const item = (r: Row) => r.s != null; // a line with details of its own under its name
   const n = useTyper(words.reduce((x, w) => x + w.length, 0), inn, all, onDone, note ? undefined : (at) => (at < hl ? 34 : 58));
   let at = 0; const from = (w: string) => { const k = n - at; at += w.length; return k; };
   const hn = from(head ? head.t : '');
@@ -66,6 +81,7 @@ export function Box({ head, title, rows, note, all, onDone, onShow, children }: 
         {title ? <Part t={title} n={from(title)} style={{ color: T, fontSize: 13, fontWeight: '800' }} /> : null}
         {note ? <Part t={note} n={from(note)} style={{ color: W, fontSize: 14.5, lineHeight: 22, marginTop: title ? 6 : 0 }} /> : null}
         {(rows || []).map((r, i) => { const x = from(r.l); return (
+          item(r) ? <Detail key={i} r={r} n={x} first={!i} top={!!title} /> :
           <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingTop: i || title ? 9 : 0 }}>
             <Part t={r.l} n={x} style={{ color: DIM, fontSize: 13.5, flexShrink: 1 }} /><Soft on={x >= r.l.length}><Text style={{ color: r.c || W, fontSize: 14, fontWeight: '700', textAlign: 'right' }}>{r.v}</Text></Soft>
           </View>); })}
@@ -120,7 +136,7 @@ export function dueSoon(real: Real, now: Date): { n: string; amt: number; d: num
   return out.sort((a, b) => a.d - b.d);
 }
 
-export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal }: { onReveal: (bottom: number) => void; real: Real; ms: boolean; name: string; again: boolean; next: { name: string; time: string } | null; persist: (a: any) => any; onGrow: () => void }) {
+export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal }: { onReveal: (bottom: number) => void; real: Real; ms: boolean; name: string; again: boolean; next: { name: string; time: string; mins?: number } | null; persist: (a: any) => any; onGrow: () => void }) {
   const L = (en: string, bm: string) => (ms ? bm : en);
   const [step, setStep] = useState(0); const [all, setAll] = useState(false);
   const [cups, setCups] = useState(real.cups); const [mood, setMood] = useState(real.mood); const [sleep, setSleep] = useState(real.sleep); const [habs, setHabs] = useState<Hab[]>((real.hd && real.hd.habits) || []);
@@ -133,7 +149,7 @@ export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal
   const now = new Date(); const goal = real.cupGoal || 8; const hb = modOn('habit');
   const plan = habs.filter((x) => habPlanned(x, now)); const kDay = keyOfDate(now);
   // Which boxes are there is decided once, when the card opens, so a box never vanishes under the finger.
-  const [has] = useState(() => ({ sleep: hb, habs: hb && plan.length > 0, eve: now.getHours() >= 20 }));
+  const [has] = useState(() => ({ sleep: hb, habs: hb && plan.length > 0, ev: eventLines(real, ms, now).length > 0, sp: modOn('finance') && spendLines(real, now).length > 0 }));
   const left = (hb ? (cups < goal ? 1 : 0) + (mood ? 0 : 1) + (sleep ? 0 : 1) : 0) + (has.habs && plan.some((x) => !habDone(x, now)) ? 1 : 0);
   // The same rule as Habit & Health: two times make the hours, also when the sleep was in the day.
   const putSleep = (): boolean => { const hr = hoursBetween(bed, wake); if (!(hr > 0 && hr <= 24)) { setErr(L('Not a valid time. Type both times, for example 8:30, then pick AM or PM.', 'Masa tak betul. Taip kedua-dua masa, contohnya 8:30, kemudian pilih AM atau PM.')); setBad((x) => x + 1); return false; } setErr(''); setSleep(hr); setOpen(''); save({ type: 'sleep', h: hr, bed, wake }); return true; };
@@ -154,24 +170,25 @@ export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal
     : L((name ? 'Hi ' + name : 'Hi') + '. Here is your day so far. ', (name ? 'Hai ' + name : 'Hai') + '. Ini hari awak setakat ini. '))
     + (!hb && !has.habs ? '' : left ? L(left + (left === 1 ? ' thing' : ' things') + ' left to fill in.', left + ' perkara belum diisi.') : L('Everything is filled in.', 'Semuanya dah diisi.')));
 
-  const open0 = (real.plTasks || []).filter((x) => x.status !== 'done'); const dueN = open0.filter((x) => x.due && x.due <= kDay).length;
-  const tRows: Row[] = [{ l: L('Not done yet', 'Belum siap'), v: open0.length ? String(open0.length) : L('All clear', 'Tiada') }];
-  if (dueN) tRows.push({ l: L('Due today or late', 'Perlu hari ini atau lewat'), v: String(dueN), c: '#ffd24a' });
+  // Tasks and events with their day, time and details. Five are shown, the rest open with a tap.
+  const [more, setMore] = useState(''); const cut = (k: string, r: Row[], n = 5) => (more.indexOf(k) >= 0 || r.length <= n + 1 ? r : r.slice(0, n));
+  const More = ({ k, r, n = 5 }: { k: string; r: Row[]; n?: number }) => (r.length <= n + 1 ? null : (
+    <Pressable onPress={() => { touched.current = true; setMore((x) => (x.indexOf(k) >= 0 ? x.replace(k, '') : x + k)); }} hitSlop={6} accessibilityLabel={more.indexOf(k) >= 0 ? L('Show less', 'Tutup') : L('Show all', 'Tunjuk semua')}>
+      <Text style={{ color: T, fontSize: 13, fontWeight: '800', textAlign: 'center', paddingTop: 13 }}>{more.indexOf(k) >= 0 ? L('Show less', 'Tutup') : L('Show ' + (r.length - n) + ' more', 'Tunjuk ' + (r.length - n) + ' lagi')}</Text>
+    </Pressable>));
+  const tRows = taskLines(real, ms, now), eRows = eventLines(real, ms, now); const sp = modOn('finance') ? spendLines(real, now) : []; const sRows: Row[] = sp.map((x) => ({ l: x.l, v: rm(x.amt), s: x.s }));
   const steps = String(Math.round(real.steps || 0)).replace(/\B(?=(\d{3})+$)/g, ',');
   const due = modOn('finance') ? dueSoon(real, now) : [];
   const when = (d: number) => (d === 0 ? L('today', 'hari ini') : d === 1 ? L('tomorrow', 'esok') : L('in ' + d + ' days', d + ' hari lagi'));
-  const dueRows: Row[] = due.slice(0, 4).map((x) => ({ l: x.n, v: rm(x.amt) + ', ' + when(x.d), c: x.d <= 1 ? '#ffd24a' : W }));
-  if (due.length > 4) dueRows.push({ l: '', v: L('and ' + (due.length - 4) + ' more', 'dan ' + (due.length - 4) + ' lagi') });
-  const tm = keyOfDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12)); const tmT = open0.filter((x) => x.due === tm).sort((a, b) => (a.prio === 'Priority' ? 0 : 1) - (b.prio === 'Priority' ? 0 : 1)); const sb = (real.P || [])[0];
-  // After 8 pm the first task of tomorrow, before that the next one coming.
-  const nx = open0.filter((x) => x.due && x.due > kDay).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
-  if (has.eve) tRows.push({ l: L('Tomorrow', 'Esok'), v: tmT.length ? tmT[0].name + (tmT.length > 1 ? L(' and ' + (tmT.length - 1) + ' more', ' dan ' + (tmT.length - 1) + ' lagi') : '') : L('Nothing planned', 'Tiada') });
-  else if (nx) tRows.push({ l: L('Next', 'Seterusnya'), v: nx.name });
-  const pRows: Row[] = next ? [{ l: L('Next prayer', 'Solat seterusnya'), v: next.name + ' ' + next.time }] : [];
-  if (has.eve && sb && next && next.name !== sb[0]) pRows.push({ l: L('Subuh tomorrow', 'Subuh esok'), v: L('about ', 'lebih kurang ') + ((sb[1] % 12) || 12) + ':' + String(sb[2]).padStart(2, '0') + (sb[1] < 12 ? ' AM' : ' PM') });
+  const dueRows: Row[] = due.map((x) => ({ l: x.n, v: rm(x.amt), s: x.d <= 1 ? (x.d ? L('Tomorrow', 'Esok') : L('Today', 'Hari ini')) : dayWord(keyOfDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + x.d, 12)), ms, now) + ', ' + when(x.d), dot: x.d <= 1 ? '#ffd24a' : '#ffc46b' }));
+  const mRows: Row[] = [{ l: L('Spent today', 'Belanja hari ini'), v: rm(real.spendToday || 0) }, { l: L('Spent this month', 'Belanja bulan ini'), v: rm(real.spendMonth || 0) }]; if (real.allow > 0) mRows.push({ l: L('Can spend a day', 'Boleh belanja sehari'), v: rm(real.allow), c: OK });
+  // All the prayers of the day: the next one stands out, the ones whose time has passed are quiet.
+  const nowM = now.getHours() * 60 + now.getMinutes(); const inT = next && next.mins != null ? (next.mins >= 60 ? Math.floor(next.mins / 60) + L(' h ', ' jam ') : '') + (next.mins % 60) + L(' min', ' minit') : '';
+  const tmrw = !!next && !(real.P || []).some((p) => p[1] * 60 + p[2] > nowM);
+  const pRows: Row[] = next ? [{ l: L('Next: ', 'Seterusnya: ') + next.name + (tmrw ? L(' tomorrow', ' esok') : ''), v: inT ? L('in ' + inT, inT + ' lagi') : next.time, c: OK }, ...(real.P || []).map((p) => { const m = p[1] * 60 + p[2]; const is = !tmrw && p[0] === next.name; return { l: p[0], v: ((p[1] % 12) || 12) + ':' + String(p[2]).padStart(2, '0') + (p[1] < 12 ? ' AM' : ' PM'), c: is ? OK : m <= nowM ? 'rgba(255,255,255,.5)' : W }; })] : [];
 
   // Always in this order: Tasks, Money, Prayer, then Habit & Health with everything to fill in.
-  const list: string[] = ['hello', modOn('planner') ? 'tasks' : '', modOn('finance') ? 'money' : '', dueRows.length ? 'due' : '', modOn('islamic') && pRows.length ? 'pray' : '', hb ? 'water' : '', hb ? 'mood' : '', has.sleep ? 'sleep' : '', has.habs ? 'habs' : ''].filter(Boolean);
+  const list: string[] = ['hello', modOn('planner') ? 'tasks' : '', modOn('planner') && has.ev ? 'events' : '', modOn('finance') ? 'money' : '', has.sp ? 'spent' : '', dueRows.length ? 'due' : '', modOn('islamic') && pRows.length ? 'pray' : '', hb ? 'water' : '', hb ? 'mood' : '', has.sleep ? 'sleep' : '', has.habs ? 'habs' : ''].filter(Boolean);
   // Typing a sleep time: bring the box above the keyboard once the page has settled.
   const inside = useRef(false);
   const reveal = () => setTimeout(() => { if (!inside.current) return; const f: any = (TextInput as any).State?.currentlyFocusedInput?.(); if (f && f.measureInWindow) f.measureInWindow((_x: number, y: number, _w: number, h: number) => onReveal(y + h + 30)); }, 260);
@@ -181,12 +198,14 @@ export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal
   const box = (k: string) => {
     const o = { ...pr, onDone: nextStep(k) };
     if (k === 'hello') return <Box key={k} {...o} note={hello} />;
-    if (k === 'tasks') return <Box key={k} {...o} head={{ k: 'tasks', t: L('Tasks', 'Tugasan') }} rows={tRows} />;
-    if (k === 'money') return <Box key={k} {...o} head={{ k: 'money', t: L('Money', 'Duit') }} rows={[{ l: L('Spent today', 'Belanja hari ini'), v: rm(real.spendToday || 0) }]} />;
+    if (k === 'tasks') return <Box key={k} {...o} head={{ k: 'tasks', t: L('Tasks', 'Tugasan') }} title={tRows.length ? L(tRows.length + ' not done yet', tRows.length + ' belum siap') : L('All clear', 'Semua dah siap')} rows={cut('t', tRows)}><More k="t" r={tRows} /></Box>;
+    if (k === 'events') return <Box key={k} {...o} title={L('Events, next 7 days', 'Acara, 7 hari ini')} rows={cut('e', eRows)}><More k="e" r={eRows} /></Box>;
+    if (k === 'money') return <Box key={k} {...o} head={{ k: 'money', t: L('Money', 'Duit') }} rows={mRows} />;
+    if (k === 'spent') return <Box key={k} {...o} title={L('What you spent on today', 'Apa yang dibelanja hari ini')} rows={cut('s', sRows)}><More k="s" r={sRows} /></Box>;
     if (k === 'pray') return <Box key={k} {...o} head={{ k: 'pray', t: L('Prayer', 'Solat') }} rows={pRows} />;
-    if (k === 'due') return <Box key={k} {...o} title={L('To pay soon', 'Perlu dibayar')} rows={dueRows} />;
+    if (k === 'due') return <Box key={k} {...o} title={L('To pay soon', 'Perlu dibayar')} rows={cut('d', dueRows)}><More k="d" r={dueRows} /></Box>;
     if (k === 'water') return (
-      <Box key={k} {...o} head={{ k: 'health', t: 'Habit & Health' }} rows={[...(real.steps > 0 ? [{ l: L('Steps today', 'Langkah hari ini'), v: steps }] : []), { l: cups >= goal ? L('Water goal reached', 'Sasaran air dicapai') : L('Water so far', 'Air setakat ini'), v: L(cups + ' of ' + goal + ' glasses', cups + ' daripada ' + goal + ' gelas'), c: cups >= goal ? OK : W }]}>
+      <Box key={k} {...o} head={{ k: 'health', t: 'Habit & Health' }} rows={[...(real.steps > 0 ? [{ l: L('Steps today', 'Langkah hari ini'), v: steps + L(' of ', ' daripada ') + String(real.goal || 8000).replace(/\B(?=(\d{3})+$)/g, ',') }] : []), { l: cups >= goal ? L('Water goal reached', 'Sasaran air dicapai') : L('Water so far', 'Air setakat ini'), v: L(cups + ' of ' + goal + ' glasses', cups + ' daripada ' + goal + ' gelas'), c: cups >= goal ? OK : W }]}>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', overflow: 'hidden', marginTop: 10 }}><View style={{ height: 6, borderRadius: 3, width: (Math.min(100, Math.round((cups / goal) * 100)) + '%') as any, backgroundColor: '#5ee7df' }} /></View>
         <View style={{ flexDirection: 'row', gap: 9, marginTop: 12 }}>
           <Round t="−" label={L('Remove one glass', 'Tolak segelas')} off={cups <= 0} onPress={() => { const c = Math.max(0, cups - 1); setCups(c); save({ type: 'cups', c }); }} />

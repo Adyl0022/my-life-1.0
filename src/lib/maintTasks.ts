@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { getItem, setItem } from './store';
-import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
+import { setup, cancelPrefix, Toggles } from './adhan';
 import { numLoc } from './numLoc';
 
 // Repeating maintenance tasks for a vehicle (spray the chain, check tyre pressure, oil level ...).
@@ -66,6 +66,18 @@ export async function doneStored(cat: string, id: number): Promise<void> {
   const n = markDone(rec, cat, id, 0); if (n !== rec) await setItem('ml_record', n);
 }
 
+/** When a job should remind: 9 am on the day it falls due by days or by km (worked out from how far you ride a day), then the next two mornings until it is marked done. A late job starts at the next 9 am. */
+export function jobDates(t: Tk, oe: { odo: number; perDay: number }, now: Date): Date[] {
+  const [y, m, d] = (t.last || '').split('-').map(Number); let due: Date | null = null;
+  if (t.days && t.days > 0 && y && m && d) due = new Date(y, m - 1, d + t.days, 9, 0, 0);
+  if (t.km && t.km > 0 && t.odo != null && oe.odo > 0) {
+    const left = t.km - (oe.odo - t.odo); const n = left <= 0 ? 0 : oe.perDay > 0 ? Math.ceil(left / oe.perDay) : -1;
+    if (n >= 0) { const k = new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, 9, 0, 0); if (!due || k < due) due = k; }
+  }
+  if (!due) return [];
+  let first = due; if (first.getTime() <= now.getTime() + 5000) { first = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0); if (first.getTime() <= now.getTime() + 5000) first.setDate(first.getDate() + 1); }
+  return [0, 1, 2].map((i) => new Date(first.getFullYear(), first.getMonth(), first.getDate() + i, 9, 0, 0));
+}
 // A reminder at 9 am when a task falls due, with a Done button. A task that is already late gets one reminder the next morning.
 export async function syncTaskAlerts(rec: any, tg: Toggles, on: boolean): Promise<void> {
   if (Platform.OS === 'web') return;
@@ -75,20 +87,18 @@ export async function syncTaskAlerts(rec: any, tg: Toggles, on: boolean): Promis
     const now = Date.now(); const todo: { id: string; at: Date; title: string; body: string; cat: string; tid: number }[] = [];
     Object.entries((rec && rec.data) || {}).forEach(([cat, v]: [string, any], vi) => {
       if (!v || v.trem === false) return;
+      const oe = odoEstimate(v);
       ((v.tasks || []) as Tk[]).forEach((t) => {
-        if (!(t.days && t.days > 0)) return;
-        const [y, m, d] = (t.last || '').split('-').map(Number); if (!y || !m || !d) return;
-        let at = new Date(y, m - 1, d + t.days, 9, 0, 0);
-        if (at.getTime() <= now + 5000) { at = new Date(); at.setDate(at.getDate() + 1); at.setHours(9, 0, 0, 0); }
-        if (inQuiet(at, tg)) return;
-        todo.push({ id: 'mtask-' + vi + '-' + t.id, at, title: t.name + (t.kind === 'part' ? ' may need changing' : ' is due'), body: (cat ? cat + '. ' : '') + 'Last done ' + t.last + '. Tap Done when you have done it.', cat, tid: t.id });
+        jobDates(t, oe, new Date()).slice(0, Platform.OS === 'ios' ? 1 : 3).forEach((at, i) => {
+          todo.push({ id: 'mtask-' + vi + '-' + t.id + (i ? '-' + i : ''), at, title: t.name + (t.kind === 'part' ? ' may need changing' : i ? ' is still not done' : ' is due'), body: (cat ? cat + '. ' : '') + (t.last ? 'Last done ' + t.last + '. ' : '') + 'Tap Done when you have done it.', cat, tid: t.id });
+        });
       });
     });
     if (!todo.length) return;
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('maintenance', { name: 'Maintenance reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
     await Notifications.setNotificationCategoryAsync('taskdone', [{ identifier: 'taskdone', buttonTitle: 'Done', options: { opensAppToForeground: true } }]);
-    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
+    for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 60)) {
       await Notifications.scheduleNotificationAsync({
         identifier: t.id,
         content: { title: t.title, body: t.body, sound: true, categoryIdentifier: 'taskdone', data: { cat: t.cat, tid: t.tid } } as any,

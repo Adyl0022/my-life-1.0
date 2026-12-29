@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 import { cs } from './region';
 import * as Notifications from 'expo-notifications';
-import { setup, cancelPrefix, inQuiet, Toggles } from './adhan';
-import { remParse } from './taskRemind';
+import { setup, cancelPrefix, inQuiet, afterQuiet, Toggles } from './adhan';
+import { remParse, taskRem } from './taskRemind';
 import { nudgeDates } from './gentleDay';
 
 export type PEvent = { id: number; name: string; date: string; remind: string; done: boolean; time?: string };
@@ -19,9 +19,9 @@ export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<vo
       const [y, m, d] = e.date.split('-').map(Number); if (!y || !m || !d) continue;
       const rp = remParse(e.remind); if (!rp) continue;
       const tm = /^(\d{1,2}):(\d{2})$/.exec(e.time || '');
-      const at = new Date(y, m - 1, d, tm && !rp.nine ? +tm[1] : 9, tm && !rp.nine ? +tm[2] : 0, 0);
+      let at = new Date(y, m - 1, d, tm && !rp.nine ? +tm[1] : 9, tm && !rp.nine ? +tm[2] : 0, 0);
       if (rp.day > 0) at.setDate(at.getDate() - rp.day); else if (tm && !rp.nine && rp.min > 0) at.setMinutes(at.getMinutes() - rp.min);
-      if (at.getTime() <= now + 5000 || inQuiet(at, tg)) continue;
+      at = afterQuiet(at, tg); if (at.getTime() <= now + 5000) continue;
       todo.push({ e, at, when: rp.day >= 7 ? 'in ' + (rp.day === 7 ? '1 week' : rp.day + ' days') : rp.day > 0 ? (rp.day === 1 ? 'tomorrow' : 'in ' + rp.day + ' days') : tm && !rp.nine && rp.min > 0 ? 'in ' + (rp.min % 60 === 0 ? (rp.min / 60) + (rp.min === 60 ? ' hour' : ' hours') : rp.min + ' minutes') : tm && !rp.nine ? 'now' : 'today' });
     }
     if (!todo.length) return;
@@ -37,9 +37,9 @@ export async function syncEventAlerts(events: PEvent[], tg: Toggles): Promise<vo
   } catch (e) { /* ignore */ }
 }
 
-export type PTask = { id: number; name: string; due?: string; time?: string; remind?: string; status?: string };
+export type PTask = { id: number; name: string; due?: string; time?: string; remind?: string; status?: string; auto?: string };
 
-// One reminder per Planner task that has a date and a reminder: at the time, 10 minutes or 1 hour before, or the day before. Without a time it is 9 am.
+// One reminder per Planner task that has a date (unless None was chosen): at the time, 10 minutes or 1 hour before, or the day before. Without a time it is 9 am.
 export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promise<void> {
   if (Platform.OS === 'web') return;
   try {
@@ -47,13 +47,13 @@ export async function syncPlannerTaskAlerts(tasks: PTask[], tg: Toggles): Promis
     if (!tg.ev) return;
     const now = Date.now(); const todo: { e: PTask; at: Date; label: string }[] = [];
     for (const e of tasks || []) {
-      if (e.status === 'done' || !e.due || !e.remind || e.remind === 'None') continue;
+      const want = taskRem(e); if (e.status === 'done' || !e.due || want === 'None') continue;
       const [y, m, d] = e.due.split('-').map(Number); if (!y || !m || !d) continue;
       const tm = /^(\d{1,2}):(\d{2})$/.exec(e.time || ''); const hh = tm ? +tm[1] : 9; const mm = tm ? +tm[2] : 0;
-      const at = new Date(y, m - 1, d, hh, mm, 0);
-      const rp = remParse(e.remind); if (!rp) continue;
+      let at = new Date(y, m - 1, d, hh, mm, 0);
+      const rp = remParse(want); if (!rp) continue;
       if (rp.day > 0) at.setDate(at.getDate() - rp.day); else if (tm && rp.min > 0) at.setMinutes(at.getMinutes() - rp.min);
-      if (at.getTime() <= now + 5000 || inQuiet(at, tg)) continue;
+      at = afterQuiet(at, tg); if (at.getTime() <= now + 5000) continue;
       todo.push({ e, at, label: rp.day > 0 ? (rp.day === 1 ? 'Due tomorrow' : 'Due in ' + rp.day + ' days') : tm && rp.min > 0 ? 'Due in ' + (rp.min % 60 === 0 ? (rp.min / 60) + (rp.min === 60 ? ' hour' : ' hours') : rp.min + (rp.min === 1 ? ' minute' : ' minutes')) : tm ? 'Due now' : 'Due today' });
     }
     if (!todo.length) return;
@@ -174,7 +174,7 @@ export async function syncDocAlerts(store: { docs?: { id: string; title: string;
       await Notifications.scheduleNotificationAsync({
         identifier: t.id,
         content: { title: t.title, body: t.body, sound: true },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'renewals' } as any,
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'renewals', delivery: 'alarmClock' } as any,
       });
     }
   } catch (e) { /* ignore */ }
@@ -204,7 +204,7 @@ export async function syncSubAlerts(store: { subs?: any[] }, tg: Toggles, on: bo
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('subs', { name: 'Subscription reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#7c9cff' });
     for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
-      await Notifications.scheduleNotificationAsync({ identifier: t.id, content: { title: t.title, body: t.body, sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'subs' } as any });
+      await Notifications.scheduleNotificationAsync({ identifier: t.id, content: { title: t.title, body: t.body, sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'subs', delivery: 'alarmClock' } as any });
     }
   } catch (e) { /* ignore */ }
 }
@@ -232,7 +232,7 @@ export async function syncColAlerts(col: { items?: any[]; loans?: any[] }, tg: T
     if (!(await setup())) return;
     if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('renewals', { name: 'Renewal reminders', importance: Notifications.AndroidImportance.HIGH, lightColor: '#ff8fab' });
     for (const t of todo.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, 30)) {
-      await Notifications.scheduleNotificationAsync({ identifier: t.id, content: { title: t.title, body: t.body, sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'renewals' } as any });
+      await Notifications.scheduleNotificationAsync({ identifier: t.id, content: { title: t.title, body: t.body, sound: true }, trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: t.at, channelId: 'renewals', delivery: 'alarmClock' } as any });
     }
   } catch (e) { /* ignore */ }
 }
