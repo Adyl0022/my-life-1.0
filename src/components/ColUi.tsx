@@ -159,7 +159,7 @@ export function Sections({ children }: { children?: React.ReactNode }) {
 }
 
 /** smooth + open: the page fades in and rises slowly, and fades out the same way (the parent keeps it mounted and flips open). Without them it opens with the phone's own slide. */
-export function SheetFrame({ title, sub, onClose, children, noNote, finance, smooth, open }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode; noNote?: boolean; finance?: boolean; smooth?: boolean; open?: boolean }) {
+export function SheetFrame({ title, sub, onClose, children, noNote, finance, smooth, open, topKey }: { topKey?: string; title: string; sub?: string; onClose: () => void; children: React.ReactNode; noNote?: boolean; finance?: boolean; smooth?: boolean; open?: boolean }) {
   const [mounted, setMounted] = useState(!!open); const a = useRef(new Animated.Value(open ? 1 : 0)).current;
   useEffect(() => {
     if (!smooth) return;
@@ -177,7 +177,7 @@ export function SheetFrame({ title, sub, onClose, children, noNote, finance, smo
           <Blob size={340} color="rgba(183,148,255,.3)" style={{ left: -120, bottom: 0 }} />
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><FinArt /></View>
         </>) : <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
-        <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
+        <KbScroll topKey={topKey} contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
               <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{title}</Text>{sub ? <Text style={{ color: dim, fontSize: 12 }}>{sub}</Text> : null}</View>
