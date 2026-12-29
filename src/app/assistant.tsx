@@ -2,7 +2,7 @@ import { useName, useStored } from '../lib/store';
 import { usePrayer } from '../lib/prayer';
 import { useReal, persist } from '../lib/assistantData';
 import React from 'react';
-import { View, TextInput, ScrollView, Keyboard, Platform } from 'react-native';
+import { View, TextInput, ScrollView, Keyboard, Platform, Linking } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from '../components/SafeArea';
@@ -18,9 +18,10 @@ import { ROUTES } from '../lib/routes';
 import { TOP } from '../lib/layout';
 import { useAssistLang, useLangPacks, xlOk, xlLang } from '../lib/xlate';
 import { AssistLangSheet, LangPickedPopup } from '../components/AssistLangCard';
-import { ThinkingBubble } from '../components/ThinkingBubble';
-import { RichText } from '../components/RichText';
-import { ShimmerText, OrbBreath } from '../components/LiveFx';
+import { DayCard } from '../components/DayCard';
+import { LogCard, ForgotCard } from '../components/LogCard';
+import { PlanCard } from '../components/PlanCard';
+import { Arrive, Written, After, BigNumber, OrbSide, OrbThink, Thinking, LiveText } from '../components/ChatFx';
 import { smartWarm } from '../lib/llm';
 import { LangWelcomeCard } from '../components/LangWelcomeCard';
 import { SmartChatSheet } from '../components/SmartChatSheet';
@@ -42,6 +43,7 @@ class Chat extends AssistantBase {
   subs: any[] = [];
   kb = 0;
   kbOpen = false;
+  sy = 0; // how far the chat is scrolled
   componentDidMount() {
     (this as any).weekly();
     try { smartWarm(); } catch (e) { /* the AI on the phone is optional */ }
@@ -65,6 +67,7 @@ class Chat extends AssistantBase {
       Keyboard.addListener('keyboardDidHide', () => { this.kbOpen = false; set(0); }),
     ];
   }
+  reveal(bottom: number) { if (this.panelRef && this.panelRef.measureInWindow) this.panelRef.measureInWindow((_x: number, y: number) => { if (bottom > y && this.scrollRef) this.scrollRef.scrollTo({ y: this.sy + (bottom - y), animated: true }); }); }
   componentWillUnmount() { this.subs.forEach((x) => x.remove()); }
   render() {
     const v: any = this.renderVals();
@@ -74,7 +77,7 @@ class Chat extends AssistantBase {
     const empty = st.msgs.length === 0;
     const more = !!st.more;
     // Four starter cards: the usual ones first, then any others that are left when some modules are turned off.
-    const pick = [0, 4, 5, 7, 1, 6, 8, 2, 3, 9].map((id) => v.starters.find((q: any) => q.id === id)).filter(Boolean).slice(0, 4);
+    const pick = [0, 11, 10, 12, 7, 4, 5, 1, 6, 8, 2, 3, 9].map((id) => v.starters.find((q: any) => q.id === id)).filter(Boolean).slice(0, 4);
     const pill = (on: boolean, t: string, f: any) => (
       <Pressable key={t} onPress={f}>
         {on ? (
@@ -114,7 +117,7 @@ class Chat extends AssistantBase {
           )}
         </LinearGradient>
 
-        <ScrollView ref={(r) => { (this as any).scrollRef = r; }} style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 16, paddingTop: 16, flexGrow: empty ? 1 : 0 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => { if (v.typD === 'flex') this.scroll(); }}>
+        <ScrollView ref={(r) => { (this as any).scrollRef = r; }} style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 16, paddingTop: 16, flexGrow: empty ? 1 : 0 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={(e: any) => { this.sy = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} onContentSizeChange={() => { if (v.typD === 'flex') this.scroll(); }}>
           {empty && (
             <View style={{ flex: 1, alignItems: 'center' }}>
               {/* The orb and greeting sit in the middle of the space that is left, so the orb has room for its animation. */}
@@ -168,20 +171,38 @@ class Chat extends AssistantBase {
           )}
           {v.msgs.map((m: any, i: number) => {
             const me = m.just === 'flex-end';
-            const body = (
+            if (m.day) return <DayCard key={'day' + m.day} real={(this.props as any).real} ms={ms} name={this.clean(this.fn())} again={!!m.again} next={(this as any).nextPrayer()} persist={(this.props as any).persist} onGrow={() => this.scroll()} onReveal={(bottom: number) => this.reveal(bottom)} />;
+            if (m.many) return <LogCard key={'many' + m.many} items={m.mi} unread={m.mu || []} ms={ms} name={this.clean(this.fn())} persist={(this.props as any).persist} onGrow={() => this.scroll()} />;
+            if (m.plan) return <PlanCard key={'plan' + m.plan} real={(this.props as any).real} ms={ms} name={this.clean(this.fn())} persist={(this.props as any).persist} onOpen={(r: string) => (this.props as any).onOpenPage(r)} onGrow={() => this.scroll()} onReveal={(bottom: number) => this.reveal(bottom)} />;
+            if (m.fgt) return <ForgotCard key={'fgt' + m.fgt} real={(this.props as any).real} ms={ms} onOpen={(r: string) => (this.props as any).onOpenPage(r)} onGrow={() => this.scroll()} />;
+            const body = (ready: boolean, done: () => void) => (
               <>
-                {m.bigD === 'block' && (
-                  <View style={{ marginBottom: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: 'rgba(0,0,0,.25)' }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '800' }}>{m.big}</Text><Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 11.5, fontWeight: '600', flexShrink: 1 }}>{m.bigLbl}</Text></View>
-                    {m.barD === 'block' && <View style={{ height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,.14)', overflow: 'hidden', marginTop: 8 }}><View style={{ height: 7, borderRadius: 4, width: `${Math.min(100, m.pct)}%`, backgroundColor: m.color }} /></View>}
-                  </View>
-                )}
-                {me ? <Text style={{ color: '#fff', fontSize: 14.5, lineHeight: 22 }}>{m.text}</Text> : <RichText text={m.text} onPick={i === v.msgs.length - 1 ? (t: string) => (this as any).ask(t) : undefined} />}
+                {m.bigD === 'block' && <BigNumber big={String(m.big)} label={m.bigLbl} pct={m.pct} color={m.color} bar={m.barD === 'block'} />}
+                {me ? <Text style={{ color: '#fff', fontSize: 14.5, lineHeight: 22 }}>{m.text}</Text> : <Written text={m.text} now={m.live || !!m.care || i !== v.msgs.length - 1} onPick={i === v.msgs.length - 1 ? (t: string) => (this as any).ask(t) : undefined} onDone={done} />}
+                <After show={me || ready}>
                 {m.xlD === 'flex' && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 }}>
                     <Pressable onPress={m.xlYes}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 }}><Text style={{ color: '#04201f', fontSize: 13, fontWeight: '800' }}>{m.xlL}</Text></LinearGradient></Pressable>
                     <Pressable onPress={m.xlNo} hitSlop={8}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 13, fontWeight: '600' }}>Not now</Text></Pressable>
                   </View>
+                )}
+                {!!m.wkQ && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 }}>
+                    <Pressable onPress={m.wkYes} accessibilityLabel="Turn on Wikipedia"><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 }}><Text style={{ color: '#04201f', fontSize: 13, fontWeight: '800' }}>{ms ? 'Hidupkan' : 'Turn on'}</Text></LinearGradient></Pressable>
+                    <Pressable onPress={m.wkNo} hitSlop={8}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 13, fontWeight: '600' }}>{ms ? 'Tak sekarang' : 'Not now'}</Text></Pressable>
+                  </View>
+                )}
+                {m.pt && i === v.msgs.length - 1 && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 }}>
+                    <Pressable onPress={m.ptYes} accessibilityLabel="Yes, in points"><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999 }}><Text style={{ color: '#04201f', fontSize: 13, fontWeight: '800' }}>{ms ? 'Ya, ikut poin' : 'Yes, in points'}</Text></LinearGradient></Pressable>
+                    <Pressable onPress={m.ptNo} hitSlop={8} accessibilityLabel="Not now"><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 13, fontWeight: '600' }}>{ms ? 'Tak payah' : 'Not now'}</Text></Pressable>
+                  </View>
+                )}
+                {!!m.care && (
+                  <Pressable onPress={() => { Linking.openURL(m.care === 'MY' ? 'tel:0376272929' : 'https://findahelpline.com').catch(() => {}); }} accessibilityLabel={m.care === 'MY' ? 'Call Befrienders KL' : 'Find a helpline'} style={{ marginTop: 12 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#04201f', fontSize: 14.5, fontWeight: '800' }}>{m.care === 'MY' ? (ms ? 'Hubungi Befrienders KL' : 'Call Befrienders KL') : (ms ? 'Cari talian bantuan' : 'Find a helpline')}</Text></LinearGradient></Pressable>
+                )}
+                {!!m.wu && (
+                  <Pressable onPress={() => { Linking.openURL(m.wu).catch(() => {}); }} accessibilityLabel="Read more on Wikipedia" style={{ marginTop: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{ms ? 'Baca lagi di Wikipedia' : 'Read more on Wikipedia'}</Text></Pressable>
                 )}
                 {m.btnD === 'flex' && (
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -201,25 +222,28 @@ class Chat extends AssistantBase {
                   </View>
                 )}
                 <Text style={{ fontSize: 10, color: 'rgba(255,255,255,.55)', marginTop: 6, textAlign: 'right' }}>{m.time}</Text>
+                </After>
               </>
             );
             return (
-              <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', justifyContent: me ? 'flex-end' : 'flex-start' }}>
-                {!me && <OrbSvg size={32} uid={'m' + i} spin={i === v.msgs.map((x: any) => !x.me).lastIndexOf(true) ? 10 : undefined} />}
+              <Arrive key={m.kk} me={me} still={m.live}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', justifyContent: me ? 'flex-end' : 'flex-start' }}>
+                {!me && <OrbSide uid={'m' + m.kk} last={i === v.msgs.map((x: any) => x.just !== 'flex-end').lastIndexOf(true)} saved={!!m.saved} />}
                 {me ? (
-                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ maxWidth: '84%', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 20, borderBottomRightRadius: 6 }}>{body}</LinearGradient>
+                  <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ maxWidth: '84%', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 20, borderBottomRightRadius: 6 }}>{body(true, () => {})}</LinearGradient>
                 ) : (
-                  <Glass radius={20} style={{ maxWidth: '84%', paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6 }}>{body}</Glass>
+                  <Glass flat radius={20} style={{ maxWidth: '84%', paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6, backgroundColor: 'rgba(78,60,164,.42)' }}><Steps>{body}</Steps></Glass>
                 )}
               </View>
+              </Arrive>
             );
           })}
           {v.typD === 'flex' && (
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-              <OrbBreath />
+              <OrbThink />
               {v.live ? (
-                <Glass radius={20} style={{ maxWidth: '84%', flexShrink: 1, paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6 }}><ShimmerText text={v.live} /></Glass>
-              ) : <ThinkingBubble ms={ms} />}
+                <Glass flat radius={20} style={{ maxWidth: '84%', flexShrink: 1, paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6, backgroundColor: 'rgba(78,60,164,.42)' }}><LiveText chat={this} /></Glass>
+              ) : <Thinking stage={v.stage} ms={ms} />}
             </View>
           )}
         </ScrollView>
@@ -252,6 +276,8 @@ class Chat extends AssistantBase {
     );
   }
 }
+// Holds whether an answer is fully written, so its buttons come in after the words.
+function Steps({ children }: { children: (ready: boolean, done: () => void) => React.ReactNode }) { const [r, setR] = React.useState(false); return <>{children(r, () => setR(true))}</>; }
 function gradOf(css: string): [string, string] {
   const m = css.match(/#[0-9a-f]{6}/gi) || ['#7c9cff', '#b794ff'];
   return [m[0], m[1] || m[0]];
@@ -301,7 +327,7 @@ export default function Assistant() {
       </Svg>
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 + TOP }}>
         {last ? <PrayerFeed onTimes={setP} /> : null}
-        {real.ready ? <Chat ref={chat} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => router.back()} go={go} onScroll={() => chat.current?.scrollRef?.scrollToEnd({ animated: true })} /> : null}
+        {real.ready ? <Chat ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => router.back()} go={go} onScroll={() => chat.current?.scrollRef?.scrollToEnd({ animated: true })} /> : null}
         <VoiceAssistant visible={voice} chat={chat} onClose={() => { setVoice(false); if (fromDash) router.back(); }} onAI={() => { setVoice(false); setTimeout(() => setSmart(true), 300); }} onOpen={(r: string) => { setVoice(false); setTimeout(() => router.push(r as any), 250); }} />
         <SmartChatSheet visible={smart} onClose={() => setSmart(false)} />
         <AssistLangSheet visible={sheet} auto={auto} onClose={() => { setSheet(false); setAuto(''); }} onPicked={(c: string) => setPicked(c)} />
