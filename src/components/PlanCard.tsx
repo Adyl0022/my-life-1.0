@@ -12,7 +12,7 @@ import { WD, MON } from '../lib/habit';
 import type { Real } from '../lib/assistantData';
 
 const W = '#fff', DIM = 'rgba(255,255,255,.62)', T = '#8fe9e2';
-const COL: Record<Row['k'], string> = { wake: '#ffd27a', work: '#ffb378', pray: '#5ee7b5', event: '#ff8fab', fixed: '#8ea8ff', task: '#8ea8ff', sleep: '#b794ff' };
+const COL: Record<Row['k'], string> = { wake: '#ffd27a', work: '#ffb378', pray: '#5ee7b5', event: '#ff8fab', fixed: '#8ea8ff', task: '#8ea8ff', idea: '#ffc46b', habit: '#7df0c6', sleep: '#b794ff' };
 const DAY_MS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
 const Pill = ({ t, on, onPress }: { t: string; on: boolean; onPress: () => void }) => (
   <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ height: 44, borderRadius: 15, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.18)', backgroundColor: on ? 'rgba(124,156,255,.36)' : 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{t}</Text></View></Pressable>
@@ -32,18 +32,18 @@ export function PlanCard({ real, ms, name, persist, onOpen, onGrow, onReveal }: 
     setErr(''); setSel(-1); setReady(0); setPlan(planTomorrow(real, k, from, to, ms)); setTimeout(onGrow, 80);
   };
   const choose = (k: Day) => { setKind(k); setPlan(null); if (k !== 'work') make(k); else setTimeout(onGrow, 80); };
-  const tasks = plan ? plan.rows.filter((r) => r.k === 'task') : [];
-  const move = (id: number, by: number) => setPlan((p) => (p ? { ...p, rows: sortRows(p.rows.map((r) => (r.k === 'task' && r.id === id ? { ...r, t: Math.max(0, Math.min(1425, r.t + by)) } : r))) } : p));
-  const drop = (id: number) => { setSel(-1); setPlan((p) => (p ? { ...p, rows: p.rows.filter((r) => !(r.k === 'task' && r.id === id)) } : p)); };
+  const tasks = plan ? plan.rows.filter((r) => r.k === 'task' || r.k === 'idea') : []; // tasks and suggestions can both be moved or left out
+  const move = (id: number, by: number) => setPlan((p) => (p ? { ...p, rows: sortRows(p.rows.map((r) => ((r.k === 'task' || r.k === 'idea') && r.id === id ? { ...r, t: Math.max(0, Math.min(1425, r.t + by)) } : r))) } : p));
+  const drop = (id: number) => { setSel(-1); setPlan((p) => (p ? { ...p, rows: p.rows.filter((r) => !((r.k === 'task' || r.k === 'idea') && r.id === id)) } : p)); };
   const save = async () => {
     if (!plan || st !== 'edit' || !tasks.length) return; setSt('saving'); setSel(-1); setTimeout(onGrow, 60); let ok = true;
-    const items = tasks.map((r) => ({ id: r.id!, time: hhmm(r.t) }));
-    try { await persist({ type: 'plan', date: plan.date, items }); const p: any = await getItem('ml_planner', {}); ok = items.every((x) => ((p && p.tasks) || []).some((y: any) => y.id === x.id && y.due === plan.date && y.time === x.time)); } catch (e) { ok = false; }
+    const items = tasks.filter((r) => r.k === 'task').map((r) => ({ id: r.id!, time: hhmm(r.t) })); const add = tasks.filter((r) => r.k === 'idea').map((r) => ({ name: r.n, time: hhmm(r.t) }));
+    try { await persist({ type: 'plan', date: plan.date, items, add }); const p: any = await getItem('ml_planner', {}); ok = items.every((x) => ((p && p.tasks) || []).some((y: any) => y.id === x.id && y.due === plan.date && y.time === x.time)) && add.every((x) => ((p && p.tasks) || []).some((y: any) => y.name === x.name && y.due === plan.date && y.time === x.time)); } catch (e) { ok = false; }
     const who = name ? ', ' + name : '';
     setText(ok ? L('Your tomorrow is set' + who + '. It is all in Daily Planner. Rest well, and tell me if anything changes.', 'Esok awak dah tersusun' + who + '. Semuanya ada dalam Daily Planner. Rehat elok-elok, dan bagitahu saya kalau ada perubahan.') : L('Hmm, I could not save the whole plan' + who + '. Please check Daily Planner.', 'Hmm, saya tak dapat simpan semua rancangan' + who + '. Tolong semak Daily Planner.'));
   };
   const day = plan ? new Date(plan.date + 'T12:00:00') : null; const title = day ? (ms ? DAY_MS[day.getDay()] : WD[day.getDay()]) + ', ' + day.getDate() + ' ' + MON[day.getMonth()] : '';
-  const note = plan ? (tasks.length ? L('Here is your tomorrow. Tap a task to move it.', 'Ini esok awak. Tekan satu tugasan untuk ubah masanya.') : L('Here is your tomorrow. You have no tasks to fit in, so enjoy the space.', 'Ini esok awak. Tiada tugasan perlu disusun, jadi lapang sikit.')) + (plan.left.length ? L(' No room for: ', ' Tak muat: ') + plan.left.join(', ') + '.' : '') : '';
+  const note = plan ? (tasks.length ? L('Here is your tomorrow. Tap a task to move it.', 'Ini esok awak. Tekan satu tugasan untuk ubah masanya.') + (tasks.some((r) => r.k === 'idea') ? L(' The yellow ones are my suggestions.', ' Yang kuning tu cadangan saya.') : '') : L('Here is your tomorrow. You have no tasks to fit in, so enjoy the space.', 'Ini esok awak. Tiada tugasan perlu disusun, jadi lapang sikit.')) + (plan.left.length ? L(' No room for: ', ' Tak muat: ') + plan.left.join(', ') + '.' : '') + (plan.wait ? L(' Left for another day: ' + plan.wait + '.', ' Ditinggalkan untuk hari lain: ' + plan.wait + '.') : '') + (plan.why.length ? '\n\n' + L('Why it looks like this:', 'Kenapa saya susun begini:') + '\n' + plan.why.map((x) => '•  ' + x).join('\n') : '') : '';
   return (
     <Frame busy={!ask || (!!plan && ready < 2) || st === 'saving'} uid="pln" onReveal={onReveal}>
       <Box all={false} note={L('Let me plan your tomorrow. What kind of day is it?', 'Jom saya susun esok awak. Esok macam mana?')} onDone={() => { setAsk(true); setTimeout(onGrow, 60); }}>
@@ -59,7 +59,7 @@ export function PlanCard({ real, ms, name, persist, onOpen, onGrow, onReveal }: 
       </Box>
       {plan ? <Box key={'n' + kind} all={false} note={note} onDone={() => { setReady(1); setTimeout(onGrow, 60); }} /> : null}
       {plan && ready ? <Box key={'p' + kind} all={false} title={title} onDone={() => { setReady(2); setTimeout(onGrow, 60); }}>
-        <View style={{ marginTop: 8 }}>{plan.rows.map((r, i) => { const big = r.k === 'task' || r.k === 'fixed' || r.k === 'event' || r.k === 'work'; const c = COL[r.k]; const mine = r.k === 'task' && st === 'edit'; const open = mine && sel === r.id;
+        <View style={{ marginTop: 8 }}>{plan.rows.map((r, i) => { const big = r.k === 'task' || r.k === 'idea' || r.k === 'fixed' || r.k === 'event' || r.k === 'work'; const c = COL[r.k]; const mine = (r.k === 'task' || r.k === 'idea') && st === 'edit'; const open = mine && sel === r.id;
           const line = (
             <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: mine ? 44 : big ? 38 : 30 }}>
               <View style={{ width: 70, justifyContent: 'center' }}><Text style={{ color: big ? W : DIM, fontSize: 12.5, fontWeight: big ? '700' : '500' }}>{clock(r.t)}</Text></View>

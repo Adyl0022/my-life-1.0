@@ -46,6 +46,17 @@ class Chat extends AssistantBase {
   kb = 0;
   kbOpen = false;
   sy = 0; // how far the chat is scrolled
+  vh = 0; ch = 0; gl = 0; held = false; // for gliding after the words: heights, the running frame, and whether the person scrolled away
+  // The page glides after the words a little at a time, like Numinals, instead of jumping a line at once.
+  glide() {
+    if (this.gl) return; let y = this.sy;
+    const step = () => {
+      const d = this.ch - this.vh - y;
+      if (d <= 0.5 || this.held || !this.scrollRef) { this.gl = 0; return; }
+      y += Math.max(0.5, Math.min(d, d * 0.09 + 0.25)); this.scrollRef.scrollTo({ y, animated: false }); this.gl = requestAnimationFrame(step);
+    };
+    this.gl = requestAnimationFrame(step);
+  }
   componentDidMount() {
     (this as any).weekly();
     try { smartWarm(); } catch (e) { /* the AI on the phone is optional */ }
@@ -70,7 +81,7 @@ class Chat extends AssistantBase {
     ];
   }
   reveal(bottom: number) { if (this.panelRef && this.panelRef.measureInWindow) this.panelRef.measureInWindow((_x: number, y: number) => { if (bottom > y && this.scrollRef) this.scrollRef.scrollTo({ y: this.sy + (bottom - y), animated: true }); }); }
-  componentWillUnmount() { this.subs.forEach((x) => x.remove()); }
+  componentWillUnmount() { this.subs.forEach((x) => x.remove()); cancelAnimationFrame(this.gl); }
   render() {
     const v: any = this.renderVals();
     const { go } = this.props as any;
@@ -119,7 +130,13 @@ class Chat extends AssistantBase {
           )}
         </LinearGradient>
 
-        <ScrollView ref={(r) => { (this as any).scrollRef = r; }} style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 16, paddingTop: 16, flexGrow: empty ? 1 : 0 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={(e: any) => { this.sy = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} onContentSizeChange={() => { if (v.typD === 'flex') this.scroll(); }}>
+        <ScrollView ref={(r) => { (this as any).scrollRef = r; }} style={{ flex: 1 }} contentContainerStyle={{ gap: 14, paddingBottom: 16, paddingTop: 16, flexGrow: empty ? 1 : 0 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={(e: any) => { this.sy = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} onLayout={(e: any) => { this.vh = e.nativeEvent.layout.height; }}
+          onScrollBeginDrag={() => { this.held = true; }} onScrollEndDrag={(e: any) => { this.held = this.ch - this.vh - e.nativeEvent.contentOffset.y > 60; }} onMomentumScrollEnd={(e: any) => { this.held = this.ch - this.vh - e.nativeEvent.contentOffset.y > 60; }}
+          onContentSizeChange={(_w: number, h: number) => {
+            const grew = h > this.ch; this.ch = h; const last: any = v.msgs[v.msgs.length - 1];
+            // Cards place themselves; only words being written are followed.
+            if (grew && (v.typD === 'flex' || (last && !(last.day || last.many || last.plan || last.fgt)))) this.glide();
+          }}>
           {empty && (
             <View style={{ flex: 1, alignItems: 'center' }}>
               {/* The orb and greeting sit in the middle of the space that is left, so the orb has room for its animation. */}
@@ -223,14 +240,23 @@ class Chat extends AssistantBase {
                     <Text style={{ fontSize: 11, fontWeight: '700', color: m.srcOn ? '#d9c8ff' : '#8fe9e2' }}>{(m.srcOn ? '☁ ' : '▣ ') + m.srcT}</Text>
                   </View>
                 )}
+                {!!m.ck && (i === v.msgs.length - 1 || (i === v.msgs.length - 2 && v.msgs[i + 1].pt)) && v.typD !== 'flex' && (
+                  <View style={{ marginTop: 11, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.12)' }}>
+                    <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12 }}>{ms ? 'Rasa tak tepat? Tanya semula di internet:' : 'Not quite right? Ask again on the internet:'}</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                      {m.ck.w ? <Pressable onPress={m.ckWiki} accessibilityLabel={ms ? 'Semak di Wikipedia' : 'Check on Wikipedia'}><View style={{ height: 40, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(183,148,255,.5)', backgroundColor: 'rgba(183,148,255,.18)' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Wikipedia</Text></View></Pressable> : null}
+                      {m.ck.o ? <Pressable onPress={m.ckAi} accessibilityLabel={ms ? 'Tanya AI dalam talian' : 'Ask Online AI'}><View style={{ height: 40, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(183,148,255,.5)', backgroundColor: 'rgba(183,148,255,.18)' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{ms ? 'AI dalam talian' : 'Online AI'}</Text></View></Pressable> : null}
+                    </View>
+                  </View>
+                )}
                 <Text style={{ fontSize: 10, color: 'rgba(255,255,255,.55)', marginTop: 6, textAlign: 'right' }}>{m.time}</Text>
                 </After>
               </>
             );
             return (
               <Arrive key={m.kk} me={me} still={m.live}>
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', justifyContent: me ? 'flex-end' : 'flex-start' }}>
-                {!me && <OrbSide uid={'m' + m.kk} last={i === v.msgs.map((x: any) => x.just !== 'flex-end').lastIndexOf(true)} saved={!!m.saved} />}
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', justifyContent: me ? 'flex-end' : 'flex-start' }}>
+                {!me && <View style={{ paddingTop: 8 }}><OrbSide uid={'m' + m.kk} last={i === v.msgs.map((x: any) => x.just !== 'flex-end').lastIndexOf(true)} saved={!!m.saved} /></View>}
                 {me ? (
                   <LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ maxWidth: '84%', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 20, borderBottomRightRadius: 6 }}>{body(true, () => {})}</LinearGradient>
                 ) : (
@@ -241,8 +267,8 @@ class Chat extends AssistantBase {
             );
           })}
           {v.typD === 'flex' && (
-            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-              <OrbThink />
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <View style={{ paddingTop: 8 }}><OrbThink /></View>
               {v.live ? (
                 <Glass flat radius={20} style={{ maxWidth: '84%', flexShrink: 1, paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6, backgroundColor: 'rgba(78,60,164,.42)' }}><LiveText chat={this} /></Glass>
               ) : <Thinking stage={v.stage} ms={ms} />}
@@ -335,7 +361,7 @@ function AssistantInner() {
       </Svg>
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 + TOP }}>
         {last ? <PrayerFeed onTimes={setP} /> : null}
-        {real.ready ? <Chat ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => router.back()} go={go} onScroll={() => chat.current?.scrollRef?.scrollToEnd({ animated: true })} /> : null}
+        {real.ready ? <Chat ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => router.back()} go={go} onScroll={() => { const c: any = chat.current; if (!c) return; c.held = false; c.scrollRef?.scrollToEnd({ animated: true }); }} /> : null}
         <VoiceAssistant visible={voice} chat={chat} onClose={() => { setVoice(false); if (fromDash) router.back(); }} onAI={() => { setVoice(false); setTimeout(() => setSmart(true), 300); }} onOpen={(r: string) => { setVoice(false); setTimeout(() => router.push(r as any), 250); }} />
         <SmartChatSheet visible={smart} onClose={() => setSmart(false)} />
         <AssistLangSheet visible={sheet} auto={auto} onClose={() => { setSheet(false); setAuto(''); }} onPicked={(c: string) => setPicked(c)} />

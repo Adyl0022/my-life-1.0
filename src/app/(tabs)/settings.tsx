@@ -6,7 +6,7 @@ import { View, ScrollView, TextInput, Modal, Animated, Easing, Linking, Platform
 import { Pressable } from '../../components/Press';
 import { PwField } from '../../components/Ui';
 import * as Notifications from 'expo-notifications';
-import { setup } from '../../lib/adhan';
+import { setup, plannedAlerts } from '../../lib/adhan';
 import { Text } from '../../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -267,6 +267,9 @@ export default function Settings() {
     try { await (Linking as any).sendIntent('android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS'); }
     catch (e) { try { await Linking.openSettings(); } catch (e2) { say('Open phone Settings, Apps, My Life 1.0, Battery, and choose Unrestricted'); } }
   };
+  // What the phone itself holds right now, so it is easy to see that reminders are really planned.
+  const [plannedN, setPlannedN] = useState<{ n: number; next: { t: string; at: number }[] } | null>(null);
+  React.useEffect(() => { if (Platform.OS === 'web' || tab !== 0) return; plannedAlerts().then(setPlannedN); }, [tab]);
   const testNotif = async () => {
     if (Platform.OS === 'web') return say('Notifications work in the phone app only');
     try {
@@ -358,6 +361,10 @@ export default function Settings() {
 
               <Glass style={{ padding: 16 }}>
                 <Ttl t="Notifications" />
+                {plannedN ? <View style={{ marginTop: 10 }}>
+                  <Text style={{ color: plannedN.n ? '#8fe9e2' : '#ffd593', fontSize: 13, fontWeight: '800' }}>{plannedN.n ? plannedN.n + (plannedN.n === 1 ? ' reminder' : ' reminders') + ' planned on this phone' : 'No reminders are planned on this phone'}</Text>
+                  {plannedN.next.map((x, i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 7 }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 13, flex: 1 }}>{x.t}</Text><Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12.5 }}>{new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + ((new Date(x.at).getHours() % 12) || 12) + ':' + String(new Date(x.at).getMinutes()).padStart(2, '0') + (new Date(x.at).getHours() < 12 ? ' AM' : ' PM')}</Text></View>)}
+                </View> : null}
                 {exact !== null ? <Text style={{ color: exact ? 'rgba(255,255,255,.72)' : '#ffd593', fontSize: 12, lineHeight: 17, marginTop: 8 }}>{exact ? 'Exact timing is on. Reminders and prayer alerts arrive on the minute.' : 'Exact timing is off. Reminders and prayer alerts can arrive a few minutes late.'}</Text> : null}
                 {Platform.OS === 'android' ? <Text style={{ color: 'rgba(255,255,255,.72)', fontSize: 12, lineHeight: 17, marginTop: 8 }}>Some phones (Samsung, Oppo, Xiaomi) stop apps to save battery, and then a reminder can be missed. Tap the button below, find My Life 1.0 and choose Unrestricted, or No restrictions.</Text> : null}
                 <View style={{ flexDirection: 'column', gap: 10, marginTop: 12 }}>{exact === false ? <Btn t="Turn on exact timing" onPress={askExact} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}{Platform.OS === 'android' ? <Btn t="Keep reminders from being stopped" onPress={openBattery} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /> : null}<Btn t="Send a test notification" onPress={testNotif} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} /></View>

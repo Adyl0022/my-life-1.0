@@ -201,3 +201,11 @@ const OFF: [RegExp, RegExp][] = [
   [/isikan perbelanjaan awak|fill in your spending|Kategori apa|What category/i, /spent|spend|belanja|bayar|paid|beli .{0,20}\d|expense|perbelanjaan/i],
 ];
 export const oddAnswer = (q: string, a: string) => OFF.some(([ans, need]) => ans.test(a) && !need.test(q));
+
+// Talks about people and feelings. Advice here stays as it was written: nobody wants a heartbreak summed up in points.
+const LIFE = new Set('breakup moveon cheated crush confess rejected relfight ldr single marry divorce toxic happylove grief petloss famfight missfam parenting pregnant friendissue nofriends bully lonely sad depress anxious stress angry tired guilt confidence hatejob boss coworker moneyworry failexam famsick sick eating discrim forgive regretpast lifestory badpresent takenlove selftalk trust missdear restguilt secret justlisten social'.split(' '));
+/** The newest message, or the one or two before it when this one leans on them ("so what should I do?"), is about someone's own life. */
+export function aboutLife(q: string, before: string[] = []): boolean {
+  const one = (x: string) => { const s = plain(x); if (!SELFQ.test(s) || PRACT.test(s) && !/\b(ex|awek|makwe|pakwe|gf|bf|girlfriend|boyfriend|tunang|suami|isteri|husband|wife|putus|breakup)\b/.test(s)) return false; if (PERSONAL.test(s)) return true; const t = findTopic(x); return !!t && LIFE.has(t.t.id); };
+  if (one(q)) return true; const s = plain(q); return (ASK_HOW.test(s) || s.split(' ').length <= 8) && !FACT.test(s) && !/^(who|when|where|siapa|bila|mana)\b/.test(s) && SELFQ.test(s) && before.some(one);
+}
