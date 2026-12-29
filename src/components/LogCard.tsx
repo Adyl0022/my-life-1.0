@@ -46,8 +46,8 @@ export function LogCard({ items, unread, ms, name, persist, onGrow }: { items: I
   const intro = list.length || !open ? L('Here is what I got. Check it, then save.', 'Ini yang saya faham. Semak dulu, kemudian simpan.') : L('Nothing left to save.', 'Tiada lagi untuk disimpan.');
   return (
     <Frame busy={st === 'write' || st === 'saving'} uid="log">
-      <Box all={false} step={1} note={intro + (unread.length ? L(' I could not read: ', ' Yang saya tak faham: ') + unread.map((x) => '"' + x + '"').join(', ') + '.' : '')} onDone={() => { setStep(1); onGrow(); }} />
-      {step > 0 && list.length && st !== 'off' ? <Box all={false} step={1} onDone={() => { setSt((s) => (s === 'write' ? 'check' : s)); setTimeout(onGrow, 60); }}>
+      <Box all={false} note={intro + (unread.length ? L(' I could not read: ', ' Yang saya tak faham: ') + unread.map((x) => '"' + x + '"').join(', ') + '.' : '')} onDone={() => { setStep(1); onGrow(); }} />
+      {step > 0 && list.length && st !== 'off' ? <Box all={false} onDone={() => { setSt((s) => (s === 'write' ? 'check' : s)); setTimeout(onGrow, 60); }}>
         {list.map((x, i) => { const [c, n, v] = say(x, ms); const u = under(x, ms); return (
           <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: LINE, paddingVertical: 9 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -66,9 +66,9 @@ export function LogCard({ items, unread, ms, name, persist, onGrow }: { items: I
           <Pressable onPress={() => setSt('off')} hitSlop={8} accessibilityLabel={L('Cancel', 'Batal')}><Text style={{ color: DIM, fontSize: 13.5, fontWeight: '700', paddingHorizontal: 4 }}>{L('Cancel', 'Batal')}</Text></Pressable>
         </View> : null}
       </Box> : null}
-      {st === 'off' ? <Box all={false} step={1} note={L('Okay, I did not save anything.', 'Baik, saya tak simpan apa-apa.')} onDone={onGrow} /> : null}
+      {st === 'off' ? <Box all={false} note={L('Okay, I did not save anything.', 'Baik, saya tak simpan apa-apa.')} onDone={onGrow} /> : null}
       {st === 'saving' || st === 'saved' ? <Receive onEnd={() => { setSeen(true); setTimeout(onGrow, 60); }} /> : null}
-      {seen && text ? <Box all={false} step={1} note={text} onDone={() => { setSt('saved'); onGrow(); }} /> : null}
+      {seen && text ? <Box all={false} note={text} onDone={() => { setSt('saved'); onGrow(); }} /> : null}
     </Frame>
   );
 }
@@ -80,8 +80,8 @@ export function ForgotCard({ real, ms, onOpen, onGrow }: { real: Real; ms: boole
   const [note] = useState(() => (l.length ? L('I checked everything. ' + l.length + (l.length === 1 ? ' thing needs a look.' : ' things need a look.'), 'Saya dah semak semuanya. ' + l.length + ' perkara perlu awak tengok.') : L('I checked everything. All clear, you have not missed anything.', 'Saya dah semak semuanya. Tiada apa yang tertinggal.')));
   return (
     <Frame busy={!step} uid="fgt">
-      <Box all={false} step={1} note={note} onDone={() => { setStep(1); setTimeout(onGrow, 60); }} />
-      {step && l.length ? <Box all={false} step={1} onDone={onGrow}>
+      <Box all={false} note={note} onDone={() => { setStep(1); setTimeout(onGrow, 60); }} />
+      {step && l.length ? <Box all={false} onDone={onGrow}>
         {show.map((x, i) => (
           <Pressable key={x.to + x.n + i} onPress={() => onOpen(x.to)} accessibilityLabel={L('Open ', 'Buka ') + x.n}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: LINE }}>
