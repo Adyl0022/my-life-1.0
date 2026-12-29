@@ -6,7 +6,7 @@ import { cs, cu, curCode } from './region';
 import { numLoc } from './numLoc';
 export type Cycle = 'week' | 'month' | 'quarter' | 'half' | 'year';
 export type Status = 'active' | 'paused' | 'cancelled';
-export type Sub = { id: number; name: string; cat: string; price: string; cycle: Cycle; next: string; remind: number; trial: boolean; note: string; photo?: string; status?: Status; pay?: string; rec?: string; acc?: number };
+export type Sub = { id: number; name: string; cat: string; price: string; cycle: Cycle; next: string; remind: number; trial: boolean; note: string; photo?: string; status?: Status; pay?: string; rec?: string; acc?: number; start?: string };
 /** A subscription that still charges you. Paused and cancelled ones stay in the list but are left out of totals, reminders and Money Left. */
 export const live = (s: { status?: string }) => !s.status || s.status === 'active';
 export type SubStore = { subs: Sub[]; next: number; no: string[] };
@@ -61,6 +61,22 @@ export function nextCharge(sub: Sub, today: string): string {
   let d = sub.next; let i = 0;
   while (d < today && i++ < 600) d = addCycle(d, sub.cycle);
   return d;
+}
+/** How many times it has charged since the day you started, up to today. A few days of slack covers short months. */
+export function chargesSince(s: Sub, today: string): number {
+  if (!validDate(s.start || '') || !validDate(s.next) || s.trial || s.start! > today) return 0;
+  const from = dayN(s.start!) - 3; const nx = nextCharge(s, today); let k = 0; while (k < 600 && addCycle(s.next, s.cycle, k) < nx) k++;
+  let n = nx === today && s.rec === today ? 1 : 0;
+  for (let i = k - 1; i > k - 1200; i--) { const d = addCycle(s.next, s.cycle, i); if (dayN(d) < from) break; n++; }
+  return n;
+}
+/** "4 months", "1 year 2 months", "12 days" */
+export function sinceText(start: string, today: string): string {
+  if (!validDate(start) || start > today) return '';
+  let m = 0; while (m < 1200 && addCycle(start, 'month', m + 1) <= today) m++;
+  const w = (n: number, u: string) => n + ' ' + u + (n === 1 ? '' : 's');
+  if (!m) { const d = dayN(today) - dayN(start); return d ? w(d, 'day') : 'Today'; }
+  const y = Math.floor(m / 12), r = m % 12; return [y ? w(y, 'year') : '', r ? w(r, 'month') : ''].filter(Boolean).join(' ');
 }
 export const monthly = (s: Sub) => { const p = num(s.price); return s.cycle === 'year' ? p / 12 : s.cycle === 'half' ? p / 6 : s.cycle === 'quarter' ? p / 3 : s.cycle === 'week' ? (p * 52) / 12 : p; };
 export const monthlyTotal = (list: Sub[]) => list.filter(live).reduce((a, s) => a + monthly(s), 0);

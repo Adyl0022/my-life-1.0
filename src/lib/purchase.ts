@@ -38,6 +38,7 @@ let mod: any = null;
 let configured = false;
 let boundTo = '';
 let active = false;
+let answered = ''; // the account Google Play has answered for
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
@@ -65,7 +66,7 @@ async function bind(uid: string) {
     } else if (!uid && boundTo) {
       boundTo = ''; await m.logOut(); setActive(false); return;
     }
-    if (uid) setActive(hasPro(await m.getCustomerInfo()));
+    if (uid) { const yes = hasPro(await m.getCustomerInfo()); answered = uid; if (active === yes) emit(); else setActive(yes); }
     askPrice();
   } catch { /* offline: keep the last answer */ }
 }
@@ -77,6 +78,13 @@ export function useSubscribed(): boolean {
   const id = sess?.user?.id || '';
   useEffect(() => { bind(id); }, [id]);
   return BILLING_READY && active;
+}
+
+// True once Google Play has said yes or no for this account (always true when billing is off).
+export function useBillingAnswered(): boolean {
+  const [sess] = useSession(); const [, n] = useState(0);
+  useEffect(() => { const f = () => n((x) => x + 1); subs.add(f); return () => { subs.delete(f); }; }, []);
+  return !BILLING_READY || answered === (sess?.user?.id || '');
 }
 
 export async function buyPro(): Promise<BuyResult> {

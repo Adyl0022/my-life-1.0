@@ -14,6 +14,7 @@ import { photoSyncOn } from '../lib/sync';
 import { W_EMPTY, progressOf, statsOf, ymd, type WStore, type WItem } from '../lib/watch';
 import { WIcon } from '../components/WatchViews';
 import { Glass } from '../components/Glass';
+import { ExpandUi } from '../components/ExpandUi';
 import { Blob } from '../components/Bg';
 import { ProTag } from '../components/Paywall';
 import { usePro } from '../lib/pro';
@@ -414,7 +415,7 @@ const StoryPop = ({ open, onClose, score, plan, body, tomorrow, tips, onOpenTask
   );
 };
 // Opens and closes downwards: the height and the fade are driven by one smooth animation.
-const Expand = ({ open, children, swap }: { open: boolean; children: React.ReactNode; swap?: string }) => {
+const ExpandJs = ({ open, children, swap }: { open: boolean; children: React.ReactNode; swap?: string }) => {
   const a = useRef(new Animated.Value(open ? 1 : 0)).current; const hv = useRef(new Animated.Value(0)).current; const c = useRef(new Animated.Value(1)).current;
   const hRef = useRef(0); const openRef = useRef(open); openRef.current = open;
   const ease = Easing.bezier(0.33, 1, 0.68, 1);
@@ -427,6 +428,8 @@ const Expand = ({ open, children, swap }: { open: boolean; children: React.React
     </Animated.View>
   );
 };
+// Android: cards open on the phone's own drawing thread. A box that swaps its content (swap) keeps the version above.
+const Expand = (q: { open: boolean; children: React.ReactNode; swap?: string }) => (Platform.OS === 'android' && q.swap === undefined ? <ExpandUi open={q.open}>{q.children}</ExpandUi> : <ExpandJs {...q} />);
 // One stop on the day line. The "now" stop pulses softly.
 const TNode = ({ s, ic }: { s: 'done' | 'now' | 'next' | 'far' | 'late'; ic: string }) => {
   const p = useRef(new Animated.Value(0)).current;
