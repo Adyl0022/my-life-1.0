@@ -17,6 +17,12 @@ import { flowTurn } from './assistantFlow';
 import { genTurn } from './assistantFlow2';
 import { keepWarn } from './assistantKeep';
 import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
+import { malay } from './llm';
+import { wikiState, setWiki, wikiFits, wikiAsk, wikiFull } from './wiki';
+import { parseMany, surelyMany } from './manyLog';
+import { friendTalk, danger, tongue, oddAnswer } from './friend';
+import { forgotten, forgotText } from './forgot';
+import { points, pointsText, worthPoints, bodyOf } from './points';
 import { parseTranslate, runTranslate } from './translateCmd';
 import { smartOk, gemmaOk, smartReady, smartModelName, smartAsk, sensitiveReply, currentReply } from './llm';
 import { xlText, xlMsg, scriptLang, xlLang, xlOk } from './xlate';
@@ -24,11 +30,22 @@ import { looksLikeSpend, aiSpend } from './aiSpend';
 // Answer engine. It reads the real saved data of the app, handed in through this.props.real, and saves through this.props.persist.
 // A pasted text or a "summarise / rewrite" job is not a question about the person's own data. It goes straight to the AI,
 // so a word like "maintenance" or "medical" inside the text cannot trigger a written answer or a fixed reply.
-const textTask = (q: string) => q.length > 160 || /\b(summari[sz]e|summary|rewrite|paraphrase|proofread|ringkaskan|ringkasan|rumuskan|tulis semula)\b/i.test(q);
+const textTask = (q: string) => q.length > 160 || /langkah demi langkah|step by step|^(tolong )?(bandingkan|compare) (pilihan|option)/i.test(q) || /^(please |tolong )?(write|compose|tulis(kan)?|karang(kan)?)\b.*\b(poem|essay|story|speech|caption|letter|email|karangan|puisi|sajak|pantun|cerita|ucapan|surat)\b/i.test(q) || /\b(summari[sz]e|summary|rewrite|paraphrase|proofread|ringkaskan|ringkasan|rumuskan|tulis semula)\b/i.test(q);
 // Asking for an opinion or for tips is a general question for the AI, even when it mentions a word the app also uses (sleep, work, income...).
 // Questions about the person's own numbers ("my sleep", "this month", "how much") stay with the app.
 const generalQ = (q: string) => /\b(what do you think|your opinion|do you think|your view|apa pendapat|pendapat awak|pendapat kau|awak rasa|kau rasa|tips?|advice|suggestions?|petua|nasihat|cadangan)\b/i.test(q)
   && !/\b(my|saya punya|hari ini|today|bulan ini|this month|minggu ini|this week|berapa|how much|how many|bajet|budget|spent|belanja)\b/i.test(q);
+// These words open the "My day today" boxes in the chat.
+const DAY_Q = /^(my day today|my day|summary of my day|morning brief|hari saya hari ini|hari saya|ringkasan pagi|ringkasan hari ini|ringkasan hari saya)[?.! ]*$/i;
+const LOG_Q = /^(log many at once|log many things( at once)?|rekod banyak sekali ?gus|rekod sekali ?gus)[?.! ]*$/i;
+const FORGOT_Q = /^((did i forget|am i forgetting|have i forgotten|what did i forget|did i miss)( anything| something)?|ada (apa-?apa )?yang (saya |aku )?(ter)?lupa( tak| ke)?|(saya|aku) (ada )?(ter)?lupa apa-?apa( tak| ke)?|apa (yang )?(saya|aku) (ter)?lupa)[?.! ]*$/i;
+const PLAN_Q = /^(plan my tomorrow|plan tomorrow|plan my day tomorrow|rancang esok( saya)?|susun esok( saya)?|rancang hari esok)[?.! ]*$/i;
+const SAME: [RegExp, string][] = [
+  [/^(tolong |boleh |please |can you )*(susun|rancang|plan|arrange|atur)(kan)? .{0,16}(jadual|schedule|hari|day|esok|tomorrow).{0,16}(esok|tomorrow)?[?.! ]*$/i, 'plan my tomorrow'],
+  [/(ter)?lupa apa .{0,16}(kena|perlu|patut) buat|forgot what i (have|need) to do|apa (aku|saya) kena buat hari ni/i, 'tugasan saya'],
+  [/ringkasan (kewangan|duit|belanja) bulan (ini|ni)|(money|finance|financial|spending) summary (for |of )?(this month)?/i, 'belanja bulan ini'],
+];
+let KK = 0; // a steady name for each message, so a message is never drawn in as another one
 const noAnswer = (hm: string, lang: string) => ({ me: false, time: hm, big: '', bigLbl: '', pct: -1, color: '#8fe9e2', label: '', href: '', text: lang === 'ms' ? 'Maaf, saya tak dapat bantu itu sekarang.' : 'Sorry, I could not help with that right now.', fb: 1 });
 
 export class AssistantBase extends React.Component<any, any> {
@@ -37,7 +54,7 @@ export class AssistantBase extends React.Component<any, any> {
   constructor(props) {
     super(props);
     this.state = {
-      msgs: [], draft: '', lang: 'en', cat: 0, typing: false, live: '', cups: 0,
+      msgs: [], draft: '', lang: 'en', cat: 0, typing: false, stage: '', live: '', cups: 0,
       steps: 0, sleep: 0, mood: 0, odo: 0, nextSvc: 0, kmMonth: 0, mtcMonth: 0, income: 0, pending: null, pid: 0,
       tasks: []
     };
@@ -386,6 +403,7 @@ export class AssistantBase extends React.Component<any, any> {
         case 'sleep': {
           if (!D.sleep) { m = mk(L('You have not logged last night\'s sleep yet. Tell me, for example, "I slept 7 hours".', 'Awak belum rekod tidur semalam. Beritahu saya, contohnya "saya tidur 7 jam".'), { label: L('Open Habit & Health', 'Buka Habit & Health'), href: 'Habit.dc.html' }); break; }
           const gap = Math.round(Math.max(0, D.sleepGoal - D.sleep) * 10) / 10;
+          if (gap <= 0) { m = mk(L('You slept ' + D.sleep + ' hours, so you reached your ' + D.sleepGoal + ' hour goal. Nice.', 'Awak tidur ' + D.sleep + ' jam, cukup sasaran ' + D.sleepGoal + ' jam. Bagus.'), { big: D.sleep + 'h', bigLbl: L('of ' + D.sleepGoal + 'h goal', 'daripada sasaran ' + D.sleepGoal + 'j'), pct: 100, color: '#b794ff' }); break; }
           m = mk(L('You slept ' + D.sleep + ' hours, ' + gap + ' hours short of your ' + D.sleepGoal + ' hour goal. ' + (gap > 1 ? 'Short sleep lowers focus and mood. Try to be in bed 1 to 2 hours earlier tonight.' : 'That is close to your goal. Keep it up.'), 'Awak tidur ' + D.sleep + ' jam, kurang ' + gap + ' jam daripada sasaran ' + D.sleepGoal + ' jam. ' + (gap > 1 ? 'Tidur kurang menjejaskan fokus dan mood. Cuba berbaring 1 hingga 2 jam lebih awal malam ini.' : 'Hampir capai sasaran. Teruskan.')), { big: D.sleep + 'h', bigLbl: L('of ' + D.sleepGoal + 'h goal', 'daripada ' + D.sleepGoal + 'j'), pct: Math.round(Math.min(D.sleep / D.sleepGoal, 1) * 100), color: '#b794ff', label: L('Open Sleep tracker', 'Buka penjejak tidur'), href: 'Habit.dc.html' });
           break;
         }
@@ -619,7 +637,7 @@ export class AssistantBase extends React.Component<any, any> {
     return { m: m, patch: patch, act: doAct };
   }
   // Smooth writing: the AI's words are shown a few characters at a time, so the answer flows instead of jumping in chunks.
-  liveTarget = ''; liveShown = 0; liveTimer: any = 0; liveConst = 0; liveScrolled = 0;
+  liveTarget = ''; liveShown = 0; liveTimer: any = 0; liveConst = 0; liveScrolled = 0; liveNow = ''; onLive: any = null;
   setLive(t: string) {
     this.liveTarget = t;
     if (this.liveTimer) return;
@@ -629,7 +647,9 @@ export class AssistantBase extends React.Component<any, any> {
       if (this.liveShown >= n) return;
       const gap = n - this.liveShown;
       this.liveShown += this.liveConst ? this.liveConst : Math.min(10, Math.max(1, Math.ceil(gap / 10)));
-      this.setState({ live: this.liveTarget.slice(0, this.liveShown) });
+      this.liveNow = this.liveTarget.slice(0, this.liveShown);
+      if (!this.state.live) this.setState({ live: '1' }); // the bubble appears once, then only its own text is drawn again
+      if (this.onLive) this.onLive(this.liveNow);
       const now = Date.now();
       if (now - this.liveScrolled > 600) { this.liveScrolled = now; this.scroll(); }
     }, 40);
@@ -639,14 +659,7 @@ export class AssistantBase extends React.Component<any, any> {
     const end = Date.now() + 3500;
     while (this.liveShown < this.liveTarget.length && Date.now() < end) await new Promise((r) => setTimeout(r, 40));
     if (this.liveTimer) { clearInterval(this.liveTimer); this.liveTimer = 0; }
-    this.liveTarget = ''; this.liveShown = 0; this.liveConst = 0;
-  }
-  // An answer that arrives all at once (Online AI) is written out smoothly too.
-  async typeOut(text: string) {
-    this.liveShown = 0; this.liveTarget = '';
-    this.liveConst = Math.max(2, Math.ceil(text.length / 70));
-    this.setLive(text);
-    await this.finishLive();
+    this.liveTarget = ''; this.liveShown = 0; this.liveConst = 0; this.liveNow = '';
   }
   scroll() { setTimeout(() => { try { this.props.onScroll && this.props.onScroll(); } catch (e) { } }, 80); }
   ask(q) {
@@ -654,37 +667,131 @@ export class AssistantBase extends React.Component<any, any> {
     const shown = (q || '').trim();
     q = shown.replace(/\s*\n+\s*/g, ' ');
     if (!q || this.state.typing) return;
+    // Someone who may be in danger is answered first, whatever else is open.
+    // The same wish in other words: these open the right card or answer.
+    for (const [re, to] of SAME) if (re.test(q)) { q = to; break; }
+    if (danger(q)) { this.sayFriend(shown, this.friendOf(q, tongue(q, this.detect(q) || this.state.lang), false)); return; }
+    // "Yes" typed right after the orb offered points.
+    const lm = this.state.msgs[this.state.msgs.length - 1];
+    if (lm && lm.pt) { if (/^(yes|yes please|yeah|yup|sure|ok|okay|ya|yes, in points|in points|points|boleh|nak|ye|yela|ringkaskan|buat poin|poin)[.! ]*$/i.test(q)) { this.setState({ draft: '' }); this.pointChoice(true); return; } if (/^(no|nope|no thanks|not now|tak|taknak|tak nak|tak payah|tidak)[.! ]*$/i.test(q)) { this.setState({ draft: '' }); this.pointChoice(false); return; } }
+    if (FORGOT_Q.test(q)) { this.cardMsg(shown, (ms) => (this.voice ? this.mk(forgotText(forgotten(this.R(), ms), ms)) : this.mk('', { fgt: Date.now() }))); return; }
+    if (PLAN_Q.test(q)) { this.cardMsg(shown, (ms) => (this.voice ? this.mk(ms ? 'Saya boleh susun esok awak di skrin. Tutup suara, kemudian tekan Rancang esok.' : 'I can lay out your tomorrow on the screen. Close the voice screen, then tap Plan my tomorrow.') : this.mk('', { plan: Date.now() }))); return; }
+    if (LOG_Q.test(q)) { this.cardMsg(shown, (ms) => this.mk(ms ? 'Bagitahu semuanya sekali. Contohnya:\nmakan 12, minyak 10, 3 gelas air, tidur 7 jam' : 'Tell me everything in one go. For example:\nlunch 12, petrol 10, 3 glasses of water, slept 7 hours'), { logWait: true }); return; }
+    if (!this.state.flow && !this.state.pending) {
+      const many = parseMany(shown); const wait = this.state.logWait;
+      if (surelyMany(q, many) || (wait && many.items.length && !/\?/.test(q))) {
+        this.cardMsg(shown, (ms) => {
+          if (!this.voice) return this.mk('', { many: Date.now(), mi: many.items, mu: many.unread });
+          const id = this.state.pid + 1; const line = (x) => (x.k === 'spend' || x.k === 'inc' ? x.name + ' ' + cs() + this.rm(x.amt) : x.k === 'cups' ? x.n + (ms ? ' gelas air' : ' glasses of water') : x.k === 'sleep' ? (ms ? 'tidur ' : 'slept ') + x.h + (ms ? ' jam' : ' hours') : x.k === 'steps' ? x.n + (ms ? ' langkah' : ' steps') : x.k === 'mood' ? 'mood ' + (ms ? ['teruk', 'rendah', 'biasa', 'baik', 'hebat'] : ['awful', 'low', 'okay', 'good', 'great'])[x.v - 1] : (ms ? 'tugasan ' : 'task ') + x.name);
+          setTimeout(() => this.setState({ pid: id, pending: { id, type: 'many', items: many.items, doneEn: 'Saved everything. Thanks! Anything else, just tell me.', doneMs: 'Semua dah disimpan. Terima kasih! Ada lagi, bagitahu je.', lbl: ['Open Dashboard', 'Buka Dashboard'], href: 'Dashboard.dc.html' } }), 0);
+          return this.mk((ms ? 'Saya dengar:\n' : 'I heard:\n') + many.items.map((x) => '• ' + line(x)).join('\n') + (many.unread.length ? (ms ? '\nTak faham: ' : '\nNot understood: ') + many.unread.join(', ') : ''), { pid: id });
+        }, { logWait: false }); return;
+      }
+      if (wait) this.setState({ logWait: false });
+    }
+    if (!this.state.flow && !this.state.pending && !this.props.tlang) { const fr = this.friendOf(q, tongue(q, this.detect(q) || this.state.lang), false); if (fr) { this.sayFriend(shown, fr); return; } }
+    if (!this.voice && DAY_Q.test(q)) { this.dayCard(shown); return; }
     // A language chosen in Settings (not English or Bahasa Malaysia): translate on the phone, answer in English, translate back.
     const tl = this.props.tlang;
     if (tl) { this.askX(q, tl); return; }
     // Typed in a script the built-in Assistant does not know, and no language is set up yet: offer to set it up, instead of a confusing "I did not understand".
     const sg = xlOk && !this.state.xlNo ? scriptLang(q) : '';
     if (sg) { this.offerX(q, sg); return; }
-    const lang = this.detect(q) || this.state.lang;
+    const lang = tongue(q, this.detect(q) || this.state.lang);
     const trc = xlOk ? parseTranslate(q) : null;
     if (trc) { this.translateCmd(q, trc, lang); return; }
     this.setState({ msgs: this.state.msgs.concat([{ me: true, text: shown, time: this.hm(), big: '', bigLbl: '', pct: -1, color: '', label: '', href: '' }]), draft: '', typing: true, lang: lang });
     this.scroll();
     setTimeout(async () => {
       let r; let fr = null;
-      try { fr = (await genTurn(this, q, lang)) || (await flowTurn(this, q, lang)); } catch (e) { fr = null; if (this.state.flow) this.setState({ flow: null }); }
-      if (fr) { this.setState(Object.assign({ msgs: this.state.msgs.concat([fr.m]), typing: false, live: '' }, fr.patch)); this.scroll(); return; }
+      try { fr = (await genTurn(this, q, lang)) || (await flowTurn(this, q, lang)); if (fr && fr.m && !this.state.flow && oddAnswer(q, fr.m.text || '')) fr = null; } catch (e) { fr = null; if (this.state.flow) this.setState({ flow: null }); }
+      if (fr) { this.setState(Object.assign({ msgs: this.state.msgs.concat([fr.m]), typing: false, stage: '', live: '' }, fr.patch)); this.scroll(); return; }
       if (this.state.flow) this.setState({ flow: null });
       try { r = this.reply(q, lang); } catch (e) {
         r = { m: { me: false, text: lang === 'ms' ? 'Maaf, saya tak dapat jawab itu sekarang. Cuba tanya dengan cara lain.' : 'Sorry, I could not answer that right now. Try asking it another way.', time: this.hm(), big: '', bigLbl: '', pct: -1, color: '#8fe9e2', label: '', href: '' }, patch: {}, act: null };
       }
       const tt = textTask(q);
-      if (tt || generalQ(q)) r = { m: noAnswer(this.hm(), lang), patch: {} };
+      if (tt || generalQ(q) || (!r.act && !(r.patch && r.patch.pending) && oddAnswer(q, r.m.text || ''))) r = { m: noAnswer(this.hm(), lang), patch: {} };
       if (!r.act && !tt) { const ar = await this.accountReply(q, lang); if (ar) r = ar; }
       r = await this.tagAccount(r, q, lang);
       if (r.m && r.m.fb && !r.act && !tt) r = (await this.aiSpendReply(q, lang)) || r;
+      if (r.m && r.m.fb && !r.act && !tt) { const fr2 = this.friendOf(q, lang, true); if (fr2) r = { m: fr2.m, patch: Object.assign({}, r.patch, fr2.patch, { lang: fr2.lang }), act: fr2.act }; }
       if (r.m && r.m.fb && !r.act) r = await this.fallbackAI(q, lang, r, tt);
       // Anything saved from here can be undone with one tap (or by typing "undo").
       if (r.act && this.props.persist) { const u = this.undoFor(r.act); if (u) { r.m.uid = Date.now(); r.patch = Object.assign({}, r.patch, { lastUndo: { id: r.m.uid, act: u } }); } else r.patch = Object.assign({}, r.patch, { lastUndo: null }); }
-      this.setState(Object.assign({ msgs: this.state.msgs.concat([r.m]), typing: false, live: '' }, r.patch));
+      this.setState(Object.assign({ msgs: this.state.msgs.concat([r.m]), typing: false, stage: '', live: '' }, r.patch));
       if (r.act && this.props.persist) this.props.persist(r.act);
-      this.scroll();
+      this.scroll(); this.offerPoints(r.m, lang);
     }, 700);
+  }
+  // "My day today": the boxes are drawn by DayCard from the saved data. Only the newest one is kept in the chat. Its text stays empty, so nothing of it can reach an AI.
+  dayCard(shown) {
+    const lang = tongue(shown, this.detect(shown) || this.state.lang); const tl = this.props.tlang; const today = this.todayStr();
+    this.setState({ msgs: this.state.msgs.filter((m) => !m.day && !m.dayQ).concat([{ me: true, dayQ: 1, text: shown, time: this.hm(), big: '', bigLbl: '', pct: -1, color: '', label: '', href: '' }]), draft: '', typing: true, lang: tl ? 'en' : lang });
+    this.scroll();
+    Promise.all([getItem('ml_day_seen', ''), new Promise((r) => setTimeout(r, 900))]).then(([seen]) => {
+      setItem('ml_day_seen', today);
+      this.setState({ msgs: this.state.msgs.concat([this.mk('', { day: Date.now(), again: seen === today })]), typing: false, stage: '', live: '' });
+      this.scroll();
+    });
+  }
+  // Talking about life: written replies on the phone (friend.ts). Wikipedia and the AI only get what is left.
+  friendOf(q, lang, late) {
+    try {
+      lang = tongue(q, lang); const ms = lang === 'ms'; const f = friendTalk(q, ms, this.clean(this.fn()), this.state.talk || null, late, Date.now(), late && (onlineOn() || ((smartOk || gemmaOk) && smartReady()))); if (!f) return null; const patch: any = { talk: f.talk };
+      let text = f.text; const id = f.talk && f.talk.id; const L = (e, m) => (ms ? m : e);
+      if ((id === 'tired' || id === 'cantsleep') && this.state.sleep > 0 && this.state.sleep < 6 && f.talk.turn === 1) text = L('You logged only ' + this.state.sleep + ' hours of sleep, so that makes sense. ', 'Awak rekod tidur ' + this.state.sleep + ' jam sahaja, jadi patutlah. ') + text;
+      // "I feel sad" is still kept as today's mood, as before.
+      const a = f.crisis ? null : this.parseAct(q, this.norm(fix(q))); let act = null;
+      if (a && a.type === 'mood' && modOn('habit')) { act = a; text += L('\n\n(I also noted your mood for today.)', '\n\n(Saya catat juga mood awak hari ini.)'); }
+      const m = this.mk(text, f.crisis ? { care: regionCC() === 'MY' ? 'MY' : 'ANY' } : {}); if (act) { const u = this.undoFor(act); if (u) { m.uid = Date.now(); patch.lastUndo = { id: m.uid, act: u }; } }
+      return { m, patch, act, lang };
+    } catch (e) { return null; }
+  }
+  sayFriend(shown, f) {
+    if (!f) return;
+    this.setState({ msgs: this.state.msgs.concat([{ me: true, text: shown, time: this.hm(), big: '', bigLbl: '', pct: -1, color: '', label: '', href: '' }]), draft: '', typing: true, lang: f.lang, logWait: false });
+    this.scroll();
+    setTimeout(() => { this.setState(Object.assign({ msgs: this.state.msgs.concat([f.m]), typing: false, live: '' }, f.patch)); if (f.act && this.props.persist) this.props.persist(f.act); this.scroll(); }, 1000);
+  }
+  // One message from the person, the orb thinks for a moment, then its card or words.
+  cardMsg(shown, make, patch = {}) {
+    const ms = !this.props.tlang && (tongue(shown, this.detect(shown) || this.state.lang)) === 'ms';
+    this.setState(Object.assign({ msgs: this.state.msgs.filter((m) => !m.fgt && !m.plan).concat([{ me: true, text: shown, time: this.hm(), big: '', bigLbl: '', pct: -1, color: '', label: '', href: '' }]), draft: '', typing: true, lang: ms ? 'ms' : 'en' }, patch));
+    this.scroll();
+    setTimeout(() => { this.setState({ msgs: this.state.msgs.concat([make(ms)]), typing: false, stage: '', live: '' }); this.scroll(); }, 900);
+  }
+  // After a general answer (Wikipedia or AI) the orb offers to sum it up point by point. Not while talking by voice.
+  offerPoints(m, lang) {
+    try {
+      if (this.voice || this.props.tlang || !m || !m.src) return; const text = bodyOf(m.text || '');
+      if (m.src !== 'wiki' && !worthPoints(text)) return;
+      setTimeout(() => {
+        const l = this.state.msgs; if (this.state.typing || l[l.length - 1] !== m) return;
+        this.setState({ msgs: l.concat([this.mk(lang === 'ms' ? 'Nak saya ringkaskan ikut poin?' : 'Want me to sum it up point by point?', { pt: { text, src: m.src, mdl: m.mdl, wt: m.wt, wu: m.wu, wl: m.wl, lang } })]) }); this.scroll();
+      }, 1000 + (text.length / Math.max(1.6, text.length / 110)) * 36); // after the orb has finished writing
+    } catch (e) { /* the answer is already there */ }
+  }
+  async pointChoice(yes) {
+    const l = this.state.msgs; const p = l.length && l[l.length - 1].pt; if (!p || this.state.typing) return; const rest = l.slice(0, -1);
+    if (!yes) { this.setState({ msgs: rest }); return; }
+    const L = (en, ms) => (p.lang === 'ms' ? ms : en);
+    this.setState({ msgs: rest.concat([{ me: true, text: L('Yes, in points', 'Ya, ikut poin'), time: this.hm(), big: '', bigLbl: '', pct: -1, color: '', label: '', href: '' }]), typing: true, stage: 'points' }); this.scroll();
+    let pts = [];
+    try {
+      const t0 = Date.now(); const full = p.src === 'wiki' ? await wikiFull(p.wt, p.wl || 'en') : '';
+      pts = points(full || p.text, p.wt || '', p.src === 'wiki' ? 6 : 5); const w = 800 - (Date.now() - t0); if (w > 0) await new Promise((r) => setTimeout(r, w));
+    } catch (e) { pts = []; }
+    const text = pts.length ? L('Here it is in short:', 'Ini ringkasannya:') + '\n' + pointsText(pts) : L('Sorry, I could not shorten this one.', 'Maaf, yang ini saya tak dapat ringkaskan.');
+    this.setState({ msgs: this.state.msgs.concat([this.mk(text, pts.length ? { src: p.src, mdl: p.mdl, wt: p.wt, wu: p.wu, noPt: 1 } : {})]), typing: false, stage: '', live: '' }); this.scroll();
+  }
+  // The answer to "look it up on Wikipedia?". The same question is answered right away, with or without Wikipedia.
+  async wikiChoice(q, yes) {
+    if (this.state.typing) return;
+    setWiki(yes); const lang = this.state.lang;
+    this.setState({ msgs: this.state.msgs.filter((m) => !m.wk), typing: true }); this.scroll();
+    const r = await this.fallbackAI(q, lang, { m: noAnswer(this.hm(), lang), patch: {} }, false);
+    this.setState({ msgs: this.state.msgs.concat([r.m]), typing: false, stage: '', live: '' }); this.scroll(); this.offerPoints(r.m, lang);
   }
   // A spending the written rules understood, with an account named in the sentence ("... guna Maybank"): link it to that account.
   async tagAccount(r, q, lang) {
@@ -749,16 +856,29 @@ export class AssistantBase extends React.Component<any, any> {
       const sv = tt ? '' : sensitiveReply(q, lang);
       if (sv) { r.m = Object.assign({}, r.m, { text: sv, fb: 0 }); return r; }
       let note = '';
+      // General questions go to Wikipedia first (after the person said yes once), then to the AI.
+      if (!tt && !generalQ(q) && wikiFits(q)) {
+        if (wikiState() === 'on') {
+          this.setState({ stage: 'wiki' }); const w = await wikiAsk(q, lang); if (!w) this.setState({ stage: '' });
+          if (w) {
+            const text = w.text + (w.lang !== lang ? (lang === 'ms' ? '\n\n(Ada dalam bahasa Inggeris sahaja.)' : '') : '');
+            r.m = Object.assign({}, r.m, { text, fb: 0, src: 'wiki', wt: w.title, wu: w.url, wl: w.lang }); return r;
+          }
+        } else if (!wikiState() && !vc && !this.props.tlang) {
+          r.m = Object.assign({}, r.m, { text: lang === 'ms' ? 'Saya boleh cari ini di Wikipedia, percuma. Hanya perkataan soalan awak dihantar ke internet, bukan data awak. Hidupkan?' : 'I can look this up on Wikipedia, for free. Only the words of your question are sent over the internet, never your data. Turn it on?', fb: 0, wk: q }); return r;
+        }
+      }
       // Talking by voice: the AI on the phone goes first when it is ready (no daily limit, nothing leaves the phone), otherwise Online AI.
       if (onlineOn() && !(vc && devOk)) {
-        const o: any = await onlineAsk(q, lang, hv, vc);
-        if (o.text) { await this.typeOut(o.text); r.m = Object.assign({}, r.m, { text: o.text, fb: 0, src: 'online' }); return r; }
+        this.setState({ stage: 'online' }); const o: any = await onlineAsk(q, lang, hv, vc);
+        if (o.text) { r.m = Object.assign({}, r.m, { text: lang === 'ms' && !/```/.test(o.text) ? malay(o.text) : o.text, fb: 0, src: 'online' }); return r; }
         note = onlineNote(o.why, lang);
         if (!note) note = lang === 'ms' ? 'AI dalam talian tak dapat dihubungi sekarang. Cuba lagi sebentar.' : 'Online AI could not be reached right now. Try again in a moment.';
       }
       const cr = tt ? '' : currentReply(q, lang);
       if (cr) { r.m = Object.assign({}, r.m, { text: cr + (note ? '\n\n' + note : ''), fb: 0 }); return r; }
       if ((smartOk || gemmaOk) && smartReady()) {
+        this.setState({ stage: 'device' });
         const hist = (this.state.msgs || []).slice(-7, -1).map((m: any) => ({ me: !!m.me, text: String(m.text || '').replace(/\n\n\((An AI answer|Jawapan AI)[\s\S]*$/, '').slice(0, 300) })).filter((x: any) => x.text);
         this.liveShown = 0; this.liveTarget = '';
         const a = await smartAsk(q, lang, vc ? hv : hist, (t: string) => this.setLive(t), vc, /\b(saya|aku|awak|kita|my|mine|me|belanja|spend|spent|gaji|salary|income|hutang|debt|tugas|task|tugasan|tidur|sleep|langkah|steps|bajet|budget|akaun|account|simpanan|savings|habit|motor|motosikal|kenderaan|vehicle|odometer|acara|event|baki|balance|berapa banyak|how much)\b/i.test(q) ? dataDigest(this.R(), vc ? 1200 : (smartModelName().indexOf('Gemma') >= 0 || smartModelName().indexOf('3.5') >= 0) ? 2600 : 900) : '');
@@ -821,10 +941,11 @@ export class AssistantBase extends React.Component<any, any> {
       if (tt || generalQ(qe)) r = { m: noAnswer(this.hm(), 'en'), patch: {} };
       r = await this.tagAccount(r, qe, 'en');
       if (r.m && r.m.fb && !r.act && !tt) r = (await this.aiSpendReply(qe, 'en')) || r;
+      const fx = danger(qe) || danger(q) ? this.friendOf(danger(qe) ? qe : q, 'en', false) : (!r.act ? this.friendOf(qe, 'en', !!(r.m && r.m.fb)) : null); if (fx) r = { m: fx.m, patch: Object.assign({}, r.patch, fx.patch), act: null };
       if (r.m && r.m.fb && !r.act) r = await this.fallbackAI(qe, 'en', r, tt);
       try { r.m = await xlMsg(r.m, tl); } catch (e) { /* keep the English answer */ }
       if (r.act && this.props.persist) { const u = this.undoFor(r.act); if (u) { r.m.uid = Date.now(); r.patch = Object.assign({}, r.patch, { lastUndo: { id: r.m.uid, act: u } }); } else r.patch = Object.assign({}, r.patch, { lastUndo: null }); }
-      this.setState(Object.assign({ msgs: this.state.msgs.concat([r.m]), typing: false, live: '' }, r.patch));
+      this.setState(Object.assign({ msgs: this.state.msgs.concat([r.m]), typing: false, stage: '', live: '' }, r.patch));
       if (r.act && this.props.persist) this.props.persist(r.act);
       this.scroll();
     })();
@@ -833,7 +954,7 @@ export class AssistantBase extends React.Component<any, any> {
     const s = this.state; const ms = s.lang === 'ms';
     const L = (en, bm) => (ms ? bm : en);
     const Q = {
-      0: [[new Date().getHours() < 12 ? 'Morning brief' : 'Summary of my day', new Date().getHours() < 12 ? 'Ringkasan pagi' : 'Ringkasan hari ini'], ['How am I doing today?', 'Macam mana hari saya setakat ini?'], ['What should I do next?', 'Apa patut saya buat sekarang?'], ['My Life Score', 'Skor Life saya'], ['My habit streak', 'Streak habit saya']],
+      0: [['My day today', 'Hari saya hari ini'], ['Did I forget anything?', 'Ada yang saya lupa?'], ['Log many at once', 'Rekod sekali gus'], ['Plan my tomorrow', 'Rancang esok'], ['How am I doing today?', 'Macam mana hari saya setakat ini?'], ['What should I do next?', 'Apa patut saya buat sekarang?'], ['My Life Score', 'Skor Life saya'], ['My habit streak', 'Streak habit saya']],
       1: [['How many steps today?', 'Berapa step saya hari ini?'], ['How far did I walk?', 'Berapa jauh saya jalan?'], ['How is my health now?', 'Macam mana tahap kesihatan saya sekarang?'], ['How did I sleep?', 'Berapa jam saya tidur?'], ['How much water have I had?', 'Berapa air saya minum?'], ['How is my mood?', 'Mood saya hari ini?'], ['Add a glass of water', 'Tambah segelas air']],
       2: [['When is the next prayer?', 'Bila waktu solat seterusnya?'], ['My fasting', 'Puasa dan qadha saya'], ['Prayer times today', 'Waktu solat hari ini'], ['Continue my Quran reading', 'Sambung bacaan Quran saya'], ['Suggest a zikir', 'Cadangan zikir untuk saya'], ['Qibla direction', 'Arah kiblat']],
       3: [['What did I spend today?', 'Berapa saya belanja hari ini?'], ['What did I spend this month?', 'Belanja bulan ini?'], ['My income this month', 'Pendapatan saya bulan ini'], ['How much is left?', 'Berapa baki saya?'], ['Top spending category', 'Kategori belanja paling banyak'], ['My commitments and debts', 'Komitmen dan hutang saya']],
@@ -853,7 +974,7 @@ export class AssistantBase extends React.Component<any, any> {
         if (now0.getHours() >= 15 && (s.cups || 0) < (R0.cupGoal || 8)) dyn.push(['Add a glass of water', 'Tambah segelas air']);
       }
       if (modOn('finance') && now0.getDate() >= 25 && R0.hasSpend) dyn.push(['How much is left?', 'Berapa baki saya?']);
-      if (dyn.length) { const have = {}; dyn.forEach((x) => { have[x[0]] = 1; }); Q[0] = dyn.concat(Q[0].filter((x) => !have[x[0]])); }
+      if (dyn.length) { const have = {}; dyn.forEach((x) => { have[x[0]] = 1; }); Q[0] = Q[0].slice(0, 4).concat(dyn, Q[0].slice(4).filter((x) => !have[x[0]])); }
     } catch (e) { }
     const catNames = [['Today', 'Hari ini'], ['Health', 'Kesihatan'], ['Faith', 'Ibadah'], ['Money', 'Wang'], ['Motor', 'Motor'], ['Tasks', 'Tugasan'], ['Help', 'Bantuan'], ['Save record', 'Simpan rekod']];
     // Categories of a module that is turned off are left out.
@@ -874,24 +995,28 @@ export class AssistantBase extends React.Component<any, any> {
       [4, 0, 'M6 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 16l4-7h5l3 7', 'linear-gradient(140deg,#ff8fab,#ff8f5a)'],
       [5, 0, 'M5 12l4 4 10-10', 'linear-gradient(140deg,#7c9cff,#b794ff)'],
       [7, 0, 'M12 5v14M5 12h14', 'linear-gradient(140deg,#34d399,#5ee7df)'],
-      [7, 2, 'M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.4 2.4-2.3-.7-.7-2.3z', 'linear-gradient(140deg,#ff8fab,#ff8f5a)']
+      [7, 2, 'M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.4 2.4-2.3-.7-.7-2.3z', 'linear-gradient(140deg,#ff8fab,#ff8f5a)'],
+      [0, 2, 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', 'linear-gradient(140deg,#ffc46b,#ff8f5a)'],
+      [0, 1, 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.500 4.500M8 11l2.200 2.200L14.200 9', 'linear-gradient(140deg,#34d399,#5ee7df)'],
+      [0, 3, 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4', 'linear-gradient(140deg,#7c9cff,#b794ff)']
     ];
     const msgs = s.msgs.map(m => {
       const me = m.me;
       return {
+        care: m.care || '', kk: m.kk || (m.kk = ++KK), live: m.src === 'device', saved: !!m.uid, plan: m.plan, day: m.day, again: m.again, fgt: m.fgt, many: m.many, mi: m.mi, mu: m.mu, wt: m.wt || '', wu: m.wu || '', wkQ: m.wk || '', pt: !!m.pt, ptYes: () => this.pointChoice(true), ptNo: () => this.pointChoice(false), wkYes: () => this.wikiChoice(m.wk, true), wkNo: () => this.wikiChoice(m.wk, false),
         just: me ? 'flex-end' : 'flex-start', avD: me ? 'none' : 'flex',
         cls: me ? '' : 'glass', bg: me ? 'linear-gradient(140deg,#7c9cff,#b794ff)' : '',
         rad: me ? '20px 20px 6px 20px' : '20px 20px 20px 6px',
         bigD: m.big ? 'block' : 'none', barD: m.pct >= 0 ? 'block' : 'none',
         big: m.big, bigLbl: m.bigLbl, pct: m.pct < 0 ? 0 : m.pct, color: m.color || '#8fe9e2',
-        text: m.text, srcD: m.src ? 'flex' : 'none', srcOn: m.src === 'online', srcT: m.src === 'online' ? L('Online AI', 'AI dalam talian') : (m.mdl ? L('On this phone · ', 'Dalam telefon · ') + m.mdl : L('On this phone', 'Dalam telefon')), time: m.time, linkD: m.href ? 'block' : 'none', href: m.href || '#', label: m.label,
+        text: m.text, srcD: m.src ? 'flex' : 'none', srcOn: m.src === 'online' || m.src === 'wiki', srcT: m.src === 'wiki' ? 'Wikipedia: ' + m.wt : m.src === 'online' ? L('Online AI', 'AI dalam talian') : (m.mdl ? L('On this phone · ', 'Dalam telefon · ') + m.mdl : L('On this phone', 'Dalam telefon')), time: m.time, linkD: m.href ? 'block' : 'none', href: m.href || '#', label: m.label,
         undoD: m.uid && s.lastUndo && s.lastUndo.id === m.uid ? 'flex' : 'none', undo: () => this.undoLast(), undoL: L('Undo', 'Buat asal'),
         xlD: (m.xl || m.sm) ? 'flex' : 'none', xlYes: () => { if (m.sm) { if (this.props.onSmart) this.props.onSmart(); } else if (this.props.onXl) this.props.onXl(m.xl); }, xlNo: () => { if (m.sm) { this.setState({ smNo: true }); setItem('ml_sm_no', true); } else { this.setState({ xlNo: true }); setItem('ml_xl_nosug', true); } }, xlL: m.sm ? 'Set up AI chat' : 'Set up ' + (m.xlName || ''),
         btnD: m.pid && s.pending && s.pending.id === m.pid ? 'flex' : 'none', yes: () => this.confirm(true), no: () => this.confirm(false), yesL: L('Save', 'Simpan'), noL: L('Cancel', 'Batal')
       };
     });
     return {
-      sub: (() => { const la = [...(s.msgs || [])].reverse().find((x: any) => !x.me); return la && la.src === 'online' ? L('Online AI · question sent over the internet', 'AI dalam talian · soalan dihantar ke internet') : L('Private · offline', 'Peribadi · luar talian'); })(),
+      sub: (() => { const la = [...(s.msgs || [])].reverse().find((x: any) => !x.me); return la && la.src === 'wiki' ? L('Wikipedia · question sent over the internet', 'Wikipedia · soalan dihantar ke internet') : la && la.src === 'online' ? L('Online AI · question sent over the internet', 'AI dalam talian · soalan dihantar ke internet') : L('Private · offline', 'Peribadi · luar talian'); })(),
       l1: ms ? '' : 'on', l2: ms ? 'on' : '',
       goEn: () => this.setState({ lang: 'en' }), goMs: () => this.setState({ lang: 'ms' }),
       clear: () => this.setState({ msgs: [], typing: false }),
@@ -900,11 +1025,11 @@ export class AssistantBase extends React.Component<any, any> {
       starters: S.map((x, n) => [x, n]).filter((xn) => (!catMod[xn[0][0]] || modOn(catMod[xn[0][0]])) && qOk(Q[xn[0][0]][xn[0][1]][0])).map(xn => { const x = xn[0]; const q = Q[x[0]][x[1]][ix]; return { id: xn[1], label: q, d: x[2], bg: x[3], go: () => this.ask(q) }; }),
       msgs: msgs,
       typD: s.typing ? 'flex' : 'none',
-      live: s.live || '',
+      live: s.live || '', stage: s.stage || '',
       cats: order.map((i) => ({ name: catNames[i][ix], cls: i === cat ? 'cat on' : 'cat', go: () => this.setState({ cat: i }) })),
       chips: Q[cat].filter((x) => qOk(x[0])).map(x => ({ label: x[ix], go: () => this.ask(x[ix]) })),
       draft: s.draft,
-      ph: L('Ask or say "spent ' + cu() + '10 on lunch"...', 'Tanya / cakap "belanja ' + cu() + '10 makan"...'),
+      ph: s.logWait ? L('lunch 12, petrol 10, 3 glasses, slept 7 hours', 'makan 12, minyak 10, 3 gelas air, tidur 7 jam') : L('Ask or say "spent ' + cu() + '10 on lunch"...', 'Tanya / cakap "belanja ' + cu() + '10 makan"...'),
       onDraft: (e) => this.setState({ draft: e.target.value }),
       onKey: (e) => { if (e && e.key === 'Enter') this.ask(e.target.value); },
       send: () => this.ask(this.state.draft)

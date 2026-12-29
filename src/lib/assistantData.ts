@@ -10,6 +10,7 @@ import { PUASA_EMPTY, PuasaData } from './fasting';
 import { Fin, Pl, scoreParts, lifeScore, incomeOf, Core } from './insights';
 import { TG_DEFAULT, Toggles } from './adhan';
 import { SUB_EMPTY, dueOf as subDue, monthlyTotal as subMonthly, type SubStore } from './subs';
+import { leftOf } from './collection';
 import { DocStore, EMPTY_DOCS, typeOf, daysLeft, validDate } from './documents';
 import { ColStore, EMPTY_COL } from './collection';
 import { LockCfg, LOCK_OFF, useLock, loadLock } from './lock';
@@ -28,9 +29,10 @@ export type Real = {
   P: [string, number, number][]; // prayer times today, empty when the place is not known yet
   spends: { id: number; name: string; cat: string; amt: number; date: string }[]; days: Record<string, { mood: number; cups: number; sleep: number; steps: number }>;
   noteList: { t: string; s: string; rm?: number; rd?: boolean }[];
-  plTasks: { id: number; name: string; due: string; prio: string; status: string }[]; plEvents: { id: number; name: string; date: string; done: boolean }[];
+  plTasks: { id: number; name: string; due: string; time: string; prio: string; status: string }[]; plEvents: { id: number; name: string; date: string; time: string; done: boolean }[];
   parts: { k: string; label: string; pct: number; detail: string }[]; allow: number;
-  subs: { name: string; price: number; cycle: string; next: string; n: number; trial: boolean }[]; subsMonth: number; docs: { title: string; type: string; expiry: string; n: number | null }[]; loans: { dir: string; what: string; who: string; title: string; amount: number; due: string; done: boolean }[]; itemsN: number; lessons: { tag: string; title: string; text: string; id: number; date: string }[];
+  subs: { name: string; price: number; cycle: string; next: string; n: number; trial: boolean }[]; subsMonth: number; docs: { title: string; type: string; expiry: string; n: number | null }[]; loans: { dir: string; what: string; who: string; title: string; amount: number; left?: number; due: string; done: boolean }[]; itemsN: number; lessons: { tag: string; title: string; text: string; id: number; date: string }[];
+  renews: { t: string; v: string; d: string }[]; // road tax, insurance and licence of every vehicle
   incomeLast: number; commit: number; limits: Record<string, number>; goals: { id: number; name: string; target: number; place: string; due: string; saved: number }[];
 };
 
@@ -98,12 +100,13 @@ export function useReal(P: [string, number, number][]): Real {
     debts, puasa, tg: { ...TG_DEFAULT, ...tgRaw }, lock: lockRaw, P,
     goals: ((sav && sav.goals) || []).map((g: any) => ({ id: g.id, name: g.name, target: g.target, place: g.place || '', due: g.due || '', saved: goalSaved(g, spends as any, debts) })),
     spends: spends as any, days: (hd.days || {}) as any,
-    plTasks: ((pl && pl.tasks) || []).map((x: any) => ({ id: x.id, name: x.name, due: x.due || '', prio: x.prio || 'Medium', status: x.status })),
+    plTasks: ((pl && pl.tasks) || []).map((x: any) => ({ id: x.id, name: x.name, due: x.due || '', time: x.time || '', prio: x.prio || 'Medium', status: x.status })),
     noteList: ((nts && nts.notes) || []).map((n: any) => ({ t: n.t || '', s: n.s || '', rm: n.rm, rd: n.rd })),
-    plEvents: ((pl && pl.events) || []).map((e: any) => ({ id: e.id, name: e.name, date: e.date, done: !!e.done })),
+    plEvents: ((pl && pl.events) || []).map((e: any) => ({ id: e.id, name: e.name, date: e.date, time: e.time || '', done: !!e.done })),
     parts: scoreParts(core, false).map((x) => ({ k: x.k, label: x.label, pct: x.pct, detail: x.detail })), allow: (() => { try { const inc = incomeOf(core); return inc > 0 ? calcLeft({ ym, income: inc, commit: commitFor(debts, ym), spends: spends as any }).allowance : 0; } catch (e) { return 0; } })(),
     docs: ((dcs && dcs.docs) || []).map((d) => ({ title: d.title || '', type: typeOf(d.type).label, expiry: d.expiry || '', n: d.expiry && validDate(d.expiry) ? daysLeft(d.expiry) : null })),
-    loans: ((col && col.loans) || []).map((l) => ({ dir: l.dir, what: l.what, who: l.who || '', title: l.title || '', amount: parseFloat(String(l.amount || '0').replace(',', '.')) || 0, due: l.due || '', done: !!l.done })),
+    loans: ((col && col.loans) || []).map((l) => ({ dir: l.dir, what: l.what, who: l.who || '', title: l.title || '', left: leftOf(l), amount: parseFloat(String(l.amount || '0').replace(',', '.')) || 0, due: l.due || '', done: !!l.done })),
+    renews: Object.keys((rec.data || {}) as any).flatMap((v) => { const r = ((rec.data as any)[v] || {}).renew || {}; return [['roadtax', 'Road tax'], ['insurance', 'Insurance'], ['licence', 'Driving licence']].filter(([k]) => /^\d{4}-\d{2}-\d{2}$/.test(r[k] || '')).map(([k, t]) => ({ t, v, d: r[k] as string })); }),
     itemsN: ((col && col.items) || []).length,
     subs: ((sbs && sbs.subs) || []).filter((s) => !s.status || s.status === 'active').map((s) => { const d = subDue(s, ymdS()); return { name: s.name, price: parseFloat(s.price) || 0, cycle: s.cycle, next: d.date, n: d.days, trial: !!s.trial }; }), subsMonth: subMonthly((sbs && sbs.subs) || []),
     lessons: ((col && col.lessons) || []) as any,
@@ -118,6 +121,22 @@ export async function persist(a: any): Promise<void> {
     const f: any = await getItemStrict('ml_finance', { inc: {}, cnt: {}, spends: [], nextId: 1 }); if (f === null) return;
     const nid = f.nextId || 1;
     await setItem('ml_finance', { ...f, spends: [{ id: nid, name: a.name, cat: a.cat, amt: a.amt, date: a.date || today, ...(a.note ? { note: a.note } : {}), ...(a.acc ? { acc: a.acc } : {}) }, ...(f.spends || [])], nextId: nid + 1 });
+  } else if (a.type === 'plan') {
+    const p: any = await getItemStrict('ml_planner', { events: [], tasks: [], cats: ['Tasks'], nextId: 1 }); if (p === null) return;
+    const at: Record<string, string> = {}; (a.items as any[]).forEach((x) => { at[x.id] = x.time; });
+    await setItem('ml_planner', { ...p, tasks: (p.tasks || []).map((t: any) => (at[t.id] && t.status !== 'done' ? { ...t, due: a.date, time: at[t.id] } : t)) });
+  } else if (a.type === 'many') {
+    // Several entries from one message, one after the other so none of them overwrites another.
+    const y = new Date(); y.setDate(y.getDate() - 1); const tm = new Date(); tm.setDate(tm.getDate() + 1);
+    for (const x of a.items as any[]) {
+      if (x.k === 'spend') await persist({ type: 'spend', name: x.name, cat: x.cat, amt: x.amt, date: x.ydy ? keyOfDate(y) : today });
+      else if (x.k === 'inc') await persist({ type: 'inc', name: x.name, amt: x.amt });
+      else if (x.k === 'cups') { const h: any = await getItemStrict('ml_habit', HEMPTY); if (h !== null) await persist({ type: 'cups', c: ((((h.days || {})[today]) || {}).cups || 0) + x.n }); }
+      else if (x.k === 'sleep') await persist({ type: 'sleep', h: x.h });
+      else if (x.k === 'steps') await persist({ type: 'steps', n: x.n });
+      else if (x.k === 'mood') await persist({ type: 'mood', v: x.v });
+      else if (x.k === 'task') await persist({ type: 'task', name: x.name, due: x.tmr ? keyOfDate(tm) : '' });
+    }
   } else if (a.type === 'inc') {
     const f: any = await getItemStrict('ml_finance', { inc: {}, cnt: {}, spends: [], nextId: 1 }); if (f === null) return;
     const ym = ymOf(new Date()); const inc = { ...(f.inc || {}) }; const row = { ...(inc[ym] || {}) };
@@ -135,10 +154,13 @@ export async function persist(a: any): Promise<void> {
     const h: any = await getItemStrict('ml_habit', HEMPTY); if (h === null) return;
     const cur = { ...BLANK, ...((h.days || {})[today] || {}) };
     if (a.type === 'steps') cur.steps = (cur.steps || 0) + a.n;
-    if (a.type === 'sleep') cur.sleep = a.h;
+    if (a.type === 'sleep') { cur.sleep = a.h; if (a.bed && a.wake) { (cur as any).bed = a.bed; (cur as any).wake = a.wake; } }
     if (a.type === 'mood') cur.mood = a.v - 1;
     if (a.type === 'cups') cur.cups = a.c;
     await setItem('ml_habit', { ...h, days: { ...(h.days || {}), [today]: cur } });
+  } else if (a.type === 'hab') {
+    const h: any = await getItemStrict('ml_habit', HEMPTY); if (h === null) return;
+    await setItem('ml_habit', { ...h, habits: (h.habits || []).map((x: any) => (x.id === a.id ? { ...x, dn: a.on ? [...x.dn.filter((d: string) => d !== today), today].slice(-500) : x.dn.filter((d: string) => d !== today) } : x)) });
   } else if (a.type === 'heart') {
     const h: any = await getItemStrict('ml_habit', HEMPTY); if (h === null) return;
     const n = new Date(); const at = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');

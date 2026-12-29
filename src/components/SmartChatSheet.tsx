@@ -31,6 +31,7 @@ function ProButton({ onPress, title, sub, top, tag, badge }: { onPress: () => vo
 const sz = (mb: number) => (mb >= 1000 ? (Math.round(mb / 100) / 10) + ' GB' : mb + ' MB');
 
 import { useOnlineAi } from '../lib/onlineAi';
+import { useWiki } from '../lib/wiki';
 import { useSession } from '../lib/auth';
 import { Toggle } from './Toggle';
 
@@ -48,7 +49,7 @@ const Point = ({ t }: { t: string }) => (
 // Smart chat: a small AI model on the phone for questions the Assistant has no written answer for.
 export function SmartChatSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const sc = useSmartChat(); const [err, setErr] = React.useState('');
-  const [on, setOn] = useOnlineAi(); const [sess] = useSession();
+  const [on, setOn] = useOnlineAi(); const [wk, setWk] = useWiki(); const [sess] = useSession();
   const start = async (which?: 'p' | 'g' | 'q') => { setErr(''); const ok = await sc.get(which); if (!ok) setErr('The download did not finish. Check your internet and storage, then try again.'); };
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -67,6 +68,19 @@ export function SmartChatSheet({ visible, onClose }: { visible: boolean; onClose
             <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: 'rgba(255,255,255,.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Close</Text></Pressable>
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 34, paddingTop: 4 }} showsVerticalScrollIndicator={false}>
+            <View style={{ padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: wk ? 'rgba(94,231,223,.55)' : 'rgba(255,255,255,.16)', marginBottom: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Wikipedia</Text>
+                    <View style={{ paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 8, backgroundColor: 'rgba(124,156,255,.2)', borderWidth: 1, borderColor: 'rgba(124,156,255,.55)' }}><Text style={{ color: '#b9c9ff', fontSize: 9.5, fontWeight: '900', letterSpacing: 0.8 }}>NEEDS INTERNET</Text></View>
+                  </View>
+                  <Text style={{ color: DIM, fontSize: 12, marginTop: 3 }}>Tried first for general questions</Text>
+                </View>
+                <Toggle on={wk} onPress={() => setWk(!wk)} colors="#34d399" label="Wikipedia" />
+              </View>
+              <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>For questions like "What is photosynthesis?". Only the words of your question are sent to Wikipedia, never your data in My Life 1.0. If Wikipedia has no answer, the AI you turned on below answers.</Text>
+            </View>
             <View style={{ padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: on ? 'rgba(94,231,223,.55)' : 'rgba(255,255,255,.16)', marginBottom: 18 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{ flex: 1 }}>
