@@ -19,3 +19,5 @@ export const remText = (r?: string) => {
   if (p.min % 60 === 0) { const h = p.min / 60; return h === 1 ? '1 hour before' : h + ' hours before'; }
   return p.min === 1 ? '1 minute before' : p.min + ' minutes before';
 };
+// A task with a date reminds at its time (9 am when it has none) unless None was chosen. Tasks that tick themselves, such as water or steps, stay quiet.
+export const taskRem = (x: { due?: string; remind?: string; auto?: string }): string => x.remind || (x.due && !x.auto ? 'At the time' : 'None');

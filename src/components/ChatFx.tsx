@@ -88,20 +88,16 @@ export function OrbSide({ uid, last, saved }: { uid: string; last: boolean; save
   );
 }
 
-/** The orb while it works: it breathes and a light runs round it. */
+/** The orb while it works: the same orb, breathing gently with its colours turning. */
 export function OrbThink() {
-  const r = useRef(new Animated.Value(0)).current, b = useRef(new Animated.Value(0)).current;
+  const b = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const x = Animated.loop(Animated.timing(r, { toValue: 1, duration: 1300, easing: Easing.linear, useNativeDriver: true }));
     const y = Animated.loop(Animated.sequence([Animated.timing(b, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(b, { toValue: 0, duration: 800, easing: Easing.inOut(Easing.quad), useNativeDriver: true })]));
-    x.start(); y.start(); return () => { x.stop(); y.stop(); };
+    y.start(); return () => y.stop();
   }, []);
   return (
-    <View style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 42, height: 42, transform: [{ rotate: r.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
-        <Svg width={42} height={42} viewBox="0 0 42 42"><Path d="M21 2a19 19 0 0 1 19 19" stroke="#8fe9e2" strokeOpacity={0.35} strokeWidth={1.6} fill="none" strokeLinecap="round" /><Path d="M34.400 7.600A19 19 0 0 1 40 21" stroke="#8fe9e2" strokeWidth={2} fill="none" strokeLinecap="round" /><Circle cx={40} cy={21} r={2} fill="#fff" /></Svg>
-      </Animated.View>
-      <Animated.View style={{ transform: [{ scale: b.interpolate({ inputRange: [0, 1], outputRange: [0.86, 0.98] }) }] }}><OrbSvg size={32} uid="thk" spin={3} /></Animated.View>
+    <View style={{ width: 32, height: 32 }}>
+      <Animated.View style={{ transform: [{ scale: b.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}><OrbSvg size={32} uid="thk" spin={3} /></Animated.View>
     </View>
   );
 }

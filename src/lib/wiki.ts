@@ -48,6 +48,8 @@ export function pick(pages: Page[], q: string, lang: 'en' | 'ms'): WikiAnswer | 
   if (!l.length) return null;
   const best = l[0].p; let out = '';
   for (const s of sentences(tidy(best.extract!))) { if (out && (out + s).length > 460) break; out += s; if (out.length > 260) break; }
+  // "Who is the prime minister?": the sentence that names the person now matters more than the ones about the post itself.
+  if (/\b(siapa|siapakah|who|whos)\b/.test(low(q))) { const now = sentences(tidy(best.extract!)).find((s) => /\b(current|currently|incumbent|sekarang|ketika ini|penyandang|kini|semasa)\b/i.test(s) && s.length < 400); if (now && !out.includes(now.trim())) out = (sentences(tidy(best.extract!))[0].trim() + ' ' + now.trim()); }
   out = out.trim(); if (out.length > 620) out = out.slice(0, 620).replace(/\s+\S*$/, '') + '…';
   return { text: out, title: best.title!, url: best.fullurl || 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(best.title!.replace(/ /g, '_')), lang };
 }
