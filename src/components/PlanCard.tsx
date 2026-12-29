@@ -46,7 +46,7 @@ export function PlanCard({ real, ms, name, persist, onOpen, onGrow, onReveal }: 
   const note = plan ? (tasks.length ? L('Here is your tomorrow. Tap a task to move it.', 'Ini esok awak. Tekan satu tugasan untuk ubah masanya.') : L('Here is your tomorrow. You have no tasks to fit in, so enjoy the space.', 'Ini esok awak. Tiada tugasan perlu disusun, jadi lapang sikit.')) + (plan.left.length ? L(' No room for: ', ' Tak muat: ') + plan.left.join(', ') + '.' : '') : '';
   return (
     <Frame busy={!ask || (!!plan && ready < 2) || st === 'saving'} uid="pln" onReveal={onReveal}>
-      <Box all={false} step={1} note={L('Let me plan your tomorrow. What kind of day is it?', 'Jom saya susun esok awak. Esok macam mana?')} onDone={() => { setAsk(true); setTimeout(onGrow, 60); }}>
+      <Box all={false} note={L('Let me plan your tomorrow. What kind of day is it?', 'Jom saya susun esok awak. Esok macam mana?')} onDone={() => { setAsk(true); setTimeout(onGrow, 60); }}>
         {ask && st === 'edit' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <Pill t={L('Day off', 'Cuti')} on={kind === 'off'} onPress={() => choose('off')} /><Pill t={L('I work', 'Kerja')} on={kind === 'work'} onPress={() => choose('work')} /><Pill t={L('After a night shift', 'Lepas syif malam')} on={kind === 'after'} onPress={() => choose('after')} />
         </View> : null}
@@ -57,8 +57,8 @@ export function PlanCard({ real, ms, name, persist, onOpen, onGrow, onReveal }: 
           <View style={{ flexDirection: 'row', marginTop: 12 }}><Go t={L('Make my plan', 'Susun esok saya')} onPress={() => make('work')} /></View>
         </View> : null}
       </Box>
-      {plan ? <Box key={'n' + kind} all={false} step={1} note={note} onDone={() => { setReady(1); setTimeout(onGrow, 60); }} /> : null}
-      {plan && ready ? <Box key={'p' + kind} all={false} step={2} title={title} onDone={() => { setReady(2); setTimeout(onGrow, 60); }}>
+      {plan ? <Box key={'n' + kind} all={false} note={note} onDone={() => { setReady(1); setTimeout(onGrow, 60); }} /> : null}
+      {plan && ready ? <Box key={'p' + kind} all={false} title={title} onDone={() => { setReady(2); setTimeout(onGrow, 60); }}>
         <View style={{ marginTop: 8 }}>{plan.rows.map((r, i) => { const big = r.k === 'task' || r.k === 'fixed' || r.k === 'event' || r.k === 'work'; const c = COL[r.k]; const mine = r.k === 'task' && st === 'edit'; const open = mine && sel === r.id;
           const line = (
             <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: mine ? 44 : big ? 38 : 30 }}>
@@ -78,7 +78,7 @@ export function PlanCard({ real, ms, name, persist, onOpen, onGrow, onReveal }: 
         {ready > 1 && st === 'edit' && tasks.length ? <View style={{ flexDirection: 'row', marginTop: 12 }}><Go t={L('Use this plan', 'Guna rancangan ini')} onPress={save} /></View> : null}
       </Box> : null}
       {st !== 'edit' ? <Receive onEnd={() => { setSeen(true); setTimeout(onGrow, 60); }} /> : null}
-      {seen && text ? <Box all={false} step={1} note={text} onDone={() => { setSt('saved'); setTimeout(onGrow, 60); }}>{st === 'saved' ? <Pressable onPress={() => onOpen('/planner')} accessibilityLabel={L('Open Daily Planner', 'Buka Daily Planner')}><Text style={{ color: T, fontSize: 13.5, fontWeight: '800', marginTop: 10 }}>{L('Open Daily Planner', 'Buka Daily Planner')}</Text></Pressable> : null}</Box> : null}
+      {seen && text ? <Box all={false} note={text} onDone={() => { setSt('saved'); setTimeout(onGrow, 60); }}>{st === 'saved' ? <Pressable onPress={() => onOpen('/planner')} accessibilityLabel={L('Open Daily Planner', 'Buka Daily Planner')}><Text style={{ color: T, fontSize: 13.5, fontWeight: '800', marginTop: 10 }}>{L('Open Daily Planner', 'Buka Daily Planner')}</Text></Pressable> : null}</Box> : null}
     </Frame>
   );
 }

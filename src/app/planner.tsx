@@ -583,7 +583,11 @@ export default function Planner() {
   const [qa, setQa] = useState(''); const [qf, setQf] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
   // The glow follows real focus: it goes out when you tap somewhere else, hide the keyboard or leave this screen.
-  const qref = useRef<any>(null); const pageRef = useRef<any>(null); const holRef = useRef<any>(null);
+  const qref = useRef<any>(null); const pageRef = useRef<any>(null);
+  // A checklist box inside a card: keep it above the keyboard, also after each new item pushes it down.
+  const [kbPad, setKbPad] = useState(0); const kbH = useRef(0); const inCard = useRef(false); const pageY = useRef(0);
+  const showCardBox = () => setTimeout(() => { if (!inCard.current || !kbH.current) return; const f: any = (TextInput as any).State?.currentlyFocusedInput?.(); if (!f || !f.measureInWindow) return; f.measureInWindow((_x: number, y: number, _w: number, h: number) => { const over = y + h + 24 - (Dimensions.get('window').height - kbH.current); if (over > 0) pageRef.current?.scrollTo({ y: pageY.current + over, animated: true }); }); }, 120);
+  useEffect(() => { const a = Keyboard.addListener('keyboardDidShow', (e: any) => { kbH.current = e?.endCoordinates?.height || 0; if (inCard.current) { setKbPad(kbH.current); showCardBox(); } }); const b = Keyboard.addListener('keyboardDidHide', () => { kbH.current = 0; setKbPad(0); }); return () => { a.remove(); b.remove(); }; }, []); const holRef = useRef<any>(null);
   const qoff = () => { try { qref.current?.blur?.(); } catch (e) {} setQf(false); };
   useEffect(() => { const h = Keyboard.addListener('keyboardDidHide', qoff); return () => h.remove(); }, []);
   useFocusEffect(React.useCallback(() => qoff, []));
@@ -638,7 +642,7 @@ export default function Planner() {
     if (edit && edit.cat === from) setEdit({ ...edit, cat: to });
   };
   const newCat = (n: string, set: (c: string) => void) => { setD({ ...d, cats: [...d.cats, n] }); set(n); };
-  const addCardStep = (id: number) => { const t = (cardIn[id] || '').trim(); if (!t) return; setD({ ...d, tasks: d.tasks.map((y) => (y.id === id ? { ...y, steps: [...(y.steps || []), { t, done: false }] } : y)) }); setCardIn({ ...cardIn, [id]: '' }); };
+  const addCardStep = (id: number) => { const t = (cardIn[id] || '').trim(); if (!t) return; setD({ ...d, tasks: d.tasks.map((y) => (y.id === id ? { ...y, steps: [...(y.steps || []), { t, done: false }] } : y)) }); setCardIn({ ...cardIn, [id]: '' }); showCardBox(); };
   const addStepNew = () => { const t = stepIn.trim(); if (!t) return; setAdd({ ...add, steps: [...(add.steps || []), { t, done: false }] }); setStepIn(''); };
   const addStep = () => { const t = stepIn.trim(); if (!t) return; setEdit({ ...edit, steps: [...(edit.steps || []), { t, done: false }] }); setStepIn(''); };
 
@@ -1092,7 +1096,7 @@ export default function Planner() {
             </Pressable>
           ))}
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 2 }}>
-            <View style={{ flex: 1 }}><GInp value={cardIn[x.id] || ''} onChangeText={(v: string) => setCardIn({ ...cardIn, [x.id]: v })} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={() => addCardStep(x.id)} /></View>
+            <View style={{ flex: 1 }} onFocus={() => { inCard.current = true; setKbPad(kbH.current); showCardBox(); }} onBlur={() => { inCard.current = false; setKbPad(0); }}><GInp value={cardIn[x.id] || ''} onChangeText={(v: string) => setCardIn({ ...cardIn, [x.id]: v })} placeholder="Add a checklist item" returnKeyType="done" blurOnSubmit={false} onSubmitEditing={() => addCardStep(x.id)} /></View>
             <Ic t="+" label="Add checklist item" onPress={() => addCardStep(x.id)} />
           </View>
         </View>
@@ -1148,7 +1152,7 @@ export default function Planner() {
       <Blob size={300} color="rgba(124,156,255,.38)" style={{ right: -100, top: -40 }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, opacity: 0.78 }}><PlannerArt /></View>
       <SafeAreaView style={{ flex: 1 }}>
-        <ScrollView ref={pageRef} keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 }}>
+        <ScrollView ref={pageRef} keyboardShouldPersistTaps="handled" onScrollBeginDrag={qoff} onTouchStart={(e: any) => { if (qf && e.target !== findNodeHandle(qref.current)) setTimeout(qoff, 250); }} onScroll={(e: any) => { pageY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 130 + kbPad }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
             <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Daily Planner</Text>
