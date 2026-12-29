@@ -80,7 +80,10 @@ export function SmartChatSheet({ visible, onClose }: { visible: boolean; onClose
                 </View>
                 <Toggle on={wk} onPress={() => setWk(!wk)} colors="#34d399" label="Wikipedia" />
               </View>
-              <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>For questions like "What is photosynthesis?". Only the words of your question are sent to Wikipedia, never your data in My Life 1.0. If Wikipedia has no answer, the AI you turned on below answers.</Text>
+              <Text style={{ color: 'rgba(255,255,255,.82)', fontSize: 12.5, lineHeight: 18, marginTop: 10 }}>For questions like "What is photosynthesis?". Only the words of your question are sent to Wikipedia, never your data in My Life 1.0. If Wikipedia has no answer, the AI you turned on below answers. For names, dates and numbers it tells you so instead of guessing.</Text>
+              <View style={{ flexDirection: 'row', gap: 9, marginTop: 11, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: sc.tier === 'g' || sc.tier === 'q' ? 'rgba(52,211,153,.14)' : 'rgba(255,210,122,.12)', borderWidth: 1, borderColor: sc.tier === 'g' || sc.tier === 'q' ? 'rgba(52,211,153,.4)' : 'rgba(255,210,122,.38)' }}>
+                <Text style={{ flex: 1, color: sc.tier === 'g' || sc.tier === 'q' ? '#8fe9c2' : '#ffe2ad', fontSize: 12.5, lineHeight: 18, fontWeight: '600' }}>{sc.tier === 'g' || sc.tier === 'q' ? 'Smart chat Max is ready, so it reads the page and answers your question directly.' : sc.gemmaOk ? 'Needs Smart chat Max (Gemma 4 or Qwen 3.5) to read the page and answer your question directly. Without it, you see sentences taken from the page.' : 'You see sentences taken from the page. Reading the page and answering directly needs Smart chat Max, which only runs on phones with about 12 GB of memory or more.'}</Text>
+              </View>
             </View>
             <View style={{ padding: 14, borderRadius: 18, backgroundColor: 'rgba(255,255,255,.07)', borderWidth: 1, borderColor: on ? 'rgba(94,231,223,.55)' : 'rgba(255,255,255,.16)', marginBottom: 18 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

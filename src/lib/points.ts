@@ -43,4 +43,4 @@ export const pointsText = (l: Point[]) => l.map((p, i) => '• ' + (p.h && !(i &
 /** Long enough to be worth it, and not already a list. */
 export const worthPoints = (t: string) => t.length >= 220 && sentences(t).length >= 3 && !/^\s*([-*•]|\d+[.)])\s+/m.test(t);
 /** The answer without the note about AI at the end. */
-export const bodyOf = (t: string) => t.replace(/\n\n\((An AI answer|Online AI answer|Jawapan AI|Ada dalam bahasa)[\s\S]*$/, '').trim();
+export const bodyOf = (t: string) => t.replace(/\n\n\((An AI answer|Online AI answer|Jawapan AI|Ada dalam bahasa)[\s\S]*$/, '').replace(/\*\*/g, '').trim();

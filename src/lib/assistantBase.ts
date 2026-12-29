@@ -18,7 +18,8 @@ import { genTurn } from './assistantFlow2';
 import { keepWarn } from './assistantKeep';
 import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
 import { malay } from './llm';
-import { wikiState, setWiki, wikiFits, wikiAsk, wikiFull } from './wiki';
+import { wikiState, setWiki, wikiFits, wikiPages, wikiFull, wikiWhy, factQ } from './wiki';
+import { routeSys, routed, readSys, readText, missing, shy, bare, loose, quote, tell } from './wikiRead';
 import { parseMany, surelyMany } from './manyLog';
 import { friendTalk, danger, tongue, oddAnswer, aboutLife } from './friend';
 import { pace } from './pace';
@@ -27,7 +28,7 @@ import { qaAnswer } from './qa';
 import { forgotten, forgotText } from './forgot';
 import { points, pointsText, worthPoints, bodyOf } from './points';
 import { parseTranslate, runTranslate } from './translateCmd';
-import { smartOk, gemmaOk, smartReady, smartModelName, smartAsk, sensitiveReply, currentReply } from './llm';
+import { smartOk, gemmaOk, smartReady, smartModelName, smartAsk, smartRaw, smartRead, smartBig, sensitiveReply, currentReply } from './llm';
 import { xlText, xlMsg, scriptLang, xlLang, xlOk } from './xlate';
 import { looksLikeSpend, aiSpend } from './aiSpend';
 // Answer engine. It reads the real saved data of the app, handed in through this.props.real, and saves through this.props.persist.
@@ -800,8 +801,31 @@ export class AssistantBase extends React.Component<any, any> {
   checkOf(q, tt, triedOnline) {
     if (this.voice || this.props.tlang) return null;
     if (/\b(belanja|spend|spent|gaji|salary|income|hutang|debts?|tugasan|tasks?|bajet|budget|akaun|account|simpanan|savings|odometer|baki|balance)\b/i.test(q) && /\b(saya|aku|my|mine|i|me)\b/i.test(q)) return null;
-    const w = !tt && !generalQ(q) && wikiFits(q) && wikiState() !== 'on'; const o = !triedOnline;
+    const w = !tt && !generalQ(q) && wikiFits(q) && (wikiState() !== 'on' || (!!wikiWhy() && wikiWhy() !== 'none')); const o = !triedOnline;
     return w || o ? { q, w, o } : null;
+  }
+  // The pages are fetched, then the AI on the phone reads them and answers, like a person who looks it up. Its answer is only used when every number and name in it is in the pages.
+  // With a small AI or none, the page's own sentences are shown. null: nothing was found.
+  async wikiAnswer(q, lang) {
+    const ms = lang === 'ms'; const big = !this.voice && smartBig();
+    this.setState({ stage: 'wiki' }); const en = big ? routed(await smartRaw('Question: ' + q + ' =>', routeSys)) : '';
+    const l = await wikiPages(q, lang, en, big ? 1600 : 6000); if (!l.length) return null; const p = l[0]; const of = { src: 'wiki', wt: p.title, wu: p.url, wl: p.lang };
+    if (big) {
+      this.setState({ stage: 'read' }); this.liveShown = 0; this.liveTarget = '';
+      const day = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      const raw = await smartRead(readText(q, l), readSys(ms, day), (t) => { const x = shy(t); if (x) this.setLive(x); }); const a = ms ? malay(bare(raw)).trim() : bare(raw).trim();
+      if (a.length > 8 && !missing(raw) && !loose(raw, l, q).length) { this.setLive(a); await this.finishLive(); return Object.assign({ text: a, lv: 1, rd: 1, qt: quote(p.text, a), ck: this.checkOf(q, false, false) }, of); }
+      await this.finishLive(); this.setState({ live: '', stage: 'wiki' });
+    }
+    const t = tell(q, p); if (!t) return null;
+    return Object.assign({ text: (this.voice ? t.replace(/\*\*/g, '') : t) + (p.lang !== lang && ms ? '\n\n(Ada dalam bahasa Inggeris sahaja.)' : ''), ck: this.checkOf(q, false, false) }, of);
+  }
+  // Wikipedia gave nothing: say plainly why.
+  wikiMiss(lang) {
+    const w = wikiWhy(); const L = (en, ms) => (lang === 'ms' ? ms : en);
+    return w === 'none' ? L('I looked on Wikipedia but found no page that fits this question.', 'Saya dah cari di Wikipedia, tapi tak jumpa halaman yang sesuai dengan soalan ni.')
+      : w === 'net' ? L('I could not reach Wikipedia. Check your internet, then try again.', 'Saya tak dapat hubungi Wikipedia. Semak internet, kemudian cuba lagi.')
+        : L('Wikipedia did not answer just now (code ' + w + '). Try again in a moment.', 'Wikipedia tak menjawab tadi (kod ' + w + '). Cuba lagi sebentar.');
   }
   async recheck(m, how) {
     const c = m && m.ck; if (!c || this.state.typing) return; const lang = tongue(c.q, this.detect(c.q) || this.state.lang); const L = (en, ms) => (lang === 'ms' ? ms : en);
@@ -810,9 +834,9 @@ export class AssistantBase extends React.Component<any, any> {
     let r = null; const other = how === 'wiki' ? c.o : c.w; const rest = other ? { q: c.q, w: how !== 'wiki' && c.w, o: how === 'wiki' && c.o } : null;
     try {
       if (how === 'wiki') {
-        const w = await wikiAsk(c.q, lang);
-        r = w ? this.mk(w.text + (w.lang !== lang && lang === 'ms' ? '\n\n(Ada dalam bahasa Inggeris sahaja.)' : ''), { src: 'wiki', wt: w.title, wu: w.url, wl: w.lang, ck: rest })
-          : this.mk(L('I could not find a page on Wikipedia that fits, or there is no internet.', 'Saya tak jumpa halaman Wikipedia yang sesuai, atau tiada internet.'), { ck: rest });
+        const w = await this.wikiAnswer(c.q, lang);
+        r = w ? this.mk(w.text, Object.assign({}, w, { ck: rest }))
+          : this.mk(this.wikiMiss(lang), { ck: wikiWhy() === 'none' ? rest : { q: c.q, w: true, o: c.o } });
       } else {
         const o: any = await onlineAsk(c.q, lang, [], false, true);
         r = o.text ? this.mk(lang === 'ms' && !/```/.test(o.text) ? malay(o.text) : o.text, { src: 'online' })
@@ -891,15 +915,12 @@ export class AssistantBase extends React.Component<any, any> {
       const devOk = (smartOk || gemmaOk) && smartReady(); const vc = !!this.voice;
       const sv = tt ? '' : sensitiveReply(q, lang);
       if (sv) { r.m = Object.assign({}, r.m, { text: sv, fb: 0 }); return r; }
-      let note = '';
+      let note = ''; let miss = false;
       // General questions go to Wikipedia first (after the person said yes once), then to the AI.
       if (!tt && !generalQ(q) && wikiFits(q)) {
         if (wikiState() === 'on') {
-          this.setState({ stage: 'wiki' }); const w = await wikiAsk(q, lang); if (!w) this.setState({ stage: '' });
-          if (w) {
-            const text = w.text + (w.lang !== lang ? (lang === 'ms' ? '\n\n(Ada dalam bahasa Inggeris sahaja.)' : '') : '');
-            r.m = Object.assign({}, r.m, { text, fb: 0, src: 'wiki', wt: w.title, wu: w.url, wl: w.lang }); return r;
-          }
+          const w = await this.wikiAnswer(q, lang); if (!w) { miss = true; this.setState({ stage: '' }); }
+          if (w) { r.m = Object.assign({}, r.m, { fb: 0 }, w); return r; }
         } else if (!wikiState() && !vc && !this.props.tlang) {
           r.m = Object.assign({}, r.m, { text: lang === 'ms' ? 'Saya boleh cari ini di Wikipedia, percuma. Hanya perkataan soalan awak dihantar ke internet, bukan data awak. Hidupkan?' : 'I can look this up on Wikipedia, for free. Only the words of your question are sent over the internet, never your data. Turn it on?', fb: 0, wk: q }); return r;
         }
@@ -911,6 +932,8 @@ export class AssistantBase extends React.Component<any, any> {
         note = onlineNote(o.why, lang);
         if (!note) note = lang === 'ms' ? 'AI dalam talian tak dapat dihubungi sekarang. Cuba lagi sebentar.' : 'Online AI could not be reached right now. Try again in a moment.';
       }
+      // Wikipedia was asked about a person, a date, a place or a number and gave nothing: the small AI on the phone would only guess, so it does not take over.
+      if (miss && !vc && factQ(q)) { r.m = Object.assign({}, r.m, { text: this.wikiMiss(lang) + (note ? '\n\n' + note : ''), fb: 0, ck: this.checkOf(q, tt, !!note) }); return r; }
       const cr = tt ? '' : currentReply(q, lang);
       if (cr) { r.m = Object.assign({}, r.m, { text: cr + (note ? '\n\n' + note : ''), fb: 0, ck: this.checkOf(q, tt, !!note) }); return r; }
       // The small Qwen 2.5 models make no sense from a word or two, or from casual Malay. Asking again is better than a made-up answer.
@@ -1043,13 +1066,13 @@ export class AssistantBase extends React.Component<any, any> {
     const msgs = s.msgs.map(m => {
       const me = m.me;
       return {
-        care: m.care || '', kk: m.kk || (m.kk = ++KK), live: m.src === 'device', saved: !!m.uid, plan: m.plan, day: m.day, again: m.again, fgt: m.fgt, many: m.many, mi: m.mi, mu: m.mu, wt: m.wt || '', wu: m.wu || '', wkQ: m.wk || '', ck: m.ck || null, ckWiki: () => this.recheck(m, 'wiki'), ckAi: () => this.recheck(m, 'online'), pt: !!m.pt, ptYes: () => this.pointChoice(true), ptNo: () => this.pointChoice(false), wkYes: () => this.wikiChoice(m.wk, true), wkNo: () => this.wikiChoice(m.wk, false),
+        care: m.care || '', kk: m.kk || (m.kk = ++KK), live: m.src === 'device' || !!m.lv, qt: m.qt || '', saved: !!m.uid, plan: m.plan, day: m.day, again: m.again, fgt: m.fgt, many: m.many, mi: m.mi, mu: m.mu, wt: m.wt || '', wu: m.wu || '', wkQ: m.wk || '', ck: m.ck || null, ckWiki: () => this.recheck(m, 'wiki'), ckAi: () => this.recheck(m, 'online'), pt: !!m.pt, ptYes: () => this.pointChoice(true), ptNo: () => this.pointChoice(false), wkYes: () => this.wikiChoice(m.wk, true), wkNo: () => this.wikiChoice(m.wk, false),
         just: me ? 'flex-end' : 'flex-start', avD: me ? 'none' : 'flex',
         cls: me ? '' : 'glass', bg: me ? 'linear-gradient(140deg,#7c9cff,#b794ff)' : '',
         rad: me ? '20px 20px 6px 20px' : '20px 20px 20px 6px',
         bigD: m.big ? 'block' : 'none', barD: m.pct >= 0 ? 'block' : 'none',
         big: m.big, bigLbl: m.bigLbl, pct: m.pct < 0 ? 0 : m.pct, color: m.color || '#8fe9e2',
-        text: m.text, srcD: m.src ? 'flex' : 'none', srcOn: m.src === 'online' || m.src === 'wiki', srcT: m.src === 'wiki' ? 'Wikipedia: ' + m.wt : m.src === 'online' ? L('Online AI', 'AI dalam talian') : (m.mdl ? L('On this phone · ', 'Dalam telefon · ') + m.mdl : L('On this phone', 'Dalam telefon')), time: m.time, linkD: m.href ? 'block' : 'none', href: m.href || '#', label: m.label,
+        text: m.text, srcD: m.src ? 'flex' : 'none', srcOn: m.src === 'online' || m.src === 'wiki', srcT: m.src === 'wiki' ? 'Wikipedia: ' + m.wt + (m.rd ? L(', read by the AI on your phone', ', dibaca AI dalam telefon') : '') : m.src === 'online' ? L('Online AI', 'AI dalam talian') : (m.mdl ? L('On this phone · ', 'Dalam telefon · ') + m.mdl : L('On this phone', 'Dalam telefon')), time: m.time, linkD: m.href ? 'block' : 'none', href: m.href || '#', label: m.label,
         undoD: m.uid && s.lastUndo && s.lastUndo.id === m.uid ? 'flex' : 'none', undo: () => this.undoLast(), undoL: L('Undo', 'Buat asal'),
         xlD: (m.xl || m.sm) ? 'flex' : 'none', xlYes: () => { if (m.sm) { if (this.props.onSmart) this.props.onSmart(); } else if (this.props.onXl) this.props.onXl(m.xl); }, xlNo: () => { if (m.sm) { this.setState({ smNo: true }); setItem('ml_sm_no', true); } else { this.setState({ xlNo: true }); setItem('ml_xl_nosug', true); } }, xlL: m.sm ? 'Set up AI chat' : 'Set up ' + (m.xlName || ''),
         btnD: m.pid && s.pending && s.pending.id === m.pid ? 'flex' : 'none', yes: () => this.confirm(true), no: () => this.confirm(false), yesL: L('Save', 'Simpan'), noL: L('Cancel', 'Batal')
