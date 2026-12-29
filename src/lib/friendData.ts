@@ -276,9 +276,9 @@ E Three steps help: admit it plainly, make right what you can, and decide what y
 M Tiga langkah ni membantu: akui dengan jelas, baiki apa yang boleh, dan putuskan apa yang akan dibuat berbeza. Kalau ada orang terluka, maaf yang ikhlas tanpa alasan sangat bermakna. Lepas tu, belajar daripadanya, jangan hukum diri.
 @confidence 6
 k (tak|tiada|kurang|low|no|lack of|hilang) (ada )?(keyakinan|confidence|self ?esteem|yakin)|not confident|insecure|rendah diri|(rasa |feel(ing)? )?(not good enough|tak cukup (bagus|baik)|ugly|hodoh|gemuk|bodoh|stupid|gagal|a failure|like a failure|loser)|benci (diri|muka) (saya|aku|sendiri)|hate myself|hate how i look|compare myself|banding(kan)? diri|cemburu (tengok )?orang|jealous of
-e I do not think that voice in your head is being fair to you. Would you say that to a friend? What made it louder today?
+e You are being very hard on yourself. Feeling like a failure does not make you one. What happened that made you feel this way?
 e You only see your behind-the-scenes and everyone else's highlights. What is one thing you have handled this year that was not easy?
-m Saya rasa suara dalam kepala awak tu tak adil. Awak akan cakap macam tu pada kawan ke? Apa yang buat ia kuat hari ini?
+m Jangan keras sangat dengan diri sendiri. Rasa gagal tu tak bermakna awak memang gagal. Apa yang jadi sampai awak rasa macam tu?
 m Awak nampak belakang tabir sendiri tapi tengok highlight orang lain. Apa satu benda yang tak mudah tapi awak dah tempuh tahun ini?
 E Confidence comes after doing, not before. Pick one small brave thing this week and do it badly if you must. Each night write one thing you did well. Mute the accounts that make you feel small. And if the harsh voice never stops, a counsellor is good at helping with that.
 M Keyakinan datang selepas buat, bukan sebelum. Pilih satu benda berani yang kecil minggu ini, tak sempurna pun tak apa. Setiap malam tulis satu perkara yang awak buat dengan baik. Senyapkan akaun yang buat awak rasa kecil. Kalau suara tu tak pernah berhenti, kaunselor memang pandai bantu hal ini.
@@ -933,9 +933,13 @@ k (guilty|bersalah).{0,14}(rest|resting|rehat|relax|break|cuti|doing nothing|tid
 e Rest is not a prize you earn after everything is done, because everything is never done. Your body does its repairs then. Try one hour today with no "useful" thing in it.
 m Rehat bukan hadiah lepas semua siap, sebab semua tu takkan pernah habis. Masa rehatlah badan baiki diri. Cuba sejam hari ini tanpa benda yang "berfaedah".
 @whoareyou 6 h
-k (siapa|who) (kau|awak|are you|kamu)( ni| ini)?( sebenarnya| really| actually)?( \\?)?$|(what|apa) (is )?(your name|nama (awak|kau))|(are you|awak|kau)( ni)? (a )?(boy|girl|male|female|man|woman|lelaki|perempuan)
-e I am My Life Assistant, the little orb that lives in this app. I am an AI, so neither he nor she. I know your records, I like a good chat, and I am honest when I do not know something.
-m Saya My Life Assistant, orb kecil yang tinggal dalam app ni. Saya AI, jadi bukan lelaki atau perempuan. Saya kenal rekod awak, suka berborak, dan mengaku kalau saya tak tahu.
+k (siapa|who) (kau|awak|are you|kamu)( ni| ini)?( sebenarnya| really| actually)?( \\?)?$|(what|apa) (is )?(your name|nama (awak|kau))
+e I am My Life Assistant, the little orb that lives in this app. I am an AI. I know your records, I like a good chat, and I am honest when I do not know something.
+m Saya My Life Assistant, orb kecil yang tinggal dalam app ni. Saya AI. Saya kenal rekod awak, suka berborak, dan mengaku kalau saya tak tahu.
+@boyorgirl 6 h
+k (are you|awak|kau)( ni)? (a )?(boy|girl|male|female|man|woman|lelaki|perempuan)
+e Neither. I am an AI, the little orb in this app.
+m Bukan dua-dua. Saya AI, orb kecil dalam app ni.
 @remember 7 h
 k (do you |awak )?(remember|ingat).{0,24}(told you|yesterday|last time|semalam|tadi|cerita (saya|aku)|cakap)( \\?)?|sambung (balik )?(cerita|borak)|where were we
 e I only remember this chat while it is open. When you leave, it is gone, which keeps it private. Your records in the app stay, of course. Give me the short version and we will pick it up from there.

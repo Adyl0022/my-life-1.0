@@ -6,6 +6,7 @@ import { Text } from './Txt';
 import { Glass } from './Glass';
 import { OrbSvg } from './Orb';
 import { RichText, FADE } from './RichText';
+import { pace } from '../lib/pace';
 
 // The movement of the chat: how a message arrives, how the orb thinks, how it writes and how a result comes in.
 // Everything that ticks keeps its own state here, so the rest of the chat is not drawn again on every letter.
@@ -17,20 +18,34 @@ export function Arrive({ me, still, children }: { me?: boolean; still?: boolean;
   return <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { translateX: a.interpolate({ inputRange: [0, 1], outputRange: [me ? 18 : -10, 0] }) }, { scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>{children}</Animated.View>;
 }
 
+/** Counts the letters written so far. cps gives a steady speed (letters a second) for the place reached; without it the curve above is used. */
+export function useTyper(total: number, start: boolean, all: boolean, onDone: () => void, cps?: (at: number) => number) {
+  const [n, setN] = useState(0); const done = useRef(false); const cb = useRef(onDone); cb.current = onDone; const pos = useRef({ at: 0, v: 30 });
+  useEffect(() => {
+    if (done.current || (!start && !all)) return;
+    const fin = () => { done.current = true; setN(1e6); cb.current(); };
+    if (all) { fin(); return; }
+    let id = 0, was = 0;
+    const step = (now: number) => {
+      id = requestAnimationFrame(step);
+      if (!was) { was = now; return; }
+      const dt = Math.min(0.1, (now - was) / 1000); if (dt < 0.03) return; was = now; // about thirty steps a second look even
+      const p = pos.current; if (cps) p.at = Math.min(total, p.at + cps(p.at) * dt); else pace(p, total, dt);
+      if (p.at >= total) { cancelAnimationFrame(id); fin(); } else setN(Math.floor(p.at));
+    };
+    id = requestAnimationFrame(step); return () => cancelAnimationFrame(id);
+  }, [start, all]);
+  return n;
+}
+
 /** The orb writes the answer. The bubble has its full size from the start, so nothing jumps, and the newest words come in softly. Tap to see it all. */
 export function Written({ text, now, onPick, onDone }: { text: string; now?: boolean; onPick?: (t: string) => void; onDone: () => void }) {
-  const [n, setN] = useState(now ? 1e6 : 0); const done = useRef(false); const cb = useRef(onDone); cb.current = onDone; const t = useRef<any>(0);
-  const end = () => { if (done.current) return; done.current = true; clearInterval(t.current); setN(1e6); cb.current(); };
-  useEffect(() => {
-    if (now) { end(); return; }
-    // About 45 letters a second for a short answer. A long one is written faster, so it never takes more than about 4 seconds.
-    const step = Math.max(1.6, text.length / 110); let k = 0;
-    const w = setTimeout(() => { t.current = setInterval(() => { k += step; if (k >= text.length) end(); else setN(Math.floor(k)); }, 36); }, 260);
-    return () => { clearTimeout(w); clearInterval(t.current); };
-  }, []);
-  if (n >= text.length) return <RichText text={text} onPick={onPick} />;
+  const [go, setGo] = useState(false); const [all, setAll] = useState(!!now);
+  useEffect(() => { const w = setTimeout(() => setGo(true), 260); return () => clearTimeout(w); }, []);
+  const n = useTyper(text.length, go, all, onDone);
+  if (all || n >= text.length) return <RichText text={text} onPick={onPick} />;
   return (
-    <Pressable onPress={end} accessibilityLabel={text}>
+    <Pressable onPress={() => setAll(true)} accessibilityLabel={text}>
       <View style={{ opacity: 0 }} importantForAccessibility="no-hide-descendants"><RichText text={text} /></View>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0 }}><RichText text={soft(text.slice(0, n))} /></View>
     </Pressable>
