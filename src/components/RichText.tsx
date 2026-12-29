@@ -10,18 +10,21 @@ const C = '#fff';
 // Markers that make the last words of a still-growing answer appear softly (see LiveText): \uE001 = faintest, \uE002 = medium, \uE003 = almost full.
 export const FADE = Array.from({ length: 16 }, (_, i) => String.fromCharCode(0xe001 + i));
 const FADE_C: { [k: string]: string } = {};
-FADE.forEach((c, i) => { FADE_C[c] = 'rgba(255,255,255,' + (0.25 + 0.75 * (i / 15)).toFixed(2) + ')'; });
+const GOLD = '#ffe2ad'; const FADE_G: { [k: string]: string } = {}; // important words, also while they are still coming in
+FADE.forEach((c, i) => { FADE_G[c] = 'rgba(255,226,173,' + (0.25 + 0.75 * (i / 15)).toFixed(2) + ')'; FADE_C[c] = 'rgba(255,255,255,' + (0.25 + 0.75 * (i / 15)).toFixed(2) + ')'; });
 function inline(s: string, key: string) {
   const parts: React.ReactNode[] = [];
-  s = s.replace(/^\*\*(?![^*]*\*\*)/, '');
+  // Marks that are only half written (the answer is still coming in) never show as stars: the word is already marked, or the lone stars wait.
+  const end = /[\uE001-\uE010]*$/.exec(s)![0]; let b = s.slice(0, s.length - end.length); if (/(^|[^*])\*$/.test(b) && ((b.match(/\*/g) || []).length % 2)) b = b.slice(0, -1);
+  if (((b.match(/\*\*/g) || []).length) % 2) b = /\*\*[\uE001-\uE010\s]*$/.test(b) ? b.replace(/\*\*(?=[\uE001-\uE010\s]*$)/, '') : b + '**'; s = b + end;
   const re = /(\*\*[^*]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*\*|[\uE001-\uE010])/g;
-  let fade: string | undefined; let last = 0; let m: RegExpExecArray | null; let n = 0;
+  let fade: string | undefined; let gold: string | undefined; let last = 0; let m: RegExpExecArray | null; let n = 0;
   const plain = (x: string) => { if (!x) return; parts.push(fade ? <Text key={key + n++} style={{ color: fade }}>{x}</Text> : x); };
   while ((m = re.exec(s))) {
     if (m.index > last) plain(s.slice(last, m.index));
     const t = m[0];
-    if (FADE_C[t]) fade = FADE_C[t];
-    else if (t.startsWith('**')) parts.push(<Text key={key + n++} style={{ fontWeight: '800', color: fade || C }}>{t.slice(2, -2).replace(/[\uE001-\uE010]/g, '')}</Text>);
+    if (FADE_C[t]) { fade = FADE_C[t]; gold = FADE_G[t]; }
+    else if (t.startsWith('**')) parts.push(<Text key={key + n++} style={{ fontWeight: '800', color: gold || GOLD }}>{t.slice(2, -2).replace(/[\uE001-\uE010]/g, '')}</Text>);
     else if (t.startsWith('*')) parts.push(<Text key={key + n++} style={{ fontStyle: 'italic', color: fade || C }}>{t.slice(1, -1).replace(/[\uE001-\uE010]/g, '')}</Text>);
     else parts.push(<Text key={key + n++} style={{ fontFamily: 'monospace', color: '#8fe9e2', backgroundColor: 'rgba(0,0,0,.28)' }}>{t.slice(1, -1).replace(/[\uE001-\uE010]/g, '')}</Text>);
     last = m.index + t.length;

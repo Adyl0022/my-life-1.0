@@ -111,11 +111,11 @@ function Wave({ i }: { i: number }) {
 export function Thinking({ stage, ms }: { stage: string; ms: boolean }) {
   const [sec, setSec] = useState(0); useEffect(() => { const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, []);
   const a = useRef(new Animated.Value(0)).current; useEffect(() => { a.setValue(0); Animated.timing(a, { toValue: 1, duration: 320, useNativeDriver: true }).start(); }, [stage]);
-  const w = stage === 'wiki' ? (ms ? 'Mencari di Wikipedia' : 'Looking on Wikipedia') : stage === 'online' ? (ms ? 'Bertanya AI dalam talian' : 'Asking Online AI') : stage === 'device' ? (ms ? 'AI dalam telefon berfikir' : 'The AI on your phone is thinking') : stage === 'points' ? (ms ? 'Memilih isi penting' : 'Picking the main points') : (ms ? 'Berfikir' : 'Thinking');
+  const w = stage === 'read' ? (ms ? 'Membaca halaman' : 'Reading the page') : stage === 'wiki' ? (ms ? 'Mencari di Wikipedia' : 'Looking on Wikipedia') : stage === 'online' ? (ms ? 'Bertanya AI dalam talian' : 'Asking Online AI') : stage === 'device' ? (ms ? 'AI dalam telefon berfikir' : 'The AI on your phone is thinking') : stage === 'points' ? (ms ? 'Memilih isi penting' : 'Picking the main points') : (ms ? 'Berfikir' : 'Thinking');
   return (
     <Arrive><Glass flat radius={20} style={{ paddingVertical: 13, paddingHorizontal: 16, borderBottomLeftRadius: 6, backgroundColor: 'rgba(78,60,164,.42)' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Wave i={0} /><Wave i={1} /><Wave i={2} /><Animated.View style={{ opacity: a, marginLeft: 6, flexShrink: 1 }}><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 13, fontWeight: '600' }}>{w + (sec >= 4 ? '  ' + sec + 's' : '')}</Text></Animated.View></View>
-      {sec >= 8 && stage === 'device' ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 7, lineHeight: 16 }}>{ms ? 'Ini boleh ambil masa sehingga seminit, terutama kali pertama.' : 'This can take up to a minute, especially the first time.'}</Text> : null}
+      {sec >= 8 && (stage === 'device' || stage === 'read') ? <Text style={{ color: 'rgba(255,255,255,.62)', fontSize: 11.5, marginTop: 7, lineHeight: 16 }}>{ms ? 'Ini boleh ambil masa sehingga seminit, terutama kali pertama.' : 'This can take up to a minute, especially the first time.'}</Text> : null}
     </Glass></Arrive>
   );
 }

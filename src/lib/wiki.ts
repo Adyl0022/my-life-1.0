@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { getItem, setItem } from './store';
 import { tidy } from './points';
+import { rank, cut, type Src } from './wikiRead';
 
 // Wikipedia answers for general questions the Assistant has no written answer for. It is off until the person says yes.
 // Only the search words of the question are sent, straight to Wikipedia. Questions about the person's own data are never sent.
@@ -20,8 +22,6 @@ const low = (t: string) => String(t).toLowerCase().normalize('NFD').replace(/[\u
 const STOP = new Set(('a an the of in on at is are was were be been do does did can could will would should who whom what when where which why how much many tall old big far long and or to for from by with it its this that there please tell about explain describe meaning mean means define definition current currently now today latest '
   + 'siapa siapakah apa apakah bila bilakah mana manakah berapa berapakah kenapa mengapa bagaimana macam camne maksud erti makna definisi terangkan jelaskan ceritakan tentang pasal mengenai yang di ke dari dan atau ini itu ni tu ialah adalah tolong boleh sekarang semasa kini nama tinggi umur besar jauh').split(' '));
 export const keyWords = (t: string) => [...new Set((low(t).match(/[a-z0-9\u00c0-\uffff]+/g) || []).filter((w) => w.length > 1 && !STOP.has(w)))];
-const stem = (w: string) => (w.length > 4 ? w.replace(/(ies|es|s)$/, '') : w);
-const hits = (text: string, q: string[]) => { const t = low(text); return q.filter((w) => t.includes(stem(w))).length; };
 
 /** A general question about the world. Anything personal, a price, news, weather, advice, sums or a long text stays out. */
 export function wikiFits(q: string): boolean {
@@ -36,43 +36,45 @@ export function wikiFits(q: string): boolean {
 }
 
 type Page = { index?: number; title?: string; extract?: string; fullurl?: string; pageprops?: { disambiguation?: string } };
-export type WikiAnswer = { text: string; title: string; url: string; lang: 'en' | 'ms' };
-const sentences = (t: string) => t.replace(/\s+/g, ' ').match(/[^.!?]+(?:[.!?](?!\s+[A-Z"']|$)[^.!?]*)*[.!?]*\s*/g) || [t];
-
-/** Picks the page that is really about the question, or null. A page about something else is worse than no answer. */
-export function pick(pages: Page[], q: string, lang: 'en' | 'ms'): WikiAnswer | null {
-  const k = keyWords(q); if (!k.length) return null;
-  const l = (pages || []).filter((p) => p.title && p.extract && p.extract.trim().length > 40 && !(p.pageprops && p.pageprops.disambiguation !== undefined))
-    .map((p) => { const inT = hits(p.title!, k), tw = keyWords(p.title!).length || 1; return { p, inT, all: hits(p.title + ' ' + p.extract, k), s: inT * 2 + Math.min(1, inT / tw) * 2 - (p.index || 5) * 0.4 }; })
-    .filter((x) => x.inT > 0 && x.all >= Math.max(1, Math.ceil(k.length * 0.6))).sort((a, b) => b.s - a.s);
-  if (!l.length) return null;
-  const best = l[0].p; let out = '';
-  for (const s of sentences(tidy(best.extract!))) { if (out && (out + s).length > 460) break; out += s; if (out.length > 260) break; }
-  // "Who is the prime minister?": the sentence that names the person now matters more than the ones about the post itself.
-  if (/\b(siapa|siapakah|who|whos)\b/.test(low(q))) { const now = sentences(tidy(best.extract!)).find((s) => /\b(current|currently|incumbent|sekarang|ketika ini|penyandang|kini|semasa)\b/i.test(s) && s.length < 400); if (now && !out.includes(now.trim())) out = (sentences(tidy(best.extract!))[0].trim() + ' ' + now.trim()); }
-  out = out.trim(); if (out.length > 620) out = out.slice(0, 620).replace(/\s+\S*$/, '') + '…';
-  return { text: out, title: best.title!, url: best.fullurl || 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(best.title!.replace(/ /g, '_')), lang };
-}
-
+// Wikipedia turns away apps that do not say who they are (403), so every request carries the app's name and website.
+const UA = 'MyLifeApp/1.0 (https://mylife1app.com)'; const HD = { 'User-Agent': UA, 'Api-User-Agent': UA };
+// Why the last look-up gave nothing: 'none' no page fits, 'net' no answer at all, or the number Wikipedia sent back.
+let WHY = ''; export const wikiWhy = () => WHY;
+/** The person asked for a name, a date, a place or a number: something a small AI must not guess. */
+export const factQ = (q: string) => /\b(siapa|siapakah|who|whos|when|bila|bilakah|where|which|berapa|berapakah|how many|how much|how old|how tall|capital|ibu negara|di mana)\b/.test(low(q));
 /** The whole article as plain text with its headings, for a summary in points. */
 export async function wikiFull(title: string, lang: 'en' | 'ms'): Promise<string> {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), 12000);
   try {
-    const r = await fetch('https://' + lang + '.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&origin=*&prop=extracts&explaintext=1&exsectionformat=wiki&titles=' + encodeURIComponent(title), { signal: c.signal, headers: { 'Api-User-Agent': 'MyLife/1.0 (https://mylife1app.com)' } });
+    const r = await fetch('https://' + lang + '.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1' + (Platform.OS === 'web' ? '&origin=*' : '') + '&prop=extracts&explaintext=1&exsectionformat=wiki&titles=' + encodeURIComponent(title), { signal: c.signal, headers: HD });
     if (!r.ok) return ''; const d: any = await r.json(); return (d && d.query && d.query.pages && d.query.pages[0] && d.query.pages[0].extract) || '';
   } catch (e) { return ''; } finally { clearTimeout(t); }
 }
 async function search(q: string, lang: 'en' | 'ms'): Promise<Page[]> {
-  const o: Record<string, string> = { action: 'query', format: 'json', formatversion: '2', redirects: '1', origin: '*', prop: 'extracts|info|pageprops', ppprop: 'disambiguation', inprop: 'url', explaintext: '1', exintro: '1', exlimit: 'max', generator: 'search', gsrsearch: keyWords(q).join(' '), gsrlimit: '5' };
+  const o: Record<string, string> = { action: 'query', format: 'json', formatversion: '2', redirects: '1', ...(Platform.OS === 'web' ? { origin: '*' } : {}), prop: 'extracts|info|pageprops', ppprop: 'disambiguation', inprop: 'url', explaintext: '1', exintro: '1', exlimit: 'max', generator: 'search', gsrsearch: q, gsrlimit: '5' };
   const c = new AbortController(); const t = setTimeout(() => c.abort(), 9000);
   try {
-    const r = await fetch('https://' + lang + '.wikipedia.org/w/api.php?' + Object.keys(o).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'), { signal: c.signal, headers: { 'Api-User-Agent': 'MyLife/1.0 (https://mylife1app.com)' } });
-    if (!r.ok) return [];
+    const r = await fetch('https://' + lang + '.wikipedia.org/w/api.php?' + Object.keys(o).map((k) => k + '=' + encodeURIComponent(o[k])).join('&'), { signal: c.signal, headers: HD });
+    if (!r.ok) throw new Error('http ' + r.status);
     const d: any = await r.json(); return (d && d.query && d.query.pages) || [];
   } finally { clearTimeout(t); }
 }
-/** Looks the question up. null means Wikipedia has no fitting page or there is no internet, so the AI may try. */
-export async function wikiAsk(q: string, lang: string): Promise<WikiAnswer | null> {
-  for (const l of (lang === 'ms' ? ['ms', 'en'] : ['en']) as ('en' | 'ms')[]) { try { const a = pick(await search(q, l), q, l); if (a) return a; } catch (e) { return null; } }
-  return null;
+/** The pages that fit the question, best first, each cut down to the paragraphs that fit. Empty means nothing fits or Wikipedia could not be reached; wikiWhy() tells which.
+ *  en: English search words worked out by the AI on the phone. They go first, then the person's own words. */
+export async function wikiPages(q: string, lang: string, en = '', max = 1600): Promise<Src[]> {
+  WHY = 'none'; let bad = ''; const own = keyWords(q).join(' ');
+  const tries: ['en' | 'ms', string][] = [...(en ? [['en', en]] : []), ...(lang === 'ms' ? [['ms', own]] : []), ['en', own]] as any;
+  for (const [l, w] of tries) {
+    for (let go = 0; go < 2; go++) {
+      try {
+        const found = rank((await search(w, l)).filter((p) => p.title && p.extract && p.extract.trim().length > 40 && !(p.pageprops && p.pageprops.disambiguation !== undefined)).sort((a, b) => (a.index || 9) - (b.index || 9))
+          .map((p) => ({ title: p.title!, url: p.fullurl || 'https://' + l + '.wikipedia.org/wiki/' + encodeURIComponent(p.title!.replace(/ /g, '_')), text: p.extract!, lang: l })), w).slice(0, 2);
+        if (!found.length) break;
+        const full = await wikiFull(found[0].title, l); // the answer is often further down than the introduction
+        WHY = ''; return found.map((s, i) => ({ ...s, text: cut(tidyAll(i || !full ? s.text : full), w + ' ' + q, i ? 600 : max) }));
+      } catch (e: any) { const m = /^http (\d+)/.exec(String((e && e.message) || '')); bad = m ? m[1] : 'net'; if (go || (m && m[1] === '403')) break; await new Promise((r) => setTimeout(r, 700)); } // one more try: a phone often drops the first call
+    }
+  }
+  if (bad) WHY = bad; return [];
 }
+const tidyAll = (t: string) => t.split('\n').map((x) => tidy(x)).join('\n');

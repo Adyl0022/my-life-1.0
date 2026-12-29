@@ -220,6 +220,12 @@ class Chat extends AssistantBase {
                 {!!m.care && (
                   <Pressable onPress={() => { Linking.openURL(m.care === 'MY' ? 'tel:0376272929' : 'https://findahelpline.com').catch(() => {}); }} accessibilityLabel={m.care === 'MY' ? 'Call Befrienders KL' : 'Find a helpline'} style={{ marginTop: 12 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#04201f', fontSize: 14.5, fontWeight: '800' }}>{m.care === 'MY' ? (ms ? 'Hubungi Befrienders KL' : 'Call Befrienders KL') : (ms ? 'Cari talian bantuan' : 'Find a helpline')}</Text></LinearGradient></Pressable>
                 )}
+                {!!m.qt && (
+                  <View style={{ marginTop: 11, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: 'rgba(183,148,255,.6)' }}>
+                    <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 11.5, fontWeight: '700' }}>{ms ? 'Dari halaman itu' : 'From the page'}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{m.qt}</Text>
+                  </View>
+                )}
                 {!!m.wu && (
                   <Pressable onPress={() => { Linking.openURL(m.wu).catch(() => {}); }} accessibilityLabel="Read more on Wikipedia" style={{ marginTop: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,.14)', alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>{ms ? 'Baca lagi di Wikipedia' : 'Read more on Wikipedia'}</Text></Pressable>
                 )}
@@ -242,7 +248,7 @@ class Chat extends AssistantBase {
                 )}
                 {!!m.ck && (i === v.msgs.length - 1 || (i === v.msgs.length - 2 && v.msgs[i + 1].pt)) && v.typD !== 'flex' && (
                   <View style={{ marginTop: 11, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.12)' }}>
-                    <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12 }}>{ms ? 'Rasa tak tepat? Tanya semula di internet:' : 'Not quite right? Ask again on the internet:'}</Text>
+                    <Text style={{ color: 'rgba(255,255,255,.66)', fontSize: 12 }}>{m.srcD === 'flex' ? (ms ? 'Rasa tak tepat? Tanya semula di internet:' : 'Not quite right? Ask again on the internet:') : (ms ? 'Cuba tanya di internet:' : 'Try asking on the internet:')}</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       {m.ck.w ? <Pressable onPress={m.ckWiki} accessibilityLabel={ms ? 'Semak di Wikipedia' : 'Check on Wikipedia'}><View style={{ height: 40, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(183,148,255,.5)', backgroundColor: 'rgba(183,148,255,.18)' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>Wikipedia</Text></View></Pressable> : null}
                       {m.ck.o ? <Pressable onPress={m.ckAi} accessibilityLabel={ms ? 'Tanya AI dalam talian' : 'Ask Online AI'}><View style={{ height: 40, borderRadius: 14, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: 'rgba(183,148,255,.5)', backgroundColor: 'rgba(183,148,255,.18)' }}><Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{ms ? 'AI dalam talian' : 'Online AI'}</Text></View></Pressable> : null}

@@ -177,6 +177,15 @@ export async function smartRaw(user: string, sys: string): Promise<string> {
   } catch (e) { return ''; }
 }
 
+/** True for the models that can read a page and answer from it (Gemma 4, Qwen 3.5). The small ones mix things up. */
+export const smartBig = () => (smartOk || gemmaOk) && READY && (TIER === 'g' || TIER === 'q');
+/** Runs the big model with its own instructions and gives the words while they are being written. */
+export async function smartRead(user: string, sys: string, onPart: (t: string) => void): Promise<string> {
+  if (!smartBig()) return ''; let last = '';
+  const timer = setInterval(() => { try { const t = livePart(gemLive()); if (t && t !== last) { last = t; onPart(t); } } catch (e) { /* ignore */ } }, 400);
+  try { const raw = await gemGenerate(user, sys); return echoed(raw) ? '' : clean(raw, 2400); } catch (e) { return ''; } finally { clearInterval(timer); }
+}
+
 export async function smartAsk(q: string, lang: string, hist: { me: boolean; text: string }[] = [], onPart?: (t: string) => void, voice = false, ctx = ''): Promise<string> {
   if (!(smartOk || gemmaOk) || !READY) return '';
   const ms = lang === 'ms';
@@ -187,6 +196,7 @@ export async function smartAsk(q: string, lang: string, hist: { me: boolean; tex
     + 'Answer in ' + (ms ? 'Bahasa Malaysia' : 'the same language as the question') + '. '
     + (ms ? 'Write the way Malaysians talk every day: "saya", "awak", "tak", "nak", "boleh", "macam mana", "sebab". Never use Indonesian words such as "kamu", "bisa", "nggak", "banget", "karena", "uang" or "Anda". Short, simple sentences. ' : 'Use plain, everyday English with short sentences and no stock phrases such as "As an AI" or "I hope this helps". ')
     + KIND_RULE[kind]
+    + (voice || kind === 'chat' || kind === 'code' || kind === 'translate' ? '' : 'Put **two stars** around the few most important words, such as names, dates, numbers and the main point. ')
     + (ctx ? 'Below is the person\'s own saved data from the app. When the question is about them (money, spending, habits, tasks, plans, documents), answer ONLY from this data, quote the numbers exactly as written, do simple sums carefully, and if the answer is not in the data say you do not see it in their records. Never make up numbers. For any other question ignore it.\nDATA:\n' + ctx + '\nEND OF DATA.\n' : '')
     + (task || kind === 'code' || kind === 'chat' ? '' : (big ? 'Be thorough but not long-winded: a few short paragraphs or a short list is fine. ' : 'Keep it short and clear: up to 6 sentences. '))
     + (/\b(today|now|current|currently|latest|news|price|score|weather|president|prime minister|minister|sekarang|terkini|hari ini|harga|presiden|perdana menteri)\b/i.test(q) ? 'You have no internet and your facts may be out of date. Answer with what you know, and add one short note about that, only once. ' : '')
