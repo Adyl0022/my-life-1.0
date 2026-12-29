@@ -197,7 +197,7 @@ render();
 """
 art = '<div class="blob b1"></div><div class="blob b2"></div>'
 page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My Life 1.0 · Privacy Policy and Terms</title><link rel="icon" href="icon.png"><meta name="description" content="How My Life 1.0 handles your data. Everything stays on your phone.">
+<title>My Life 1.0 · Privacy Policy and Terms</title><link rel="icon" href="icon.png"><meta name="description" content="How My Life 1.0 handles your data. Everything stays on your phone."><link rel="apple-touch-icon" href="icon.png"><link rel="canonical" href="https://mylife1app.com/privacy.html"><meta name="author" content="Adli Syahmi"><meta name="robots" content="index,follow"><meta property="og:type" content="website"><meta property="og:site_name" content="My Life 1.0"><meta property="og:title" content="My Life 1.0 · Privacy Policy and Terms"><meta property="og:description" content="How My Life 1.0 handles your data. Everything stays on your phone."><meta property="og:url" content="https://mylife1app.com/privacy.html"><meta property="og:image" content="https://mylife1app.com/welcome/og.jpg"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="My Life 1.0 · Privacy Policy and Terms"><meta name="twitter:description" content="How My Life 1.0 handles your data. Everything stays on your phone.">
 <style>{CSS}</style></head><body>{art}
 <div class="wrap"><div class="top"><img src="icon.png" alt="My Life 1.0" width="40" height="40"><b>My Life 1.0</b></div>
 <div class="pills" id="docs"></div><h1 id="ttl">Privacy Policy</h1><p class="sub" id="sub"></p>
