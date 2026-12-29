@@ -160,6 +160,8 @@ export function friendTalk(q: string, ms: boolean, name: string, talk: Talk | nu
     const adv = ms ? cur.M : cur.E;
     if (MORE.test(s) || (how && (!hit || hit.t.id === cur.id) && !app)) return adv && on.turn < 90 ? { text: adv, talk: keep(cur.id, on.turn + 100) } : { text: gen('on', ms), talk: keep(cur.id, on.turn + 1) };
     if (!hit || hit.t.id === cur.id || hit.t.p < 4) { if (DUNNO.test(s)) return { text: gen('idk', ms), talk: keep(cur.id, on.turn + 1) }; if (NO.test(s)) return { text: gen('no', ms), talk: null }; if (YES.test(s)) return { text: gen('yes', ms), talk: keep(cur.id, on.turn + 1) }; }
+    // Any other few words while the orb has just asked something ("Semalam", "Kat opis") belong to this talk, not to an AI.
+    if (n <= 3 && !hit && !app && !QW.test(s) && !TASK.test(s) && now - on.at < 5 * 60000) return { text: gen('on', ms), talk: keep(cur.id, on.turn + 1) };
   }
   if (hit && !(app && hit.t.p < 7) && !(hit.t.p < 3 && n > 6)) {
     const t = hit.t; const same = on && on.id === t.id; const adv = ms ? t.M : t.E; const list = ms ? t.m : t.e;
