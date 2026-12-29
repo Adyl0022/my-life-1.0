@@ -21,6 +21,9 @@ import { malay } from './llm';
 import { wikiState, setWiki, wikiFits, wikiAsk, wikiFull } from './wiki';
 import { parseMany, surelyMany } from './manyLog';
 import { friendTalk, danger, tongue, oddAnswer } from './friend';
+import { pace } from './pace';
+import { dayAsked } from './dayAsk';
+import { qaAnswer } from './qa';
 import { forgotten, forgotText } from './forgot';
 import { points, pointsText, worthPoints, bodyOf } from './points';
 import { parseTranslate, runTranslate } from './translateCmd';
@@ -637,29 +640,31 @@ export class AssistantBase extends React.Component<any, any> {
     return { m: m, patch: patch, act: doAct };
   }
   // Smooth writing: the AI's words are shown a few characters at a time, so the answer flows instead of jumping in chunks.
-  liveTarget = ''; liveShown = 0; liveTimer: any = 0; liveConst = 0; liveScrolled = 0; liveNow = ''; onLive: any = null;
+  liveTarget = ''; liveShown = 0; liveTimer: any = 0; liveConst = 0; liveV = 30; liveOver = false; liveScrolled = 0; liveNow = ''; onLive: any = null;
   setLive(t: string) {
     this.liveTarget = t;
     if (this.liveTimer) return;
+    let was = Date.now();
     this.liveTimer = setInterval(() => {
-      const n = this.liveTarget.length;
+      const n = this.liveTarget.length; const t1 = Date.now(); const dt = Math.min(0.1, (t1 - was) / 1000); was = t1;
       if (this.liveShown > n) this.liveShown = n;
       if (this.liveShown >= n) return;
-      const gap = n - this.liveShown;
-      this.liveShown += this.liveConst ? this.liveConst : Math.min(10, Math.max(1, Math.ceil(gap / 10)));
-      this.liveNow = this.liveTarget.slice(0, this.liveShown);
+      const p = { at: this.liveShown, v: this.liveV };
+      if (this.liveConst) p.at = Math.min(n, p.at + this.liveConst); else pace(p, n, dt, this.liveOver);
+      this.liveShown = p.at; this.liveV = p.v;
+      this.liveNow = this.liveTarget.slice(0, Math.floor(this.liveShown));
       if (!this.state.live) this.setState({ live: '1' }); // the bubble appears once, then only its own text is drawn again
       if (this.onLive) this.onLive(this.liveNow);
       const now = Date.now();
       if (now - this.liveScrolled > 600) { this.liveScrolled = now; this.scroll(); }
-    }, 40);
+    }, 30);
   }
   // Waits until what is on the screen has caught up with the answer (at most a few seconds), then resets.
   async finishLive() {
-    const end = Date.now() + 3500;
+    const end = Date.now() + 3500; this.liveOver = true;
     while (this.liveShown < this.liveTarget.length && Date.now() < end) await new Promise((r) => setTimeout(r, 40));
     if (this.liveTimer) { clearInterval(this.liveTimer); this.liveTimer = 0; }
-    this.liveTarget = ''; this.liveShown = 0; this.liveConst = 0; this.liveNow = '';
+    this.liveTarget = ''; this.liveShown = 0; this.liveConst = 0; this.liveNow = ''; this.liveV = 30; this.liveOver = false;
   }
   scroll() { setTimeout(() => { try { this.props.onScroll && this.props.onScroll(); } catch (e) { } }, 80); }
   ask(q) {
@@ -673,6 +678,9 @@ export class AssistantBase extends React.Component<any, any> {
     if (danger(q)) { this.sayFriend(shown, this.friendOf(q, tongue(q, this.detect(q) || this.state.lang), false)); return; }
     // "Yes" typed right after the orb offered points.
     const lm = this.state.msgs[this.state.msgs.length - 1];
+    // "What day is tomorrow?" is worked out from the phone's date, never guessed by an AI. "And the day after?" may follow.
+    const day = !this.state.flow && !this.state.pending && !this.props.tlang ? dayAsked(q, !!(lm && lm.dq), tongue(q, this.detect(q) || this.state.lang) === 'ms') : '';
+    if (day) { this.cardMsg(shown, () => this.mk(day, { dq: 1 })); return; }
     if (lm && lm.pt) { if (/^(yes|yes please|yeah|yup|sure|ok|okay|ya|yes, in points|in points|points|boleh|nak|ye|yela|ringkaskan|buat poin|poin)[.! ]*$/i.test(q)) { this.setState({ draft: '' }); this.pointChoice(true); return; } if (/^(no|nope|no thanks|not now|tak|taknak|tak nak|tak payah|tidak)[.! ]*$/i.test(q)) { this.setState({ draft: '' }); this.pointChoice(false); return; } }
     if (FORGOT_Q.test(q)) { this.cardMsg(shown, (ms) => (this.voice ? this.mk(forgotText(forgotten(this.R(), ms), ms)) : this.mk('', { fgt: Date.now() }))); return; }
     if (PLAN_Q.test(q)) { this.cardMsg(shown, (ms) => (this.voice ? this.mk(ms ? 'Saya boleh susun esok awak di skrin. Tutup suara, kemudian tekan Rancang esok.' : 'I can lay out your tomorrow on the screen. Close the voice screen, then tap Plan my tomorrow.') : this.mk('', { plan: Date.now() }))); return; }
@@ -689,6 +697,8 @@ export class AssistantBase extends React.Component<any, any> {
       }
       if (wait) this.setState({ logWait: false });
     }
+    // An everyday question with a written answer. It comes before the talks, so "how can I reduce stress?" gets steps, not a question back.
+    if (!this.state.flow && !this.state.pending && !this.props.tlang) { const lg = tongue(q, this.detect(q) || this.state.lang); const known = qaAnswer(q, lg === 'ms'); if (known) { this.cardMsg(shown, () => this.mk(known)); return; } }
     if (!this.state.flow && !this.state.pending && !this.props.tlang) { const fr = this.friendOf(q, tongue(q, this.detect(q) || this.state.lang), false); if (fr) { this.sayFriend(shown, fr); return; } }
     if (!this.voice && DAY_Q.test(q)) { this.dayCard(shown); return; }
     // A language chosen in Settings (not English or Bahasa Malaysia): translate on the phone, answer in English, translate back.
@@ -877,6 +887,10 @@ export class AssistantBase extends React.Component<any, any> {
       }
       const cr = tt ? '' : currentReply(q, lang);
       if (cr) { r.m = Object.assign({}, r.m, { text: cr + (note ? '\n\n' + note : ''), fb: 0 }); return r; }
+      // The small Qwen 2.5 models make no sense from a word or two, or from casual Malay. Asking again is better than a made-up answer.
+      if (!tt && devOk && /^Qwen 2\.5/.test(smartModelName()) && (q.trim().split(/\s+/).length <= 2 || (lang === 'ms' && !/\?|^(apa|kenapa|mengapa|bila|siapa|mana|macam ?mana|bagaimana|berapa|adakah|boleh|terangkan|jelaskan|what|why|how|when|who|where|which|is|are|can|do|does)\b/i.test(q.trim())))) {
+        r.m = Object.assign({}, r.m, { text: (lang === 'ms' ? 'Saya tak berapa faham yang tu. Boleh tulis dalam satu ayat penuh?' : 'I did not quite get that. Can you write it as a full sentence?') + (note ? '\n\n' + note : ''), fb: 0 }); return r;
+      }
       if ((smartOk || gemmaOk) && smartReady()) {
         this.setState({ stage: 'device' });
         const hist = (this.state.msgs || []).slice(-7, -1).map((m: any) => ({ me: !!m.me, text: String(m.text || '').replace(/\n\n\((An AI answer|Jawapan AI)[\s\S]*$/, '').slice(0, 300) })).filter((x: any) => x.text);
