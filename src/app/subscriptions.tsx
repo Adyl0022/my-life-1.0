@@ -23,7 +23,7 @@ import { tryForm, pn, numberError } from '../lib/num';
 import { takePhoto, scanDocument, docFromGallery } from '../lib/photo';
 import { scanPhoto } from '../lib/documents';
 import { onlineAsk, useOnlineAi } from '../lib/onlineAi';
-import { SUB_EMPTY, SUB_CATS, CYCLES, REM, SERVICES, STATUSES, PAYS, payName, live, unitOf, catOf, dueOf, monthlyTotal, monthly, detect, matchService, fromFound, readBill, curWarn, readAi, aiPrompt, rm, num, validDate, ymd, addCycle, type Sub, type SubStore, type Cycle, type Billed } from '../lib/subs';
+import { SUB_EMPTY, SUB_CATS, CYCLES, REM, SERVICES, STATUSES, PAYS, payName, live, unitOf, catOf, dueOf, monthlyTotal, monthly, detect, matchService, fromFound, readBill, curWarn, readAi, aiPrompt, rm, num, validDate, ymd, addCycle, dayN, chargesSince, sinceText, type Sub, type SubStore, type Cycle, type Billed } from '../lib/subs';
 import type { Sp } from '../lib/moneyLeft';
 
 const BL = '#7c9cff', GR = '#5ee7b5';
@@ -46,7 +46,7 @@ function Tile({ name, cat, photo, size = 46 }: { name: string; cat: string; phot
   </View>;
 }
 
-function Sheet({ f, setF, onSave, onSaveNow, onDelete, onClose }: { f: Form; setF: (x: Form) => void; onSave: () => void; onSaveNow: (x: Form) => void; onDelete?: () => void; onClose: () => void }) {
+function Sheet({ f, setF, onSave, onSaveNow, onDelete, onClose, view, onEdit }: { view?: boolean; onEdit: () => void; f: Form; setF: (x: Form) => void; onSave: () => void; onSaveNow: (x: Form) => void; onDelete?: () => void; onClose: () => void }) {
   const [guide, setGuide] = useState(false);
   const [tried, setTried] = useState(false); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false); const [raw, setRaw] = useState(''); const [on] = useOnlineAi();
   const set = (p: Partial<Form>) => setF({ ...f, ...p });
@@ -74,9 +74,10 @@ function Sheet({ f, setF, onSave, onSaveNow, onDelete, onClose }: { f: Form; set
     setBusy(false);
   };
   const svcs = SERVICES.filter((s, i, a) => a.findIndex((x) => x.n === s.n) === i);
+  if (view) return <SheetFrame topKey="view" noNote title={f.name || 'Subscription'} sub="Subscription details" onClose={onClose}><Info s={f as Sub} accName={(accList.find((a) => a.id === f.acc) || { name: '' }).name} onEdit={onEdit} /></SheetFrame>;
   if (guide) return <CancelGuideSheet name={f.name.trim()} matched={(matchService(f.name) || { n: '' }).n || null} onClose={() => setGuide(false)} onMark={() => { setGuide(false); onSaveNow({ ...f, status: 'cancelled' }); }} />;
   return (
-    <SheetFrame title={f.id ? 'Edit subscription' : 'Add subscription'} sub="Pick, scan or type it in" onClose={onClose}>
+    <SheetFrame topKey="edit" title={f.id ? 'Edit subscription' : 'Add subscription'} sub="Pick, scan or type it in" onClose={onClose}>
       <Sec><L2 t="PICK A SERVICE" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
         {svcs.map((s) => { const c = catOf(s.cat); return <Pressable key={s.n} onPress={() => set({ name: s.n, cat: s.cat })} accessibilityLabel={s.n}><View style={{ ...chip(f.name === s.n, c.c), flexDirection: 'row', alignItems: 'center', gap: 7 }}><LineIcon name={c.icon} c={f.name === s.n ? c.c : '#e8e8f6'} size={16} /><Text style={{ color: W, fontSize: 12.5, fontWeight: '700' }}>{s.n}</Text></View></Pressable>; })}
@@ -125,6 +126,12 @@ function Sheet({ f, setF, onSave, onSaveNow, onDelete, onClose }: { f: Form; set
         <View style={{ width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)', backgroundColor: f.trial ? 'rgba(94,231,223,.5)' : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{f.trial ? <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>✓</Text> : null}</View>
         <Text style={{ color: W, fontSize: 14 }}>This is a free trial</Text>
       </Pressable>
+      </Sec>
+      <Sec><L2 t="SUBSCRIBED SINCE (OPTIONAL)" />
+      {f.start ? <><DateField past value={f.start} onChange={(v: string) => set({ start: v })} />
+        <Pressable onPress={() => set({ start: undefined })} accessibilityLabel="Clear the start date" style={{ alignSelf: 'center', paddingTop: 12 }}><Text style={{ color: dim, fontSize: 12.5, fontWeight: '700' }}>Clear this date</Text></Pressable></>
+        : <Pressable onPress={() => set({ start: ymd(new Date()) })} accessibilityLabel="Add the start date" style={{ height: 44, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,.25)', backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>Add the date you started</Text></Pressable>}
+      <Text style={{ color: dim, fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>Shows how long you have had it and about how much you have paid.</Text>
       </Sec>
       <Sec><L2 t="PAID FROM (OPTIONAL)" />
       {accList.length ? (<>
@@ -213,6 +220,40 @@ function TileL({ name, cat, photo, size = 44 }: { name: string; cat: string; pho
     {photo && !bad ? <Image source={{ uri: photo }} onError={() => setBad(true)} style={{ width: size, height: size }} resizeMode="cover" /> : <Text style={{ color: deep(c), fontSize: size * 0.38, fontWeight: '800' }}>{initials(name)}</Text>}
   </View>;
 }
+const longD = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ''); return m ? Number(m[3]) + ' ' + MN3[Number(m[2]) - 1] + ' ' + m[1] : ''; };
+// What you see first when you open a subscription: the next charge, how long you have had it, then the rest. Edit is at the bottom.
+function Info({ s, accName, onEdit }: { s: Sub; accName: string; onEdit: () => void }) {
+  const today = ymd(new Date()); const on = live(s); const d = dueOf(s, today); const t = on ? tone(d) : stTone(s.status);
+  const prev = d.date ? addCycle(d.date, s.cycle, -1) : ''; const len = prev ? Math.max(1, dayN(d.date) - dayN(prev)) : 1; const pct = Math.max(3, Math.min(100, Math.round((1 - d.days / len) * 100)));
+  const since = s.start ? sinceText(s.start, today) : ''; const n = on ? chargesSince(s, today) : 0; const cy = CYCLES.find((c) => c.k === s.cycle) || CYCLES[1];
+  const line = (k: string, v: string, first?: boolean) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 11, borderTopWidth: first ? 0 : 1, borderTopColor: LINE }}><Text style={{ color: dim, fontSize: 13 }}>{k}</Text><Text style={{ color: W, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right' }}>{v}</Text></View>;
+  const rows: [string, string][] = [['Price', rm(num(s.price)) + ' ' + cy.per]];
+  if (s.cycle !== 'month') rows.push(['Per month', 'About ' + rm(monthly(s))]);
+  if (s.cycle !== 'year') rows.push(['Per year', 'About ' + rm(monthly(s) * 12)]);
+  const paid = accName || payName(s.pay); if (paid) rows.push(['Paid from', paid]);
+  rows.push(['Category', catOf(s.cat).n], ['Reminder', s.remind ? (REM.find((r) => r.d === s.remind) || { n: s.remind + ' days' }).n + ' before' : 'On the day']);
+  if (s.note) rows.push(['Note', s.note]);
+  return (
+    <View>
+      <Pane style={{ marginTop: 18, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <TileL name={s.name} cat={s.cat} photo={s.photo} size={58} />
+        <View style={{ flex: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: INK, fontSize: 24, fontWeight: '800' }}>{rm(num(s.price))}</Text><Text style={{ color: INK2, fontSize: 12.5, marginTop: 2 }}>{cy.per}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: (on ? GR : t.c) + '26' }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: on ? GR : t.c }} /><Text style={{ color: on ? GR : t.c, fontSize: 11.5, fontWeight: '800' }}>{on ? (s.trial ? 'Free trial' : 'Active') : t.t}</Text></View>
+      </Pane>
+      {on && d.date ? <Sec><L2 t={s.trial ? 'TRIAL ENDS' : 'NEXT CHARGE'} />
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}><Text style={{ color: W, fontSize: 20, fontWeight: '800' }}>{longD(d.date)}</Text><Text style={{ color: t.c, fontSize: 14, fontWeight: '800' }}>{d.days <= 0 ? 'Today' : d.days === 1 ? 'Tomorrow' : 'In ' + d.days + ' days'}</Text></View>
+        {s.trial ? null : <><View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', marginTop: 12, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, width: (pct + '%') as any, backgroundColor: t.c }} /></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><Text style={{ color: dim, fontSize: 11.5 }}>{shortD(prev)}</Text><Text style={{ color: dim, fontSize: 11.5 }}>{shortD(d.date)}</Text></View></>}
+      </Sec> : null}
+      <Sec><L2 t="SINCE YOU STARTED" />
+        {s.start ? <View style={{ marginVertical: -6 }}>{line('Subscribed since', longD(s.start), true)}{since ? line('How long', since) : null}{n ? line('Times charged', String(n)) : null}{n ? line('Paid so far', 'About ' + rm(n * num(s.price))) : null}</View> : <Text style={{ color: dim, fontSize: 12.5, lineHeight: 18 }}>No start date yet. Tap Edit and add the date you started, to see how long you have had it and about how much you have paid.</Text>}
+        {s.start && n ? <Text style={{ color: dim, fontSize: 11.5, marginTop: 10, lineHeight: 16 }}>Worked out from the start date and today's price.</Text> : null}
+      </Sec>
+      <Sec><L2 t="DETAILS" /><View style={{ marginVertical: -6 }}>{rows.map(([k, v], i) => line(k, v, !i))}</View></Sec>
+      <BigBtn t="Edit" onPress={onEdit} a11y="Edit subscription" />
+    </View>
+  );
+}
 const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // what really falls due in each of the next five months
 function nextMonths(subs: Sub[], today: string) {
@@ -230,7 +271,9 @@ export default function Screen() {
   const [st, setSt] = useStored<SubStore>('ml_subs', SUB_EMPTY);
   const [fin] = useStored<{ spends?: Sp[]; inc?: Record<string, Record<string, number>> }>('ml_finance', {});
   const subs = (st && st.subs) || []; const no = (st && st.no) || [];
-  const today = ymd(new Date()); const [f, setF] = useState<Form | null>(null);
+  const today = ymd(new Date()); const [f, setF] = useState<Form | null>(null); const [view, setView] = useState(false);
+  // Opening a saved subscription shows its details first. Edit is a button at the bottom of that page.
+  const openSub = (x: Sub) => { setView(true); setF({ ...x }); };
   const [held, setHeld] = useState(0);
   const found = useMemo(() => detect((fin && fin.spends) || [], subs, no, today), [fin, st]);
   const list = useMemo(() => subs.slice().sort((a, b) => (live(a) === live(b) ? dueOf(a, today).days - dueOf(b, today).days : live(a) ? -1 : 1)), [st]);
@@ -257,7 +300,7 @@ export default function Screen() {
             {stat('check', String(act.length), 'Active')}{stat('cal', rm(total), 'Monthly total')}{stat('chart', rm(total * 12), 'Yearly total', true)}
           </View>
 
-          {first && fd && ft ? <Pressable onPress={() => setF({ ...first })} accessibilityLabel="Upcoming renewal" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', borderTopColor: 'rgba(255,255,255,.55)' })}>
+          {first && fd && ft ? <Pressable onPress={() => openSub(first)} accessibilityLabel="Upcoming renewal" style={({ pressed }) => ({ marginTop: 12, transform: [{ scale: pressed ? 0.985 : 1 }], borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', borderTopColor: 'rgba(255,255,255,.55)' })}>
             <LinearGradient colors={['rgba(124,156,255,.4)', 'rgba(183,148,255,.3)', 'rgba(255,180,94,.22)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 14, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <View style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,.28)' }}><LineIcon name="bell" c={fd.hot ? '#ff8fa3' : fd.warn ? '#ffd24a' : '#fff'} size={22} /></View>
               <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5 }}>Upcoming renewal</Text><Text numberOfLines={1} style={{ color: '#fff', fontSize: 15, fontWeight: '800', marginTop: 1 }}>{first.name}</Text><Text numberOfLines={1} style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>{shortD(fd.date)} · {fd.txt.replace(/^Charges /, '')}</Text><Text numberOfLines={1} style={{ color: 'rgba(255,255,255,.75)', fontSize: 11.5, marginTop: 1 }}>{rm(num(first.price))} / {unitOf(first.cycle)}</Text></View>
@@ -283,20 +326,20 @@ export default function Screen() {
           ))}
 
           {list.length ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 20, marginHorizontal: 2 }}><Text style={{ color: INK, fontSize: 16, fontWeight: '800' }}>My Subscriptions</Text><Text style={{ color: VIO, fontSize: 12, fontWeight: '700' }}>{act.length} active</Text></View> : null}
-          {list.map((s) => <Row key={s.id} s={s} today={today} onPress={() => setF({ ...s })} onHold={() => { holdBuzz(); setHeld(s.id); }} />)}
+          {list.map((s) => <Row key={s.id} s={s} today={today} onPress={() => openSub(s)} onHold={() => { holdBuzz(); setHeld(s.id); }} />)}
           {!list.length && !found.length ? <Pane style={{ marginTop: 14, padding: 22, alignItems: 'center' }}><LineIcon name="repeat" c={VIO} size={34} /><Text style={{ color: INK, fontSize: 16, fontWeight: '800', marginTop: 10 }}>No subscriptions yet</Text><Text style={{ color: INK2, fontSize: 12.5, textAlign: 'center', lineHeight: 18, marginTop: 6 }}>Tap Add Subscription, or scan a bill. When the same payment shows up in your spending month after month, it will appear here for you to add.</Text></Pane> : null}
 
           {act.length ? <>
             <Text style={{ color: INK, fontSize: 16, fontWeight: '800', marginTop: 22, marginHorizontal: 2 }}>Summary</Text>
-            <SubInsights subs={subs} income={income} months={months} onOpen={(x) => setF({ ...x })} />
+            <SubInsights subs={subs} income={income} months={months} onOpen={(x) => openSub(x)} />
           </> : null}
           <View style={{ height: 60 }} />
       </RecordPage>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 18, right: 18, bottom: 18 }}>
-          <Pressable onPress={() => setF(blank())} accessibilityLabel="Add subscription"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: '#6a4bd8', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}><Text style={{ color: '#1a1040', fontSize: 22, marginTop: -2 }}>+</Text><Text style={{ color: '#1a1040', fontSize: 16, fontWeight: '800' }}>Add Subscription</Text></LinearGradient></Pressable>
+          <Pressable onPress={() => { setView(false); setF(blank()); }} accessibilityLabel="Add subscription"><LinearGradient colors={['#8ea8ff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, shadowColor: '#6a4bd8', shadowOpacity: 0.4, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 6 }}><Text style={{ color: '#1a1040', fontSize: 22, marginTop: -2 }}>+</Text><Text style={{ color: '#1a1040', fontSize: 16, fontWeight: '800' }}>Add Subscription</Text></LinearGradient></Pressable>
         </View>
-      {held && subs.find((y) => y.id === held) ? (() => { const x = subs.find((y) => y.id === held)!; return <HoldMenu head={String(x.name)} sub={String('Subscription')} what="this subscription" onOpen={() => { setF({ ...x }); }} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
-      {f ? <Sheet f={f} setF={setF} onSave={() => save()} onSaveNow={(x) => { save(x); showAlert('Marked as cancelled', x.name.trim() + ' is now marked as cancelled. It stays in your list, but it is left out of your totals, reminders and Money Left.'); }} onDelete={f.id ? del : undefined} onClose={() => setF(null)} /> : null}
+      {held && subs.find((y) => y.id === held) ? (() => { const x = subs.find((y) => y.id === held)!; return <HoldMenu head={String(x.name)} sub={String('Subscription')} what="this subscription" onOpen={() => openSub(x)} onDelete={() => delOf(x)} asks onClose={() => setHeld(0)} />; })() : null}
+      {f ? <Sheet view={view && !!f.id} onEdit={() => setView(false)} f={f} setF={setF} onSave={() => save()} onSaveNow={(x) => { save(x); showAlert('Marked as cancelled', x.name.trim() + ' is now marked as cancelled. It stays in your list, but it is left out of your totals, reminders and Money Left.'); }} onDelete={f.id ? del : undefined} onClose={() => { const o = !view && f.id ? subs.find((x) => x.id === f.id) : null; if (o) openSub(o); else setF(null); }} /> : null}
     </View>
   );
 }

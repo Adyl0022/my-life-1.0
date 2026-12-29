@@ -111,6 +111,7 @@ function kindOf(q: string): string {
   if (/```|\b(code|coding|function|script|bug|error|exception|python|javascript|typescript|java|kotlin|react|sql|html|css|regex|api|program|compile|kod|aturcara)\b/i.test(q)) return 'code';
   if (/\b(translate|terjemah|terjemahkan)\b/i.test(q)) return 'translate';
   if (/\b(what do you think|your opinion|do you think|should i|which is better|better than|pendapat|patut ke|patutkah|mana lebih baik|awak rasa|kau rasa)\b/i.test(q)) return 'opinion';
+  if (!/\?/.test(q) && q.length < 160 && /\b(i|my|me|saya|aku|kami)\b/i.test(q) && !/\b(write|tulis|buat|make|give|bagi|list|senarai|explain|terangkan|how|macam mana|what|apa|why|kenapa)\b/i.test(q)) return 'chat';
   if (/\b(explain|how does|how do|why|terangkan|kenapa|mengapa|macam mana|bagaimana)\b/i.test(q)) return 'explain';
   if (q.length < 28 && /\b(hi|hello|hey|hai|helo|assalamualaikum|apa khabar|how are you|thanks|terima kasih|bored|boring)\b/i.test(q)) return 'chat';
   return 'general';
@@ -121,7 +122,7 @@ const KIND_RULE: { [k: string]: string } = {
   translate: 'For a translation: give the translation first, then add a short note only if it helps. ',
   opinion: 'When asked for an opinion: give a clear recommendation first, then two or three short reasons, and mention one trade-off. ',
   explain: 'When explaining: use simple words, go step by step, and add one everyday example. ',
-  chat: 'This is casual talk: reply briefly and warmly like a friend, and end with a short friendly question. ',
+  chat: 'This is casual talk: reply in one to three short sentences, warmly, like a close friend who listens. React to what the person actually said, and end with one short question about it. No lists, no lectures, and no advice unless they ask. ',
   general: '',
 };
 
@@ -141,6 +142,12 @@ function dedupe(t: string): string {
     return keep.join('').trim();
   }).filter((x) => x.trim());
   return paras.join('\n\n');
+}
+
+// The small models mix in Indonesian. Only words that are plainly not used in Malaysia are changed.
+const ID_MS: Record<string, string> = { kamu: 'awak', anda: 'awak', bisa: 'boleh', nggak: 'tak', enggak: 'tak', gak: 'tak', ngga: 'tak', banget: 'sangat', karena: 'kerana', uang: 'wang', kantor: 'pejabat', mobil: 'kereta', gimana: 'macam mana', kayak: 'macam', pengen: 'nak', ngomong: 'cakap', cewek: 'perempuan', cowok: 'lelaki', butuh: 'perlukan', 'membutuhkan': 'memerlukan', rumahsakit: 'hospital', liburan: 'percutian', kuatir: 'risau', khawatir: 'risau', sepeda: 'basikal', olahraga: 'senaman', berolahraga: 'bersenam', gratis: 'percuma', ponsel: 'telefon', resep: 'resipi', apotek: 'farmasi', kulkas: 'peti sejuk', bersemangatlah: 'semangat ya', dong: '', sih: '' };
+export function malay(t: string): string {
+  return t.replace(/\b[A-Za-z]+\b/g, (w) => { const k = w.toLowerCase(); if (!Object.prototype.hasOwnProperty.call(ID_MS, k) || (k === 'bisa' && /\b(ular|racun|sengat)/i.test(t))) return w; const v = ID_MS[k]; return v && w[0] !== w[0].toLowerCase() ? v[0].toUpperCase() + v.slice(1) : v; }).replace(/ {2,}/g, ' ').replace(/ ([,.!?])/g, '$1');
 }
 
 // A small model sometimes just repeats the instructions it was given. That is never an answer.
@@ -178,12 +185,14 @@ export async function smartAsk(q: string, lang: string, hist: { me: boolean; tex
   const sys = 'You are My Life Assistant, a warm, clear and helpful AI inside the My Life app, made by Adli Syahmi. '
     + 'Talk like a thoughtful friend: answer questions, explain things step by step, write and fix code (put code in a code block), give your own opinion with short reasons when asked, brainstorm, and chat naturally. '
     + 'Answer in ' + (ms ? 'Bahasa Malaysia' : 'the same language as the question') + '. '
+    + (ms ? 'Write the way Malaysians talk every day: "saya", "awak", "tak", "nak", "boleh", "macam mana", "sebab". Never use Indonesian words such as "kamu", "bisa", "nggak", "banget", "karena", "uang" or "Anda". Short, simple sentences. ' : 'Use plain, everyday English with short sentences and no stock phrases such as "As an AI" or "I hope this helps". ')
     + KIND_RULE[kind]
     + (ctx ? 'Below is the person\'s own saved data from the app. When the question is about them (money, spending, habits, tasks, plans, documents), answer ONLY from this data, quote the numbers exactly as written, do simple sums carefully, and if the answer is not in the data say you do not see it in their records. Never make up numbers. For any other question ignore it.\nDATA:\n' + ctx + '\nEND OF DATA.\n' : '')
     + (task || kind === 'code' || kind === 'chat' ? '' : (big ? 'Be thorough but not long-winded: a few short paragraphs or a short list is fine. ' : 'Keep it short and clear: up to 6 sentences. '))
     + (/\b(today|now|current|currently|latest|news|price|score|weather|president|prime minister|minister|sekarang|terkini|hari ini|harga|presiden|perdana menteri)\b/i.test(q) ? 'You have no internet and your facts may be out of date. Answer with what you know, and add one short note about that, only once. ' : '')
     + (voice ? 'This is a spoken conversation, so your words are read aloud: answer in one to three short, natural sentences, like a friend talking. No lists, no code, no headings and no marks such as asterisks. When asked for an opinion, give one with a short reason. ' : '')
     + 'Be honest. If you are not sure, say so once in a short sentence, then give what you do know. Never repeat yourself. Never invent facts, numbers, dates, names or sources. '
+    + 'If the person may be thinking of hurting themselves or is in danger, stay calm and kind, ask if they are safe now, and ask them to contact someone they trust, a helpline or the emergency number. Never describe ways to do it. '
     + 'For religious rulings, medical, legal or investment decisions, give only general information and suggest asking a qualified person.';
   // Earlier messages are only given when this one looks like a follow-up. A new, self-contained question (or a pasted text) is answered on its own,
   // otherwise a small model mixes the old answer into the new one.
@@ -210,10 +219,11 @@ export async function smartAsk(q: string, lang: string, hist: { me: boolean; tex
     }
   } finally { if (timer) clearInterval(timer); }
   if (echoed(raw)) return '';
-  const out = clean(raw, big ? 6000 : 1400);
+  const out = ms && kind !== 'translate' && kind !== 'code' ? malay(clean(raw, big ? 6000 : 1400)) : clean(raw, big ? 6000 : 1400);
   if (!out) return '';
   const fact = !task && /\b(siapa|who|bila|when|berapa|how many|how much|tahun|year|kali pertama|first)\b/i.test(q);
   if (voice) return fact && /\b(siapa|who|bila|when|tahun|year|presiden|president|perdana menteri|prime minister)\b/i.test(q) ? out + ' ' + (ms ? 'Saya AI kecil dalam telefon, jadi semak fakta ini dengan sumber rasmi.' : 'I am a small AI on your phone, so please check this fact with an official source.') : out;
+  if (kind === 'chat' && !fact) return out;
   return out + (ms
     ? '\n\n(Jawapan AI dalam telefon awak. Ia boleh tersilap' + (fact ? ', terutama tentang orang, tarikh dan angka' : '') + '. Semak fakta penting dengan sumber rasmi.)'
     : '\n\n(An AI answer made on your phone. It can be wrong' + (fact ? ', especially about people, dates and numbers' : '') + '. Check important facts with an official source.)');
