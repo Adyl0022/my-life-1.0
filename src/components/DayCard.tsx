@@ -6,7 +6,7 @@ import { Pressable } from './Press';
 import { Text } from './Txt';
 import { Glass } from './Glass';
 import { OrbSvg } from './Orb';
-import { OrbThink } from './ChatFx';
+import { OrbThink, useTyper } from './ChatFx';
 import { MOODS, habPlanned, habDone, keyOfDate, hoursBetween, type Hab, type HDay } from '../lib/habit';
 import { getItem } from '../lib/store';
 import { time12 } from './Ui';
@@ -26,20 +26,9 @@ const buzz = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.Impa
 // Saves run one after the other, so two quick taps never write over each other.
 let line: Promise<any> = Promise.resolve();
 
-/** Counts the letters written so far. */
-function useWriting(total: number, start: boolean, all: boolean, step: number, onDone: () => void) {
-  const [n, setN] = useState(0); const done = useRef(false); const cb = useRef(onDone); cb.current = onDone;
-  useEffect(() => {
-    if (!start || done.current) return;
-    if (all) { done.current = true; setN(1e6); cb.current(); return; }
-    let k = 0; const t = setInterval(() => { k += step; setN(k); if (k >= total) { clearInterval(t); done.current = true; setN(1e6); cb.current(); } }, 40);
-    return () => clearInterval(t);
-  }, [start, all]);
-  return n;
-}
 /** Text that is still being written. The rest keeps its place, so nothing jumps. */
 const Part = ({ t, n, style, lines }: { t: string; n: number; style?: any; lines?: number }) => (
-  <Text numberOfLines={lines} style={style}>{n >= t.length ? t : <>{t.slice(0, Math.max(0, n))}<Text style={{ color: 'transparent' }}>{t.slice(Math.max(0, n))}</Text></>}</Text>
+  <Text numberOfLines={lines} style={style}>{n >= t.length ? t : <>{t.slice(0, Math.max(0, n))}<Text style={{ color: 'rgba(255,255,255,0.01)' }}>{t.slice(Math.max(0, n))}</Text></>}</Text>
 );
 
 const HEAD = {
@@ -47,29 +36,38 @@ const HEAD = {
   pray: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4l3 2', '#34d399', '#5ee7df'], health: ['M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z', '#ff8fab', '#b794ff'],
 } as const;
 /** The name of a part of the day: Tasks, Money, Prayer, Habit & Health. */
-const Head = ({ k, t }: { k: keyof typeof HEAD; t: string }) => (
+const Head = ({ k, t, n }: { k: keyof typeof HEAD; t: string; n: number }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8, marginBottom: 8 }}>
     <LinearGradient colors={[HEAD[k][1], HEAD[k][2]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}><Svg width={15} height={15} viewBox="0 0 24 24"><Path d={HEAD[k][0]} stroke="#fff" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg></LinearGradient>
-    <Text accessibilityRole="header" style={{ color: W, fontSize: 16, fontWeight: '800' }}>{t}</Text>
+    <Part t={t} n={n} style={{ color: W, fontSize: 16, fontWeight: '800' }} />
   </View>
 );
 type Row = { l: string; v: string; c?: string };
-/** One box: it fades in first, then its words are written. */
-export function Box({ head, title, rows, note, all, step, onDone, children }: { head?: React.ReactNode; title?: string; rows?: Row[]; note?: string; all: boolean; step: number; onDone: () => void; children?: React.ReactNode }) {
+/** The number of a row comes in softly once its name is written. */
+const Soft = ({ on, children }: { on: boolean; children: React.ReactNode }) => {
+  const a = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => { if (on) Animated.timing(a, { toValue: 1, duration: 260, useNativeDriver: true }).start(); }, [on]);
+  return <Animated.View style={{ opacity: a, flexShrink: 1 }}>{children}</Animated.View>;
+};
+/** One box: it opens gently, then its words are written, name by name. */
+export function Box({ head, title, rows, note, all, onDone, onShow, children }: { head?: { k: keyof typeof HEAD; t: string }; title?: string; rows?: Row[]; note?: string; all: boolean; onDone: () => void; onShow?: () => void; children?: React.ReactNode }) {
   const a = useRef(new Animated.Value(0)).current; const [inn, setInn] = useState(false);
-  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 480, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); const t = setTimeout(() => setInn(true), 380); return () => clearTimeout(t); }, []);
-  const words = [title || '', note || '', ...(rows || []).flatMap((r) => [r.l, r.v])];
-  const n = useWriting(words.reduce((x, w) => x + w.length, 0), inn || all, all, step, onDone);
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 420, easing: Easing.bezier(0.2, 0.7, 0.2, 1), useNativeDriver: true }).start(); const t = setTimeout(() => setInn(true), 300); const s = setTimeout(() => onShow && onShow(), 60); return () => { clearTimeout(t); clearTimeout(s); }; }, []);
+  const words = [head ? head.t : '', title || '', note || '', ...(rows || []).map((r) => r.l)];
+  // A sentence flows like talk; names are written at a steady, readable speed, the heading a little slower.
+  const hl = head ? head.t.length : 0;
+  const n = useTyper(words.reduce((x, w) => x + w.length, 0), inn, all, onDone, note ? undefined : (at) => (at < hl ? 34 : 58));
   let at = 0; const from = (w: string) => { const k = n - at; at += w.length; return k; };
+  const hn = from(head ? head.t : '');
   return (
-    <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
-      {head}
+    <Animated.View style={{ opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }}>
+      {head ? <Head k={head.k} t={head.t} n={hn} /> : null}
       <Glass flat radius={20} style={{ paddingVertical: 13, paddingHorizontal: 15, backgroundColor: 'rgba(78,60,164,.42)' }}>
         {title ? <Part t={title} n={from(title)} style={{ color: T, fontSize: 13, fontWeight: '800' }} /> : null}
         {note ? <Part t={note} n={from(note)} style={{ color: W, fontSize: 14.5, lineHeight: 22, marginTop: title ? 6 : 0 }} /> : null}
-        {(rows || []).map((r, i) => { const x = from(r.l), y = from(r.v); return (
+        {(rows || []).map((r, i) => { const x = from(r.l); return (
           <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingTop: i || title ? 9 : 0 }}>
-            <Part t={r.l} n={x} style={{ color: DIM, fontSize: 13.5, flexShrink: 1 }} /><Part t={r.v} n={y} style={{ color: r.c || W, fontSize: 14, fontWeight: '700', textAlign: 'right', flexShrink: 1 }} />
+            <Part t={r.l} n={x} style={{ color: DIM, fontSize: 13.5, flexShrink: 1 }} /><Soft on={x >= r.l.length}><Text style={{ color: r.c || W, fontSize: 14, fontWeight: '700', textAlign: 'right' }}>{r.v}</Text></Soft>
           </View>); })}
         {children}
       </Glass>
@@ -179,16 +177,16 @@ export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal
   const reveal = () => setTimeout(() => { if (!inside.current) return; const f: any = (TextInput as any).State?.currentlyFocusedInput?.(); if (f && f.measureInWindow) f.measureInWindow((_x: number, y: number, _w: number, h: number) => onReveal(y + h + 30)); }, 260);
   useEffect(() => { const s = Keyboard.addListener('keyboardDidShow', reveal); return () => s.remove(); }, []);
   const nextStep = (k: string) => () => { setStep((x) => Math.max(x, list.indexOf(k) + 1)); if (!touched.current) onGrow(); }; // once something is tapped, the page stays where the finger is
-  const busy = step < list.length; const pr = { all, step: again ? 2 : 1 };
+  const busy = step < list.length; const pr = { all, onShow: () => { if (!touched.current) onGrow(); } };
   const box = (k: string) => {
     const o = { ...pr, onDone: nextStep(k) };
     if (k === 'hello') return <Box key={k} {...o} note={hello} />;
-    if (k === 'tasks') return <Box key={k} {...o} head={<Head k="tasks" t={L('Tasks', 'Tugasan')} />} rows={tRows} />;
-    if (k === 'money') return <Box key={k} {...o} head={<Head k="money" t={L('Money', 'Duit')} />} rows={[{ l: L('Spent today', 'Belanja hari ini'), v: rm(real.spendToday || 0) }]} />;
-    if (k === 'pray') return <Box key={k} {...o} head={<Head k="pray" t={L('Prayer', 'Solat')} />} rows={pRows} />;
+    if (k === 'tasks') return <Box key={k} {...o} head={{ k: 'tasks', t: L('Tasks', 'Tugasan') }} rows={tRows} />;
+    if (k === 'money') return <Box key={k} {...o} head={{ k: 'money', t: L('Money', 'Duit') }} rows={[{ l: L('Spent today', 'Belanja hari ini'), v: rm(real.spendToday || 0) }]} />;
+    if (k === 'pray') return <Box key={k} {...o} head={{ k: 'pray', t: L('Prayer', 'Solat') }} rows={pRows} />;
     if (k === 'due') return <Box key={k} {...o} title={L('To pay soon', 'Perlu dibayar')} rows={dueRows} />;
     if (k === 'water') return (
-      <Box key={k} {...o} head={<Head k="health" t="Habit & Health" />} rows={[...(real.steps > 0 ? [{ l: L('Steps today', 'Langkah hari ini'), v: steps }] : []), { l: cups >= goal ? L('Water goal reached', 'Sasaran air dicapai') : L('Water so far', 'Air setakat ini'), v: L(cups + ' of ' + goal + ' glasses', cups + ' daripada ' + goal + ' gelas'), c: cups >= goal ? OK : W }]}>
+      <Box key={k} {...o} head={{ k: 'health', t: 'Habit & Health' }} rows={[...(real.steps > 0 ? [{ l: L('Steps today', 'Langkah hari ini'), v: steps }] : []), { l: cups >= goal ? L('Water goal reached', 'Sasaran air dicapai') : L('Water so far', 'Air setakat ini'), v: L(cups + ' of ' + goal + ' glasses', cups + ' daripada ' + goal + ' gelas'), c: cups >= goal ? OK : W }]}>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.14)', overflow: 'hidden', marginTop: 10 }}><View style={{ height: 6, borderRadius: 3, width: (Math.min(100, Math.round((cups / goal) * 100)) + '%') as any, backgroundColor: '#5ee7df' }} /></View>
         <View style={{ flexDirection: 'row', gap: 9, marginTop: 12 }}>
           <Round t="−" label={L('Remove one glass', 'Tolak segelas')} off={cups <= 0} onPress={() => { const c = Math.max(0, cups - 1); setCups(c); save({ type: 'cups', c }); }} />
@@ -230,7 +228,7 @@ export function DayCard({ real, ms, name, again, next, persist, onGrow, onReveal
         {list.slice(0, step + 1).map(box)}
         {!busy && (!fin || (fin.ready && dirty)) ? <Pressable onPress={finish} buzz accessibilityLabel={L('I am done filling in', 'Dah siap isi')} style={{ marginTop: 6 }}><LinearGradient colors={['#7c9cff', '#b794ff']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 15, fontWeight: '800' }}>{L("I'm done", 'Dah siap isi')}</Text></LinearGradient></Pressable> : null}
         {fin ? <Receive key={'r' + fin.n} onEnd={() => { setFin((x) => (x ? { ...x, ready: true } : x)); setTimeout(onGrow, 60); }} /> : null}
-        {fin && fin.ready && fin.text ? <Box key={'t' + fin.n} all={false} step={1} note={fin.text} onDone={onGrow} /> : null}
+        {fin && fin.ready && fin.text ? <Box key={'t' + fin.n} all={false} note={fin.text} onDone={onGrow} /> : null}
         {busy && !all ? <Pressable onPress={() => setAll(true)} hitSlop={8} accessibilityLabel={L('Show all now', 'Tunjuk semua')} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}><Text style={{ color: DIM, fontSize: 12.5, fontWeight: '700' }}>{L('Show all now', 'Tunjuk semua')}</Text></Pressable> : null}
       </View>
     </View>
