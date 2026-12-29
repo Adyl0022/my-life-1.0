@@ -20,7 +20,7 @@ import { onlineOn, onlineAsk, onlineNote } from './onlineAi';
 import { malay } from './llm';
 import { wikiState, setWiki, wikiFits, wikiAsk, wikiFull } from './wiki';
 import { parseMany, surelyMany } from './manyLog';
-import { friendTalk, danger, tongue, oddAnswer } from './friend';
+import { friendTalk, danger, tongue, oddAnswer, aboutLife } from './friend';
 import { pace } from './pace';
 import { dayAsked } from './dayAsk';
 import { qaAnswer } from './qa';
@@ -640,7 +640,7 @@ export class AssistantBase extends React.Component<any, any> {
     return { m: m, patch: patch, act: doAct };
   }
   // Smooth writing: the AI's words are shown a few characters at a time, so the answer flows instead of jumping in chunks.
-  liveTarget = ''; liveShown = 0; liveTimer: any = 0; liveConst = 0; liveV = 30; liveOver = false; liveScrolled = 0; liveNow = ''; onLive: any = null;
+  liveTarget = ''; liveShown = 0; liveTimer: any = 0; liveConst = 0; liveV = 30; liveOver = false; liveNow = ''; onLive: any = null;
   setLive(t: string) {
     this.liveTarget = t;
     if (this.liveTimer) return;
@@ -655,8 +655,6 @@ export class AssistantBase extends React.Component<any, any> {
       this.liveNow = this.liveTarget.slice(0, Math.floor(this.liveShown));
       if (!this.state.live) this.setState({ live: '1' }); // the bubble appears once, then only its own text is drawn again
       if (this.onLive) this.onLive(this.liveNow);
-      const now = Date.now();
-      if (now - this.liveScrolled > 600) { this.liveScrolled = now; this.scroll(); }
     }, 30);
   }
   // Waits until what is on the screen has caught up with the answer (at most a few seconds), then resets.
@@ -776,6 +774,8 @@ export class AssistantBase extends React.Component<any, any> {
     try {
       if (this.voice || this.props.tlang || !m || !m.src) return; const text = bodyOf(m.text || '');
       if (m.src !== 'wiki' && !worthPoints(text)) return;
+      // Not after a talk about someone's own life: that advice is meant to be read, not shortened.
+      const mine = this.state.msgs.filter((x) => x.me && x.text).slice(-3).map((x) => String(x.text)); if (m.src !== 'wiki' && mine.length && aboutLife(mine[mine.length - 1], mine.slice(0, -1))) return;
       setTimeout(() => {
         const l = this.state.msgs; if (this.state.typing || l[l.length - 1] !== m) return;
         this.setState({ msgs: l.concat([this.mk(lang === 'ms' ? 'Nak saya ringkaskan ikut poin?' : 'Want me to sum it up point by point?', { pt: { text, src: m.src, mdl: m.mdl, wt: m.wt, wu: m.wu, wl: m.wl, lang } })]) }); this.scroll();
@@ -794,6 +794,32 @@ export class AssistantBase extends React.Component<any, any> {
     } catch (e) { pts = []; }
     const text = pts.length ? L('Here it is in short:', 'Ini ringkasannya:') + '\n' + pointsText(pts) : L('Sorry, I could not shorten this one.', 'Maaf, yang ini saya tak dapat ringkaskan.');
     this.setState({ msgs: this.state.msgs.concat([this.mk(text, pts.length ? { src: p.src, mdl: p.mdl, wt: p.wt, wu: p.wu, noPt: 1 } : {})]), typing: false, stage: '', live: '' }); this.scroll();
+  }
+  // An answer from the AI on the phone can be wrong, so the same question can be asked again somewhere better. Nothing is sent until it is tapped.
+  // Questions about the person's own data stay on the phone, and Wikipedia is only offered for general facts.
+  checkOf(q, tt, triedOnline) {
+    if (this.voice || this.props.tlang) return null;
+    if (/\b(belanja|spend|spent|gaji|salary|income|hutang|debts?|tugasan|tasks?|bajet|budget|akaun|account|simpanan|savings|odometer|baki|balance)\b/i.test(q) && /\b(saya|aku|my|mine|i|me)\b/i.test(q)) return null;
+    const w = !tt && !generalQ(q) && wikiFits(q) && wikiState() !== 'on'; const o = !triedOnline;
+    return w || o ? { q, w, o } : null;
+  }
+  async recheck(m, how) {
+    const c = m && m.ck; if (!c || this.state.typing) return; const lang = tongue(c.q, this.detect(c.q) || this.state.lang); const L = (en, ms) => (lang === 'ms' ? ms : en);
+    const now = (this.state.msgs || []).filter((x) => !x.pt).map((x) => (x === m ? Object.assign({}, x, { ck: null }) : x));
+    this.setState({ msgs: now.concat([{ me: true, text: how === 'wiki' ? L('Check on Wikipedia', 'Semak di Wikipedia') : L('Ask Online AI', 'Tanya AI dalam talian'), time: this.hm(), big: '', bigLbl: '', pct: -1, color: '', label: '', href: '' }]), typing: true, stage: how === 'wiki' ? 'wiki' : 'online' }); this.scroll();
+    let r = null; const other = how === 'wiki' ? c.o : c.w; const rest = other ? { q: c.q, w: how !== 'wiki' && c.w, o: how === 'wiki' && c.o } : null;
+    try {
+      if (how === 'wiki') {
+        const w = await wikiAsk(c.q, lang);
+        r = w ? this.mk(w.text + (w.lang !== lang && lang === 'ms' ? '\n\n(Ada dalam bahasa Inggeris sahaja.)' : ''), { src: 'wiki', wt: w.title, wu: w.url, wl: w.lang, ck: rest })
+          : this.mk(L('I could not find a page on Wikipedia that fits, or there is no internet.', 'Saya tak jumpa halaman Wikipedia yang sesuai, atau tiada internet.'), { ck: rest });
+      } else {
+        const o: any = await onlineAsk(c.q, lang, [], false, true);
+        r = o.text ? this.mk(lang === 'ms' && !/```/.test(o.text) ? malay(o.text) : o.text, { src: 'online' })
+          : this.mk(onlineNote(o.why, lang) || L('Online AI could not be reached right now. Check your internet and try again in a moment.', 'AI dalam talian tak dapat dihubungi sekarang. Semak internet dan cuba lagi sebentar.'), { ck: rest });
+      }
+    } catch (e) { r = this.mk(L('Sorry, I could not check that right now.', 'Maaf, saya tak dapat semak itu sekarang.'), { ck: rest }); }
+    this.setState({ msgs: this.state.msgs.concat([r]), typing: false, stage: '', live: '' }); this.scroll(); this.offerPoints(r, lang);
   }
   // The answer to "look it up on Wikipedia?". The same question is answered right away, with or without Wikipedia.
   async wikiChoice(q, yes) {
@@ -886,7 +912,7 @@ export class AssistantBase extends React.Component<any, any> {
         if (!note) note = lang === 'ms' ? 'AI dalam talian tak dapat dihubungi sekarang. Cuba lagi sebentar.' : 'Online AI could not be reached right now. Try again in a moment.';
       }
       const cr = tt ? '' : currentReply(q, lang);
-      if (cr) { r.m = Object.assign({}, r.m, { text: cr + (note ? '\n\n' + note : ''), fb: 0 }); return r; }
+      if (cr) { r.m = Object.assign({}, r.m, { text: cr + (note ? '\n\n' + note : ''), fb: 0, ck: this.checkOf(q, tt, !!note) }); return r; }
       // The small Qwen 2.5 models make no sense from a word or two, or from casual Malay. Asking again is better than a made-up answer.
       if (!tt && devOk && /^Qwen 2\.5/.test(smartModelName()) && (q.trim().split(/\s+/).length <= 2 || (lang === 'ms' && !/\?|^(apa|kenapa|mengapa|bila|siapa|mana|macam ?mana|bagaimana|berapa|adakah|boleh|terangkan|jelaskan|what|why|how|when|who|where|which|is|are|can|do|does)\b/i.test(q.trim())))) {
         r.m = Object.assign({}, r.m, { text: (lang === 'ms' ? 'Saya tak berapa faham yang tu. Boleh tulis dalam satu ayat penuh?' : 'I did not quite get that. Can you write it as a full sentence?') + (note ? '\n\n' + note : ''), fb: 0 }); return r;
@@ -897,7 +923,7 @@ export class AssistantBase extends React.Component<any, any> {
         this.liveShown = 0; this.liveTarget = '';
         const a = await smartAsk(q, lang, vc ? hv : hist, (t: string) => this.setLive(t), vc, /\b(saya|aku|awak|kita|my|mine|me|belanja|spend|spent|gaji|salary|income|hutang|debt|tugas|task|tugasan|tidur|sleep|langkah|steps|bajet|budget|akaun|account|simpanan|savings|habit|motor|motosikal|kenderaan|vehicle|odometer|acara|event|baki|balance|berapa banyak|how much)\b/i.test(q) ? dataDigest(this.R(), vc ? 1200 : (smartModelName().indexOf('Gemma') >= 0 || smartModelName().indexOf('3.5') >= 0) ? 2600 : 900) : '');
         await this.finishLive();
-        if (a) { r.m = Object.assign({}, r.m, { text: (note ? note + '\n\n' : '') + a, fb: 0, src: 'device', mdl: smartModelName() }); return r; }
+        if (a) { r.m = Object.assign({}, r.m, { text: (note ? note + '\n\n' : '') + a, fb: 0, src: 'device', mdl: smartModelName(), ck: this.checkOf(q, tt, !!note) }); return r; }
       } else if (vc && !onlineOn()) {
         r.m = Object.assign({}, r.m, { text: lang === 'ms' ? 'Untuk bersembang tentang apa-apa, hidupkan AI dahulu: tekan Language atau AI di skrin chat Assistant.' : 'To chat about anything, turn on AI first: tap Language or AI on the Assistant chat screen.' });
       } else if (!this.state.smNo && !onlineOn()) {
@@ -1017,7 +1043,7 @@ export class AssistantBase extends React.Component<any, any> {
     const msgs = s.msgs.map(m => {
       const me = m.me;
       return {
-        care: m.care || '', kk: m.kk || (m.kk = ++KK), live: m.src === 'device', saved: !!m.uid, plan: m.plan, day: m.day, again: m.again, fgt: m.fgt, many: m.many, mi: m.mi, mu: m.mu, wt: m.wt || '', wu: m.wu || '', wkQ: m.wk || '', pt: !!m.pt, ptYes: () => this.pointChoice(true), ptNo: () => this.pointChoice(false), wkYes: () => this.wikiChoice(m.wk, true), wkNo: () => this.wikiChoice(m.wk, false),
+        care: m.care || '', kk: m.kk || (m.kk = ++KK), live: m.src === 'device', saved: !!m.uid, plan: m.plan, day: m.day, again: m.again, fgt: m.fgt, many: m.many, mi: m.mi, mu: m.mu, wt: m.wt || '', wu: m.wu || '', wkQ: m.wk || '', ck: m.ck || null, ckWiki: () => this.recheck(m, 'wiki'), ckAi: () => this.recheck(m, 'online'), pt: !!m.pt, ptYes: () => this.pointChoice(true), ptNo: () => this.pointChoice(false), wkYes: () => this.wikiChoice(m.wk, true), wkNo: () => this.wikiChoice(m.wk, false),
         just: me ? 'flex-end' : 'flex-start', avD: me ? 'none' : 'flex',
         cls: me ? '' : 'glass', bg: me ? 'linear-gradient(140deg,#7c9cff,#b794ff)' : '',
         rad: me ? '20px 20px 6px 20px' : '20px 20px 20px 6px',
