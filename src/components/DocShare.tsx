@@ -1,3 +1,4 @@
+import { BackIcon } from './BackIcon';
 import { holdAnim, calmWhile } from '../lib/liveGate';
 import { Toggle } from './Toggle';
 import { StillBg } from './RecordHubUi';
@@ -69,7 +70,7 @@ export function ShareSheet({ pages, title, onClose }: { pages: string[]; title: 
         <StillBg />
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
+            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>Share safely</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12 }}>{title}</Text></View>
           </View>
           <View style={{ marginTop: 20, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,.16)', backgroundColor: 'rgba(255,255,255,.045)' }}>
