@@ -1,3 +1,4 @@
+import { BackIcon } from './BackIcon';
 import { MoveBtn } from './MoveBtn';
 import Svg, { Path } from 'react-native-svg';
 import { LookPicker, CardPreview } from './CardWallet';
@@ -123,10 +124,10 @@ export const fxProblem = (cat: Cat, kind: string, fx: Record<string, string>): b
 const shell = (onClose: () => void, title: string, sub: string, children: React.ReactNode) => (
   <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
-      <StillBg />
+      <StillBg animate={false} />
       <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></View></Pressable>
+          <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></View></Pressable>
           <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{title}</Text><Text style={{ color: dim, fontSize: 12 }}>{sub}</Text></View>
         </View>
         {children}

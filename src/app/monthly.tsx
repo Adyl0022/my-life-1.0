@@ -1,3 +1,4 @@
+import { BackIcon } from '../components/BackIcon';
 import React, { useEffect, useState } from 'react';
 import { View, ScrollView, Alert, Animated, Easing } from 'react-native';
 import Svg, { Circle, Path, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
@@ -557,7 +558,7 @@ export default function Monthly() {
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 70 }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><BackIcon c={'#fff'} /></Glass></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Your month</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 5 }}>Your life at a glance, month by month</Text></View>
           </View>
           <View style={{ marginTop: 16 }}>

@@ -1,3 +1,4 @@
+import { BackIcon } from '../components/BackIcon';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Animated, Easing, AccessibilityInfo, Vibration, Platform, Keyboard, TextInput } from 'react-native';
 import { Pressable } from '../components/Press';
@@ -218,7 +219,7 @@ export default function Relax() {
           {run ? <Session run={run} bell={bell} snd={snd} hap={hap} reduce={reduce} onSave={save} onClose={() => setRun(null)} /> : (
             <>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+                <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></Glass></Pressable>
                 <Text style={{ flex: 1, color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Relax</Text>
               </View>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>

@@ -1,3 +1,4 @@
+import { BackIcon } from '../components/BackIcon';
 import React, { useEffect, useMemo, useState } from 'react';
 import { RewindUnlock } from '../components/ProPreview';
 import { usePro } from '../lib/pro';
@@ -228,7 +229,7 @@ function RewindMain() {
       <SafeAreaView style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 20, paddingTop: 16 + TOP }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></Glass></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Finance Rewind</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 6 }}>Your money, then and ahead</Text></View>
           </View>
           <View style={{ marginTop: 18 }}>{fut ? FutTop() : Strip()}</View>

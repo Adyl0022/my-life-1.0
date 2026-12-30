@@ -2,11 +2,11 @@ import { useName, useStored } from '../lib/store';
 import { usePrayer } from '../lib/prayer';
 import { useReal, persist } from '../lib/assistantData';
 import React from 'react';
-import { View, TextInput, ScrollView, Keyboard, Platform, Linking } from 'react-native';
+import { View, TextInput, ScrollView, Keyboard, Platform, Linking, BackHandler } from 'react-native';
 import { Pressable } from '../components/Press';
 import { Text } from '../components/Txt';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { Glass } from '../components/Glass';
@@ -59,6 +59,7 @@ class Chat extends AssistantBase {
   }
   componentDidMount() {
     (this as any).weekly();
+    if ((this.props as any).startLang) (this as any).setState({ lang: (this.props as any).startLang });
     try { smartWarm(); } catch (e) { /* the AI on the phone is optional */ }
     getItem('ml_sm_no', false).then((v: any) => { if (v) (this as any).setState({ smNo: true }); });
     getItem('ml_xl_nosug', false).then((v: any) => { if (v) (this as any).setState({ xlNo: true }); });
@@ -337,6 +338,15 @@ function AssistantInner() {
   const [note, setNote] = React.useState('');
   const [picked, setPicked] = React.useState<string | null>(null);
   const chat = React.useRef<any>(null);
+  // Back from a conversation returns to the Assistant's first page. A new round starts a fresh chat in the same language.
+  const [round, setRound] = React.useState({ n: 0, lang: '' });
+  const toStart = () => {
+    const c: any = chat.current;
+    if (!c || !c.state.msgs.length) return false;
+    Keyboard.dismiss(); setRound((r) => ({ n: r.n + 1, lang: c.state.lang })); return true;
+  };
+  // The phone's own Back button or swipe does the same as the arrow at the top.
+  useFocusEffect(React.useCallback(() => { const s = BackHandler.addEventListener('hardwareBackPress', toStart); return () => s.remove(); }, []));
   const [P, setP] = React.useState<[string, number, number][]>([]);
   const [last] = useStored<any>('ml_prayer_last', null);
   const real = useReal(P);
@@ -367,7 +377,7 @@ function AssistantInner() {
       </Svg>
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 + TOP }}>
         {last ? <PrayerFeed onTimes={setP} /> : null}
-        {real.ready ? <Chat ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => router.back()} go={go} onScroll={() => { const c: any = chat.current; if (!c) return; c.held = false; c.scrollRef?.scrollToEnd({ animated: true }); }} /> : null}
+        {real.ready ? <Chat key={round.n} startLang={round.lang} ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => { if (!toStart()) router.back(); }} go={go} onScroll={() => { const c: any = chat.current; if (!c) return; c.held = false; c.scrollRef?.scrollToEnd({ animated: true }); }} /> : null}
         <VoiceAssistant visible={voice} chat={chat} onClose={() => { setVoice(false); if (fromDash) router.back(); }} onAI={() => { setVoice(false); setTimeout(() => setSmart(true), 300); }} onOpen={(r: string) => { setVoice(false); setTimeout(() => router.push(r as any), 250); }} />
         <SmartChatSheet visible={smart} onClose={() => setSmart(false)} />
         <AssistLangSheet visible={sheet} auto={auto} onClose={() => { setSheet(false); setAuto(''); }} onPicked={(c: string) => setPicked(c)} />

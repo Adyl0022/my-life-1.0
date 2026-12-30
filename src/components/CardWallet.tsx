@@ -237,7 +237,7 @@ function useTilt(on: boolean) {
   const go = on && pref.on && !calm;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
-    let sub: any; let sx = 0, sy = 0; let bx = 0, by = 0, first = true;
+    let sub: any; let sx = 0, sy = 0, lx = 0, ly = 0; let bx = 0, by = 0, first = true;
     try {
       const { DeviceMotion } = require('expo-sensors');
       DeviceMotion.setUpdateInterval(50);
@@ -246,7 +246,10 @@ function useTilt(on: boolean) {
         // The way the phone is held right now counts as flat. The card only leans when the phone moves away from that, so it never stays squashed.
         const g0 = r.gamma || 0, b0 = r.beta || 0; if (first) { bx = g0; by = b0; first = false; } bx += (g0 - bx) * 0.01; by += (b0 - by) * 0.01;
         const gx = Math.max(-1, Math.min(1, (g0 - bx) / 0.35)), gy = Math.max(-1, Math.min(1, (b0 - by) / 0.35));
-        sx += (gx - sx) * 0.12; sy += (gy - sy) * 0.12; tx.setValue(sx); ty.setValue(sy);
+        sx += (gx - sx) * 0.12; sy += (gy - sy) * 0.12;
+        // A phone that is held still sends tiny shakes all the time. Leans too small to see are skipped, so the screen can rest.
+        if (Math.abs(sx - lx) < 0.006 && Math.abs(sy - ly) < 0.006) return;
+        lx = sx; ly = sy; tx.setValue(sx); ty.setValue(sy);
       });
     } catch { /* no motion sensor: the card just stays still */ }
     return () => { try { sub && sub.remove(); } catch { /* nothing to remove */ } tx.setValue(0); ty.setValue(0); };
@@ -280,7 +283,7 @@ export function WalletCard({ d, wk, w, h, active, onOpen }: { d: Doc; wk: Wallet
   );
 }
 
-export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; kindOf: (d: Doc) => WalletKind; onOpen: (d: Doc) => void; title?: string }) {
+export function CardWallet({ docs: all, kindOf, onOpen, title, quiet }: { quiet?: boolean; docs: Doc[]; kindOf: (d: Doc) => WalletKind; onOpen: (d: Doc) => void; title?: string }) {
   const { width: sw } = useWindowDimensions();
   // Cards that still work come first; ended ones go to the back of the wallet.
   const docs = useMemo(() => all.slice().sort((a, b) => (isDead(a) ? 1 : 0) - (isDead(b) ? 1 : 0) || a.title.localeCompare(b.title)), [all]);
@@ -304,7 +307,7 @@ export function CardWallet({ docs: all, kindOf, onOpen, title }: { docs: Doc[]; 
           const ry = x.interpolate({ inputRange: r, outputRange: ['32deg', '0deg', '-32deg'], extrapolate: 'clamp' });
           return (
             <Animated.View key={d.id} renderToHardwareTextureAndroid={i !== idx} shouldRasterizeIOS={i !== idx} style={{ width: w, height: h, marginRight: i < n - 1 ? GAP : 0, opacity, transform: [{ perspective: 1000 }, { translateY: ty }, { rotateY: ry }, { scale }], shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 8 }}>
-              <WalletCard d={d} wk={kindOf(d)} w={w} h={h} active={i === idx} onOpen={() => onOpen(d)} />
+              <WalletCard d={d} wk={kindOf(d)} w={w} h={h} active={i === idx && !quiet} onOpen={() => onOpen(d)} />
             </Animated.View>
           );
         })}
