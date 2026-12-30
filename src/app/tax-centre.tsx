@@ -1,5 +1,6 @@
 // Tax Centre: one place to see a tax year per country, built on the records already saved in Documents > Tax Records.
 // It reads those records and never changes or deletes them. Each country is shown on its own; amounts of different countries are never added together.
+import { BackIcon } from '../components/BackIcon';
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Linking, LayoutAnimation, Platform, UIManager } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -507,7 +508,7 @@ export default function TaxCentre() {
       <SafeAreaView style={{ flex: 1 }}>
         <KbScroll scrollRef={scrollRef} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16 + TOP, paddingBottom: 70 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></Glass></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 }}>Tax Centre</Text><Text style={{ color: DIM, fontSize: 12, marginTop: 5 }}>Your tax records, one country and year at a time</Text></View>
           </View>
 

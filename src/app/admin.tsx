@@ -1,3 +1,4 @@
+import { BackIcon } from '../components/BackIcon';
 import { SlidePills } from '../components/TabSlide';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Share, ActivityIndicator, RefreshControl, Alert, AppState } from 'react-native';
@@ -170,7 +171,7 @@ export default function Admin() {
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={busy} onRefresh={load} tintColor="#fff" />} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 44 + TOP, paddingBottom: 80 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, alignItems: 'center', justifyContent: 'center', ...RAISED }}><Text style={{ color: GOLD, fontSize: 24, marginTop: -3 }}>‹</Text></View></Pressable>
+            <Pressable onPress={() => router.back()} accessibilityLabel="Back"><View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CARD, borderWidth: 1, borderColor: LINE, alignItems: 'center', justifyContent: 'center', ...RAISED }}><BackIcon c={GOLD} /></View></Pressable>
             <View style={{ flex: 1 }}>
               <Text style={{ color: W, fontSize: 26, fontWeight: '800', letterSpacing: -0.4 }}>Admin</Text>
               <Text style={{ color: GOLD, fontSize: 10.5, fontWeight: '800', letterSpacing: 2.4, marginTop: 2 }}>CONTROL ROOM</Text>

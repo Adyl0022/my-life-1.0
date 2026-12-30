@@ -1,3 +1,4 @@
+import { BackIcon } from '../components/BackIcon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Platform, ScrollView, Image, Modal, Animated, Easing, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,7 +47,7 @@ function Frame({ title, sub, onClose, children }: { title: string; sub: string; 
       <View style={{ flex: 1, backgroundColor: BG }}>
         <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 22, marginTop: -2 }}>‹</Text></View></Pressable>
+            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={'#fff'} /></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{title}</Text><Text style={{ color: dim, fontSize: 12 }}>{sub}</Text></View>
           </View>
           {children}
@@ -352,7 +353,7 @@ export default function Screen() {
           {items.some((x) => x.tmdb) ? <Text style={{ color: 'rgba(255,255,255,.4)', fontSize: 10.5, textAlign: 'center', lineHeight: 15, marginTop: 24 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</Text> : null}
         </View>}
       </ScrollView>
-      <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8, zIndex: 10, elevation: 10 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(40,40,52,.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700', marginTop: -3 }}>‹</Text></View></Pressable>
+      <Pressable onPress={() => router.back()} accessibilityLabel="Go back" style={{ position: 'absolute', left: 16, top: ins.top + 8, zIndex: 10, elevation: 10 }}><View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(40,40,52,.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={'#fff'} /></View></Pressable>
       {hero ? <View pointerEvents="none" style={{ position: 'absolute', top: ins.top + 16, left: 0, right: 0, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>Watchlist</Text></View> : null}
       <View pointerEvents="box-none" style={{ position: 'absolute', right: 18, bottom: 22 }}>
         <Pressable onPress={() => setF(toForm({ ...blankItem(), status: tab === 1 ? 'done' : 'want' }))} accessibilityLabel="Add title"><LinearGradient colors={GP} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 52, paddingHorizontal: 24, borderRadius: 26, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 15.5, fontWeight: '800' }}>+ Add title</Text></LinearGradient></Pressable>
