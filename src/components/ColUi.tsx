@@ -1,3 +1,4 @@
+import { topPad } from './SafeArea';
 import { LineIcon, type LineName } from './LineIcon';
 import { SafeImage } from './SafeImage';
 import { photoSyncOn } from '../lib/sync';
@@ -178,7 +179,7 @@ export function SheetFrame({ title, sub, onClose, children, noNote, finance, smo
           <Blob size={340} color="rgba(183,148,255,.3)" style={{ left: -120, bottom: 0 }} />
           <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}><FinArt /></View>
         </>) : <LinearGradient colors={['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />}
-        <KbScroll topKey={topKey} contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
+        <KbScroll topKey={topKey} contentContainerStyle={{ padding: 20, paddingTop: topPad(52), paddingBottom: 40 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
               <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
               <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{title}</Text>{sub ? <Text style={{ color: dim, fontSize: 12 }}>{sub}</Text> : null}</View>
@@ -200,7 +201,7 @@ export function Detail({ label, title, tile, photo, lines, status, statusCol, ho
       <View style={{ flex: 1, backgroundColor: still ? '#0f1a33' : '#1b0f26' }}>
         <LinearGradient colors={still ? ['#0b1430', '#13234a', '#0b3546'] : ['#1b0f26', '#2c1340', '#10244a']} locations={[0, 0.48, 1]} start={still ? { x: 0.2, y: 0 } : undefined} end={still ? { x: 0.8, y: 1 } : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} />
         {art}
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 30 : 62, paddingBottom: 40 }}>
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 28) + 30 : topPad(62), paddingBottom: 40 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{label}</Text><Text numberOfLines={2} style={{ color: W, fontSize: 22, fontWeight: '800' }}>{title}</Text></View>

@@ -1,3 +1,4 @@
+import { topPad } from '../components/SafeArea';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Platform, ScrollView, Image, Animated, Easing, useWindowDimensions } from 'react-native';
 import { Modal } from '../components/AppModal';
@@ -45,7 +46,7 @@ function Frame({ title, sub, onClose, children }: { title: string; sub: string; 
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: BG }}>
-        <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
+        <KbScroll contentContainerStyle={{ padding: 20, paddingTop: topPad(52), paddingBottom: 40 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 22, marginTop: -2 }}>‹</Text></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>{title}</Text><Text style={{ color: dim, fontSize: 12 }}>{sub}</Text></View>

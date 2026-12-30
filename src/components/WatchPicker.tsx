@@ -1,3 +1,4 @@
+import { topPad } from './SafeArea';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Platform } from 'react-native';
 import { Modal } from './AppModal';
@@ -34,7 +35,7 @@ export function WatchPicker({ items, poster, onStart, onClose }: { items: WItem[
   return (
     <Modal animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: BG }}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: topPad(52), paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 22, marginTop: -2 }}>‹</Text></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>What to watch?</Text><Text style={{ color: INK2, fontSize: 12 }}>A random pick from your Want to watch list</Text></View>

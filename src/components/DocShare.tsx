@@ -1,3 +1,4 @@
+import { topPad } from './SafeArea';
 import { holdAnim, calmWhile } from '../lib/liveGate';
 import { printFile } from '../lib/printPdf';
 import { Toggle } from './Toggle';
@@ -69,7 +70,7 @@ export function ShareSheet({ pages, title, onClose }: { pages: string[]; title: 
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
         <StillBg />
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: topPad(52), paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>Share safely</Text><Text numberOfLines={1} style={{ color: dim, fontSize: 12 }}>{title}</Text></View>

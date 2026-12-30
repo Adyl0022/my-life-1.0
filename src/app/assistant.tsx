@@ -57,6 +57,7 @@ class Chat extends AssistantBase {
   }
   componentDidMount() {
     (this as any).weekly();
+    if ((this.props as any).startLang) (this as any).setState({ lang: (this.props as any).startLang });
     try { smartWarm(); } catch (e) { /* the AI on the phone is optional */ }
     getItem('ml_sm_no', false).then((v: any) => { if (v) (this as any).setState({ smNo: true }); });
     getItem('ml_xl_nosug', false).then((v: any) => { if (v) (this as any).setState({ xlNo: true }); });
@@ -75,7 +76,8 @@ class Chat extends AssistantBase {
         setTimeout(() => { if (this.kbOpen) fit(top, h); }, 120); // measure again once the layout has settled
         this.kbOpen = true;
       }),
-      Keyboard.addListener('keyboardDidHide', () => { this.kbOpen = false; set(0); }),
+      // iPhone reports the keyboard closing as it starts, so the input bar moves down together with it instead of after it.
+      Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', (e: any) => { this.kbOpen = false; if (Platform.OS === 'ios' && e) Keyboard.scheduleLayoutAnimation(e); set(0); }),
     ];
   }
   reveal(bottom: number) { if (this.panelRef && this.panelRef.measureInWindow) this.panelRef.measureInWindow((_x: number, y: number) => { if (bottom > y && this.scrollRef) this.scrollRef.scrollTo({ y: this.sy + (bottom - y), animated: true }); }); }
@@ -329,6 +331,13 @@ export default function Assistant() {
   const [note, setNote] = React.useState('');
   const [picked, setPicked] = React.useState<string | null>(null);
   const chat = React.useRef<any>(null);
+  // iPhone only: Back from a conversation returns to the Assistant's first page. A new round starts a fresh chat in the same language.
+  const [round, setRound] = React.useState({ n: 0, lang: '' });
+  const back = () => {
+    const c: any = chat.current;
+    if (Platform.OS === 'ios' && c && c.state.msgs.length) { Keyboard.dismiss(); setRound((r) => ({ n: r.n + 1, lang: c.state.lang })); return; }
+    router.back();
+  };
   const [P, setP] = React.useState<[string, number, number][]>([]);
   const [last] = useStored<any>('ml_prayer_last', null);
   const real = useReal(P);
@@ -359,7 +368,7 @@ export default function Assistant() {
       </Svg>
       <SafeAreaView style={{ flex: 1, paddingHorizontal: 20, paddingTop: 12 + TOP }}>
         {last ? <PrayerFeed onTimes={setP} /> : null}
-        {real.ready ? <Chat ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={() => router.back()} go={go} onScroll={() => { const c: any = chat.current; if (!c) return; c.held = false; c.scrollRef?.scrollToEnd({ animated: true }); }} /> : null}
+        {real.ready ? <Chat key={round.n} startLang={round.lang} ref={chat} onOpenPage={(r: string) => router.push(r as any)} onVoice={() => setVoice(true)} tlang={tlang} onSmart={() => setSmart(true)} onMore={() => { setAuto(''); setSheet(true); }} onXl={(c: string) => { setAuto(c); setSheet(true); }} real={real} persist={persist} userName={name} onBack={back} go={go} onScroll={() => { const c: any = chat.current; if (!c) return; c.held = false; c.scrollRef?.scrollToEnd({ animated: true }); }} /> : null}
         <VoiceAssistant visible={voice} chat={chat} onClose={() => { setVoice(false); if (fromDash) router.back(); }} onAI={() => { setVoice(false); setTimeout(() => setSmart(true), 300); }} onOpen={(r: string) => { setVoice(false); setTimeout(() => router.push(r as any), 250); }} />
         <SmartChatSheet visible={smart} onClose={() => setSmart(false)} />
         <AssistLangSheet visible={sheet} auto={auto} onClose={() => { setSheet(false); setAuto(''); }} onPicked={(c: string) => setPicked(c)} />
