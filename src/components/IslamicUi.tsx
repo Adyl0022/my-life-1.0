@@ -1,3 +1,4 @@
+import { BackIcon } from './BackIcon';
 import React, { useEffect, useRef } from 'react';
 import { View, Animated, Easing } from 'react-native';
 import { Pressable } from './Press';
@@ -177,7 +178,7 @@ export function Header({ title, sub, right }: { title: string; sub?: string; rig
   const router = useRouter();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 16 }}>
-      <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></Glass></Pressable>
+      <Pressable onPress={() => router.back()} accessibilityLabel="Back"><Glass radius={16} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></Glass></Pressable>
       <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 21, fontWeight: '800', letterSpacing: -0.3 }}>{title}</Text>{sub ? <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }}>{sub}</Text> : null}</View>
       {right}
     </View>

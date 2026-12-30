@@ -1,3 +1,4 @@
+import { BackIcon } from './BackIcon';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Modal, ScrollView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -35,7 +36,7 @@ export function WatchPicker({ items, poster, onStart, onClose }: { items: WItem[
       <View style={{ flex: 1, backgroundColor: BG }}>
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 22, marginTop: -2 }}>‹</Text></View></Pressable>
+            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.08)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={'#fff'} /></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>What to watch?</Text><Text style={{ color: INK2, fontSize: 12 }}>A random pick from your Want to watch list</Text></View>
           </View>
           <View style={{ marginTop: 18 }}><EqPills track="#1a1a24" tabs={['Anything', 'Movies', 'Series']} index={kind} onChange={(i) => reset(() => setKind(i))} colors={GP} fontSize={13.5} /></View>

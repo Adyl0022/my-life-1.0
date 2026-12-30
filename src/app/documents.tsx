@@ -1,3 +1,4 @@
+import { BackIcon } from '../components/BackIcon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlainWork } from '../components/LiveWork';
 import { SafeImage } from '../components/SafeImage';
@@ -122,10 +123,10 @@ function Detail({ d, cat, onEdit, onAddPhoto, onClose, onRemind }: { d: Doc; cat
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
-        <StillBg />
+        <StillBg animate={false} />
         <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 22 }}>‹</Text></View></Pressable>
+            <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></View></Pressable>
             <View style={{ flex: 1 }}><Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2 }}>{t.lab}</Text><Text numberOfLines={2} style={{ color: W, fontSize: 22, fontWeight: '800' }}>{d.title}</Text></View>
           </View>
           {!d.lock && walletKind(cat.key, kd) ? <CardHero d={d} wk={walletKind(cat.key, kd) as any} /> : null}
@@ -282,10 +283,10 @@ function Sheet({ f, setF, cats, auto, shoot, onSave, onDelete, onClose }: { f: F
   return (
     <Modal animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#0f1a33' }}>
-        <StillBg />
+        <StillBg animate={false} />
         <KbScroll contentContainerStyle={{ padding: 20, paddingTop: 52, paddingBottom: 40 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: W, fontSize: 24, marginTop: -3 }}>‹</Text></View></Pressable>
+              <Pressable onPress={onClose} accessibilityLabel="Close"><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.1)', borderWidth: 1, borderColor: 'rgba(255,255,255,.22)', alignItems: 'center', justifyContent: 'center' }}><BackIcon c={W} /></View></Pressable>
               <View style={{ flex: 1 }}><Text style={{ color: W, fontSize: 22, fontWeight: '800' }}>{f.id ? 'Edit document' : 'Add document'}</Text><Text style={{ color: dim, fontSize: 12 }}>Scan it or type it in</Text></View>
             </View>
             <PrivateNote />
@@ -655,7 +656,9 @@ function DocumentsInner() {
       ) : null}
     </>
   );
-  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage title="Documents" sub={sub} noBack={tab !== 0} lead={inline ? 1 : 2} right={tab === 1 || tab === 2 || tab === 3 ? undefined : plus} still={sub === 'AI Studio' || sub === 'Packs' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'Packs' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
+  // A document's page or form covers this page completely, so everything moving behind it stops while it is open.
+  const covered = !!detDoc || !!f;
+  const page = (sub: string, body: React.ReactNode, inline?: boolean) => <RecordPage pause={covered} title="Documents" sub={sub} noBack={tab !== 0} lead={inline ? 1 : 2} right={tab === 1 || tab === 2 || tab === 3 ? undefined : plus} still={sub === 'AI Studio' || sub === 'Packs' || sub === 'File Manager' || sub === 'All categories'} bg={sub === 'AI Studio' || sub === 'Packs' || sub === 'File Manager' || sub === 'All categories' ? undefined : <LateArt><DocArt /></LateArt>}>{inline ? null : <View style={{ marginTop: 14 }}>{tabsBar}</View>}{body}{sheets}</RecordPage>;
 
   // ---- Category page ----
   if (tab === 0 && cat) {
@@ -671,7 +674,7 @@ function DocumentsInner() {
           const wkOf = (d: Doc) => (d.lock ? null : walletKind(cat.key, kindOf(d, cat)));
           const cards = list.filter((d) => wkOf(d)), rest = list.filter((d) => !wkOf(d));
           return (<>
-            {cards.length ? <CardWallet docs={cards} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null}
+            {cards.length ? <CardWallet docs={cards} kindOf={(d) => wkOf(d) as any} quiet={covered} onOpen={(d) => openDet(d.id)} /> : null}
             {cards.length && rest.length ? <Text style={{ color: '#8fe9e2', fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 14 }}>OTHER PAPERS</Text> : null}
             {(() => {
               if (!rest.length) return cards.length ? null : empty(!!q.trim(), cat.icon);
@@ -845,7 +848,7 @@ function DocumentsInner() {
           {(() => {
             const wkOf = (d: Doc) => { if (d.lock) return null; const c = findCat(cats, catKeyOf(d)); return walletKind(c.key, kindOf(d, c)); };
             const ws = docs.filter((d) => wkOf(d));
-            return ws.length ? <CardWallet title="MY ID & CARDS" docs={ws} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null;
+            return ws.length ? <CardWallet title="MY ID & CARDS" quiet={covered} docs={ws} kindOf={(d) => wkOf(d) as any} onOpen={(d) => openDet(d.id)} /> : null;
           })()}
           {head('My Categories', 'other', 'Manage', () => setHp(true))}
           <View style={{ marginTop: 10 }}>
