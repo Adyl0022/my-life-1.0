@@ -9,7 +9,7 @@ export type Fmt = (v: number, room?: number, plain?: boolean) => string;
 const DIM = 'rgba(255,255,255,.5)';
 
 /** Items for two months with the change. On a narrow phone the name gets its own line so nothing is squeezed. */
-export function CompareRows({ labA, labB, rows, good, fmt }: { labA: string; labB: string; rows: { name: string; now: number; prev: number }[]; good: 'up' | 'down'; fmt: Fmt }) {
+export function CompareRows({ labA, labB, rows, good, fmt, open }: { labA: string; labB: string; rows: { name: string; now: number; prev: number }[]; good: 'up' | 'down'; fmt: Fmt; open?: boolean }) {
   const { width } = useWindowDimensions(); const compact = width < 360;
   const Head = () => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 9, borderBottomWidth: 0.5, borderBottomColor: 'rgba(255,255,255,.2)' }}>
@@ -23,7 +23,7 @@ export function CompareRows({ labA, labB, rows, good, fmt }: { labA: string; lab
     <View>
       <Head />
       {rows.map((r, i) => {
-        const c = compare(r.now, r.prev, good), col = c.better === null ? 'rgba(255,255,255,.6)' : c.better ? GOOD : WORSE;
+        const c0 = compare(r.now, r.prev, good), c = open ? { ...c0, better: null } : c0, col = c.better === null ? 'rgba(255,255,255,.6)' : c.better ? GOOD : WORSE;
         const chip = (
           <View style={{ alignSelf: 'stretch', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: c.better === null ? 'rgba(255,255,255,.08)' : hexA(col, 0.14) }}>
             <Fit t={c.diff === 0 ? 'Same' : (c.diff > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(c.diff), 6, true)} size={11.5} min={7.5} weight="700" color={col} align="center" />

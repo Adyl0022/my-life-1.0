@@ -24,7 +24,7 @@ class Guard extends React.Component<{ onFail: () => void; children: React.ReactN
 }
 import { useStored } from '../lib/store';
 import { TOP } from '../lib/layout';
-import { HData, HEMPTY, dateOf, WD, MON } from '../lib/habit';
+import { HData, HEMPTY, dateOf, WD, MON, cupsGoal } from '../lib/habit';
 import { REGIONS, Region, Row, rowsFor, glowOf, hasRecords, FMETRICS, guess, weightGuess } from '../lib/twin';
 import { Platform } from 'react-native';
 import { mark, readMark, stoppedAt } from '../lib/tmTrace';
@@ -53,7 +53,7 @@ const Tg = ({ on, t, onPress, g, tint, ink }: { on: boolean; t: string; onPress:
 );
 
 // Small readouts around the 3D body. Only real records; a missing record shows a dash.
-const Hud = ({ rows, goal }: { rows: Row[]; goal: number }) => {
+const Hud = ({ rows, goal, cg }: { rows: Row[]; goal: number; cg: number }) => {
   const g = (l: string) => rows.find((r) => r.l === l);
   const Cell = ({ l, c, pct }: { l: string; c: string; pct?: number }) => {
     const r = g(l); return (
@@ -68,8 +68,8 @@ const Hud = ({ rows, goal }: { rows: Row[]; goal: number }) => {
   return (
     <View pointerEvents="none" style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, marginBottom: 2 }}>
       <View style={{ width: '33.3%' }}><Cell l="Steps" c="#5ee7df" pct={st && st.v != null ? st.v / goal : 0} /></View>
-      <View style={{ width: '33.3%' }}><Cell l="Water" c="#7c9cff" pct={wa && wa.v != null ? wa.v / 8 : 0} /></View>
-      <View style={{ width: '33.3%' }}><Cell l="Sleep" c="#b794ff" pct={sl && sl.v != null ? sl.v / 8 : 0} /></View>
+      <View style={{ width: '33.3%' }}><Cell l="Water" c="#7c9cff" pct={wa && wa.v != null ? wa.v / cg : 0} /></View>
+      <View style={{ width: '33.3%' }}><Cell l="Sleep" c="#b794ff" pct={sl && sl.v != null ? sl.v / 7 : 0} /></View>
       <View style={{ width: '33.3%' }}><Cell l="Mood" c="#ff8fab" /></View>
       <View style={{ width: '33.3%' }}><Cell l="Weight" c="#ffc46b" /></View>
       <View style={{ width: '33.3%' }}><Cell l="BMI" c="#8fe9e2" /></View>
@@ -230,7 +230,7 @@ function TimeMachinePageInner() {
           ) : use3d && !failed
             ? (
               <View style={{ width: Math.min(360, width - 32), alignSelf: 'center' }}>
-                {mode === 'past' ? <Hud rows={rowsFor(h, a, 'body')} goal={h.goal || 8000} /> : null}
+                {mode === 'past' ? <Hud rows={rowsFor(h, a, 'body')} goal={h.goal || 8000} cg={cupsGoal(h)} /> : null}
                 <Guard onFail={() => setFailed(true)}><HologramSpin w={Math.min(360, width - 32)} onTap={() => pick('body')} glow={mode === 'past' ? glowOf(h, a) : 0.6} reduce={reduce} /></Guard>
               </View>
             )
@@ -249,7 +249,7 @@ function TimeMachinePageInner() {
                 <Text style={{ color: DIM, fontSize: 12 }}>{R.sub}</Text>
               </View>
               {mode === 'past' ? Panel() : Future()}
-              {mode === 'future' ? <Text style={{ color: '#ffd593', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>These are estimates from the last 28 days of your own records. Today is left out, and the trend fades a little each week. They are not medical predictions and nothing is guaranteed.</Text> : null}
+              {mode === 'future' ? <Text style={{ color: '#ffd593', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>These are estimates from the last 28 days of your own records. Steps, water and breathing leave today out because the day is not finished. Weight uses your weigh-ins from the last 90 days. The trend fades a little each week. They are not medical predictions and nothing is guaranteed.</Text> : null}
             </Glass>
           </Animated.View>
           <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, lineHeight: 15, textAlign: 'center', marginTop: 12 }}>Only records you or your phone saved are shown. It all stays on your phone and your backup.</Text>
