@@ -48,6 +48,10 @@ const SAME: [RegExp, string][] = [
   [/^(tolong |boleh |please |can you )*(susun|rancang|plan|arrange|atur)(kan)? .{0,16}(jadual|schedule|hari|day|esok|tomorrow).{0,16}(esok|tomorrow)?[?.! ]*$/i, 'plan my tomorrow'],
   [/(ter)?lupa apa .{0,16}(kena|perlu|patut) buat|forgot what i (have|need) to do|apa (aku|saya) kena buat hari ni/i, 'tugasan saya'],
   [/ringkasan (kewangan|duit|belanja) bulan (ini|ni)|(money|finance|financial|spending) summary (for |of )?(this month)?/i, 'belanja bulan ini'],
+  // "next solat", "solat apa lepas ni", and "pukul berapa subuh", which asks for a prayer time and not for the clock.
+  [/^(?!.*\b(ingatkan|remind|tambah|add|set|catat)\b).{0,20}(\b(next|seterusnya|lepas (ni|ini)|selepas ini)\b.{0,12}\b(solat|sembahyang)\b|\b(solat|sembahyang)\b.{0,14}\b(next|seterusnya|lepas (ni|ini)|selepas ini)\b).{0,14}$/i, 'waktu solat seterusnya'],
+  [/^(?!.*\b(ingatkan|remind|tambah|add|set|catat)\b).{0,24}((pukul|jam) berapa.{0,16}\b(subuh|zohor|zuhur|asar|maghrib|isyak|solat)\b|\b(subuh|zohor|zuhur|asar|maghrib|isyak)\b.{0,16}(pukul|jam) berapa).{0,14}$/i, 'waktu solat hari ini'],
+  [/^what time (is|are) .{0,16}\b(fajr|dhuhr|zuhr|asr|isha|subuh|zohor|asar|maghrib|isyak|prayers?)\b.{0,14}$/i, 'prayer times today'],
 ];
 let KK = 0; // a steady name for each message, so a message is never drawn in as another one
 const noAnswer = (hm: string, lang: string) => ({ me: false, time: hm, big: '', bigLbl: '', pct: -1, color: '#8fe9e2', label: '', href: '', text: lang === 'ms' ? 'Maaf, saya tak dapat bantu itu sekarang.' : 'Sorry, I could not help with that right now.', fb: 1 });
