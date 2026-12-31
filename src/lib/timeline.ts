@@ -37,7 +37,9 @@ const theilSen = (pts: { x: number; y: number }[]) => {
   return { slope: median(sl), agree: up + dn === 0 ? 1 : Math.max(up, dn) / (up + dn) };
 };
 const mean = (a: number[]) => a.reduce((t, v) => t + v, 0) / (a.length || 1);
-export type Fut = { hist: (number | null)[]; proj: number[]; now: number; in4: number; slope: number; line: string; eta: string };
+/** How far a weekly change carries after some days, when it fades a little each week. */
+export const faded = (wk: number, days: number, phi: number): number => { let cum = 0; for (let i = 0, left = days / 7; left > 0; i++, left -= 1) cum += wk * Math.pow(phi, i) * Math.min(1, left); return cum; };
+export type Fut = { hist: (number | null)[]; proj: number[]; now: number; in4: number; slope: number; line: string; eta: string; at: (days: number) => number };
 // A careful guess from the last 28 days of your own records, worked out like this:
 // - Today is left out for steps and water, because the day is not finished and would pull the numbers down.
 // - It needs at least 14 days with records, and 3 of the 4 weeks with 3 days or more.
@@ -66,9 +68,9 @@ export function future(h: HData, k: 'steps' | 'water' | 'sleep'): Fut | null {
   else if (wk > per) { const wi = proj.findIndex((v) => v >= goal); eta = wi >= 0 ? 'At this pace you reach your goal in about ' + (wi + 1) + (wi === 0 ? ' week.' : ' weeks.') : 'Your goal is still a way off at this pace.'; }
   else if (!clear) eta = 'Your days go up and down, so there is no clear direction yet. A steady routine will show a clearer line.';
   else eta = Math.abs(wk) <= per ? 'Steady for now. A small push would get you closer to your goal.' : 'Heading away from your goal at this pace. A small change this week can turn it around.';
-  return { hist, proj, now: level, in4: proj[3], slope: wk, line: wk > per ? 'Rising' : wk < -per ? 'Falling' : 'Steady', eta };
+  return { hist, proj, now: level, in4: proj[3], at: (days) => Math.round(Math.max(lo, Math.min(hi, level + faded(wk, days, phi))) / step) * step, slope: wk, line: wk > per ? 'Rising' : wk < -per ? 'Falling' : 'Steady', eta };
 }
-export type WFut = { hist: number[]; proj: number[]; last: number; goal: number | null; line: string };
+export type WFut = { hist: number[]; proj: number[]; last: number; goal: number | null; line: string; from: string; wk: number; latest: number; at: (days: number) => number };
 // Weight: needs at least 3 weigh-ins over 7 days or more (the last 90 days). The direction is the middle slope between all pairs (so one odd weigh-in cannot swing it), where you are now is the middle of your last 3, and a change of more than 1 kg a week is not counted because it cannot go on.
 export function weightFuture(h: HData): WFut | null {
   const cut = keyOfDate(dateOf(-90));
@@ -85,7 +87,7 @@ export function weightFuture(h: HData): WFut | null {
     line = 'About ' + (wk > 0 ? '+' : '') + (Math.round(wk * 10) / 10) + ' kg a week.';
     if (g > 0 && (g - level) * slope > 0) { const days = Math.round((g - level) / slope); if (days <= 365) line += ' At this pace you reach ' + g + ' kg around ' + dstr(dateOf(days), true) + '.'; }
   }
-  return { hist: l.map((p) => p.v), proj, last: level, goal: g || null, line };
+  return { hist: l.map((p) => p.v), proj, last: level, goal: g || null, line, from: dstr(new Date(l[0].d + 'T12:00:00')), wk, latest: l[l.length - 1].v, at: (days) => Math.round(Math.max(level * 0.85, Math.min(level * 1.15, l[l.length - 1].v + faded(wk, days, phi))) * 10) / 10 };
 }
 
 export type Mem = { ic: string; t: string; d: string };
