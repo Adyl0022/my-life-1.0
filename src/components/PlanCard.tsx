@@ -15,7 +15,7 @@ const W = '#fff', DIM = 'rgba(255,255,255,.62)', T = '#8fe9e2';
 const COL: Record<Row['k'], string> = { wake: '#ffd27a', work: '#ffb378', pray: '#5ee7b5', event: '#ff8fab', fixed: '#8ea8ff', task: '#8ea8ff', idea: '#ffc46b', habit: '#7df0c6', sleep: '#b794ff' };
 const DAY_MS = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
 const Pill = ({ t, on, onPress }: { t: string; on: boolean; onPress: () => void }) => (
-  <Pressable onPress={onPress} accessibilityLabel={t}><View style={{ height: 44, borderRadius: 15, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.18)', backgroundColor: on ? 'rgba(124,156,255,.36)' : 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{t}</Text></View></Pressable>
+  <Pressable onPress={onPress} accessibilityLabel={t} style={{ flex: 1 }}><View style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderColor: on ? '#8ea8ff' : 'rgba(255,255,255,.18)', backgroundColor: on ? 'rgba(124,156,255,.36)' : 'rgba(255,255,255,.07)' }}><Text style={{ color: W, fontSize: 14, fontWeight: '700', textAlign: 'center' }}>{t}</Text></View></Pressable>
 );
 const Go = ({ t, onPress }: { t: string; onPress: () => void }) => (
   <Pressable onPress={onPress} buzz accessibilityLabel={t} style={{ flex: 1 }}><LinearGradient colors={['#34d399', '#5ee7df']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#04201f', fontSize: 14.5, fontWeight: '800' }}>{t}</Text></LinearGradient></Pressable>
@@ -47,8 +47,9 @@ export function PlanCard({ real, ms, name, persist, onOpen, onGrow, onReveal }: 
   return (
     <Frame busy={!ask || (!!plan && ready < 2) || st === 'saving'} uid="pln" onReveal={onReveal}>
       <Box all={false} note={L('Let me plan your tomorrow. What kind of day is it?', 'Jom saya susun esok awak. Esok macam mana?')} onDone={() => { setAsk(true); setTimeout(onGrow, 60); }}>
-        {ask && st === 'edit' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-          <Pill t={L('Day off', 'Cuti')} on={kind === 'off'} onPress={() => choose('off')} /><Pill t={L('I work', 'Kerja')} on={kind === 'work'} onPress={() => choose('work')} /><Pill t={L('After a night shift', 'Lepas syif malam')} on={kind === 'after'} onPress={() => choose('after')} />
+        {ask && st === 'edit' ? <View style={{ gap: 8, marginTop: 14 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Pill t={L('Day off', 'Cuti')} on={kind === 'off'} onPress={() => choose('off')} /><Pill t={L('I work', 'Kerja')} on={kind === 'work'} onPress={() => choose('work')} /></View>
+          <View style={{ flexDirection: 'row' }}><Pill t={L('After a night shift', 'Lepas syif malam')} on={kind === 'after'} onPress={() => choose('after')} /></View>
         </View> : null}
         {kind === 'work' && !plan ? <View style={{ marginTop: 14 }}>
           <Text style={{ color: DIM, fontSize: 12 }}>{L('Start work', 'Mula kerja')}</Text><TimeField value={from} onChange={(x) => { setFrom(x); setErr(''); }} placeholder="e.g. 7:00" bad={err ? bad : 0} />

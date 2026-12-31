@@ -17,7 +17,8 @@ android {
 
 dependencies {
   // Google LiteRT-LM: runs Gemma 4 on the phone, with no internet after the one-time model download.
-  implementation 'com.google.ai.edge.litertlm:litertlm-android:latest.release'
+  // Kept on one version on purpose, so a build never changes by itself. Raise it by hand and test Smart chat on a phone after.
+  implementation 'com.google.ai.edge.litertlm:litertlm-android:0.21.0'
 }
 
 // The LiteRT-LM library is built with a newer Kotlin than this app uses. Its code is still readable, so skip the version check.

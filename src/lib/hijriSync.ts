@@ -2,7 +2,11 @@
 import { useEffect } from 'react';
 import { useStored } from './store';
 import { OFFICIAL_LIST } from './myEvents';
+import { regionCC, useRegion } from './region';
 import { HMON, diffDays, keyD, addDays, parseK } from './fasting';
+
+// These countries follow the Umm al-Qura calendar or start the month on about the same day, so the table is used as it is. JAKIM and the Malaysian dates can be a day later there.
+const EARLY = /^(SA|AE|QA|KW|BH|EG|TR)$/;
 
 type Sync = { k: string; off: number };
 const SYNC0: Sync = { k: '', off: 0 };
@@ -38,8 +42,9 @@ export function upcoming(today: Date, delta: number, count = 4): Upcoming[] {
   for (const y of Object.keys(MS).map(Number)) for (const e of EVENTS) {
     const base = addDays(parseK(MS[y][e.m - 1]), e.d - 1), days0 = diffDays(base, today);
     let date = days0 <= 45 ? addDays(base, delta) : base;
-    const pe = PLAN[e.n] && OFFICIAL_LIST.find((o) => o.name === PLAN[e.n] && Math.abs(diffDays(parseK(o.date), date)) <= 2);
-    if (pe) date = parseK(pe.date);
+    const arafah = e.n === 'Hari Arafah', pn = PLAN[arafah ? 'Aidiladha' : e.n], back = arafah ? 1 : 0; // Arafah is always the day before Aidiladha
+    const pe = !EARLY.test(regionCC()) && pn && OFFICIAL_LIST.find((o) => o.name === pn && Math.abs(diffDays(addDays(parseK(o.date), -back), date)) <= 2);
+    if (pe) date = addDays(parseK(pe.date), -back);
     const days = diffDays(date, today);
     if (days >= 0) out.push({ n: e.n, tip: e.tip, date, days, hText: e.d + ' ' + HMON[e.m - 1] + ' ' + y });
   }
@@ -48,7 +53,7 @@ export function upcoming(today: Date, delta: number, count = 4): Upcoming[] {
 
 // Reads today's Hijri date from JAKIM when online and keeps the day difference to the table (-2..2). Returns it.
 export function useHijriSync(): number {
-  const [s, setS] = useStored<Sync>('ml_hijri_sync2', SYNC0);
+  const [s, setS] = useStored<Sync>('ml_hijri_sync2', SYNC0); const [rg] = useRegion();
   useEffect(() => {
     const now = new Date(), k = keyD(now);
     if (s.k === k) return;
@@ -69,5 +74,5 @@ export function useHijriSync(): number {
     })();
     return () => { dead = true; };
   }, [s.k]);
-  return s.k ? s.off : 0;
+  return s.k && !EARLY.test(rg.cc) ? s.off : 0;
 }
