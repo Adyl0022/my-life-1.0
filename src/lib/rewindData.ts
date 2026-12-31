@@ -16,6 +16,7 @@ export function buildRewindInput(c: Core): RwIn {
   const feeds = { debts: debts as any, incomes: incomeFeed(fin.inc || {}, fin.incAcc) };
   const now = new Date();
   return {
+    cur: now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0'),
     inc: fin.inc || {},
     spends,
     // Same commitments figure as Money Left: loans due that month, plus subscriptions still to come this month.

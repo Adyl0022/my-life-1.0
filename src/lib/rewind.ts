@@ -11,10 +11,16 @@ export type RwIn = {
   accounts: RwAcc[];
   /** True when income of that month was paid into one of your accounts (optional). */
   incLinked?: (ym: string) => boolean;
+  /** The month that is still running. Its commitments count from day one, and it is never judged as good or bad against a full month. */
+  cur?: string;
 };
 export type RwRow = { name: string; now: number; prev: number };
 export type RwKey = 'income' | 'spent' | 'savings' | 'categories' | 'commitments' | 'accounts';
-export type RwItem = { key: RwKey; label: string; title: string; now: number; prev: number; good: 'up' | 'down'; share: number | null; history: number[]; rows: RwRow[]; note?: string };
+export type RwItem = { key: RwKey; label: string; title: string; now: number; prev: number; good: 'up' | 'down'; share: number | null; history: number[]; rows: RwRow[]; note?: string;
+  /** True when one of the two months is still running, so more or less is not good or bad yet. */
+  open?: boolean;
+  /** Which months of the history count for average, highest and lowest: finished months with records. */
+  use?: boolean[] };
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 // Income is saved under short keys; show the same names as the My Finance income list.
@@ -47,7 +53,7 @@ export function monthFigures(d: RwIn, ym: string): MonthFig {
     if (p.cat === 'Savings') savings += p.amt; else { spent += p.amt; const k = p.cat || 'Other'; byCat[k] = r2((byCat[k] || 0) + p.amt); }
   });
   spent = r2(spent); savings = r2(savings);
-  const commit = income > 0 || spent > 0 || savings > 0 ? r2(d.commitOf(ym) || 0) : 0;
+  const commit = income > 0 || spent > 0 || savings > 0 || ym === d.cur ? r2(d.commitOf(ym) || 0) : 0;
   return { ym, income, spent, savings, commit, byCat, has: income > 0 || spent > 0 || savings > 0 };
 }
 
@@ -71,10 +77,12 @@ export function compare(now: number, prev: number, good: 'up' | 'down'): Cmp {
 /** A percentage for display. Anything past 999 is written ">999%" so it never overflows a small box. */
 export const pctLabel = (pct: number): string => (Math.abs(pct) > 999 ? (pct > 0 ? '>999%' : '<-999%') : (pct > 0 ? '+' : '') + pct + '%');
 
-export function historyStats(h: number[]): { avg: number; hi: number; lo: number } {
+/** Average, highest and lowest. With `use`, months without records and the month still running are left out (when at least one month is left). */
+export function historyStats(h: number[], use?: boolean[]): { avg: number; hi: number; lo: number } {
   if (!h.length) return { avg: 0, hi: 0, lo: 0 };
-  let hi = 0, lo = 0; h.forEach((v, i) => { if (v > h[hi]) hi = i; if (v < h[lo]) lo = i; });
-  return { avg: Math.round(h.reduce((a, b) => a + b, 0) / h.length), hi, lo };
+  let ix = h.map((_, i) => i).filter((i) => !use || use[i]); if (!ix.length) ix = h.map((_, i) => i);
+  let hi = ix[0], lo = ix[0]; ix.forEach((i) => { if (h[i] > h[hi]) hi = i; if (h[i] < h[lo]) lo = i; });
+  return { avg: r2(ix.reduce((a, i) => a + h[i], 0) / ix.length), hi, lo };
 }
 
 const mergeRows = (now: Record<string, number>, prev: Record<string, number>, max = 5): RwRow[] => {
@@ -101,7 +109,8 @@ export function rewindItems(d: RwIn, a: string, b: string): RwItem[] {
   const top = Object.keys(A.byCat).sort((x, y) => A.byCat[y] - A.byCat[x])[0] || '';
   const catRows = mergeRows(A.byCat, B.byCat);
   const cA = accountsAt(d, a), cB = accountsAt(d, b);
-  return [
+  const open = !!d.cur && (a === d.cur || b === d.cur), use = F.map((x) => x.has && x.ym !== d.cur), useAcc = six.map((ym) => accountsAt(d, ym).rows.length > 0);
+  const out: RwItem[] = [
     { key: 'income', label: 'Income', title: 'Income', now: A.income, prev: B.income, good: 'up', share: null, history: F.map((x) => x.income), rows: mergeRows(incRows(a), incRows(b)) },
     { key: 'spent', label: 'Spent', title: 'Spent', now: A.spent, prev: B.spent, good: 'down', share: pctOf(A.spent, A.income), history: F.map((x) => x.spent), rows: catRows },
     { key: 'savings', label: 'Savings', title: 'Savings', now: A.savings, prev: B.savings, good: 'up', share: pctOf(A.savings, A.income), history: F.map((x) => x.savings), rows: [{ name: 'Saved', now: A.savings, prev: B.savings }] },
@@ -109,6 +118,10 @@ export function rewindItems(d: RwIn, a: string, b: string): RwItem[] {
     { key: 'commitments', label: 'Commitments', title: 'Commitments', now: A.commit, prev: B.commit, good: 'down', share: pctOf(A.commit, A.income), history: F.map((x) => x.commit), rows: mergeRows(asMap(d.commitRowsOf(a)), asMap(d.commitRowsOf(b))), note: subsNote(d, a) },
     { key: 'accounts', label: 'Accounts', title: 'Accounts', now: cA.total, prev: cB.total, good: 'up', share: null, history: six.map((ym) => accountsAt(d, ym).total), rows: mergeRows(asMap(cA.rows.map((r) => ({ name: r.name, amt: r.amt }))), asMap(cB.rows.map((r) => ({ name: r.name, amt: r.amt })))), note: CARD_NOTE },
   ];
+  // Commitments are known for the whole month from day one, and an account balance is what it is, so only the money that is still moving waits for the month to end.
+  // Subscriptions still to come sit under Commitments this month but under Spent in past months, so that is not a like for like change either.
+  const subs = !!(subsNote(d, a) || subsNote(d, b));
+  return out.map((x) => ({ ...x, open: x.key === 'commitments' ? subs : open && x.key !== 'accounts', use: x.key === 'accounts' ? useAcc : use }));
 }
 
 /** Every spending category for the two months, biggest first (no cut-off). */
@@ -193,7 +206,11 @@ export function forecastMonth(d: RwIn, ym: string, now: Date, accountsNow = 0, c
   const vals: number[] = []; for (let i = 1; i <= day; i++) vals.push(cur.days[ym + '-' + String(i).padStart(2, '0')] || 0);
   const mean = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
   const sd = Math.sqrt(vals.reduce((a, v) => a + (v - mean) * (v - mean), 0) / Math.max(1, vals.length - 1));
-  const spread = daysLeft > 0 ? r2(1.28 * sd * Math.sqrt(daysLeft) + billsToCome * 0.25) : 0;
+  // Early in the month there are too few days to know how much spending moves, so the days of the past months are used too.
+  const hv: number[] = []; hist.forEach((x) => { for (let i = 1; i <= x.dim; i++) hv.push(x.r.days[x.m.ym + '-' + String(i).padStart(2, '0')] || 0); });
+  const hm = hv.reduce((a, b) => a + b, 0) / Math.max(1, hv.length), sdHist = Math.sqrt(hv.reduce((a, v) => a + (v - hm) * (v - hm), 0) / Math.max(1, hv.length - 1));
+  const sdUse = hv.length ? weightNow * sd + (1 - weightNow) * sdHist : sd;
+  const spread = daysLeft > 0 ? r2(1.28 * sdUse * Math.sqrt(daysLeft) + billsToCome * 0.25) : 0;
   const low = r2(Math.max(M.spent, spent - spread)), high = r2(spent + spread);
   const left = r2(income - commit - M.savings - spent);
   // Categories: what is spent so far, plus the rest of the day-to-day spending shared the same way as so far (or as in past months).
@@ -225,7 +242,8 @@ export function futureItems(d: RwIn, F: Forecast): RwItem[] {
   const catRows = mergeRows(F.byCat, B.byCat);
   const accB = accountsAt(d, b).total;
   const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : null);
-  return [
+  const use = [...H.map((x) => x.has), false], useAcc = [...five.map((ym) => accountsAt(d, ym).rows.length > 0), false];
+  const out: RwItem[] = [
     { key: 'income', label: 'Income', title: 'Income', now: F.income, prev: B.income, good: 'up', share: null, history: [...H.map((x) => x.income), F.income], rows: [] },
     { key: 'spent', label: 'Spent', title: 'Spent', now: F.spent, prev: B.spent, good: 'down', share: pct(F.spent, F.income), history: [...H.map((x) => x.spent), F.spent], rows: catRows },
     { key: 'savings', label: 'Savings', title: 'Savings', now: F.savings, prev: B.savings, good: 'up', share: pct(F.savings, F.income), history: [...H.map((x) => x.savings), F.savings], rows: [] },
@@ -233,4 +251,6 @@ export function futureItems(d: RwIn, F: Forecast): RwItem[] {
     { key: 'commitments', label: 'Commitments', title: 'Commitments', now: F.commit, prev: B.commit, good: 'down', share: pct(F.commit, F.income), history: [...H.map((x) => x.commit), F.commit], rows: [], note: subsNote(d, F.ym) },
     { key: 'accounts', label: 'Accounts', title: 'Accounts', now: F.accountsEnd, prev: accB, good: 'up', share: null, history: [...five.map((ym) => accountsAt(d, ym).total), F.accountsEnd], rows: [], note: CARD_NOTE },
   ];
+  // Savings are never guessed: only what was put aside so far is shown, so it is not judged yet.
+  return out.map((x) => ({ ...x, open: (x.key === 'savings' && F.daysLeft > 0) || (x.key === 'commitments' && !!subsNote(d, F.ym)), use: x.key === 'accounts' ? useAcc : use }));
 }

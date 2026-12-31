@@ -187,7 +187,7 @@ export function Holo({ w, items, fmt, onFront, reduce, go }: { w: number; items:
       })()}
       {reduce ? null : SPARKS.map((p, i) => <Spark key={i} s={s} x={p[0]} delay={p[1] * 1000} sec={p[2]} size={p[3] * 2} />)}
       {items.map((it, i) => {
-        const m = maps[i], cmp = compare(it.now, it.prev, it.good), c = COL[it.key];
+        const m = maps[i], cmp0 = compare(it.now, it.prev, it.good), cmp = it.open ? { ...cmp0, better: null } : cmp0, c = COL[it.key];
         const dist = Math.min(((i - front) % N + N) % N, ((front - i) % N + N) % N), on = i === front;
         const dc = cmp.better === null ? 'rgba(255,255,255,.62)' : cmp.better ? GOOD : WORSE;
         return (
