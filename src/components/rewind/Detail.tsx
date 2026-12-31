@@ -19,11 +19,12 @@ const Sec = ({ t, extra }: { t: string; extra?: string }) => (
 );
 /** The big card under the hologram for the item in front. Everything is worked out step by step at the bottom. */
 export type FutureWork = { steps: { t: string; v: string }[]; result: string; note?: string; level: string };
-export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwItem; fmt: Fmt; labA: string; labB: string; months: string[]; future?: FutureWork }) {
-  const c = COL[it.key], cmp = compare(it.now, it.prev, it.good), st = historyStats(it.history);
+export function RewindDetail({ it, fmt, labA, labB, months, future, nowMonth }: { it: RwItem; fmt: Fmt; labA: string; labB: string; months: string[]; future?: FutureWork; nowMonth?: boolean }) {
+  const c = COL[it.key], cmp0 = compare(it.now, it.prev, it.good), cmp = it.open ? { ...cmp0, better: null } : cmp0, st = historyStats(it.history, it.use);
+  const thisWord = nowMonth || future ? 'This month' : 'Chosen month'; const none = it.key === 'categories' && it.title === 'No spending'; const verb = it.open && it.key === 'commitments' ? (future ? VERB(it, true) : 'You are due to pay') : it.open ? 'So far ' + (it.key === 'savings' ? 'you saved' : VERB(it, false).replace(/^You/, 'you')) : VERB(it, !!future);
   const col = cmp.better === null ? 'rgba(255,255,255,.75)' : cmp.better ? GOOD : WORSE;
   const tint = cmp.better === null ? 'rgba(255,255,255,.06)' : hexA(cmp.better ? GOOD : WORSE, 0.12);
-  const status = cmp.better === null ? 'No change' : cmp.better ? 'Looking good' : 'Worth a look';
+  const status = it.open && it.key === 'commitments' ? 'Includes subscriptions still to come' : it.open ? 'Month not over yet' : cmp.better === null ? 'No change' : cmp.better ? 'Looking good' : 'Worth a look';
   const sign = cmp.diff > 0 ? '+' : cmp.diff < 0 ? '−' : '';
   // Step, Tile and Stat are called as plain functions (not <Step />), so the numbers are not rebuilt on every redraw and do not shake.
   const Step = ({ n, t, v, first }: { n: number; t: string; v: string; first?: boolean }) => (
@@ -69,26 +70,26 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
 
       <View style={{ marginTop: 20, borderRadius: 18, paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16, backgroundColor: tint }}>
         <Text style={{ color: col, fontSize: 12, fontWeight: '700', letterSpacing: 0.4 }}>{status}</Text>
-        <Text style={{ color: W, fontSize: 15, lineHeight: 22, marginTop: 6 }}>{cmp.diff === 0 ? VERB(it, !!future) + ' the same as in ' + labB + '.' : VERB(it, !!future) + ' '}{cmp.diff === 0 ? '' : <Text style={{ color: col, fontWeight: '700' }}>{fmt(Math.abs(cmp.diff), 12) + ' ' + (cmp.diff > 0 ? 'more' : 'less')}</Text>}{cmp.diff === 0 ? '' : ' than in ' + labB + '.'}</Text>
+        <Text style={{ color: W, fontSize: 15, lineHeight: 22, marginTop: 6 }}>{none ? 'No spending is saved for ' + labA + ' yet.' : cmp.diff === 0 ? verb + ' the same as in ' + labB + '.' : verb + ' '}{cmp.diff === 0 ? '' : <Text style={{ color: col, fontWeight: '700' }}>{fmt(Math.abs(cmp.diff), 12) + ' ' + (cmp.diff > 0 ? 'more' : 'less')}</Text>}{cmp.diff === 0 ? '' : ' than in ' + labB + '.'}</Text>
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}>
         {Tile({ label: labB.toUpperCase(), v: it.prev, sub: "Compared" })}
         <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,16,48,.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,.3)' }}><Text style={{ color: col, fontSize: 12 }}>→</Text></View>
-        {Tile({ label: labA.toUpperCase(), v: it.now, sub: future ? "Expected" : "This month", hi: true })}
+        {Tile({ label: labA.toUpperCase(), v: it.now, sub: future ? "Expected" : thisWord, hi: true })}
       </View>
 
       <Sec t="Last 6 months" />
       <LineChart id={'dg' + it.key} h={it.history} prev={it.prev} c={c} w={300} ht={96} pad={8} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 5 }}>{months.map((m, i) => <Text key={i} style={{ color: 'rgba(255,255,255,.45)', fontSize: 11 }}>{m}</Text>)}</View>
-      <Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, marginTop: 8 }}>The dashed line marks {labB}, so you can see where this month sits against it.</Text>
+      <Text style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, marginTop: 8 }}>The dashed line marks {labB}, so you can see where {labA} sits against it.{it.use && it.use.some((x) => x) && it.use.some((x) => !x) ? ' Average, highest and lowest use finished months with records.' : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         {Stat({ a: 'AVERAGE', v: st.avg, b: 'per month' })}{Stat({ a: 'HIGHEST', v: it.history[st.hi] || 0, b: months[st.hi] || '' })}{Stat({ a: 'LOWEST', v: it.history[st.lo] || 0, b: months[st.lo] || '' })}
       </View>
 
       {it.rows.length ? <>
         <Sec t="Compared by item" />
-        <CompareRows labA={labA} labB={labB} rows={it.rows} good={it.good} fmt={fmt} />
+        <CompareRows labA={labA} labB={labB} rows={it.rows} good={it.good} fmt={fmt} open={it.open} />
       </> : null}
       {it.note ? <Text style={{ color: DIM, fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>{it.note}</Text> : null}
 
@@ -101,7 +102,7 @@ export function RewindDetail({ it, fmt, labA, labB, months, future }: { it: RwIt
         </View>
         {future.note ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 10 }}>{future.note}</Text> : null}
       </> : <>
-      {Step({ first: true, n: 1, t: 'This month, ' + labA, v: fmt(it.now, 12) })}
+      {Step({ first: true, n: 1, t: thisWord + ', ' + labA, v: fmt(it.now, 12) })}
       {Step({ n: 2, t: 'Compared month, ' + labB, v: fmt(it.prev, 12) })}
       {Step({ n: 3, t: "Step 1 minus Step 2", v: sign + fmt(Math.abs(cmp.diff), 12) })}
       <View style={{ marginTop: 8, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13, backgroundColor: tint, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

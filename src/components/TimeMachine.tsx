@@ -60,7 +60,7 @@ function Chart({ vals, color, line, goal, max, est }: { vals: (number | null)[];
   );
 }
 // A short line with a solid past and a dashed guess for the weeks ahead.
-function Guess({ hist, proj, color }: { hist: (number | null)[]; proj: number[]; color: string }) {
+function Guess({ hist, proj, color, from = '4 weeks ago' }: { hist: (number | null)[]; proj: number[]; color: string; from?: string }) {
   const [w, setW] = useState(280); const H = 120; const padX = 14; const padT = 12; const padB = 12; const all = [...hist, ...proj]; const n = all.length;
   const nums = all.filter((v) => v != null) as number[]; let lo = Math.min(...nums), hi = Math.max(...nums); if (hi - lo < 1e-6) { hi = hi + 1; lo = lo - 1; }
   const room = (hi - lo) * 0.12; lo -= room; hi += room; // a little air above and below so no dot sits on the edge
@@ -79,7 +79,7 @@ function Guess({ hist, proj, color }: { hist: (number | null)[]; proj: number[];
         {hp.map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r="3.6" fill={color} />)}
         {pp.slice(1).map((p, i) => <Circle key={i} cx={p.x} cy={p.y} r="3.2" fill="none" stroke={color} strokeWidth="1.6" />)}
       </Svg>
-      <View style={{ height: 16, marginTop: 2 }}>{cap(x(0) - padX + 2, '4 weeks ago', 'left')}{cap(x(nowI), 'Now', 'center')}{cap(w - 2, 'In 4 weeks', 'right')}</View>
+      <View style={{ height: 16, marginTop: 2 }}>{cap(x(0) - padX + 2, from, 'left')}{cap(x(nowI), 'Now', 'center')}{cap(w - 2, 'In 4 weeks', 'right')}</View>
     </View>
   );
 }
@@ -117,7 +117,7 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
   const mg = met === 'steps' ? goal : met === 'water' ? cg : met === 'sleep' ? 7 : undefined;
   const avg = own.length ? own.reduce((a, s) => a + s.v, 0) / own.length : 0; const bestS = own.length ? own.reduce((a, s) => (s.v > a.v ? s : a)) : null;
   // Then vs now
-  const [back, setBack] = useState(30); const now = windowAvg(h, 0), then = windowAvg(h, -back);
+  const [back, setBack] = useState(30); const now = windowAvg(h, -1), then = windowAvg(h, -back - 1); // today is not finished, so both weeks end yesterday
   const trows: { l: string; k: Metric; a: number | null; b: number | null }[] = [
     { l: 'Steps a day', k: 'steps', a: then.steps, b: now.steps }, { l: 'Water a day', k: 'water', a: then.water, b: now.water },
     { l: 'Sleep a night', k: 'sleep', a: then.sleep, b: now.sleep }, { l: 'Mood', k: 'mood', a: then.mood, b: now.mood },
@@ -235,13 +235,13 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
         {now.days > 0 && then.days > 0 ? (<>
           <View style={{ flexDirection: 'row', marginTop: 12 }}><View style={{ flex: 1.2 }} /><Text style={{ flex: 1, color: DIM, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>THEN</Text><Text style={{ flex: 1, color: DIM, fontSize: 10.5, fontWeight: '800', letterSpacing: 1 }}>NOW</Text></View>
           {trows.map((r) => {
-            const mxv = Math.max(r.a || 0, r.b || 0, 0.0001); const up = r.a != null && r.b != null ? r.b >= r.a : null;
+            const mxv = Math.max(r.a || 0, r.b || 0, 0.0001); const same = r.a != null && r.b != null && fmtVal(r.k, r.a) === fmtVal(r.k, r.b); const up = r.a != null && r.b != null ? r.b >= r.a : null;
             return (
               <View key={r.l} style={{ paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)', marginTop: 6 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Text style={{ flex: 1.2, color: DIM, fontSize: 12.5 }}>{r.l}</Text>
                   <Text style={{ flex: 1, color: r.a == null ? 'rgba(255,255,255,.45)' : W, fontSize: 12.5, fontWeight: '700' }}>{r.a == null ? 'No record' : fmtVal(r.k, r.a)}</Text>
-                  <Text style={{ flex: 1, color: r.b == null ? 'rgba(255,255,255,.45)' : W, fontSize: 12.5, fontWeight: '800' }}>{r.b == null ? 'No record' : fmtVal(r.k, r.b) + (up == null ? '' : up ? ' ▲' : ' ▼')}</Text>
+                  <Text style={{ flex: 1, color: r.b == null ? 'rgba(255,255,255,.45)' : W, fontSize: 12.5, fontWeight: '800' }}>{r.b == null ? 'No record' : fmtVal(r.k, r.b) + (up == null ? '' : same ? ' =' : up ? ' ▲' : ' ▼')}</Text>
                 </View>
                 {r.a != null && r.b != null ? (
                   <View style={{ marginTop: 6, gap: 3 }}>
@@ -250,14 +250,14 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
                   </View>) : null}
               </View>);
           })}
-          <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8 }}>Averages of the 7 days ending today and the 7 days ending {back} days ago. Grey is then, colour is now.</Text>
+          <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 8 }}>Averages of the last 7 full days and the 7 days ending {back} days before that. Today is left out because it is not finished. Grey is then, colour is now.</Text>
         </>) : <Text style={{ color: DIM, fontSize: 12.5, marginTop: 14 }}>Nothing was logged around then, or in the last week. Try a shorter time back.</Text>}
       </>) : null}
 
       {tab === 'future' ? (<>
         <View style={{ marginTop: 14, padding: 12, borderRadius: 16, backgroundColor: 'rgba(143,233,226,.1)', borderWidth: 1, borderColor: 'rgba(143,233,226,.3)' }}>
           <Text style={{ color: '#8fe9e2', fontSize: 11, fontWeight: '800', letterSpacing: 1.2 }}>HOW TO READ THIS</Text>
-          <Text style={{ color: W, fontSize: 12.5, lineHeight: 19, marginTop: 6 }}>{'1. Choose Steps, Water, Sleep or Weight below.\n2. The solid line is your last 4 weeks.\n3. The dashed line is a guess for the next 4 weeks.\n4. It needs about 3 weeks of logs. For Weight, log twice, a week apart.'}</Text>
+          <Text style={{ color: W, fontSize: 12.5, lineHeight: 19, marginTop: 6 }}>{'1. Choose Steps, Water, Sleep or Weight below.\n2. The solid line is your last 4 weeks.\n3. The dashed line is a guess for the next 4 weeks.\n4. It needs about 3 weeks of logs. For Weight, log 3 times over a week or more.'}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
           {([['steps', 'Steps'], ['water', 'Water'], ['sleep', 'Sleep'], ['weight', 'Weight']] as const).map(([k, l]) => <Chip key={k} on={fm === k} t={l} onPress={() => setFm(k)} />)}
@@ -268,9 +268,9 @@ export function TimeMachine({ h, setH }: { h: HData; setH: (v: HData) => void })
           <Guess hist={fut.hist} proj={fut.proj} color={fm === 'steps' ? T : fm === 'water' ? '#7c9cff' : '#b794ff'} />
         </>) : wf ? (<>
           <Text style={{ color: W, fontSize: 15, fontWeight: '800', marginTop: 12 }}>{wf.line}</Text>
-          <Guess hist={wf.hist} proj={wf.proj} color="#ffc46b" />
-        </>) : <Text style={{ color: DIM, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>{fm === 'weight' ? 'Log your weight at least twice, a week or more apart (Body tab), and a guess appears here.' : 'Log for about 3 weeks and a guess for the weeks ahead appears here.'}</Text>}
-        <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>An estimate from the last 28 days of your own records. Today is left out because the day is not finished. The trend fades a little each week, because habits level off. It is not a promise and not medical advice. Life changes, and so can the line.</Text>
+          <Guess hist={wf.hist} proj={wf.proj} color="#ffc46b" from={wf.from} />
+        </>) : <Text style={{ color: DIM, fontSize: 12.5, marginTop: 14, lineHeight: 18 }}>{fm === 'weight' ? 'Log your weight at least 3 times over a week or more (Body tab), and a guess appears here.' : 'Log for about 3 weeks and a guess for the weeks ahead appears here.'}</Text>}
+        <Text style={{ color: '#ffd593', fontSize: 11, lineHeight: 15, marginTop: 12 }}>{fm === 'weight' ? 'An estimate from your weigh-ins in the last 90 days.' : 'An estimate from the last 28 days of your own records.' + (fm === 'sleep' ? '' : ' Today is left out because the day is not finished.')} The trend fades a little each week, because habits level off. It is not a promise and not medical advice. Life changes, and so can the line.</Text>
       </>) : null}
 
       {tab === 'memories' ? (<>
