@@ -1,4 +1,5 @@
-import { HData, HDay, HeartRead, BLANK, getDay, dateOf, keyOfDate, MOODS, cupsGoal, goalPctOf, latestKg } from './habit';
+import { HData, HDay, HeartRead, BLANK, getDay, dateOf, keyOfDate, MOODS, cupsGoal, goalPctOf } from './habit';
+import { future, weightFuture, faded } from './timeline';
 import { ENERGY, hasAny, energyEstimate } from './patterns';
 import { BREATH } from './relax';
 
@@ -81,7 +82,7 @@ export function glowOf(h: HData, off: number): number {
 }
 export const hasRecords = (h: HData, off: number) => heartOn(h, off).length > 0 || (getDay(h, off).sy || []).length > 0 || hasAny({ ...BLANK, ...getDay(h, off) }) || breathMins(getDay(h, off)) > 0 || calmMins(getDay(h, off)) > 0;
 
-// ---- Future: a straight line through the last 4 weekly averages of the person's own records ----
+// ---- Future: a careful guess from the person's own records ----
 export type Metric = { k: string; l: string; unit: string; max: number; per: number; f: (x: HDay) => number | null; fmt: (n: number) => string };
 const M = (k: string, l: string, unit: string, max: number, per: number, f: (x: HDay) => number | null, fmt: (n: number) => string): Metric => ({ k, l, unit, max, per, f, fmt });
 export const FMETRICS: Record<Region, Metric[]> = {
@@ -102,29 +103,29 @@ export const FMETRICS: Record<Region, Metric[]> = {
   heart: [],
 };
 export type Guess = { m: Metric; now: number; at: number; line: 'Rising' | 'Falling' | 'Steady' };
-// Needs at least 3 of the last 4 weeks with records. Returns null when there is not enough to say anything honest.
+// Steps, water, sleep and distance use the same careful guess as the Time Machine card, so both screens always agree.
+// Mood and breathing: needs at least 3 of the last 4 weeks with records. Breathing leaves today out, because the day is not finished. The trend fades a little each week.
+// Returns null when there is not enough to say anything honest.
 export function guess(h: HData, m: Metric, days: number): Guess | null {
-  const pts: { x: number; y: number }[] = [];
+  if (m.k === 'steps' || m.k === 'water' || m.k === 'sleep' || m.k === 'km') {
+    const f = future(h, m.k === 'km' ? 'steps' : m.k); if (!f) return null; const u = m.k === 'km' ? 0.00075 : 1;
+    return { m, now: f.now * u, at: f.at(days) * u, line: f.line as Guess['line'] };
+  }
+  const end = m.k === 'mood' ? 0 : -1; const pts: { x: number; y: number }[] = [];
   for (let w = 0; w < 4; w++) {
     const v: number[] = [];
-    for (let o = -7 * (3 - w) - 6; o <= -7 * (3 - w); o++) { const n = m.f(getDay(h, o)); if (n != null) v.push(n); }
+    for (let o = end - 7 * (3 - w) - 6; o <= end - 7 * (3 - w); o++) { const n = m.f(getDay(h, o)); if (n != null) v.push(n); }
     if (v.length >= 2) pts.push({ x: w, y: v.reduce((a, b) => a + b, 0) / v.length });
   }
   if (pts.length < 3) return null;
   const n = pts.length, mx = pts.reduce((a, p) => a + p.x, 0) / n, my = pts.reduce((a, p) => a + p.y, 0) / n;
   let nu = 0, de = 0; pts.forEach((p) => { nu += (p.x - mx) * (p.y - my); de += (p.x - mx) * (p.x - mx); });
   const slope = de === 0 ? 0 : nu / de; // change per week
-  const now = pts[pts.length - 1].y;
-  const at = Math.max(0, Math.min(m.max, now + slope * (days / 7)));
-  return { m, now, at, line: slope > m.per ? 'Rising' : slope < -m.per ? 'Falling' : 'Steady' };
+  const now = pts[pts.length - 1].y; const line = slope > m.per ? 'Rising' : slope < -m.per ? 'Falling' : 'Steady';
+  return { m, now, at: Math.max(0, Math.min(m.max, now + (line === 'Steady' ? 0 : faded(slope, days, 0.85)))), line };
 }
-// Weight: needs 2 weigh-ins at least a week apart.
+// Weight: the same rule as the Time Machine card (3 weigh-ins over a week or more, in the last 90 days).
 export function weightGuess(h: HData, days: number): { now: number; at: number; line: 'Rising' | 'Falling' | 'Steady' } | null {
-  const l = (h.kg || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-8); if (l.length < 2 || !latestKg(h)) return null;
-  const t0 = new Date(l[0].d + 'T12:00:00').getTime(); const dy = (d: string) => (new Date(d + 'T12:00:00').getTime() - t0) / 86400000;
-  const span = dy(l[l.length - 1].d); if (span < 7) return null;
-  const n = l.length, mx = l.reduce((a, p) => a + dy(p.d), 0) / n, my = l.reduce((a, p) => a + p.v, 0) / n;
-  let nu = 0, de = 0; l.forEach((p) => { nu += (dy(p.d) - mx) * (p.v - my); de += (dy(p.d) - mx) * (dy(p.d) - mx); });
-  const perDay = de === 0 ? 0 : nu / de; const now = l[l.length - 1].v; const at = Math.max(now * 0.85, Math.min(now * 1.15, now + perDay * days));
-  return { now, at, line: perDay * 7 > 0.1 ? 'Rising' : perDay * 7 < -0.1 ? 'Falling' : 'Steady' };
+  const f = weightFuture(h); if (!f) return null;
+  return { now: f.latest, at: f.at(days), line: f.wk >= 0.1 ? 'Rising' : f.wk <= -0.1 ? 'Falling' : 'Steady' };
 }
