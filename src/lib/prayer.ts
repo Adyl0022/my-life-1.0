@@ -30,7 +30,18 @@ export const ZONES: { code: string; name: string; lat: number; lon: number }[] =
   { code: 'KTN03', name: 'Kota Bharu, Kelantan', lat: 6.1254, lon: 102.2381 },
   { code: 'PLS01', name: 'Kangar, Perlis', lat: 6.4414, lon: 100.1986 },
   { code: 'SBH07', name: 'Kota Kinabalu, Sabah', lat: 5.9804, lon: 116.0735 },
-  { code: 'SWK08', name: 'Kuching, Sarawak', lat: 1.5535, lon: 110.3593 },
+  { code: 'SWK12', name: 'Kuching, Sarawak (Bau, Lundu, Sematan, Siburan, Padawan)', lat: 1.5535, lon: 110.3593 },
+  { code: 'SWK11', name: 'Samarahan, Sarawak (Serian, Simunjan, Asajaya, Tebedu)', lat: 1.46, lon: 110.5 },
+  { code: 'SWK10', name: 'Sri Aman, Sarawak (Betong, Saratok, Lubok Antu, Kabong)', lat: 1.24, lon: 111.463 },
+  { code: 'SWK09', name: 'Sarikei, Sarawak (Bintangor, Daro, Matu, Julau, Tanjung Manis)', lat: 2.127, lon: 111.521 },
+  { code: 'SWK08', name: 'Sibu, Sarawak (Mukah, Dalat, Kanowit, Selangau, Balingian)', lat: 2.287, lon: 111.83 },
+  { code: 'SWK07', name: 'Kapit, Sarawak (Song, Nanga Merit, Bukit Mabong)', lat: 2.017, lon: 112.933 },
+  { code: 'SWK06', name: 'Bintulu, Sarawak (Tatau, Sebauh, Pandan)', lat: 3.171, lon: 113.042 },
+  { code: 'SWK05', name: 'Miri, Sarawak (Marudi, Niah, Bekenu, Mulu, Long Lama)', lat: 4.399, lon: 113.991 },
+  { code: 'SWK04', name: 'Belaga, Sarawak (Sungai Asap, Long Murum, Long Busang)', lat: 2.707, lon: 113.783 },
+  { code: 'SWK03', name: 'Limbang, Sarawak (Lawas, Sundar, Trusan, Nanga Medamit)', lat: 4.75, lon: 115.008 },
+  { code: 'SWK02', name: 'Merapok, Sarawak', lat: 4.93, lon: 115.52 },
+  { code: 'SWK01', name: 'Bario, Sarawak (Ba\'kelalan)', lat: 3.735, lon: 115.479 },
 ];
 export const qiblaBearing = (lat: number, lon: number) => {
   const r = Math.PI / 180, kl = 21.4225 * r, p = lat * r, d = (39.8262 - lon) * r;
@@ -63,11 +74,11 @@ function covers(m: Month, y: number, mo: number): boolean {
   if (m.src !== 'jakim') return true;
   return m.prayers.some((x) => String(x.date).toLowerCase() === ('01-' + MON[mo - 1] + '-' + y).toLowerCase());
 }
-/** One month for a zone. In Selangor JAKIM is asked first, because it has all nine districts. */
+/** One month for a zone. In Selangor and Sarawak JAKIM is asked first, because it has all the new zones. */
 async function monthByZone(zone: string, y: number, mo: number): Promise<Month> {
   const jk = async () => { const m = await monthJakim(zone, y, mo); if (!covers(m, y, mo)) throw new Error('other month'); return m; };
   const ws = () => monthByZoneWs(zone, y, mo);
-  const [a, b] = /^SGR/.test(zone) ? [jk, ws] : [ws, jk];
+  const [a, b] = /^(SGR|SWK)/.test(zone) ? [jk, ws] : [ws, jk];
   try { return await a(); } catch (e) { return b(); }
 }
 async function monthByGps(lat: number, lon: number, y: number, mo: number): Promise<Month> {
@@ -124,7 +135,7 @@ async function whereAmI(fresh = false, ask = true): Promise<{ lat: number; lon: 
 // Rough Malaysia box (Peninsular, Sabah, Sarawak). Used only to warn people who are clearly somewhere else.
 export const inMalaysia = (lat: number, lon: number) => inMalaysiaArea(lat, lon);
 
-export type Mode = { auto: boolean; zone: string; v?: number }; // v 2: picked from the 2027 list
+export type Mode = { auto: boolean; zone: string; v?: number }; // v 3: picked from the 2027 list (2: before Sarawak was updated)
 // From 1 January 2027 Selangor has nine prayer time zones, one for each district, and the old codes SGR01 to SGR03 now mean other places.
 // The online service can still answer a location in Selangor with an old area, so the district is worked out here from the nearest town.
 const SGR_TOWNS: Record<string, [number, number][]> = {
@@ -138,26 +149,44 @@ const SGR_TOWNS: Record<string, [number, number][]> = {
   SGR08: [[3.043, 101.449], [3.0, 101.392], [3.14, 101.375], [3.137, 101.443], [2.995, 101.54], [3.02, 101.255], [2.99, 101.44]],
   SGR09: [[2.816, 101.502], [2.905, 101.467], [2.885, 101.5], [2.75, 101.443], [2.658, 101.562], [2.87, 101.37], [2.945, 101.58], [2.93, 101.545]],
 };
+// Sarawak went from nine zones to twelve on the same day, and every number moved (Kuching was SWK08 and is SWK12; SWK08 is Sibu now).
+const SWK_TOWNS: Record<string, [number, number][]> = {
+  SWK01: [[3.735, 115.479], [3.974, 115.618]],
+  SWK03: [[4.75, 115.008], [4.855, 115.405], [4.89, 115.21], [4.79, 115.27], [4.53, 114.93]],
+  SWK04: [[2.707, 113.783], [3.07, 113.93], [2.65, 114.37], [2.2, 114.5]],
+  SWK05: [[4.399, 113.991], [4.06, 113.845], [4.18, 114.32], [4.05, 114.81], [3.8, 113.76], [3.7, 113.62], [3.93, 114.06], [3.766, 114.39], [3.7, 114.15], [3.86, 114.71], [3.3, 114.78]],
+  SWK06: [[3.171, 113.042], [2.876, 112.853], [3.112, 113.25], [3.16, 113.69]],
+  SWK07: [[2.017, 112.933], [2.01, 112.55], [2.27, 113.08], [1.8, 113.6]],
+  SWK08: [[2.287, 111.83], [2.898, 112.09], [2.74, 111.94], [2.86, 111.88], [2.82, 111.71], [2.525, 112.33], [2.1, 112.153], [2.92, 112.53]],
+  SWK09: [[2.127, 111.521], [2.17, 111.63], [2.52, 111.43], [2.68, 111.53], [2.02, 111.91], [1.88, 111.68], [2.15, 111.35], [2.23, 111.2], [2.15, 111.25]],
+  SWK10: [[1.41, 111.53], [1.74, 111.34], [1.8, 111.12], [1.79, 111.42], [1.57, 111.42], [1.47, 111.46], [1.6, 111.27], [1.24, 111.463], [1.36, 111.17], [1.13, 111.12], [1.13, 111.67], [1.04, 111.83], [1.7, 111.5]],
+  SWK11: [[1.46, 110.5], [1.58, 110.6], [1.55, 110.73], [1.39, 110.75], [1.52, 110.93], [1.65, 111.02], [1.25, 110.68], [1.166, 110.565], [1.02, 110.36], [1.04, 110.75]],
+  SWK12: [[1.5535, 110.3593], [1.55, 110.42], [1.485, 110.347], [1.36, 110.4], [1.25, 110.28], [1.417, 110.15], [1.67, 109.85], [1.8, 109.77], [1.73, 110.32], [1.7, 110.45]],
+};
+/** States whose zone codes changed meaning on 1 January 2027. Their zone is always worked out here, never taken from the service. */
+const MOVED = /^(SGR|SWK)/;
 const apart = (a: number, b: number, c: number, d: number) => Math.hypot(a - c, b - d);
-export function selangorDistrict(lat: number, lon: number): string {
-  let best = 'SGR03', bd = Infinity;
-  Object.entries(SGR_TOWNS).forEach(([k, l]) => l.forEach(([a, b]) => { const d = apart(a, b, lat, lon); if (d < bd) { bd = d; best = k; } }));
+/** The right zone for a place the service puts in Selangor or Sarawak. Merapok, the small area by the Sabah border, was SWK09 and is SWK02. */
+export function movedZone(code: string, lat: number, lon: number): string {
+  if (/^SWK0[29]$/.test(code) && lat > 4.8 && lon > 115.3) return 'SWK02';
+  let best = code, bd = Infinity;
+  Object.entries(/^SWK/.test(code) ? SWK_TOWNS : SGR_TOWNS).forEach(([k, l]) => l.forEach(([a, b]) => { const d = apart(a, b, lat, lon); if (d < bd) { bd = d; best = k; } }));
   return best;
 }
 /** The closest zone, used only when the online service cannot place the location. */
 function nearestZone(lat: number, lon: number): string {
   const l: [string, number][] = ZONES.map((z) => [z.code, apart(z.lat, z.lon, lat, lon)]);
   l.push(['WLY01', apart(2.926, 101.696, lat, lon)]); // Putrajaya
-  Object.entries(SGR_TOWNS).forEach(([k, t]) => t.forEach(([a, b]) => l.push([k, apart(a, b, lat, lon)])));
+  Object.entries({ ...SGR_TOWNS, ...SWK_TOWNS }).forEach(([k, t]) => t.forEach(([a, b]) => l.push([k, apart(a, b, lat, lon)])));
   return l.sort((a, b) => a[1] - b[1])[0][0];
 }
-/** A zone picked by hand before the change: SGR01 was "Shah Alam, Petaling, Gombak", which is Petaling now. */
-const zoneOf = (m: Mode) => (m.zone === 'SGR01' && !m.v ? 'SGR03' : m.zone);
-const gpsKey = (lat: number, lon: number, y: number, mo: number) => `ml_pt_g2_${lat.toFixed(2)}_${lon.toFixed(2)}_${y}-${mo}`;
-const zoneKey = (code: string, y: number, mo: number) => `ml_pt_z2_${code}_${y}-${mo}`;
-/** Months saved by an older version are still good, except in Selangor. */
+/** A zone picked by hand before the change: SGR01 was "Shah Alam, Petaling, Gombak", which is Petaling now, and SWK08 was Kuching. */
+const zoneOf = (m: Mode) => (m.zone === 'SGR01' && !m.v ? 'SGR03' : m.zone === 'SWK08' && (m.v || 0) < 3 ? 'SWK12' : m.zone);
+const gpsKey = (lat: number, lon: number, y: number, mo: number) => `ml_pt_g3_${lat.toFixed(2)}_${lon.toFixed(2)}_${y}-${mo}`;
+const zoneKey = (code: string, y: number, mo: number) => `ml_pt_z3_${code}_${y}-${mo}`;
+/** Months saved by an older version are still good, except in Selangor and Sarawak. */
 async function older(key: string, y: number, mo: number): Promise<Month | null> {
-  try { const c = await AsyncStorage.getItem(key); const m: Month | null = c ? JSON.parse(c) : null; return m && !/^SGR/.test(m.zone) && covers(m, y, mo) ? m : null; } catch (e) { return null; }
+  try { const c = await AsyncStorage.getItem(key); const m: Month | null = c ? JSON.parse(c) : null; return m && !MOVED.test(m.zone) && covers(m, y, mo) ? m : null; } catch (e) { return null; }
 }
 export function usePrayer(passive = false) {
   const [mode, setMode] = useStored<Mode>('ml_prayer_mode', { auto: true, zone: 'WLY01' });
@@ -213,7 +242,7 @@ export function usePrayer(passive = false) {
             const old = await older(`ml_pt_gps_${lat.toFixed(2)}_${lon.toFixed(2)}_${yy}-${mm}`, yy, mm); if (old) return old;
             let m: Month;
             try { m = await monthByGps(lat, lon, yy, mm); } catch (e) { return monthByZone(nearestZone(lat, lon), yy, mm); }
-            return /^SGR/.test(m.zone) ? monthByZone(selangorDistrict(lat, lon), yy, mm) : m;
+            return MOVED.test(m.zone) ? monthByZone(movedZone(m.zone, lat, lon), yy, mm) : m;
           });
           m = await get(y, mo);
           if (alive) setLastPlace({ lat, lon, zone: m.zone });

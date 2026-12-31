@@ -27,7 +27,7 @@ import { useStored } from '../lib/store';
 import { holsIn, type MyHol } from '../lib/myHolidays';
 import { TOP } from '../lib/layout';
 import { useRegion, regionCountry, weekStart } from '../lib/region';
-import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache, useHolFix, holFixKey } from '../lib/myEvents';
+import { upcomingMy, useHolFix, holFixKey } from '../lib/myEvents';
 import { usePrayer } from '../lib/prayer';
 import { useHidden } from '../lib/hidden';
 import { HData, HEMPTY, getDay, cupsGoal, keyOfDate, dateOf } from '../lib/habit';
@@ -760,18 +760,16 @@ export default function Planner() {
 
   const sorted = d.events.slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const upcoming = sorted.filter((x) => !x.done), completed = sorted.filter((x) => x.done);
-  const [mc, setMc, mcOk] = useStored<MyCache>('ml_myevents', EMPTY_CACHE);
   const [mh, setMh] = useStored<{ list: MyHol[]; next: number }>('ml_my_holidays', { list: [], next: 1 });
   const [hfix, setHfix] = useHolFix(); const [fixFor, setFixFor] = useState<{ e: any; date: string } | null>(null);
   const [hAdd, setHAdd] = useState<{ name: string; date: string; yearly: boolean } | null>(null);
   const [rg] = useRegion();
-  useEffect(() => { if (!mcOk) return; fetchMy(mc, today, false, rg.cc).then((n) => { if (n) setMc(n); }); }, [mcOk, today, rg.cc]);
-  const my = upcomingMy(today, 5, mc, rg.cc);
+  const my = upcomingMy(today, 5, rg.cc);
   const mk = (e: any) => e.date + '|' + e.name;
   // Calendar tab: the month in view, the day picked, the dots on each day, and what is coming in the next 30 days.
   const cy = +calM.slice(0, 4), cmn = +calM.slice(5, 7);
   const dim = new Date(cy, cmn, 0).getDate(); const lead = (new Date(cy, cmn - 1, 1).getDay() - weekStart() + 7) % 7;
-  const monthHol: any[] = [...upcomingMy(calM + '-01', 70, mc, rg.cc).filter((e) => e.date.slice(0, 7) === calM), ...holsIn(mh.list, calM + '-01', calM + '-31')];
+  const monthHol: any[] = [...upcomingMy(calM + '-01', 70, rg.cc).filter((e) => e.date.slice(0, 7) === calM), ...holsIn(mh.list, calM + '-01', calM + '-31')];
   const holOn = (dt: string) => monthHol.filter((e) => e.date === dt);
   const evOn = (dt: string) => d.events.filter((x) => x.date === dt);
   const goMonth = (n: number) => { const m = fmtD(new Date(cy, cmn - 1 + n, 1)).slice(0, 7); setCalM(m); setCalSel(m === today.slice(0, 7) ? today : m + '-01'); };
@@ -779,8 +777,8 @@ export default function Planner() {
   const dayDiff = (dt: string) => Math.round((parseD(dt).getTime() - parseD(today).getTime()) / 86400000);
   const diffTxt = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 0 ? n + ' days' : n === -1 ? 'Yesterday' : -n + ' days ago');
   const horizon = addDays(today, 30);
-  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, mc, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' })), ...holsIn(mh.list, today, horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
-  const myMore = upcomingMy(today, 25, mc, rg.cc).slice(5);
+  const calSoon = [...d.events.filter((x) => !x.done && x.date >= today && x.date <= horizon).map((x) => ({ date: x.date, name: x.name, c: '#8ea8ff' })), ...upcomingMy(today, 12, rg.cc).filter((e) => e.date <= horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' })), ...holsIn(mh.list, today, horizon).map((e) => ({ date: e.date, name: e.name, c: '#ffd24a' }))].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 5);
+  const myMore = upcomingMy(today, 25, rg.cc).slice(5);
   const addHol = (e: any) => { setD({ ...d, nextId: d.nextId + 1, events: [...d.events, { id: d.nextId, name: e.name, date: e.date, remind: '1 day before', done: false }] }); say('Added to your events'); };
   const [shown, setShown] = useState<{ e: any; leaving: boolean; fresh: boolean }[]>(() => my.map((e) => ({ e, leaving: false, fresh: false })));
   const myKey = my.map(mk).join(',');
@@ -1413,7 +1411,7 @@ export default function Planner() {
               <View ref={holRef} collapsable={false}>
               <Sec t={regionCountry().flag + ' ' + regionCountry().name + ' events'} hint="auto · official calendar" c="#ffd27d" n={my.length} />
               <Glass radius={22} style={{ padding: 12, paddingBottom: 4 }}>
-                {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays found for {regionCountry().name} yet. Connect to the internet once and they will appear here.</Text> : null}
+                {shown.length === 0 ? <Text style={{ color: 'rgba(255,255,255,.65)', fontSize: 12.5, paddingBottom: 10, lineHeight: 18 }}>No public holidays to show for {regionCountry().name}. You can add your own with a custom day.</Text> : null}
                 {shown.map((sx) => {
                   const e = sx.e;
                   const added = d.events.some((y) => y.date === e.date && y.name === e.name);
