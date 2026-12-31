@@ -26,7 +26,7 @@ export function useTabSlide(index: number) {
 /** A coloured pill that glides between equal-width tabs. Put `indicator` first inside the bar (padding 3) and spread `onLayout` on the bar. */
 export function useTabPill(index: number, count: number, colors: [string, string], pad = 3) {
   const pos = useRef(new Animated.Value(index)).current; const [w, setW] = useState(0);
-  useLayoutEffect(() => { Animated.spring(pos, { toValue: index, useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [index]);
+  useLayoutEffect(() => { Animated.spring(pos, { toValue: index, useNativeDriver: true, friction: 14, tension: 90, overshootClamping: true }).start(); }, [index]);
   const tw = w ? (w - pad * 2) / count : 0;
   const indicator = tw ? (
     <Animated.View pointerEvents="none" style={{ position: 'absolute', left: pad, top: pad, bottom: pad, width: tw, transform: [{ translateX: Animated.multiply(pos, tw) }] }}>
@@ -45,8 +45,8 @@ export function SlidePills({ tabs, index, onChange, colors, textOn = '#fff', tex
   const go = (i: number, jump: boolean) => {
     const l = lay.current[i]; if (!l) return;
     if (jump) { left.setValue(l.x); wid.setValue(l.w); return; }
-    Animated.spring(left, { toValue: l.x, useNativeDriver: false, friction: 8, tension: 90 }).start();
-    Animated.spring(wid, { toValue: l.w, useNativeDriver: false, friction: 8, tension: 90 }).start();
+    Animated.spring(left, { toValue: l.x, useNativeDriver: false, friction: 14, tension: 90, overshootClamping: true }).start();
+    Animated.spring(wid, { toValue: l.w, useNativeDriver: false, friction: 14, tension: 90, overshootClamping: true }).start();
   };
   useLayoutEffect(() => { go(index, !ready.current && !!lay.current[index]); if (lay.current[index]) ready.current = true; }, [index]);
   return (
