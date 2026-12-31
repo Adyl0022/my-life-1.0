@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import { FREEMIUM } from './edition';
 import { supabase } from './supabase';
 import { useSession } from './auth';
 import { deviceName } from './deviceName';
@@ -28,4 +30,16 @@ export function useDeviceNote() {
     if (!id) return;
     supabase.rpc('touch_device', { p_name: deviceName() }).then(() => {}, () => {});
   }, [id]);
+}
+
+// Which edition of the app this is: the APK from the website or the one from Google Play.
+const EDITION: 'apk' | 'play' = FREEMIUM ? 'play' : 'apk';
+/** Notes on the account which edition was opened last, so the Admin list can show APK or PLAY. Sent only when it is new or has changed. */
+export function useEditionNote() {
+  const [sess] = useSession(); const id = sess?.user?.id || ''; const was = (sess?.user?.user_metadata as any)?.app;
+  useEffect(() => {
+    if (!id || Platform.OS !== 'android' || was === EDITION) return;
+    const h = setTimeout(() => { supabase.auth.updateUser({ data: { app: EDITION } }).then(() => {}, () => {}); }, 15000); // after the first sync, and never in the way of signing in
+    return () => clearTimeout(h);
+  }, [id, was]);
 }

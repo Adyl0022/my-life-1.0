@@ -7,7 +7,7 @@ import type { Core } from './insights';
 import { useStored } from './store';
 import { SUB_EMPTY, live as liveSub, dueOf, rm as rmSub, num as numSub, useSubsG, CYCLES, type SubStore } from './subs';
 import { useRegion } from './region';
-import { upcomingMy, EMPTY_CACHE, MyCache } from './myEvents';
+import { upcomingMy } from './myEvents';
 import { upcoming as islamicUp, useHijriSync } from './hijriSync';
 import { numLoc } from './numLoc';
 
@@ -36,13 +36,13 @@ export function useDashExtras(core: Core, on: { islamic: boolean; planner: boole
     if (e) { const dl = dayN(e.date) - t; event = { label: 'NEXT EVENT', title: e.name, sub: dl < 0 ? 'Overdue ' + -dl + (dl === -1 ? ' day' : ' days') : dl === 0 ? 'Today' : dl === 1 ? '1 day left' : dl + ' days left', tone: dl < 0 ? '#ff6b81' : dl <= 7 ? '#ffd24a' : '#5ee7b5', go: '/planner', val: dl === 0 ? 'Today' : dl + 'd', ring: dl < 0 ? 1 : 1 - Math.min(dl, 14) / 14 }; }
   }
   // Upcoming calendar pages: your own events, public holidays and (for the mixed page) Islamic dates, nearest first
-  const [mc] = useStored<MyCache>('ml_myevents', EMPTY_CACHE); const [rg] = useRegion(); const hoff = useHijriSync();
+  const [rg] = useRegion(); const hoff = useHijriSync();
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const calPage = (withIslamic: boolean): Extra | null => {
     type It = { date: string; name: string; src: 'mine' | 'islam' | 'holiday'; go: string };
     const all: It[] = [];
     // Your own events are not mixed in here: they have their own Next event page.
-    let my: any[] = []; try { my = upcomingMy(today, 40, mc, rg.cc); } catch (e) { my = []; }
+    let my: any[] = []; try { my = upcomingMy(today, 40, rg.cc); } catch (e) { my = []; }
     my.forEach((e) => { if (e.kind === 'islam') { if (withIslamic) all.push({ date: e.date, name: e.name, src: 'islam', go: '/islamic' }); } else all.push({ date: e.date, name: e.name, src: 'holiday', go: '/planner' }); });
     if (withIslamic && on.islamic) { try { islamicUp(now, hoff, 12).forEach((u) => { const d = ymd(u.date); if (!all.some((a) => a.src === 'islam' && Math.abs(dayN(a.date) - dayN(d)) <= 2)) all.push({ date: d, name: u.n, src: 'islam', go: '/islamic' }); }); } catch (e) { /* none */ } }
     const t = dayN(today); const list = all.filter((a) => dayN(a.date) - t <= 120).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
