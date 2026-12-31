@@ -86,7 +86,7 @@ export default function Habit() {
   const [tab, setTab] = useState<'patterns' | 'today' | 'progress' | 'body'>('patterns');
   const tabOrder = ['patterns', 'today', 'progress', 'body'] as const; const [pw, setPw] = useState(0);
   const pos = useRef(new Animated.Value(0)).current; 
-  useEffect(() => { Animated.spring(pos, { toValue: tabOrder.indexOf(tab), useNativeDriver: true, friction: 8, tension: 90 }).start(); }, [tab]);
+  useEffect(() => { Animated.spring(pos, { toValue: tabOrder.indexOf(tab), useNativeDriver: true, friction: 14, tension: 90, overshootClamping: true }).start(); }, [tab]);
   const goTab = (k: typeof tabOrder[number]) => {
     if (k === tab) return; setTab(k);
   };
