@@ -550,12 +550,15 @@ export default function Accounts() {
                   <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>{(mm ? 'The money in your accounts is saved once a month. Check back next month to see how it changes.' : 'Your Net Worth is saved once a month. Check back next month to see how it changes.') + (hv.length === 1 ? ' So far: ' + lab(hv[0].k) + ', ' + (val(hv[0].v) < 0 ? '- ' : '') + cs() + money(Math.abs(val(hv[0].v))) + '.' : '')}</Text>
                 </View>
               );
-              const vals = hvY.map((x) => val(x.v)); const lo = Math.min(...vals), hi = Math.max(...vals); const rg = hi - lo || 1;
+              // The newest year shows the last 12 saved months, so January still has a graph and something to compare with. Earlier years show their own months.
+              const newest = yr === yrs[yrs.length - 1]; const gv = newest ? hv.slice(-12) : hvY; const span = newest && gv.length > 0 && gv[0].k.slice(0, 4) !== yr; const glab = (k: string) => (span ? lab(k) : MON3[+k.slice(5, 7) - 1]);
+              const last = gv[gv.length - 1]; const before = newest && gv.length > 1 ? gv[gv.length - 2] : null; const step = before ? Math.round((val(last.v) - val(before.v)) * 100) / 100 : 0;
+              const vals = gv.map((x) => val(x.v)); const lo = Math.min(...vals), hi = Math.max(...vals); const rg = hi - lo || 1;
               const W2 = Math.max(200, hw), H2 = 120, px = 14, py = 14;
-              const pts = vals.map((v, i) => ({ x: px + (i * (W2 - px * 2)) / Math.max(1, vals.length - 1), y: py + (1 - (v - lo) / rg) * (H2 - py * 2) }));
+              const pts = vals.map((v, i) => ({ x: px + (i * (W2 - px * 2)) / Math.max(1, vals.length - 1), y: hi === lo ? H2 / 2 : py + (1 - (v - lo) / rg) * (H2 - py * 2) }));
               const line = pts.map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
               const area = line + ' L' + pts[pts.length - 1].x.toFixed(1) + ' ' + H2 + ' L' + pts[0].x.toFixed(1) + ' ' + H2 + ' Z';
-              const best = hvY.reduce((a, x) => (val(x.v) > val(a.v) ? x : a), hvY[0]); const first = hvY[0]; const total = vals[vals.length - 1] - vals[0];
+              const best = gv.reduce((a, x) => (val(x.v) > val(a.v) ? x : a), gv[0]); const first = gv[0]; const total = Math.round((vals[vals.length - 1] - vals[0]) * 100) / 100;
               const up = total >= 0; const lc = up ? '#5ee7b5' : PINK;
               return (<>
                 {yrs.length > 1 ? (
@@ -565,7 +568,7 @@ export default function Accounts() {
                     <Tap onPress={() => { const i = yrs.indexOf(yr); if (i < yrs.length - 1) setNwYr(yrs[i + 1]); }} label="Later year" style={{ width: 38, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.12)', opacity: yrs.indexOf(yr) < yrs.length - 1 ? 1 : 0.3 }}><Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><Path d="M9 5l7 7-7 7" /></Svg></Tap>
                   </View>
                 ) : null}
-                {hvY.length >= 2 ? (<>
+                {gv.length >= 2 ? (<>
                 <View onLayout={(e) => setHw(Math.round(e.nativeEvent.layout.width))} style={{ marginTop: 14, borderRadius: 16, paddingTop: 8, paddingBottom: 8, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)', overflow: 'hidden' }}>
                   {hw > 0 ? (<>
                     <Svg width={W2} height={H2}>
@@ -575,34 +578,42 @@ export default function Accounts() {
                       {pts.map((q, i) => <Circle key={i} cx={q.x} cy={q.y} r={i === pts.length - 1 ? 5 : 3.2} fill={i === pts.length - 1 ? '#fff' : lc} />)}
                     </Svg>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 10 }}>
-                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700' }}>{MON3[+first.k.slice(5, 7) - 1]}</Text>
-                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700' }}>{MON3[+hvY[hvY.length - 1].k.slice(5, 7) - 1]}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700' }}>{glab(first.k)}</Text>
+                      <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 10.5, fontWeight: '700' }}>{glab(last.k)}</Text>
                     </View>
                   </>) : <View style={{ height: H2 }} />}
                 </View>
                 <View style={{ marginTop: 10, borderRadius: 16, paddingVertical: 4, paddingHorizontal: 14, backgroundColor: 'rgba(255,255,255,.08)', borderWidth: 1, borderColor: 'rgba(255,255,255,.12)' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
-                    <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{'Change in ' + yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{lab(first.k) + ' to ' + lab(hvY[hvY.length - 1].k)}</Text></View>
-                    <Text style={{ color: lc, fontSize: 14, fontWeight: '800' }}>{sgn(total)}</Text>
+                  {before ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: gv.length > 2 ? 1 : 0, borderBottomColor: 'rgba(255,255,255,.1)' }}>
+                    <View style={{ flex: 1, paddingRight: 8 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{'Compared with ' + lab(before.k).replace(' ', '\u00a0')}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{'It was ' + (val(before.v) < 0 ? '- ' : '') + cs() + money(Math.abs(val(before.v)))}</Text></View>
+                    <Text style={{ color: step === 0 ? 'rgba(255,255,255,.75)' : step > 0 ? '#5ee7b5' : PINK, fontSize: 14, fontWeight: '800' }}>{step === 0 ? 'No change' : sgn(step)}</Text>
                   </View>
+                  ) : null}
+                  {!before || gv.length > 2 ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
+                    <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{span ? 'Over ' + gv.length + ' saved\u00a0months' : 'Change in ' + yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{lab(first.k) + ' to ' + lab(last.k)}</Text></View>
+                    <Text style={{ color: total === 0 ? 'rgba(255,255,255,.75)' : lc, fontSize: 14, fontWeight: '800' }}>{total === 0 ? 'No change' : sgn(total)}</Text>
+                  </View>
+                  ) : null}
                   <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,.1)' }}>
-                    <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{'Best month in ' + yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{lab(best.k)}</Text></View>
+                    <View style={{ flex: 1 }}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '700' }}>{span ? 'Best of these months' : 'Best month in ' + yr}</Text><Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, marginTop: 1 }}>{lab(best.k)}</Text></View>
                     <Text style={{ color: W, fontSize: 14, fontWeight: '800' }}>{(val(best.v) < 0 ? '- ' : '') + cs() + money(Math.abs(val(best.v)))}</Text>
                   </View>
                 </View>
                 </>) : null}
                 <View style={{ marginTop: 10 }}>
                   {[...hvY].reverse().map((x, i) => {
-                    const gi = hv.findIndex((z) => z.k === x.k); const v = val(x.v); const pv = gi > 0 ? val(hv[gi - 1].v) : null; const d = pv === null ? null : v - pv; const sn = typeof x.v === 'number' ? null : x.v;
+                    const gi = hv.findIndex((z) => z.k === x.k); const v = val(x.v); const pv = gi > 0 ? val(hv[gi - 1].v) : null; const d = pv === null ? null : Math.round((v - pv) * 100) / 100; const sn = typeof x.v === 'number' ? null : x.v;
                     return (
                       <View key={x.k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
                         <View style={{ flex: 1, paddingRight: 8 }}>
                           <Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{lab(x.k) + (x.k === nwYm ? '  ·  now' : '')}</Text>
-                          {sn ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{'Money ' + cs() + money(sn.m) + (sn.t > 0 ? '  ·  Things ' + cs() + money(sn.t) : '') + '  ·  Owe ' + cs() + money(sn.o)}</Text> : null}
+                          {sn ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{[['Money ', sn.m], ...(sn.t > 0 ? [['Things ', sn.t]] : []), ['Owe ', sn.o]].map((q) => (q[0] + cs() + money(q[1] as number)).replace(/ /g, '\u00a0')).join('\n')}</Text> : null}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           <Text style={{ color: v < 0 ? PINK : W, fontSize: 14, fontWeight: '800' }}>{(v < 0 ? '- ' : '') + cs() + money(Math.abs(v))}</Text>
-                          {d !== null ? <Text style={{ color: d >= 0 ? '#5ee7b5' : PINK, fontSize: 11, fontWeight: '700', marginTop: 1 }}>{(d >= 0 ? '▲ ' : '▼ ') + cs() + money(Math.abs(d))}</Text> : null}
+                          {d !== null ? <Text style={{ color: d === 0 ? 'rgba(255,255,255,.6)' : d > 0 ? '#5ee7b5' : PINK, fontSize: 11, fontWeight: '700', marginTop: 1 }}>{d === 0 ? 'No change' : (d > 0 ? '▲ ' : '▼ ') + cs() + money(Math.abs(d))}</Text> : null}
                         </View>
                       </View>
                     );

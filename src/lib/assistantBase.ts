@@ -48,6 +48,13 @@ const SAME: [RegExp, string][] = [
   [/^(tolong |boleh |please |can you )*(susun|rancang|plan|arrange|atur)(kan)? .{0,16}(jadual|schedule|hari|day|esok|tomorrow).{0,16}(esok|tomorrow)?[?.! ]*$/i, 'plan my tomorrow'],
   [/(ter)?lupa apa .{0,16}(kena|perlu|patut) buat|forgot what i (have|need) to do|apa (aku|saya) kena buat hari ni/i, 'tugasan saya'],
   [/ringkasan (kewangan|duit|belanja) bulan (ini|ni)|(money|finance|financial|spending) summary (for |of )?(this month)?/i, 'belanja bulan ini'],
+  // "next solat", "solat apa lepas ni", and "pukul berapa subuh", which asks for a prayer time and not for the clock.
+  [/^(?!.*\b(ingatkan|remind|tambah|add|set|catat)\b).{0,20}(\b(next|seterusnya|lepas (ni|ini)|selepas ini)\b.{0,12}\b(solat|sembahyang)\b|\b(solat|sembahyang)\b.{0,14}\b(next|seterusnya|lepas (ni|ini)|selepas ini)\b).{0,14}$/i, 'waktu solat seterusnya'],
+  [/^(?!.*\b(ingatkan|remind|tambah|add|set|catat)\b).{0,24}((pukul|jam) berapa.{0,16}\b(subuh|zohor|zuhur|asar|maghrib|isyak|solat)\b|\b(subuh|zohor|zuhur|asar|maghrib|isyak)\b.{0,16}(pukul|jam) berapa).{0,14}$/i, 'waktu solat hari ini'],
+  [/^what time (is|are) .{0,16}\b(fajr|dhuhr|zuhr|asr|isha|subuh|zohor|asar|maghrib|isyak|prayers?)\b.{0,14}$/i, 'prayer times today'],
+  // "bila raya", "when is deepavali": the date of a holiday from the calendar.
+  ...([['raya (haji|korban)|aidiladha|eid al.adha', 'cuti hari raya haji adha'], ['(hari )?raya( puasa)?|aidilfitri|eid( al.fitr)?', 'cuti hari raya'], ['deepavali|diwali', 'cuti deepavali'], ['(tahun baru )?cina|chinese new year|cny', 'cuti chinese'], ['thaipusam', 'cuti thaipusam'], ['krismas|christmas', 'cuti christmas'], ['wesak|vesak', 'cuti wesak'], ['(hari )?merdeka|national day', 'cuti merdeka']] as [string, string][])
+    .map(([k, to]): [RegExp, string] => [new RegExp('^(bila|bile|when is|when.s|berapa hari lagi( nak)?|how (long|many days) (until|to))( hari| cuti)? (' + k + ')( (ni|ini|tahun ni|tahun ini|this year|2027))?[?.! ]*$', 'i'), to]),
 ];
 let KK = 0; // a steady name for each message, so a message is never drawn in as another one
 const noAnswer = (hm: string, lang: string) => ({ me: false, time: hm, big: '', bigLbl: '', pct: -1, color: '#8fe9e2', label: '', href: '', text: lang === 'ms' ? 'Maaf, saya tak dapat bantu itu sekarang.' : 'Sorry, I could not help with that right now.', fb: 1 });
@@ -553,8 +560,8 @@ export class AssistantBase extends React.Component<any, any> {
           const ev = D.events.filter(e => this.daysTo(e.d) >= 0).sort((a, b) => this.daysTo(a.d) - this.daysTo(b.d));
           const t0 = new Date(); const ts = t0.getFullYear() + '-' + String(t0.getMonth() + 1).padStart(2, '0') + '-' + String(t0.getDate()).padStart(2, '0');
           const ql2 = String(q || '').toLowerCase();
-          const want = [['raya', 'aidilfitri'], ['haji', 'adha'], ['deepavali', 'deepavali'], ['cina', 'chinese'], ['chinese', 'chinese'], ['thaipusam', 'thaipusam'], ['merdeka', 'national'], ['krismas', 'christmas'], ['christmas', 'christmas'], ['maulid', 'maulidur'], ['muharram', 'muharram'], ['ramadan', 'ramadan'], ['wesak', 'wesak'], ['tahun baru', "new year's"]].filter(w => ql2.includes(w[0])).map(w => w[1]);
-          const my = want.length ? upcomingMy(ts, 60, undefined, regionCC()).filter(e => want.some(w => e.name.toLowerCase().includes(w))).slice(0, 3) : upcomingMy(ts, 5, undefined, regionCC());
+          const want = [['raya', 'aidilfitri|eid al-fitr|raya puasa'], ['eid', 'aidilfitri|eid al-|raya'], ['haji', 'adha|raya haji'], ['deepavali', 'deepavali|diwali'], ['diwali', 'deepavali|diwali'], ['cina', 'chinese'], ['chinese', 'chinese'], ['thaipusam', 'thaipusam'], ['merdeka', 'national'], ['krismas', 'christmas'], ['christmas', 'christmas'], ['maulid', 'maulidur'], ['muharram', 'muharram'], ['ramadan', 'ramadan'], ['wesak', 'wesak|vesak'], ['tahun baru', "new year's"]].filter(w => ql2.includes(w[0]) && !(w[0] === 'raya' && /haji|adha|korban/.test(ql2))).map(w => w[1]);
+          const my = want.length ? upcomingMy(ts, 60, regionCC()).filter(e => want.some(w => w.split('|').some(x => e.name.toLowerCase().includes(x)))).slice(0, 3) : upcomingMy(ts, 5, regionCC());
           const mine = (ev.length ? L('Upcoming events:\n', 'Acara akan datang:\n') + ev.map(e => '• ' + e.n + ' (' + this.dueText(e.d, L) + ')').join('\n') : L('No upcoming events.', 'Tiada acara akan datang.'))
             + (od.length ? L('\n\nOverdue:\n', '\n\nTertunggak:\n') + od.map(e => '• ' + e.n + ' (' + this.dueText(e.d, L) + ')').join('\n') : '')
             + L('\n\nBig ' + regionCountry().name + ' events:\n', '\n\nEvent besar ' + regionCountry().name + ':\n') + my.map(e => '• ' + e.name + ' (' + (e.days === 0 ? L('today', 'hari ini') : e.days === 1 ? L('tomorrow', 'esok') : L('in ' + e.days + ' days', e.days + ' hari lagi')) + ')').join('\n');

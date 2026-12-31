@@ -154,6 +154,17 @@ export function period(qn) {
   return null;
 }
 
+// "How much did I spend on 25 December?": that one day. With no year it is the latest one that has passed, so in January it means last month.
+function spendDay(qn) {
+  const t = ' ' + qn + ' '; if (!/ (belanja|spend|spent|spending) /.test(t) || !/ (berapa|apa|how much|what) /.test(t)) return null;
+  const m = t.match(/ (\d{1,2}) ?(jan|januari|january|feb|februari|february|mac|mar|march|apr|april|mei|may|jun|june|jul|julai|july|ogos|aug|august|sep|sept|september|okt|oct|oktober|october|nov|november|dis|dec|disember|december)(?: (\d{4}))? /);
+  if (!m) return null;
+  const now = new Date(); let d = new Date(m[3] ? Number(m[3]) : now.getFullYear(), MONTHS[m[2]], Number(m[1]));
+  if (!m[3] && d > now) d = new Date(now.getFullYear() - 1, MONTHS[m[2]], Number(m[1]));
+  if (d.getDate() !== Number(m[1])) return null;
+  return { k: 'day', from: iso(d), to: iso(addDays(d, 1)), en: 'on ' + fmt(iso(d)), ms: 'pada ' + fmt(iso(d)), days: 1 };
+}
+
 const sum = (a, f) => a.reduce((x, y) => x + (f ? f(y) : y), 0);
 const r2 = (n) => Math.round(n * 100) / 100;
 const CATK = [
@@ -179,7 +190,7 @@ export function think(A, q, lang) {
   const mk = (t, x) => A.mk(t, x);
   const ctx = s.ctx || {};
   const done = (m, patch, act, c) => ({ m, patch: Object.assign({}, patch || {}, c !== undefined ? { ctx: c } : {}), act: act || null });
-  const per = period(qn);
+  const per = period(qn) || spendDay(qn);
   const rm = (n) => cs() + A.num(r2(n));
   const FIN = { label: L('Open My Finance', 'Buka My Finance'), href: 'Finance.dc.html' };
   const todayD = new Date(); const todayS = iso(todayD);

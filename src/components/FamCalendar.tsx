@@ -9,7 +9,7 @@ import { FInfo } from '../lib/family';
 import { FEvent, FTask, peopleOf, timeText } from '../lib/familyData';
 import { useStored } from '../lib/store';
 import { useRegion } from '../lib/region';
-import { upcomingMy, fetchMy, EMPTY_CACHE, MyCache } from '../lib/myEvents';
+import { upcomingMy } from '../lib/myEvents';
 
 // The family calendar: a month grid with little coloured bars, and the chosen day as a timeline underneath.
 // Activities (teal), tasks that are due (gold), birthdays (pink) and public holidays for the country in Settings (purple).
@@ -26,9 +26,7 @@ export function FamCalendar({ info, events, tasks, onEvent, onTask, onNew }: { i
   const now = new Date(); const todayKey = keyOf(now);
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
   const [sel, setSel] = useState(todayKey);
-  const [mc, setMc, mcOk] = useStored<MyCache>('ml_myevents', EMPTY_CACHE);
   const [rg] = useRegion();
-  useEffect(() => { if (!mcOk) return; fetchMy(mc, todayKey, false, rg.cc).then((n) => { if (n) setMc(n); }); }, [mcOk, todayKey, rg.cc]); // eslint-disable-line react-hooks/exhaustive-deps
   const people = useMemo(() => peopleOf(info), [info]);
 
   const byDay = useMemo(() => {
@@ -36,7 +34,7 @@ export function FamCalendar({ info, events, tasks, onEvent, onTask, onNew }: { i
     const add = (d: string, it: Item) => { (map[d] = map[d] || []).push(it); };
     const first = key(ym.y, ym.m, 1);
     // public holidays of the chosen month, from the same list the Planner uses
-    try { for (const h of upcomingMy(first, 400, mc, rg.cc)) if (h.date.slice(0, 7) === first.slice(0, 7)) add(h.date, { k: 'h', sort: '0', time: 'All day', title: h.name, sub: 'Public holiday' }); } catch (e) { /* no holidays */ }
+    try { for (const h of upcomingMy(first, 400, rg.cc)) if (h.date.slice(0, 7) === first.slice(0, 7)) add(h.date, { k: 'h', sort: '0', time: 'All day', title: h.name, sub: 'Public holiday' }); } catch (e) { /* no holidays */ }
     // birthdays come back every year
     const dim = new Date(ym.y, ym.m + 1, 0).getDate();
     for (const p of [...(info?.members || []).map((m) => ({ name: m.name, color: m.color, bd: m.birthday })), ...(info?.profiles || []).map((m) => ({ name: m.name, color: m.color, bd: m.birthday }))]) {
@@ -54,7 +52,7 @@ export function FamCalendar({ info, events, tasks, onEvent, onTask, onNew }: { i
     }
     for (const k of Object.keys(map)) map[k].sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0));
     return map;
-  }, [ym, events, tasks, info, mc, rg.cc, people]);
+  }, [ym, events, tasks, info, rg.cc, people]);
 
   const nextBd = useMemo(() => {
     const out: { name: string; color: string; when: Date; days: number; age: number }[] = [];

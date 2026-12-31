@@ -524,7 +524,7 @@ export default function TaxCentre() {
               {regionCountry().cc === 'MY' ? (
                 <View style={{ marginTop: 14 }}>
                   <Cap t="HOW A TAX YEAR WORKS" />
-                  {(() => { const y = new Date().getFullYear(); return ([['During ' + y, 'You earn income and keep payslips, PCB records and receipts. This is YA ' + y + '.'], ['Early ' + (y + 1), 'Your employer gives you the EA Form for ' + y + '. Add it to finish your income record.'], ['In ' + (y + 1) + ', when you file', 'Use your records to file for YA ' + y + '.']] as const).map(([t, d]) => <View key={t} style={SB}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{d}</Text></View>); })()}
+                  {(() => { const n = new Date(); /* January to June is when last year's income is filed, so that year is explained first. */ const y = n.getMonth() < 6 ? n.getFullYear() - 1 : n.getFullYear(); return ([['During ' + y, 'You earn income and keep payslips, PCB records and receipts. This is YA ' + y + '.'], ['Early ' + (y + 1), 'Your employer gives you the EA Form for ' + y + '. Add it to finish your income record.'], ['In ' + (y + 1) + ', when you file', 'Use your records to file for YA ' + y + '.']] as const).map(([t, d]) => <View key={t} style={SB}><Text style={{ color: W, fontSize: 13.5, fontWeight: '800' }}>{t}</Text><Text style={{ color: DIM, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{d}</Text></View>); })()}
                 </View>
               ) : null}
               <Btn t="Set up my tax profile" main onPress={() => setAdding(true)} />
