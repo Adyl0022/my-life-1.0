@@ -14,6 +14,7 @@
     "@react-native-community/datetimepicker": "^9.2.1",
     "@react-native-ml-kit/text-recognition": "^2.0.0",
     "@supabase/supabase-js": "^2.119.0",
+    "adhan": "^4.4.6",
     "aes-js": "^3.1.2",
     "buffer": "^6.0.3",
     "expo": "~58.0.23",
