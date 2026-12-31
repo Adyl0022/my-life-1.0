@@ -6,6 +6,7 @@ import { useStored } from './store';
 import { syncPrayerAlerts, clearPrayerAlerts, Alert, TG_DEFAULT, Toggles } from './adhan';
 import { Platform, AppState } from 'react-native';
 import { withNavBar } from './permNav';
+import { calcMonth, inMalaysiaArea } from './prayerCalc';
 
 export const ZONES: { code: string; name: string; lat: number; lon: number }[] = [
   { code: 'WLY01', name: 'Kuala Lumpur & Putrajaya', lat: 3.139, lon: 101.687 },
@@ -29,7 +30,18 @@ export const ZONES: { code: string; name: string; lat: number; lon: number }[] =
   { code: 'KTN03', name: 'Kota Bharu, Kelantan', lat: 6.1254, lon: 102.2381 },
   { code: 'PLS01', name: 'Kangar, Perlis', lat: 6.4414, lon: 100.1986 },
   { code: 'SBH07', name: 'Kota Kinabalu, Sabah', lat: 5.9804, lon: 116.0735 },
-  { code: 'SWK08', name: 'Kuching, Sarawak', lat: 1.5535, lon: 110.3593 },
+  { code: 'SWK12', name: 'Kuching, Sarawak (Bau, Lundu, Sematan, Siburan, Padawan)', lat: 1.5535, lon: 110.3593 },
+  { code: 'SWK11', name: 'Samarahan, Sarawak (Serian, Simunjan, Asajaya, Tebedu)', lat: 1.46, lon: 110.5 },
+  { code: 'SWK10', name: 'Sri Aman, Sarawak (Betong, Saratok, Lubok Antu, Kabong)', lat: 1.24, lon: 111.463 },
+  { code: 'SWK09', name: 'Sarikei, Sarawak (Bintangor, Daro, Matu, Julau, Tanjung Manis)', lat: 2.127, lon: 111.521 },
+  { code: 'SWK08', name: 'Sibu, Sarawak (Mukah, Dalat, Kanowit, Selangau, Balingian)', lat: 2.287, lon: 111.83 },
+  { code: 'SWK07', name: 'Kapit, Sarawak (Song, Nanga Merit, Bukit Mabong)', lat: 2.017, lon: 112.933 },
+  { code: 'SWK06', name: 'Bintulu, Sarawak (Tatau, Sebauh, Pandan)', lat: 3.171, lon: 113.042 },
+  { code: 'SWK05', name: 'Miri, Sarawak (Marudi, Niah, Bekenu, Mulu, Long Lama)', lat: 4.399, lon: 113.991 },
+  { code: 'SWK04', name: 'Belaga, Sarawak (Sungai Asap, Long Murum, Long Busang)', lat: 2.707, lon: 113.783 },
+  { code: 'SWK03', name: 'Limbang, Sarawak (Lawas, Sundar, Trusan, Nanga Medamit)', lat: 4.75, lon: 115.008 },
+  { code: 'SWK02', name: 'Merapok, Sarawak', lat: 4.93, lon: 115.52 },
+  { code: 'SWK01', name: 'Bario, Sarawak (Ba\'kelalan)', lat: 3.735, lon: 115.479 },
 ];
 export const qiblaBearing = (lat: number, lon: number) => {
   const r = Math.PI / 180, kl = 21.4225 * r, p = lat * r, d = (39.8262 - lon) * r;
@@ -43,8 +55,12 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const myNow = () => new Date(Date.now() + 8 * 3600 * 1000); // wall clock in Malaysia (UTC+8) read via getUTC*
 const mk = (key: string, name: string, h: number, m: number): PT => ({ key, name, h, m, time12: f12(h, m) });
 
-export type Place = { zone: string; lat: number; lon: number; auto: boolean };
-type Month = { zone: string; prayers: any[]; src: 'waktusolat' | 'jakim' };
+export type Place = { zone: string; lat: number; lon: number; auto: boolean; off?: number; method?: string }; // off: clock offset in seconds (28800 for Malaysian sources)
+type Month = { zone: string; prayers: any[]; src: 'waktusolat' | 'jakim' | 'calc'; method?: string };
+const DEV_OFF = () => -new Date().getTimezoneOffset() * 60; // this phone's own clock offset in seconds
+const devNow = () => new Date(Date.now() + DEV_OFF() * 1000); // wall clock of the phone, read via getUTC*
+// Clock offset (seconds) used for the given day of a month: Malaysian time for the online sources, the phone's clock for calculated places.
+function dayOff(m: Month, d: Date): number { if (m.src !== 'calc') return 8 * 3600; const row = m.prayers.find((x) => x.day === d.getUTCDate()); return row ? row.off : DEV_OFF(); }
 const HOSTS = ['https://api.waktusolat.app/v2', 'https://api.waktusolat.app/api/v2'];
 
 // A server that does not answer is given up after 12 seconds, so the next one is tried.
@@ -58,11 +74,11 @@ function covers(m: Month, y: number, mo: number): boolean {
   if (m.src !== 'jakim') return true;
   return m.prayers.some((x) => String(x.date).toLowerCase() === ('01-' + MON[mo - 1] + '-' + y).toLowerCase());
 }
-/** One month for a zone. In Selangor JAKIM is asked first, because it has all nine districts. */
+/** One month for a zone. In Selangor and Sarawak JAKIM is asked first, because it has all the new zones. */
 async function monthByZone(zone: string, y: number, mo: number): Promise<Month> {
   const jk = async () => { const m = await monthJakim(zone, y, mo); if (!covers(m, y, mo)) throw new Error('other month'); return m; };
   const ws = () => monthByZoneWs(zone, y, mo);
-  const [a, b] = /^SGR/.test(zone) ? [jk, ws] : [ws, jk];
+  const [a, b] = /^(SGR|SWK)/.test(zone) ? [jk, ws] : [ws, jk];
   try { return await a(); } catch (e) { return b(); }
 }
 async function monthByGps(lat: number, lon: number, y: number, mo: number): Promise<Month> {
@@ -88,6 +104,10 @@ async function monthJakim(zone: string, y?: number, mo?: number): Promise<Month>
   return { zone, prayers: j.prayerTime, src: 'jakim' };
 }
 function dayFrom(m: Month, d: Date): PT[] | null {
+  if (m.src === 'calc') {
+    const row = m.prayers.find((x) => x.day === d.getUTCDate()); if (!row) return null;
+    return NAMES.map(([k, n]) => { const s = ((row[k] + row.off) % 86400 + 86400) % 86400; return mk(k, n, Math.floor(s / 3600), Math.floor((s % 3600) / 60)); });
+  }
   if (m.src === 'waktusolat') {
     const row = m.prayers.find((x) => x.day === d.getUTCDate()); if (!row) return null;
     return NAMES.map(([k, n]) => { const s = ((row[k] + 8 * 3600) % 86400 + 86400) % 86400; return mk(k, n, Math.floor(s / 3600), Math.floor((s % 3600) / 60)); });
@@ -113,9 +133,9 @@ async function whereAmI(fresh = false, ask = true): Promise<{ lat: number; lon: 
 }
 
 // Rough Malaysia box (Peninsular, Sabah, Sarawak). Used only to warn people who are clearly somewhere else.
-export const inMalaysia = (lat: number, lon: number) => lat >= 0.8 && lat <= 7.5 && lon >= 99.5 && lon <= 119.5;
+export const inMalaysia = (lat: number, lon: number) => inMalaysiaArea(lat, lon);
 
-export type Mode = { auto: boolean; zone: string; v?: number }; // v 2: picked from the 2027 list
+export type Mode = { auto: boolean; zone: string; v?: number }; // v 3: picked from the 2027 list (2: before Sarawak was updated)
 // From 1 January 2027 Selangor has nine prayer time zones, one for each district, and the old codes SGR01 to SGR03 now mean other places.
 // The online service can still answer a location in Selangor with an old area, so the district is worked out here from the nearest town.
 const SGR_TOWNS: Record<string, [number, number][]> = {
@@ -129,26 +149,44 @@ const SGR_TOWNS: Record<string, [number, number][]> = {
   SGR08: [[3.043, 101.449], [3.0, 101.392], [3.14, 101.375], [3.137, 101.443], [2.995, 101.54], [3.02, 101.255], [2.99, 101.44]],
   SGR09: [[2.816, 101.502], [2.905, 101.467], [2.885, 101.5], [2.75, 101.443], [2.658, 101.562], [2.87, 101.37], [2.945, 101.58], [2.93, 101.545]],
 };
+// Sarawak went from nine zones to twelve on the same day, and every number moved (Kuching was SWK08 and is SWK12; SWK08 is Sibu now).
+const SWK_TOWNS: Record<string, [number, number][]> = {
+  SWK01: [[3.735, 115.479], [3.974, 115.618]],
+  SWK03: [[4.75, 115.008], [4.855, 115.405], [4.89, 115.21], [4.79, 115.27], [4.53, 114.93]],
+  SWK04: [[2.707, 113.783], [3.07, 113.93], [2.65, 114.37], [2.2, 114.5]],
+  SWK05: [[4.399, 113.991], [4.06, 113.845], [4.18, 114.32], [4.05, 114.81], [3.8, 113.76], [3.7, 113.62], [3.93, 114.06], [3.766, 114.39], [3.7, 114.15], [3.86, 114.71], [3.3, 114.78]],
+  SWK06: [[3.171, 113.042], [2.876, 112.853], [3.112, 113.25], [3.16, 113.69]],
+  SWK07: [[2.017, 112.933], [2.01, 112.55], [2.27, 113.08], [1.8, 113.6]],
+  SWK08: [[2.287, 111.83], [2.898, 112.09], [2.74, 111.94], [2.86, 111.88], [2.82, 111.71], [2.525, 112.33], [2.1, 112.153], [2.92, 112.53]],
+  SWK09: [[2.127, 111.521], [2.17, 111.63], [2.52, 111.43], [2.68, 111.53], [2.02, 111.91], [1.88, 111.68], [2.15, 111.35], [2.23, 111.2], [2.15, 111.25]],
+  SWK10: [[1.41, 111.53], [1.74, 111.34], [1.8, 111.12], [1.79, 111.42], [1.57, 111.42], [1.47, 111.46], [1.6, 111.27], [1.24, 111.463], [1.36, 111.17], [1.13, 111.12], [1.13, 111.67], [1.04, 111.83], [1.7, 111.5]],
+  SWK11: [[1.46, 110.5], [1.58, 110.6], [1.55, 110.73], [1.39, 110.75], [1.52, 110.93], [1.65, 111.02], [1.25, 110.68], [1.166, 110.565], [1.02, 110.36], [1.04, 110.75]],
+  SWK12: [[1.5535, 110.3593], [1.55, 110.42], [1.485, 110.347], [1.36, 110.4], [1.25, 110.28], [1.417, 110.15], [1.67, 109.85], [1.8, 109.77], [1.73, 110.32], [1.7, 110.45]],
+};
+/** States whose zone codes changed meaning on 1 January 2027. Their zone is always worked out here, never taken from the service. */
+const MOVED = /^(SGR|SWK)/;
 const apart = (a: number, b: number, c: number, d: number) => Math.hypot(a - c, b - d);
-export function selangorDistrict(lat: number, lon: number): string {
-  let best = 'SGR03', bd = Infinity;
-  Object.entries(SGR_TOWNS).forEach(([k, l]) => l.forEach(([a, b]) => { const d = apart(a, b, lat, lon); if (d < bd) { bd = d; best = k; } }));
+/** The right zone for a place the service puts in Selangor or Sarawak. Merapok, the small area by the Sabah border, was SWK09 and is SWK02. */
+export function movedZone(code: string, lat: number, lon: number): string {
+  if (/^SWK0[29]$/.test(code) && lat > 4.8 && lon > 115.3) return 'SWK02';
+  let best = code, bd = Infinity;
+  Object.entries(/^SWK/.test(code) ? SWK_TOWNS : SGR_TOWNS).forEach(([k, l]) => l.forEach(([a, b]) => { const d = apart(a, b, lat, lon); if (d < bd) { bd = d; best = k; } }));
   return best;
 }
 /** The closest zone, used only when the online service cannot place the location. */
 function nearestZone(lat: number, lon: number): string {
   const l: [string, number][] = ZONES.map((z) => [z.code, apart(z.lat, z.lon, lat, lon)]);
   l.push(['WLY01', apart(2.926, 101.696, lat, lon)]); // Putrajaya
-  Object.entries(SGR_TOWNS).forEach(([k, t]) => t.forEach(([a, b]) => l.push([k, apart(a, b, lat, lon)])));
+  Object.entries({ ...SGR_TOWNS, ...SWK_TOWNS }).forEach(([k, t]) => t.forEach(([a, b]) => l.push([k, apart(a, b, lat, lon)])));
   return l.sort((a, b) => a[1] - b[1])[0][0];
 }
-/** A zone picked by hand before the change: SGR01 was "Shah Alam, Petaling, Gombak", which is Petaling now. */
-const zoneOf = (m: Mode) => (m.zone === 'SGR01' && !m.v ? 'SGR03' : m.zone);
-const gpsKey = (lat: number, lon: number, y: number, mo: number) => `ml_pt_g2_${lat.toFixed(2)}_${lon.toFixed(2)}_${y}-${mo}`;
-const zoneKey = (code: string, y: number, mo: number) => `ml_pt_z2_${code}_${y}-${mo}`;
-/** Months saved by an older version are still good, except in Selangor. */
+/** A zone picked by hand before the change: SGR01 was "Shah Alam, Petaling, Gombak", which is Petaling now, and SWK08 was Kuching. */
+const zoneOf = (m: Mode) => (m.zone === 'SGR01' && !m.v ? 'SGR03' : m.zone === 'SWK08' && (m.v || 0) < 3 ? 'SWK12' : m.zone);
+const gpsKey = (lat: number, lon: number, y: number, mo: number) => `ml_pt_g3_${lat.toFixed(2)}_${lon.toFixed(2)}_${y}-${mo}`;
+const zoneKey = (code: string, y: number, mo: number) => `ml_pt_z3_${code}_${y}-${mo}`;
+/** Months saved by an older version are still good, except in Selangor and Sarawak. */
 async function older(key: string, y: number, mo: number): Promise<Month | null> {
-  try { const c = await AsyncStorage.getItem(key); const m: Month | null = c ? JSON.parse(c) : null; return m && !/^SGR/.test(m.zone) && covers(m, y, mo) ? m : null; } catch (e) { return null; }
+  try { const c = await AsyncStorage.getItem(key); const m: Month | null = c ? JSON.parse(c) : null; return m && !MOVED.test(m.zone) && covers(m, y, mo) ? m : null; } catch (e) { return null; }
 }
 export function usePrayer(passive = false) {
   const [mode, setMode] = useStored<Mode>('ml_prayer_mode', { auto: true, zone: 'WLY01' });
@@ -168,7 +206,7 @@ export function usePrayer(passive = false) {
   const [alarms] = useStored<Record<string, boolean>>('ml_prayer_alerts', { fajr: true, dhuhr: true, asr: true, maghrib: true, isha: true });
   const hid = useHidden();
   const [clock, setClock] = useState(0);
-  const dayId = myNow().toISOString().slice(0, 10);
+  const dayId = new Date(Date.now() + (place ? place.off ?? 28800 : 28800) * 1000).toISOString().slice(0, 10);
   // Re-check the location when the app comes back after being away for 5+ minutes (never on permission dialogs, which only blink the app).
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -185,7 +223,7 @@ export function usePrayer(passive = false) {
     let alive = true;
     (async () => {
       setStatus((x) => (x === 'ready' ? x : 'loading'));
-      const nd = myNow(); const y = nd.getUTCFullYear(), mo = nd.getUTCMonth() + 1;
+      let nd = myNow(); let y = nd.getUTCFullYear(), mo = nd.getUTCMonth() + 1; let intl = false;
       try {
         let m: Month; let lat: number, lon: number; let auto = mode.auto;
         let get: (yy: number, mm: number) => Promise<Month>;
@@ -197,11 +235,14 @@ export function usePrayer(passive = false) {
             else { if (alive) setStatus(e && e.message === 'denied' ? 'denied' : 'error'); return; }
           }
           lat = c.lat; lon = c.lon;
-          get = (yy, mm) => cached(gpsKey(lat, lon, yy, mm), async () => {
+          // Outside Malaysia: work the times out on the phone, on the phone's own clock. Nothing is sent online.
+          intl = !inMalaysia(lat, lon);
+          if (intl) { nd = devNow(); y = nd.getUTCFullYear(); mo = nd.getUTCMonth() + 1; }
+          get = intl ? (yy, mm) => Promise.resolve({ zone: 'CALC', src: 'calc', ...calcMonth(lat, lon, yy, mm) } as Month) : (yy, mm) => cached(gpsKey(lat, lon, yy, mm), async () => {
             const old = await older(`ml_pt_gps_${lat.toFixed(2)}_${lon.toFixed(2)}_${yy}-${mm}`, yy, mm); if (old) return old;
             let m: Month;
             try { m = await monthByGps(lat, lon, yy, mm); } catch (e) { return monthByZone(nearestZone(lat, lon), yy, mm); }
-            return /^SGR/.test(m.zone) ? monthByZone(selangorDistrict(lat, lon), yy, mm) : m;
+            return MOVED.test(m.zone) ? monthByZone(movedZone(m.zone, lat, lon), yy, mm) : m;
           });
           m = await get(y, mo);
           if (alive) setLastPlace({ lat, lon, zone: m.zone });
@@ -213,7 +254,7 @@ export function usePrayer(passive = false) {
           if (alive) setLocName('');
         }
         const t = dayFrom(m, nd); if (!t) throw new Error('nodate');
-        if (alive) { setMonth(m); setTimes(t); setPlace({ zone: m.zone, lat, lon, auto }); setStatus('ready'); setUpdAt(Date.now()); }
+        if (alive) { setMonth(m); setTimes(t); setPlace({ zone: m.zone, lat, lon, auto, off: dayOff(m, nd), method: m.method }); setStatus('ready'); setUpdAt(Date.now()); }
         // Next month too, when the alert window (12 days) crosses the month end.
         const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
         if (nd.getUTCDate() + 12 > dim) { try { const m2 = await get(mo === 12 ? y + 1 : y, mo === 12 ? 1 : mo + 1); if (alive) setMonth2(m2); } catch (e) { if (alive) setMonth2(null); } } else if (alive) setMonth2(null);
@@ -227,17 +268,18 @@ export function usePrayer(passive = false) {
     if (!hid.on('islamic')) { clearPrayerAlerts(); return; } // Islamic Hub is off: no prayer alerts
     const list: Alert[] = [];
     for (let i = 0; i < 12; i++) {
-      const d = new Date(Date.now() + 8 * 3600 * 1000 + i * 86400000);
-      const src = d.getUTCMonth() === myNow().getUTCMonth() ? month : month2;
+      const offMs = (place.off ?? 28800) * 1000;
+      const d = new Date(Date.now() + offMs + i * 86400000);
+      const src = d.getUTCMonth() === new Date(Date.now() + offMs).getUTCMonth() ? month : month2;
       if (!src) break;
       const day = dayFrom(src, d); if (!day) continue;
-      day.filter((p) => p.key !== 'syuruk' && alarms[p.key]).forEach((p) => list.push({ key: p.key, name: p.name, at: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), p.h - 8, p.m)) }));
+      day.filter((p) => p.key !== 'syuruk' && alarms[p.key]).forEach((p) => list.push({ key: p.key, name: p.name, at: new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), p.h, p.m) - dayOff(src, d) * 1000) }));
     }
-    const zn = ZONES.find((x) => x.code === place.zone)?.name.split(' (')[0] || place.zone;
+    const zn = place.zone === 'CALC' ? 'your location' : ZONES.find((x) => x.code === place.zone)?.name.split(' (')[0] || place.zone;
     if (list.length) syncPrayerAlerts(list, zn); else clearPrayerAlerts();
   }, [month, month2, place, JSON.stringify(alarms), tgs.pr, tgs.qh, lead, hid.ready, hid.on('islamic')]);
 
-  const nd = myNow(); const mins = nd.getUTCHours() * 60 + nd.getUTCMinutes();
+  const nd = new Date(Date.now() + (place ? place.off ?? 28800 : 28800) * 1000); const mins = nd.getUTCHours() * 60 + nd.getUTCMinutes();
   const pick = (list: PT[]) => { let i = list.findIndex((p) => p.h * 60 + p.m > mins); const tomorrow = i < 0 && list.length > 0; if (tomorrow) i = 0; return list.length ? { ...list[i], tomorrow, idx: i, diff: list[i].h * 60 + list[i].m - mins + (tomorrow ? 1440 : 0) } : null; };
   const next = pick(times);
   const solat = times.filter((t) => t.key !== 'syuruk');

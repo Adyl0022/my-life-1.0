@@ -23,7 +23,8 @@ const GOLD = '#f5c76b'; const EM = '#5ee7b5'; const CARD = '#14231f'; const LINE
 const GR = ['#f5c76b', '#5ee7b5'] as [string, string];   // gold to emerald: the admin colours
 const day = (s?: string | null) => s ? new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 type Ov = { users: number; active: number; codes_unused: number; codes_used: number; new_7d: number; income: number; income_month: number; sold_month: number; free_total: number };
-type U = { id: string; email: string; name?: string; created_at: string; last_sign_in_at?: string; active: boolean; confirmed: boolean; expires_at?: string | null; kind?: 'lifetime' | 'play' | 'timed' | 'none' };
+type U = { id: string; email: string; name?: string; created_at: string; last_sign_in_at?: string; active: boolean; confirmed: boolean; expires_at?: string | null; kind?: 'lifetime' | 'play' | 'timed' | 'none'; app?: string | null };
+const APP: Record<string, { n: string; c: string }> = { apk: { n: 'APK', c: '#ffb86b' }, play: { n: 'PLAY', c: '#7cc4ff' } }; // where this person got the app
 const KIND: Record<string, { n: string; c: string }> = { lifetime: { n: 'LIFETIME', c: '#b794ff' }, play: { n: 'GOOGLE PLAY YEARLY', c: '#5ee7b5' }, timed: { n: 'TIMED CODE', c: '#ffd24a' }, none: { n: 'NO ACCESS', c: '#ffc46b' } };
 type Dv = { user_id: string; n: number; last_at: string };
 type Gr = { days: { d: string; n: number }[]; active7: number };
@@ -152,7 +153,7 @@ export default function Admin() {
     setErr(''); load();
   };
   const csv = (rows: (string | number | null | undefined)[][], name: string) => Share.share({ title: name, message: rows.map((r) => r.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n') });
-  const exportUsers = () => csv([['Email', 'Name', 'Joined', 'Last sign in', 'Active', 'Access', 'Ends on', 'Email confirmed'], ...users.map((u) => [u.email, u.name, day(u.created_at), day(u.last_sign_in_at), u.active ? 'yes' : 'no', u.kind ? KIND[u.kind].n.toLowerCase() : '', u.expires_at ? day(u.expires_at) : '', u.confirmed ? 'yes' : 'no'])], 'my-life-users.csv');
+  const exportUsers = () => csv([['Email', 'Name', 'Joined', 'Last sign in', 'Active', 'Access', 'Ends on', 'Email confirmed', 'App'], ...users.map((u) => [u.email, u.name, day(u.created_at), day(u.last_sign_in_at), u.active ? 'yes' : 'no', u.kind ? KIND[u.kind].n.toLowerCase() : '', u.expires_at ? day(u.expires_at) : '', u.confirmed ? 'yes' : 'no', u.app && APP[u.app] ? APP[u.app].n : ''])], 'my-life-users.csv');
   const exportCodes = () => csv([['Code', 'Note', 'Price (RM)', 'Method', 'Free', 'Made', 'Used on', 'Used by'], ...codes.map((c) => [c.code, c.note, c.price, c.method, c.free ? 'yes' : '', day(c.created_at), c.redeemed_at ? day(c.redeemed_at) : '', c.used_by || (c.redeemed_at ? 'deleted account' : '')])], 'my-life-codes.csv');
   const publish = async (text: string) => { setBusy(true); const r = await adminCall<boolean>('admin_announce', { p_msg: text }); setBusy(false); if (!r.ok) { if (r.err === 'admin_locked') { setGate('enter'); return; } setErr(r.err); return; } setErr(''); setAnnText(''); setAnn(text.trim().slice(0, 300)); };
   const resetPw = async (id: string) => {
@@ -284,6 +285,7 @@ export default function Admin() {
                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                       <Text style={{ flex: 1, color: W, fontWeight: '700' }} numberOfLines={1}>{u.name || u.email}</Text>
                       {adm[u.id] ? <View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, backgroundColor: 'rgba(245,199,107,.22)', borderWidth: 1, borderColor: 'rgba(245,199,107,.5)', marginRight: 6 }}><Text style={{ color: GOLD, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6 }}>ADMIN</Text></View> : null}
+                      {u.app && APP[u.app] ? <View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, backgroundColor: APP[u.app].c + '2e', marginRight: 6 }}><Text style={{ color: APP[u.app].c, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>{APP[u.app].n}</Text></View> : null}
                       <View style={{ paddingVertical: 2, paddingHorizontal: 8, borderRadius: 999, backgroundColor: u.active ? 'rgba(94,231,181,.18)' : 'rgba(255,196,107,.18)' }}><Text style={{ color: u.active ? '#5ee7b5' : '#ffc46b', fontSize: 10.5, fontWeight: '800' }}>{u.active ? 'ACTIVE' : 'NOT ACTIVE'}</Text></View>
                     </View>
                     <Text style={{ color: dim, fontSize: 12, marginTop: 2 }} numberOfLines={1}>{u.email}</Text>

@@ -1,8 +1,9 @@
 import type { MyEv } from './myEvents';
+import { HOL, HOL_FROM, HOL_TO } from './holidayData';
 
 // Built-in public holidays for nearby countries, so the Planner is never empty even offline.
 // Checked against official or government-linked lists (Singapore MOM, Indonesia SKB 3 Menteri, Brunei and Thailand calendars) for Dec 2026 to 2027.
-// Lunar dates (moon: true) can move by a day. Years after the table use the fixed-date holidays below, or the online list when it is available.
+// Lunar dates (moon: true) can move by a day. Other years and other countries come from holidayData.ts (2027 to 2031), and years after that use the fixed-date holidays below.
 const n = (date: string, name: string, kind: MyEv['kind'] = 'national', moon = false): MyEv => (moon ? { date, name, kind, moon } : { date, name, kind });
 
 export const BUILTIN: Record<string, MyEv[]> = {
@@ -10,6 +11,7 @@ export const BUILTIN: Record<string, MyEv[]> = {
     n('2026-12-25', 'Christmas Day', 'cultural'),
     n('2027-01-01', "New Year's Day"),
     n('2027-02-06', 'Chinese New Year', 'cultural', true),
+    n('2027-02-07', 'Chinese New Year (second day)', 'cultural', true),
     n('2027-02-08', 'Chinese New Year (in lieu)', 'cultural', true),
     n('2027-03-10', 'Hari Raya Puasa', 'islam', true),
     n('2027-03-26', 'Good Friday', 'cultural'),
@@ -89,7 +91,8 @@ export const BUILTIN: Record<string, MyEv[]> = {
     n('2027-05-04', 'Coronation Day'),
     n('2027-05-20', 'Visakha Bucha', 'cultural', true),
     n('2027-06-03', "Queen's Birthday"),
-    n('2027-07-19', 'Asahna Bucha', 'cultural', true),
+    n('2027-07-18', 'Asahna Bucha', 'cultural', true),
+    n('2027-07-19', 'Asahna Bucha (in lieu)', 'cultural', true),
     n('2027-07-28', "King's Birthday"),
     n('2027-08-12', "Queen Mother's Birthday"),
     n('2027-10-13', 'Anniversary of King Bhumibol'),
@@ -108,11 +111,18 @@ const FIXED: Record<string, [string, string, MyEv['kind']][]> = {
   TH: [['01-01', "New Year's Day", 'national'], ['04-06', 'Chakri Day', 'national'], ['04-13', 'Songkran', 'cultural'], ['04-14', 'Songkran', 'cultural'], ['04-15', 'Songkran', 'cultural'], ['05-01', 'Labour Day', 'national'], ['05-04', 'Coronation Day', 'national'], ['06-03', "Queen's Birthday", 'national'], ['07-28', "King's Birthday", 'national'], ['08-12', "Queen Mother's Birthday", 'national'], ['10-13', 'Anniversary of King Bhumibol', 'national'], ['10-23', 'Chulalongkorn Day', 'national'], ['12-05', "King Bhumibol's Birthday", 'national'], ['12-10', 'Constitution Day', 'national'], ['12-31', "New Year's Eve", 'national']],
 };
 
-export const hasBuiltin = (cc: string) => !!BUILTIN[cc];
+const KIND: MyEv['kind'][] = ['national', 'islam', 'cultural'];
+/** Every country's holidays in one year from the built-in 2027 to 2031 list. */
+export function listYear(cc: string, y: number): MyEv[] {
+  if (!HOL[cc] || y < HOL_FROM || y > HOL_TO) return [];
+  const p = String(y - HOL_FROM), out: MyEv[] = [];
+  for (const [nm, k, m, ds] of HOL[cc]) for (const d of ds.split(' ')) if (d[0] === p) out.push(n(y + '-' + d.slice(1, 3) + '-' + d.slice(3), nm, KIND[k], !!m));
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
 
-/** Built-in holidays for a country in one year: the checked table when it has the year, otherwise the fixed-date ones. */
-export function builtinYear(cc: string, y: number): MyEv[] | null {
-  const t = BUILTIN[cc]; if (!t) return null;
-  if (y <= 2027) return t.filter((e) => e.date.slice(0, 4) === String(y)); // the table covers Dec 2026 to Dec 2027
-  return (FIXED[cc] || []).map(([d, nm, k]) => n(y + '-' + d, nm, k));
+/** Holidays for a country in one year: the table checked by hand when it has the year, then the 2027 to 2031 list, then the fixed-date ones. */
+export function builtinYear(cc: string, y: number): MyEv[] {
+  const t = (BUILTIN[cc] || []).filter((e) => e.date.slice(0, 4) === String(y)); if (t.length) return t; // Dec 2026 to Dec 2027
+  const l = listYear(cc, y); if (l.length) return l;
+  return y > HOL_TO ? (FIXED[cc] || []).map(([d, nm, k]) => n(y + '-' + d, nm, k)) : [];
 }
