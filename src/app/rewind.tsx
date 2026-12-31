@@ -70,7 +70,7 @@ export default function Rewind() {
   // Month names are always in English, like the rest of the screen. Only numbers and money follow the country.
   const label = (ym: string, long = true) => { const m = MONTHS[+ym.slice(5, 7) - 1] || ym; return long ? m + ' ' + ym.slice(0, 4) : m; };
 
-  const data = useMemo(() => buildRewindInput(core), [core.fin, core.debts, core.acc, core.subs]);
+  const data = useMemo(() => buildRewindInput(core), [core.fin, core.debts, core.acc, core.subs, today]);
   const fut = mode === 'future';
   const F = useMemo(() => forecastMonth(data, cur, new Date(), accountsAt(data, cur).total, commitLeftNow(core)), [data, cur, today, core.debts, core.subs]);
   const items = useMemo(() => (fut ? futureItems(data, F) : rewindItems(data, a, b)), [data, a, b, fut, F]);
@@ -126,7 +126,7 @@ export default function Rewind() {
     const vSize = Math.max(10, Math.min(18, tileW / (0.62 * Math.max(...vals.map((x) => x.length)))));
     const lSize = Math.max(8.5, Math.min(10.5, (tileW - 32) / (0.78 * 'COMMITMENTS'.length)));
     const Tile = (k: RwKey | 'left', l: string, v: number, pv: number, good: 'up' | 'down', c: string, bar: boolean) => {
-      const ch = compare(v, pv, good), col = ch.better === null ? 'rgba(255,255,255,.6)' : ch.better ? GOOD : WORSE;
+      const ch0 = compare(v, pv, good), wait = k === 'commitments' ? !!(items.find((x) => x.key === 'commitments') || {} as any).open : fut ? k === 'savings' && F.daysLeft > 0 : (a === cur || b === cur) && k !== 'accounts'; const ch = wait ? { ...ch0, better: null } : ch0, col = ch.better === null ? 'rgba(255,255,255,.6)' : ch.better ? GOOD : WORSE;
       const sh = bar && inc > 0 ? Math.max(0, Math.min(1, v / inc)) : null;
       return (
         <View key={l} style={{ width: '50%', padding: 4 }}>
@@ -157,7 +157,7 @@ export default function Rewind() {
           {Tile('commitments', 'COMMITMENTS', read.commit, prevRead.commit, 'down', COL.commitments, true)}
           {Tile('accounts', 'ACCOUNTS', read.acc, prevRead.acc, 'up', COL.accounts, false)}
         </View>
-        {hasAny ? <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, lineHeight: 15, marginTop: 6, marginHorizontal: 2 }}>Change is compared with {labB}. The % is the share of {fut ? 'expected' : 'this month\'s'} income.</Text> : null}
+        {hasAny ? <Text style={{ color: 'rgba(255,255,255,.5)', fontSize: 11, lineHeight: 15, marginTop: 6, marginHorizontal: 2 }}>Change is compared with {labB}. The % is the share of {fut ? 'expected' : a === cur ? 'this month\'s' : label(a, false) + '\'s'} income.{!fut && (a === cur || b === cur) ? ' No green or red until the month is over.' : ''}</Text> : null}
       </View>
     );
   };
@@ -167,7 +167,7 @@ export default function Rewind() {
     const lv = levelText, soFar = monthFigures(data, cur).byCat;
     const note = F.paceHist != null ? 'Your daily pace mixes this month (' + fmt(F.paceNow) + ' a day) with your last 3 months (' + fmt(F.paceHist) + ' a day). Big one-off buys and bills are left out of the pace.' : 'There are no past months to learn from yet, so this uses this month only. It gets more exact as the month goes on.';
     if (k === 'categories') { const it = items[3]; const so = soFar[it.title] || 0; return { level: lv, steps: [{ t: it.title + ' so far', v: fmt(so) }, { t: 'Its usual share of the rest of the month', v: '+' + fmt(Math.max(0, it.now - so)) }], result: fmt(it.now), note }; }
-    if (k === 'spent') return { level: lv, steps: [{ t: 'Spent so far, day ' + F.day, v: fmt(F.spentSoFar) }, { t: 'Daily pace ' + fmt(F.pace) + ' × ' + F.daysLeft + (F.daysLeft === 1 ? ' day' : ' days'), v: '+' + fmt(F.dailyRest) }, { t: 'Usual bills still to come', v: '+' + fmt(F.billsToCome) }], result: fmt(F.spent), note: 'Likely between ' + fmt(F.low) + ' and ' + fmt(F.high) + '. ' + note };
+    if (k === 'spent') return { level: lv, steps: [{ t: 'Spent so far, day ' + F.day, v: fmt(F.spentSoFar) }, { t: 'Daily pace ' + fmt(F.pace) + ' × ' + F.daysLeft + (F.daysLeft === 1 ? ' day' : ' days'), v: '+' + fmt(F.dailyRest) }, { t: 'Usual bills still to come', v: '+' + fmt(F.billsToCome) }], result: fmt(F.spent), note: (F.high - F.low >= 1 ? 'Likely between ' + fmt(F.low) + ' and ' + fmt(F.high) + '. ' : '') + note };
     if (k === 'income') return { level: lv, steps: [{ t: F.incomeGuessed ? 'Average of your last 3 months' : 'Income saved this month', v: fmt(F.income) }], result: fmt(F.income), note: F.incomeGuessed ? 'No income is saved for this month yet, so your usual income is used.' : undefined };
     if (k === 'savings') return { level: lv, steps: [{ t: 'Put into savings so far', v: fmt(F.savings) }], result: fmt(F.savings), note: 'Only what you have already saved is counted.' };
     if (k === 'commitments') return { level: lv, steps: [{ t: 'Loans, bills and subscriptions still to come this month', v: fmt(F.commit) }, { t: 'Of that, not paid yet', v: fmt(F.commitLeft) }], result: fmt(F.commit), note: 'Subscriptions still to come this month are included. In past months they are under Spent, once they were charged.' };
@@ -182,11 +182,11 @@ export default function Rewind() {
   const months = fut ? [...monthsBack(ymShift(cur, -1), 5).map((m) => label(m, false)), 'End'] : monthsBack(a, 6).map((m) => label(m, false));
 
   const Lower = () => {
-    if (t2 === 0) return <RewindDetail it={it} fmt={fmt} labA={labA} labB={labB} months={months} future={fut ? work(it.key) : undefined} />;
+    if (t2 === 0) return <RewindDetail it={it} fmt={fmt} labA={labA} labB={labB} months={months} future={fut ? work(it.key) : undefined} nowMonth={a === cur} />;
     if (t2 === 1) return (
       <Glass radius={24} style={{ marginTop: 8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 }}>
-        <CompareRows labA={labA} labB={labB} rows={fut ? items[1].rows : categoryRows(data, a, b)} good="down" fmt={fmt} />
-        <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, paddingVertical: 10 }}>{fut ? 'Each category so far, plus its usual share of the rest of the month.' : 'Money you put into savings is not counted as spending. Green means you spent less than in ' + labB + '.'}</Text>
+        <CompareRows labA={labA} labB={labB} rows={fut ? items[1].rows : categoryRows(data, a, b)} good="down" fmt={fmt} open={!fut && (a === cur || b === cur)} />
+        <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, paddingVertical: 10 }}>{fut ? 'Each category so far, plus its usual share of the rest of the month.' : 'Money you put into savings is not counted as spending. ' + (a === cur || b === cur ? 'Colours appear when the month is over.' : 'Green means you spent less than in ' + labB + '.')}</Text>
       </Glass>
     );
     if (t2 === 2) return (

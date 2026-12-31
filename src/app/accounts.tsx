@@ -39,8 +39,10 @@ const nice = (v: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''
 const buzz = () => { if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
 // Plus, minus and equals signs drawn as lines, so they sit exactly in the middle of their circle.
 const SignIc = ({ k, c }: { k: string; c: string }) => (<Svg width={12} height={12} viewBox="0 0 12 12" fill="none" stroke={c} strokeWidth={2} strokeLinecap="round">{k === '+' ? <Path d="M6 1.5v9M1.5 6h9" /> : k === '=' ? <Path d="M2 4h8M2 8h8" /> : <Path d="M2 6h8" />}</Svg>);
-type NwSnap = { n: number; m: number; t: number; o: number };
-const nwOf = (v: NwSnap | number) => (typeof v === 'number' ? v : v.n);
+type NwSnap = { n: number; m: number; t: number; o: number; g?: number }; // g: what the things were worth, kept even while they are left out of the total
+const gOf = (v: NwSnap) => (v.g != null ? v.g : v.t);
+// Net worth of a saved month, worked out the way the person counts now, so every month is compared the same way. The oldest months only have one number, so they cannot be shown without things (null).
+const nwOf = (v: NwSnap | number, things: boolean): number | null => (typeof v === 'number' ? (things ? v : null) : Math.round((v.m + (things ? gOf(v) : 0) - v.o) * 100) / 100);
 const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const BLUE = '#7c9cff', PINK = '#ff8fab';
 
@@ -315,12 +317,12 @@ export default function Accounts() {
   const [nwH, setNwH, nwOk] = useStored<Record<string, NwSnap | number>>('ml_nw_hist', {}); const [nwTab, setNwTab] = React.useState(0); const [hw, setHw] = React.useState(0); const [nwYr, setNwYr] = React.useState(''); const nwNet = Math.round((t.assets + (withThings ? tv.total : 0) - t.liab) * 100) / 100; const nwYm = ymOf(new Date());
   React.useEffect(() => {
     if (!nwOk || !(data.accs.length > 0 || cms.length > 0)) return;
-    const snap: NwSnap = { n: nwNet, m: Math.round(t.assets * 100) / 100, t: Math.round((withThings ? tv.total : 0) * 100) / 100, o: Math.round(t.liab * 100) / 100 };
+    const snap: NwSnap = { n: nwNet, m: Math.round(t.assets * 100) / 100, t: Math.round((withThings ? tv.total : 0) * 100) / 100, o: Math.round(t.liab * 100) / 100, g: Math.round(tv.total * 100) / 100 };
     const cur = nwH && nwH[nwYm];
-    if (cur && typeof cur !== 'number' && cur.n === snap.n && cur.m === snap.m && cur.t === snap.t && cur.o === snap.o) return;
+    if (cur && typeof cur !== 'number' && cur.n === snap.n && cur.m === snap.m && cur.t === snap.t && cur.o === snap.o && cur.g === snap.g) return;
     const id = setTimeout(() => { const all = { ...(nwH || {}), [nwYm]: snap }; const ks = Object.keys(all).sort(); while (ks.length > 60) delete all[ks.shift() as string]; setNwH(all); }, 1800);
     return () => clearTimeout(id);
-  }, [nwOk, nwNet, nwYm, nwH]);
+  }, [nwOk, nwNet, nwYm, nwH, tv.total]);
   // Sort by: your own order (move groups up or down), most money first, least money first, or A to Z. It is kept on this phone.
   const SORTS = ['My order', 'Highest', 'Lowest', 'A to Z']; const [sortI, setSortI] = useStored<number>('ml_acc_sort', 0); const [sortL, setSortL] = useStored<number>('ml_acc_sort_owe', 0); const [gOrd, setGOrd] = useStored<string[]>('ml_acc_order', []);
   const Stat = ({ l, v, vc }: { l: string; v: string; vc?: string }) => (
@@ -525,21 +527,21 @@ export default function Accounts() {
                 const cover = payTot > 0 ? counted0 / payTot : null;
                 const big = [...cms].sort((x, y) => remaining(y) - remaining(x))[0];
                 const bigPct = big && owe > 0 ? Math.round((remaining(big) / owe) * 100) : 0;
-                const hist = nwH || {}; const prevK = Object.keys(hist).filter((k) => k < nwYm).sort().pop(); const diff = prevK !== undefined ? net - nwOf(hist[prevK]) : null;
+                const hist = nwH || {}; const prevK = Object.keys(hist).filter((k) => k < nwYm).sort().pop(); const prevN = prevK !== undefined ? nwOf(hist[prevK], !!withThings) : null; const diff = prevN !== null ? Math.round((net - prevN) * 100) / 100 : null;
                 const tip = owe <= 0 ? 'You owe nothing right now. A good time to build your savings.'
                   : net >= 0 ? (cover !== null && cover < 3 ? 'You are ahead overall. Keep about 3 months of payments in your accounts before you pay extra on debts.' : 'You are ahead overall. Paying a little extra on your biggest debt saves you interest.')
                   : cover !== null && cover < 1 ? 'Your accounts do not cover one month of payments yet. Keep a small buffer first, then pay down debts.'
                   : big ? 'Put any extra money on ' + big.name + ' first. It is your biggest debt.' : 'Pay down what you owe a little each month.';
                 const rows: { l: string; v: string; c?: string; sub?: string; calc?: [string, number, number][] }[] = [
-                  { l: 'Since last month', v: diff === null ? 'Starts this month' : (diff >= 0 ? '+ ' : '- ') + cs() + money(Math.abs(diff)), c: diff === null ? 'rgba(255,255,255,.6)' : diff >= 0 ? '#5ee7b5' : PINK, sub: diff === null ? 'Check back next month' : undefined },
+                  { l: 'Since last month', v: diff === null ? 'Starts this month' : diff === 0 ? 'No change' : (diff >= 0 ? '+ ' : '- ') + cs() + money(Math.abs(diff)), c: diff === null || diff === 0 ? 'rgba(255,255,255,.75)' : diff > 0 ? '#5ee7b5' : PINK, sub: diff === null ? 'Check back next month' : undefined },
                   ...(cover !== null ? [{ l: 'Money covers', v: cover >= 24 ? '2 years +' : cover < 0.25 ? 'Under ½ month' : cover < 1 ? 'Less than 1 month' : (() => { const h2 = Math.floor(cover * 2) / 2; const w = Math.floor(h2); const txt = (w > 0 ? String(w) : '') + (h2 % 1 ? '½' : ''); return 'About ' + txt + (h2 === 1 ? ' month' : ' months'); })(), calc: ([['Step 1 · Money you can count', 0, 3], [resv > 0 ? 'Money in accounts' : 'Money in your accounts', t.assets, 0]] as [string, number, number][]).concat(resv > 0 ? [['Kept by banks', -resv, 0]] : []).concat([['Money you can count', counted0, 4], ['Step 2 · Payments each month', 0, 3], ['Debt payments', mPay, 0]]).concat(useFixed ? [['Fixed bills', fixedPay, 0]] : []).concat([['Payments each month', payTot, 4], ['Step 3 · Divide', 0, 3], [cs() + money(counted0) + ' ÷ ' + cs() + money(payTot), 0, 6]]), c: cover < 1 ? PINK : cover < 3 ? '#ffd24a' : '#5ee7b5' }] : []),
                   ...(payTot > 0 ? [{ l: 'Monthly payments', v: cs() + money(payTot), sub: worstM > 0 ? 'Debt free about ' + payoffLabel(worstM, false) : undefined }] : []),
                   ...(big && cms.length > 1 ? [{ l: 'Biggest debt', v: bigPct + '%', sub: big.name }] : []),
                 ];
             const ins = { tip, rows, fixedPay };
-            const hs = nwH || {}; const hk = Object.keys(hs).sort();
+            const hs = nwH || {}; const hk = Object.keys(hs).sort().filter((k) => !!withThings || typeof hs[k] !== 'number');
             const hv0 = hk.map((k) => ({ k, v: hs[k] as NwSnap | number })); const canMode = hv0.some((x) => typeof x.v !== 'number'); const mm = canMode && nwMode === 1;
-            const hv = mm ? hv0.filter((x) => typeof x.v !== 'number') : hv0; const val = (v: NwSnap | number): number => (mm && typeof v !== 'number' ? v.m : nwOf(v));
+            const hv = mm || !withThings ? hv0.filter((x) => typeof x.v !== 'number') : hv0; const val = (v: NwSnap | number): number => (mm && typeof v !== 'number' ? v.m : nwOf(v, !!withThings) ?? 0);
             const yrs = hk.map((k) => k.slice(0, 4)).filter((y, i, a) => a.indexOf(y) === i).slice(-5); const yr = yrs.includes(nwYr) ? nwYr : yrs[yrs.length - 1];
             const hvY = hv.filter((x) => x.k.slice(0, 4) === yr);
             const lab = (k: string) => MON3[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
@@ -554,9 +556,11 @@ export default function Accounts() {
               // The newest year shows the last 12 saved months, so January still has a graph and something to compare with. Earlier years show their own months.
               const newest = yr === yrs[yrs.length - 1]; const gv = newest ? hv.slice(-12) : hvY; const span = newest && gv.length > 0 && gv[0].k.slice(0, 4) !== yr; const glab = (k: string) => (span ? lab(k) : MON3[+k.slice(5, 7) - 1]);
               const last = gv[gv.length - 1]; const before = newest && gv.length > 1 ? gv[gv.length - 2] : null; const step = before ? Math.round((val(last.v) - val(before.v)) * 100) / 100 : 0;
-              const vals = gv.map((x) => val(x.v)); const lo = Math.min(...vals), hi = Math.max(...vals); const rg = hi - lo || 1;
+              const vals = gv.map((x) => val(x.v)); const lo0 = Math.min(...vals), hi0 = Math.max(...vals);
+              // A change under 5 percent does not fill the whole graph, so a few ringgit looks almost flat instead of a steep drop.
+              const rg = Math.max(hi0 - lo0, 0.05 * Math.max(Math.abs(hi0), Math.abs(lo0))) || 1; const lo = (hi0 + lo0) / 2 - rg / 2;
               const W2 = Math.max(200, hw), H2 = 120, px = 14, py = 14;
-              const pts = vals.map((v, i) => ({ x: px + (i * (W2 - px * 2)) / Math.max(1, vals.length - 1), y: hi === lo ? H2 / 2 : py + (1 - (v - lo) / rg) * (H2 - py * 2) }));
+              const pts = vals.map((v, i) => ({ x: px + (i * (W2 - px * 2)) / Math.max(1, vals.length - 1), y: py + (1 - (v - lo) / rg) * (H2 - py * 2) }));
               const line = pts.map((q, i) => (i ? 'L' : 'M') + q.x.toFixed(1) + ' ' + q.y.toFixed(1)).join(' ');
               const area = line + ' L' + pts[pts.length - 1].x.toFixed(1) + ' ' + H2 + ' L' + pts[0].x.toFixed(1) + ' ' + H2 + ' Z';
               const best = gv.reduce((a, x) => (val(x.v) > val(a.v) ? x : a), gv[0]); const first = gv[0]; const total = Math.round((vals[vals.length - 1] - vals[0]) * 100) / 100;
@@ -610,7 +614,7 @@ export default function Accounts() {
                       <View key={x.k} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: 'rgba(255,255,255,.1)' }}>
                         <View style={{ flex: 1, paddingRight: 8 }}>
                           <Text style={{ color: W, fontSize: 14, fontWeight: '700' }}>{lab(x.k) + (x.k === nwYm ? '  ·  now' : '')}</Text>
-                          {sn ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{[['Money ', sn.m], ...(sn.t > 0 ? [['Things ', sn.t]] : []), ['Owe ', sn.o]].map((q) => (q[0] + cs() + money(q[1] as number)).replace(/ /g, '\u00a0')).join('\n')}</Text> : null}
+                          {sn ? <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11, lineHeight: 15, marginTop: 1 }}>{[['Money ', sn.m], ...(withThings && gOf(sn) > 0 ? [['Things ', gOf(sn)]] : []), ['Owe ', sn.o]].map((q) => (q[0] + cs() + money(q[1] as number)).replace(/ /g, '\u00a0')).join('\n')}</Text> : null}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           <Text style={{ color: v < 0 ? PINK : W, fontSize: 14, fontWeight: '800' }}>{(v < 0 ? '- ' : '') + cs() + money(Math.abs(v))}</Text>
@@ -632,6 +636,7 @@ export default function Accounts() {
                 </View>
                 <Text adjustsFontSizeToFit numberOfLines={1} style={{ color: net < 0 ? PINK : W, fontSize: 34, lineHeight: 42, fontWeight: '800', marginTop: 16 }}>{(net < 0 ? '- ' : '') + cs() + money(Math.abs(net))}</Text>
                 <Text style={{ color: 'rgba(255,255,255,.78)', fontSize: 12.5, lineHeight: 18, marginTop: 2 }}>{net < 0 ? 'What you owe is more than your money' + (withThings ? ' and things.' : '.') : 'Your money' + (withThings ? ' and things are' : ' is') + ' more than what you owe.'}</Text>
+                {tv.total > 0 ? <View style={{ marginTop: 14 }}><EqPills tabs={['With my things', 'Money and debts']} index={withThings ? 0 : 1} onChange={(i) => setWithThings(i === 0 ? 1 : 0)} colors={['#7c9cff', '#b794ff']} /></View> : null}
                 <View style={{ flexDirection: 'row', height: 9, borderRadius: 5, overflow: 'hidden', marginTop: 14, backgroundColor: 'rgba(255,255,255,.1)', gap: 2 }}>
                   <View style={{ flex: Math.max(0.0001, t.assets / tot), backgroundColor: BLUE }} />
                   {counted > 0 ? <View style={{ flex: Math.max(0.0001, counted / tot), backgroundColor: '#8fe9e2' }} /> : null}
@@ -720,7 +725,6 @@ export default function Accounts() {
                     </View>
                   ))}
                 </View>
-                <View style={{ marginTop: 10 }}><EqPills tabs={['Count in total', 'Leave out']} index={withThings ? 0 : 1} onChange={(i) => setWithThings(i === 0 ? 1 : 0)} colors={['#7c9cff', '#b794ff']} /></View>
                 <Tap onPress={() => router.push('/collection')} label="Open Personal Collection" style={{ marginTop: 10 }}><Text style={{ color: '#b9c8ff', fontSize: 13, fontWeight: '700' }}>Open Personal Collection ›</Text></Tap>
                 <Text style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, lineHeight: 16, marginTop: 8 }}>Things are a guess from your prices and dates. Rent is not counted.</Text>
                 </>) : null}
